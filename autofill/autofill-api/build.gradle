@@ -25,7 +25,7 @@ dependencies {
     api project(':browser-mode-api')
     api project(path: ':feature-toggles-api')
 
-    implementation project(':navigation-api')
+    api project(':navigation-api')
     implementation AndroidX.appCompat
     implementation KotlinX.coroutines.core
 }

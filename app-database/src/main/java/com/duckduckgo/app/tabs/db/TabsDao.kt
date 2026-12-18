@@ -96,9 +96,13 @@ abstract class TabsDao {
         val dbTab = tab(tab.tabId) ?: return emptyList()
         val removedTabIds = getDeletableTabIds().filterNot { it == dbTab.tabId }
         if (removedTabIds.isNotEmpty()) deleteTabs(removedTabIds)
-        updateTab(dbTab.copy(deletable = true))
+        // dbTab was read before the purge, so writing the whole row back would restore a sourceTabId that SQLite just nulled.
+        setDeletable(dbTab.tabId)
         return removedTabIds
     }
+
+    @Query("update tabs set deletable = 1 where tabId = :tabId")
+    abstract fun setDeletable(tabId: String)
 
     @Transaction
     open fun markTabsAsDeletable(tabIds: List<String>) {

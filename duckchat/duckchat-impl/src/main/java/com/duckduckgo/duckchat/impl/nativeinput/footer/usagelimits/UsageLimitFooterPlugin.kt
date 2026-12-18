@@ -31,6 +31,7 @@ import com.duckduckgo.duckchat.impl.models.ModelState
 import com.duckduckgo.duckchat.impl.models.UserTier
 import com.duckduckgo.duckchat.impl.models.forTab
 import com.duckduckgo.duckchat.impl.nativeinput.footer.FooterCategory
+import com.duckduckgo.duckchat.impl.nativeinput.footer.FooterType
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooter
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterContext
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterHost
@@ -222,7 +223,11 @@ class UsageLimitFooterPlugin @Inject constructor(
                     }
                 },
             )
-            NativeInputFooterState(visible = true, blocksComposer = notice.reached)
+            NativeInputFooterState(
+                visible = true,
+                blocksComposer = notice.reached,
+                type = if (notice.reached) FooterType.REQUIRED else FooterType.INFORMATIONAL,
+            )
         }.distinctUntilChanged()
 
         return object : NativeInputFooter {

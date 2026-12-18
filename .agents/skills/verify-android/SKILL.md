@@ -61,6 +61,7 @@ which points subscriptions, auth and the VPN at staging and swaps in Play sandbo
 
 ```bash
 P=$($V staging-patch [--listing <attachments.json> --stories <stories.json>])  # pinned patch on Asana task 1210448620621729 (subscriptions.md)
+P=$($V staging-patch refresh "$P")                  # the same patch, or one made to fit this branch (subscriptions.md)
 $V build --staging "$P"
 $V install --staging                                 # beside the debug app; later commands drive it on this device
 ```
@@ -228,6 +229,7 @@ screen with its text, interactions and state (checked, focused, selected), tappa
 | `$V where` | The resumed activity, for example `SettingsActivity`; `-` when the app is not in front |
 | `$V ui` | Tappable elements, one per line: top, id, text, description, interactions and state |
 | `$V layout` | The raw element tree from `android layout`, as JSON |
+| `$V android <command>` | Any other android CLI command, run with `--no-metrics` so it sends no usage data to Google. Never call `android` directly: `doctor` fails on a bare call in this skill |
 | `$V windows` | Text in every window with its centre (`x y`, tab, text), including popups such as the Duck.ai model and reasoning pickers, which `android layout` does not list; tap a row with `adb -s <serial> shell input tap x y` |
 | `$V text [<resource-id>]` | Every element with text, with its state; with an id, that element's text or exit 15 |
 | `$V checked <resource-id> [index]` | `true`/`false` for a switch, checkbox or radio |
@@ -238,8 +240,8 @@ screen with its text, interactions and state (checked, focused, selected), tappa
 
 Recipes reach their starting point through the Common paths in [features/README.md](features/README.md):
 the browser menu, Settings, AI Features, the developer screens, the tab switcher, a Duck.ai chat. When an
-element has no usable id, text or description, `android screen capture --annotate` and
-`android screen resolve` (`android screen --help`) find it by its label.
+element has no usable id, text or description, `$V android screen capture --annotate` and
+`$V android screen resolve` (`$V android screen --help`) find it by its label.
 
 ### Web content
 
@@ -305,13 +307,13 @@ did not boot. Run `$V cleanup` after a failed run too, before retrying.
 - An app installed from Android Studio or plain Gradle has no install record, so `doctor` fails. `$V build` and `$V install` fix it.
 - `doctor` fails on a device set to another language. Switching the user's phone to English changes their settings, so ask first.
 - `doctor` fails as stale after any change to app source, committed or not. Changes inside `.claude`, `.agents` and `.codex` don't count. Run `$V build` and `$V install`.
-- `android layout` can come back empty during an animation or on some WebView screens; the helpers retry once and then stop with an error. Take a shot, or use `android screen capture --annotate` and `android screen resolve` to find the element by its label.
+- `android layout` can come back empty during an animation or on some WebView screens; the helpers retry once and then stop with an error. Take a shot, or use `$V android screen capture --annotate` and `$V android screen resolve` to find the element by its label.
 - A page hides its toolbar once it scrolls, so `id:browserMenu` and `id:tabsMenu` vanish from the layout; `$V scroll down` brings them back.
 - `$V key back` on the New Tab Page leaves the app: `$V where` then prints `-` and every tap misses. `$V launch` brings it back.
 - Debug builds have a second launcher entry (LeakCanary's "Leaks"). `$V launch` opens the browser's own one by name; tapping the wrong icon or `adb shell monkey` can land in LeakCanary (`$V where` prints `LeakLauncherActivity`).
 - `--index` is 1-based. An off-by-one taps the neighbour, so read state with `$V checked` or a screenshot after tapping.
 - Text selectors match the element that carries the text, often a child of the row; tapping it taps the row.
-- android CLI 1.1 returns `android layout` as windows (status bar, keyboard, app) with nested children; `layout.py` reads every `APPLICATION` window (the app's, its dialogs, and another app's activity on top, such as Android's VPN consent), so the notification shade, status bar and keyboard stay out of selectors, but a dialog's text matches alongside the screen under it. Off-screen elements aren't listed (`--full` would mark them `"off-screen": true`). Its on-device server (`com.android.cli.interact.instrumentation`, listed as "Android CLI Instrumentation Server") is a UI-automation client, so `uiautomator dump` is killed (exit 137) and `$V windows` fails while it runs; read popups with `android layout --device <serial> --flat` instead.
+- android CLI 1.1 returns `android layout` as windows (status bar, keyboard, app) with nested children; `layout.py` reads every `APPLICATION` window (the app's, its dialogs, and another app's activity on top, such as Android's VPN consent), so the notification shade, status bar and keyboard stay out of selectors, but a dialog's text matches alongside the screen under it. Off-screen elements aren't listed (`--full` would mark them `"off-screen": true`). Its on-device server (`com.android.cli.interact.instrumentation`, listed as "Android CLI Instrumentation Server") is a UI-automation client, so `uiautomator dump` is killed (exit 137) and `$V windows` fails while it runs; read popups with `$V android layout --device <serial> --flat` instead.
 - `$V web tap` reads the WebView's position with `uiautomator dump`, which is killed while another UI-automation client runs on the device, such as a leftover Maestro driver (`dev.mobile.maestro`). On the user's device, ask before stopping it.
 - WebView debugging can appear to work with the switch off: `UrlExtractingWebView` enables it process-wide when created. Still switch it on in the baseline so `web` commands do not depend on that.
 - Booting a wiped Play Store image and launching straight away gets the app killed ("depends on provider ... in dying proc com.google.android.gms") or crashed inside the system WebView. That is why the fallback AVD settles on its first boot (marker file `verify-settled` in its AVD folder). Don't add `fastboot.forceColdBoot` or snapshot flags to its config; snapshots went stale under cold boots and failed to load.

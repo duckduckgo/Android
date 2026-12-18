@@ -19,7 +19,7 @@
     releaseNotesFileBody = "../app/version/release-notes"
     appVersionFilePath = "../app/version/version.properties"
     firebaseFilePath = "#{ENV["HOME"]}/jenkins_static/com.duckduckgo.mobile.android/ddg-upload-firebase.json"
-    releaseNotesLocales= ["en-US", "en-GB", "en-CA"]
+    releaseNotesLocales= ["en-US", "en-CA"]
     releaseNotesMaxLength = 500
     errorMessageCancelled = "Release cancelled 😢"
 

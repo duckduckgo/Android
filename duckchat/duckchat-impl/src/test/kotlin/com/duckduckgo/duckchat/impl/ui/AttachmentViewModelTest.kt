@@ -23,6 +23,7 @@ import android.net.Uri
 import android.util.Base64
 import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.cash.turbine.test
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
@@ -46,6 +47,10 @@ import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
 import com.duckduckgo.duckchat.impl.nativeinput.EffectiveModel
 import com.duckduckgo.duckchat.impl.nativeinput.EffectiveModelProvider
 import com.duckduckgo.duckchat.impl.nativeinput.RealNativeInputStateStore
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputError
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorScope
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.RealNativeInputErrorStore
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.TEMPORARY_ERROR_DURATION
 import com.duckduckgo.duckchat.impl.nativeinput.footer.imagefailure.ImageAttachmentFailures
 import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
@@ -74,6 +79,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -118,19 +124,19 @@ class AttachmentViewModelTest {
             .thenReturn("Selection limit reached")
         whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatImageAttachmentLimitPerMessage, 3))
             .thenReturn("Per-message limit reached")
-        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentLimitPerConversation, 2))
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentLimitPerConversationError, 2))
             .thenReturn("File conversation limit reached")
-        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentLimitPerConversation, 3))
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentLimitPerConversationError, 3))
             .thenReturn("File conversation limit reached")
-        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooLarge, 5))
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooLargeError, 5))
             .thenReturn("File too large")
-        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooManyPages, 5))
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooManyPagesError, 5))
             .thenReturn("Too many pages")
-        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooManyPages, 10))
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooManyPagesError, 10))
             .thenReturn("Too many pages")
-        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTotalSizeLimitExceeded, 5))
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTotalSizeLimitExceededError, 5))
             .thenReturn("Total file size limit exceeded")
-        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTotalSizeLimitExceeded, 10))
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTotalSizeLimitExceededError, 10))
             .thenReturn("Total file size limit exceeded")
     }
 
@@ -157,6 +163,7 @@ class AttachmentViewModelTest {
 
     private val selectionJourney: DuckAiSelectionJourneyWideEvent = mock()
     private val simplifiedPromptBox = MutableStateFlow(false)
+    private val errorFooterEnabled = MutableStateFlow(true)
     private val pastedTextEnabled = MutableStateFlow(false)
     private val resetModelForNewChats = FakeFeatureToggleFactory.create(DuckChatFeature::class.java).resetModelForNewChats().apply {
         setRawStoredState(Toggle.State(enable = true))
@@ -165,11 +172,15 @@ class AttachmentViewModelTest {
         whenever(feature.resetModelForNewChats()).thenReturn(resetModelForNewChats)
         val toggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(simplifiedPromptBox) }
         whenever(feature.unifiedToggleInputSimplifiedPromptBox()).thenReturn(toggle)
+        val errorFooterToggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(errorFooterEnabled) }
+        whenever(feature.nativeInputErrorFooter()).thenReturn(errorFooterToggle)
         val pastedTextToggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(pastedTextEnabled) }
         whenever(feature.nativeInputPastedText()).thenReturn(pastedTextToggle)
     }
+    private val errorStore = RealNativeInputErrorStore(coroutineRule.testScope)
+    private val effectiveModelFlow = MutableStateFlow<EffectiveModel>(EffectiveModel.Unresolved)
     private val effectiveModelProvider = object : EffectiveModelProvider {
-        override val effectiveModel: Flow<EffectiveModel> = MutableStateFlow(EffectiveModel.Unresolved)
+        override val effectiveModel: Flow<EffectiveModel> = effectiveModelFlow
         override fun onRecoveryModelPicked(chatId: String?, modelId: String) = Unit
         override fun clearRecoveryModelPick(chatId: String?) = Unit
     }
@@ -201,6 +212,8 @@ class AttachmentViewModelTest {
             selectionJourney = selectionJourney,
             duckChatFeature = duckChatFeature,
             availableTools = AvailableTools(nativeInputStateStore, modelManager, effectiveModelProvider),
+            effectiveModelProvider = effectiveModelProvider,
+            errorStore = errorStore,
             pendingChatAttachmentsStore = pendingChatAttachmentsStore,
             browserMode = BrowserMode.REGULAR,
             imageAttachmentFailures = imageAttachmentFailures,
@@ -329,10 +342,90 @@ class AttachmentViewModelTest {
             "tab-duckai",
             NativeInputState.zero().copy(inputContext = NativeInputState.InputContext.DUCK_AI, newChatModelId = "picked"),
         )
+        effectiveModelFlow.value = EffectiveModel.Resolved(chatId = null, modelId = "picked")
         selectedTabFlow.value = TabEntity(tabId = "tab-duckai", position = 0)
         advanceUntilIdle()
 
         assertFalse(viewModel.attachmentState.value.supportsImageUpload)
+    }
+
+    @Test
+    fun whenNewChatPickIsSetAndEffectiveModelIsUnresolvedThenImageUploadFollowsThePick() = runTest {
+        whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
+        val global = aModel(id = "global", supportsImageUpload = true)
+        val picked = aModel(id = "picked", supportsImageUpload = false)
+        modelStateFlow.value = ModelState(models = listOf(global, picked), selectedModelId = "global")
+
+        nativeInputStateStore.publish(
+            "tab-duckai",
+            NativeInputState.zero().copy(inputContext = NativeInputState.InputContext.DUCK_AI, newChatModelId = "picked"),
+        )
+        effectiveModelFlow.value = EffectiveModel.Unresolved
+        selectedTabFlow.value = TabEntity(tabId = "tab-duckai", position = 0)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.attachmentState.value.supportsImageUpload)
+    }
+
+    @Test
+    fun whenExistingChatModelDoesNotSupportImageUploadThenImageUploadFollowsTheChatNotTheGlobalModel() = runTest {
+        whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
+        givenExistingChat(globalSupportsImages = true, chatModelSupportsImages = false)
+
+        effectiveModelFlow.value = EffectiveModel.Resolved(chatId = "chat-1", modelId = "chat-model")
+        advanceUntilIdle()
+
+        assertFalse(viewModel.attachmentState.value.supportsImageUpload)
+        assertFalse(viewModel.attachmentState.value.supportsUpload)
+    }
+
+    @Test
+    fun whenExistingChatModelSupportsImagesAndFilesThenAttachmentsFollowTheChatNotTheGlobalModel() = runTest {
+        whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
+        givenExistingChat(globalSupportsImages = false, chatModelSupportsImages = true, chatModelFileTypes = listOf("application/pdf"))
+
+        effectiveModelFlow.value = EffectiveModel.Resolved(chatId = "chat-1", modelId = "chat-model")
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.supportsImageUpload)
+        assertEquals(listOf("application/pdf"), viewModel.attachmentState.value.supportedFileTypes)
+    }
+
+    @Test
+    fun whenExistingChatModelIsUnresolvedThenImageUploadFollowsTheGlobalModel() = runTest {
+        whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
+        givenExistingChat(globalSupportsImages = true, chatModelSupportsImages = false)
+
+        effectiveModelFlow.value = EffectiveModel.Unresolved
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.supportsImageUpload)
+    }
+
+    @Test
+    fun whenEffectiveModelBelongsToAnotherChatThenImageUploadFollowsTheGlobalModel() = runTest {
+        whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
+        givenExistingChat(globalSupportsImages = true, chatModelSupportsImages = false)
+
+        effectiveModelFlow.value = EffectiveModel.Resolved(chatId = "previous-chat", modelId = "chat-model")
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.supportsImageUpload)
+    }
+
+    private fun givenExistingChat(
+        globalSupportsImages: Boolean,
+        chatModelSupportsImages: Boolean,
+        chatModelFileTypes: List<String> = emptyList(),
+    ) {
+        val global = aModel(id = "global", supportsImageUpload = globalSupportsImages)
+        val chatModel = aModel(id = "chat-model", supportsImageUpload = chatModelSupportsImages, supportedFileTypes = chatModelFileTypes)
+        modelStateFlow.value = ModelState(models = listOf(global, chatModel), selectedModelId = "global")
+        nativeInputStateStore.publish(
+            "tab-duckai",
+            NativeInputState.zero().copy(inputContext = NativeInputState.InputContext.DUCK_AI, chatId = "chat-1"),
+        )
+        selectedTabFlow.value = TabEntity(tabId = "tab-duckai", position = 0)
     }
 
     @Test
@@ -739,6 +832,96 @@ class AttachmentViewModelTest {
     }
 
     @Test
+    fun whenAFileHasTooManyPagesThenOnlyThatFileIsAtFault() = runTest {
+        modelStateFlow.value = ModelState(attachmentLimits = AttachmentLimits(files = FileLimits(maxPagesPerFile = 10)))
+        addFiles(aFileAttachment(id = "long", pageCount = 11), aFileAttachment(id = "short", pageCount = 2))
+
+        assertEquals(setOf("long"), viewModel.attachmentState.value.tooManyPagesFileIds)
+    }
+
+    @Test
+    fun whenALimitErrorIsReportedThenTheFooterShowsItAsPersistent() = runTest {
+        viewModel.reportLimitError(errorScope, "Too many pages")
+
+        errorStore.shown(errorScope).test {
+            val shown = awaitItem()
+            assertEquals("Too many pages", shown?.message)
+            assertEquals(NativeInputError.Lifetime.PERSISTENT, shown?.lifetime)
+        }
+    }
+
+    @Test
+    fun whenATemporaryLimitErrorIsReportedThenTheFooterShowsItAsTemporary() = runTest {
+        viewModel.reportLimitError(errorScope, "Selection limit reached", NativeInputError.Lifetime.TEMPORARY)
+
+        errorStore.shown(errorScope).test {
+            assertEquals(NativeInputError.Lifetime.TEMPORARY, awaitItem()?.lifetime)
+        }
+    }
+
+    @Test
+    fun whenTheLimitErrorStopsApplyingThenTheFooterClears() = runTest {
+        viewModel.reportLimitError(errorScope, "Too many pages")
+
+        viewModel.reportLimitError(errorScope, null)
+
+        errorStore.shown(errorScope).test {
+            assertNull(awaitItem())
+        }
+    }
+
+    @Test
+    fun whenTheSameLimitErrorIsReportedAgainThenANewerErrorStaysOnTop() = runTest {
+        val newer = NativeInputError(key = "page_context", message = "Can't read page", lifetime = NativeInputError.Lifetime.TEMPORARY)
+        viewModel.reportLimitError(errorScope, "Too many pages")
+        errorStore.show(errorScope, newer)
+
+        viewModel.reportLimitError(errorScope, "Too many pages")
+
+        errorStore.shown(errorScope).test {
+            assertEquals(newer, awaitItem())
+        }
+    }
+
+    @Test
+    fun whenAnExpiredTemporaryLimitErrorIsReportedAgainAfterADetachThenItDoesNotComeBack() = runTest {
+        viewModel.reportLimitError(errorScope, "Selection limit reached", NativeInputError.Lifetime.TEMPORARY)
+        advanceTimeBy(TEMPORARY_ERROR_DURATION.inWholeMilliseconds + 1)
+        viewModel.reportLimitError(null, null)
+
+        viewModel.reportLimitError(errorScope, "Selection limit reached", NativeInputError.Lifetime.TEMPORARY)
+
+        errorStore.shown(errorScope).test {
+            assertNull(awaitItem())
+        }
+    }
+
+    @Test
+    fun whenATemporaryLimitErrorClearsAndHappensAgainThenItShowsAgain() = runTest {
+        viewModel.reportLimitError(errorScope, "Selection limit reached", NativeInputError.Lifetime.TEMPORARY)
+        advanceTimeBy(TEMPORARY_ERROR_DURATION.inWholeMilliseconds + 1)
+        viewModel.reportLimitError(errorScope, null)
+
+        viewModel.reportLimitError(errorScope, "Selection limit reached", NativeInputError.Lifetime.TEMPORARY)
+
+        errorStore.shown(errorScope).test {
+            assertEquals("Selection limit reached", awaitItem()?.message)
+        }
+    }
+
+    @Test
+    fun whenTheLimitErrorMovesToAnotherScopeThenTheOldScopeClears() = runTest {
+        val otherScope = NativeInputErrorScope(tabId = "other", contextual = false)
+        viewModel.reportLimitError(errorScope, "Too many pages")
+
+        viewModel.reportLimitError(otherScope, "Too many pages")
+
+        errorStore.shown(errorScope).test {
+            assertNull(awaitItem())
+        }
+    }
+
+    @Test
     fun whenTooManyPagesFileRemovedThenPageCountErrorClears() = runTest {
         val limits = FileLimits(maxPagesPerFile = 5)
         modelStateFlow.value = ModelState(attachmentLimits = AttachmentLimits(files = limits))
@@ -1077,7 +1260,7 @@ class AttachmentViewModelTest {
     fun whenImageSharedAndImageUploadEnabledThenItIsAdded() = runTest {
         val uri = givenSharedPdf("content://com.other.app.provider/photo.jpg", providerPackage = "com.other.app")
         whenever(context.contentResolver.getType(uri)).thenReturn("image/jpeg")
-        whenever(context.contentResolver.openInputStream(uri)).thenReturn(java.io.ByteArrayInputStream(ByteArray(8)))
+        whenever(context.contentResolver.openInputStream(uri)).thenAnswer { java.io.ByteArrayInputStream(ByteArray(8)) }
         whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
         modelStateFlow.value = ModelState(models = listOf(aModel(id = "m1", supportsImageUpload = true)), selectedModelId = "m1")
 
@@ -1096,6 +1279,7 @@ class AttachmentViewModelTest {
         val loading = viewModel.attachmentState.value
         assertNotNull(loading.pendingImage)
         assertTrue(loading.isImageLoading)
+        assertTrue(loading.blocksSending)
         assertTrue(loading.hasStandaloneAttachments)
         assertTrue(loading.images.isEmpty())
 
@@ -1105,7 +1289,22 @@ class AttachmentViewModelTest {
         val loaded = viewModel.attachmentState.value
         assertNull(loaded.pendingImage)
         assertFalse(loaded.isImageLoading)
+        assertFalse(loaded.blocksSending)
         assertEquals(listOf(pendingImage), loaded.images)
+    }
+
+    @Test
+    fun whenAttachmentsAreOverALimitThenTheyBlockSending() {
+        assertTrue(AttachmentViewModel.AttachmentState(images = listOf(pendingImage), imageLimitError = "limit").blocksSending)
+        assertTrue(AttachmentViewModel.AttachmentState(images = listOf(pendingImage), fileSizeError = "size").blocksSending)
+        assertFalse(AttachmentViewModel.AttachmentState(imageLimitError = "limit").blocksSending)
+        assertFalse(AttachmentViewModel.AttachmentState(images = listOf(pendingImage)).blocksSending)
+    }
+
+    @Test
+    fun whenPromptIsOverTheLengthLimitThenItBlocksSending() {
+        assertTrue(AttachmentViewModel.AttachmentState(promptLength = PromptLength(count = 16_001, limit = 16_000)).blocksSending)
+        assertFalse(AttachmentViewModel.AttachmentState(promptLength = PromptLength(count = 16_000, limit = 16_000)).blocksSending)
     }
 
     @Test
@@ -1185,6 +1384,19 @@ class AttachmentViewModelTest {
     }
 
     @Test
+    fun whenNoModelTakesThePendingImageInARunningChatThenTheImageIsStillAttached() = runTest {
+        viewModel.addPendingAttachments(
+            INPUT_TAB,
+            pendingImageToken(CompletableDeferred(pendingImage), model = CompletableDeferred(value = null)),
+            startsNewChat = false,
+        )
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.attachmentState.value.images.size)
+        assertNull(viewModel.attachmentState.value.pendingImage)
+    }
+
+    @Test
     fun whenPendingImageModelIsTheSelectedOneThenTheModelIsLeftAlone() = runTest {
         modelStateFlow.value = ModelState(models = listOf(imageModel), selectedModelId = imageModel.id)
 
@@ -1218,6 +1430,19 @@ class AttachmentViewModelTest {
 
         assertNull(nativeInputStateStore.stateForTab(INPUT_TAB).value.newChatModelId)
         verify(modelManager).selectModel(imageModel)
+    }
+
+    @Test
+    fun whenPendingImageIsAddedToARunningChatThenTheModelIsLeftAlone() = runTest {
+        resetModelForNewChats.setRawStoredState(Toggle.State(enable = false))
+        modelStateFlow.value = ModelState(models = listOf(aModel(id = "text"), imageModel), selectedModelId = "text")
+
+        viewModel.addPendingAttachments(INPUT_TAB, pendingImageToken(CompletableDeferred(pendingImage)), startsNewChat = false)
+        advanceUntilIdle()
+
+        assertNull(nativeInputStateStore.stateForTab(INPUT_TAB).value.newChatModelId)
+        verify(modelManager, never()).selectModel(any())
+        assertEquals(1, viewModel.attachmentState.value.images.size)
     }
 
     @Test
@@ -1591,6 +1816,20 @@ class AttachmentViewModelTest {
     }
 
     @Test
+    fun whenImagePastedIntoExistingChatWhoseModelTakesOnlyFilesThenItIsDropped() = runTest {
+        givenPasteAttachments(enabled = true)
+        val uri = givenCopiedImage("content://media/external/images/media/1")
+        givenExistingChat(globalSupportsImages = true, chatModelSupportsImages = false, chatModelFileTypes = listOf("application/pdf"))
+        effectiveModelFlow.value = EffectiveModel.Resolved(chatId = "chat-1", modelId = "chat-model")
+        advanceUntilIdle()
+
+        viewModel.onContentPasted(listOf(uri))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.images.isEmpty())
+    }
+
+    @Test
     fun whenFilePastedFromOwnProviderThenItIsDropped() = runTest {
         givenPasteAttachments(enabled = true)
         val uri = givenSharedPdf("content://com.duckduckgo.provider/private.pdf", providerPackage = ownPackage)
@@ -1627,7 +1866,7 @@ class AttachmentViewModelTest {
         whenever(context.packageManager).thenReturn(packageManager)
         whenever(context.packageName).thenReturn(ownPackage)
         whenever(contentResolver.getType(uri)).thenReturn("image/png")
-        whenever(contentResolver.openInputStream(uri)).thenReturn(java.io.ByteArrayInputStream(ByteArray(8)))
+        whenever(contentResolver.openInputStream(uri)).thenAnswer { java.io.ByteArrayInputStream(ByteArray(8)) }
         whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
         modelStateFlow.value = ModelState(models = listOf(aModel(id = "m1", supportsImageUpload = true)), selectedModelId = "m1")
         return uri
@@ -1638,7 +1877,7 @@ class AttachmentViewModelTest {
         whenever(context.contentResolver).thenReturn(contentResolver)
         val uri: Uri = mock()
         whenever(contentResolver.openInputStream(uri))
-            .thenReturn(java.io.ByteArrayInputStream(ByteArray(8)))
+            .thenAnswer { java.io.ByteArrayInputStream(ByteArray(8)) }
         whenever(contentResolver.getType(uri)).thenReturn("image/png")
         return uri
     }
@@ -1932,6 +2171,68 @@ class AttachmentViewModelTest {
     }
 
     @Test
+    fun whenLongTextInsertedThenPastedTextAttachedPixelFires() = runTest {
+        enablePastedText()
+
+        viewModel.onTextInserted("a".repeat(4_000))
+
+        verify(duckChatPixels).firePastedTextAttached(any())
+    }
+
+    @Test
+    fun whenShortTextInsertedThenPastedTextAttachedPixelDoesNotFire() = runTest {
+        enablePastedText()
+
+        viewModel.onTextInserted("a".repeat(3_999))
+
+        verify(duckChatPixels, never()).firePastedTextAttached(any())
+    }
+
+    @Test
+    fun whenPastedTextSavedThenPastedTextEditedPixelFires() = runTest {
+        enablePastedText()
+        viewModel.onTextInserted("a".repeat(4_000))
+
+        viewModel.updatePastedText(viewModel.getPastedTexts().first().id, "short")
+
+        verify(duckChatPixels).firePastedTextEdited(any())
+    }
+
+    @Test
+    fun whenPastedTextRemovedThenPastedTextRemovedPixelFires() = runTest {
+        enablePastedText()
+        viewModel.onTextInserted("a".repeat(4_000))
+
+        viewModel.removePastedText(viewModel.getPastedTexts().first().id)
+
+        verify(duckChatPixels).firePastedTextRemoved(any())
+    }
+
+    @Test
+    fun whenUnknownPastedTextRemovedThenPastedTextRemovedPixelDoesNotFire() = runTest {
+        viewModel.removePastedText("missing")
+
+        verify(duckChatPixels, never()).firePastedTextRemoved(any())
+    }
+
+    @Test
+    fun whenAttachmentsClearedThenPastedTextRemovedPixelDoesNotFire() = runTest {
+        enablePastedText()
+        viewModel.onTextInserted("a".repeat(4_000))
+
+        viewModel.clearAttachments()
+
+        verify(duckChatPixels, never()).firePastedTextRemoved(any())
+    }
+
+    @Test
+    fun whenPastedTextSheetOpenedThenSheetOpenedPixelFires() = runTest {
+        viewModel.onPastedTextSheetOpened()
+
+        verify(duckChatPixels).firePastedTextSheetOpened(any())
+    }
+
+    @Test
     fun whenAttachmentsClearedThenPastedTextsCleared() = runTest {
         enablePastedText()
         viewModel.onTextInserted("a".repeat(4_000))
@@ -1999,6 +2300,7 @@ class AttachmentViewModelTest {
         return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
     }
 
+    private val errorScope = NativeInputErrorScope(tabId = "tab", contextual = false)
     private companion object {
         const val INPUT_TAB = "input-tab"
     }

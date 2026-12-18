@@ -25,15 +25,10 @@
         android:id="@+id/includeToolbar"
         layout="@layout/include_default_toolbar" />
 
-    <include
-        android:id="@+id/includePermissions"
-        layout="@layout/content_permissions" />
-
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/redesignRecycler"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:visibility="gone"
         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
         app:layout_behavior="@string/appbar_scrolling_view_behavior" />
 

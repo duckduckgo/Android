@@ -19,6 +19,7 @@ package com.duckduckgo.pagetranslation.impl.menu
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
+import com.duckduckgo.pagetranslation.impl.pixels.TranslationEntry
 import com.duckduckgo.pagetranslation.impl.session.SessionState
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -47,6 +48,7 @@ class TabMenusTest {
     private fun createTab(states: MutableStateFlow<SessionState>): TabMenu {
         tabTranslation = mock {
             on { state } doReturn states
+            on { unseenTranslation } doReturn MutableStateFlow<Long?>(null)
             on { offer } doReturn MutableStateFlow(TranslationOffer.Translate(LanguagePair("es", "en"), withBanner = true))
         }
         return TabMenu(tabTranslation, tabMenus, RealTranslationMenuViewStateResolver())
@@ -78,7 +80,7 @@ class TabMenusTest {
 
         states.value = SessionState.Translated
 
-        assertEquals(TranslationMenuViewState.ShowOriginal, tabMenus.visibleViewState.value)
+        assertEquals(TranslationMenuViewState.ShowOriginal(), tabMenus.visibleViewState.value)
     }
 
     @Test
@@ -152,7 +154,7 @@ class TabMenusTest {
 
         tabMenus.onRowTapped()
 
-        verify(tabTranslation).translate(pair)
+        verify(tabTranslation).translate(pair, TranslationEntry.Menu)
     }
 
     @Test
@@ -161,7 +163,7 @@ class TabMenusTest {
 
         tabMenus.onRowTapped()
 
-        verify(tabTranslation, never()).translate(pair)
+        verify(tabTranslation, never()).translate(pair, TranslationEntry.Menu)
     }
 
     @Test
@@ -190,7 +192,7 @@ class TabMenusTest {
         attached("A", SessionState.Translated)
         attached("B")
 
-        assertEquals(TranslationMenuViewState.ShowOriginal, tabMenus.viewState("A").first())
+        assertEquals(TranslationMenuViewState.ShowOriginal(), tabMenus.viewState("A").first())
         assertEquals(translate, tabMenus.viewState("B").first())
         assertEquals(TranslationMenuViewState.Hidden, tabMenus.viewState("C").first())
     }
@@ -202,7 +204,7 @@ class TabMenusTest {
 
         old.onDetached()
 
-        assertEquals(TranslationMenuViewState.ShowOriginal, tabMenus.viewState("A").first())
+        assertEquals(TranslationMenuViewState.ShowOriginal(), tabMenus.viewState("A").first())
     }
 
     @Test

@@ -16,23 +16,7 @@
 
 package com.duckduckgo.desktopapppromotion.impl
 
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin.PixelParameter
-import com.duckduckgo.di.scopes.AppScope
-import dev.zacsweers.metro.ContributesIntoSet
-import javax.inject.Inject
-
 object DesktopAppPromotionPixels {
     const val SHARE_DOWNLOAD_LINK_CLICK = "m_get_desktop_browser_share_download_link_click"
     const val LINK_CLICK = "m_get_desktop_browser_link_click"
-}
-
-@ContributesIntoSet(AppScope::class)
-class DesktopAppPromotionPixelParamRemovalPlugin @Inject constructor() : PixelParamRemovalPlugin {
-    override fun names(): List<Pair<String, Set<PixelParameter>>> {
-        return listOf(
-            DesktopAppPromotionPixels.SHARE_DOWNLOAD_LINK_CLICK to PixelParameter.removeAtb(),
-            DesktopAppPromotionPixels.LINK_CLICK to PixelParameter.removeAtb(),
-        )
-    }
 }

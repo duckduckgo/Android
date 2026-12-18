@@ -90,6 +90,7 @@ dependencies {
     implementation project(path: ':privacy-config-impl')
     implementation project(path: ':privacy-config-store')
     implementation project(':test-seeder-api')
+    implementation "com.duckduckgo:android-quack:_"
     implementation "com.squareup.logcat:logcat:_"
     implementation "io.github.vishwakarma:zjsonpatch:_"
     implementation AndroidX.appCompat

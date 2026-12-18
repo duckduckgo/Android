@@ -39,6 +39,7 @@ import com.duckduckgo.pir.impl.notifications.PirNotificationManager
 import com.duckduckgo.pir.impl.store.PirFreemiumDataStore
 import com.duckduckgo.pir.impl.store.PirFreemiumFirstScanResult
 import com.duckduckgo.pir.impl.store.PirRepository
+import com.duckduckgo.pir.impl.wideevents.PirScanWideEvent.CancellationReason
 import com.duckduckgo.pir.internal.R
 import com.duckduckgo.pir.internal.databinding.ActivityPirInternalSettingsBinding
 import com.duckduckgo.pir.internal.settings.PirResultsScreenParams.PirEventsResultsScreen
@@ -146,6 +147,7 @@ class PirDevSettingsActivity : DuckDuckGoActivity() {
 
         binding.pirResetFreemiumState.setOnClickListener {
             lifecycleScope.launch(dispatcherProvider.io()) {
+                pirWorkHandler.cancelWork(CancellationReason.PROFILE_DELETED)
                 pirFeatureDataCleaner.removeUserData()
                 withContext(dispatcherProvider.main()) {
                     Toast.makeText(this@PirDevSettingsActivity, getString(R.string.pirDevResetFreemiumStateDone), Toast.LENGTH_SHORT).show()

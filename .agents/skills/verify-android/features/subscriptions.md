@@ -23,7 +23,7 @@ debug app: production Play products can't be bought in a test, and the debug app
 - `subs-upgrade-pro` from a live Plus: Subscription Settings, "Upgrade to Pro", the Pro plan page's "Subscribe to Pro", Play's sandbox sheet (prorated charge, test card), "Your purchase was successful."; `tierName` then reads "PRO".
 - `subs-vpn` the VPN row (`netpPSetting`) opens `NetworkProtectionManagementActivity`. The full VPN recipe (connect, route, disconnect, countries, excluded apps, App Tracking Protection) is [vpn.md](vpn.md); its `steps.py` helpers drive the staging app too, since `vpn_up` reads the installed package. On the staging app it connects through the staging VPN backend; vpn.md's connect, route and disconnect scenario passes there with a sandbox Plus.
 - `subs-itr` `itrSettings` opens `SubscriptionsWebViewActivity` on `duckduckgo.com/identity-theft-restoration?environment=staging`.
-- `subs-pir` `pirSettings` ("Personal Information Removal") opens `PirDashboardWebViewActivity` on `duckduckgo.com/dbp/profile/welcome?action=onboarding`; three setup steps (names, birth year, city and state), then Scan lands on `/dbp/dashboard` with "Initial scan in progress, Scanning n of 66". Needs a US plan, or the fake entitlement below.
+- `subs-pir` `pirSettings` ("Personal Information Removal") opens `PirDashboardWebViewActivity` on `duckduckgo.com/dbp/profile/welcome?action=onboarding`; three setup steps (names, birth year, city and state), then Scan lands on `/dbp/dashboard` with "Initial scan in progress, Scanning n of 66". Needs a US plan, or the fake entitlement below. For opt-outs, use a real US plan and turn on PIR dev settings > Use staging environment first ([pir.md](pir.md), Staging).
 - `subs-downgrade-plus` from a live Pro: Subscription Settings, "View All Plans", "Switch to Plus", Monthly, "Subscribe to Plus"; Play's sheet says the first charge is at the next renewal, and Subscription Settings shows "Your plan will downgrade to Plus on <date>" until then. After that renewal (5 minutes in the sandbox) and an app restart, `tierName` reads "PLUS".
 - `subs-expired` after the sandbox subscription lapses, Settings shows `subscriptionSetting` with "Your DuckDuckGo subscription expired" and still lists `netpPSetting` and `itrSettings`. Restore then fails; **Remove** and buy again.
 
@@ -80,6 +80,34 @@ one and print a warning. Any name is accepted (the `.apk` files on the task are 
 `build/verify/staging-patches/<attachment id>/`, and leave a `.source.json`, with how it was picked, that
 `build --staging` copies into the build record (`staging_patch_source`). Then `$V build --staging "$P"`.
 
+### When the patch doesn't fit
+
+| When | Run | What it does |
+|---|---|---|
+| Before every `build --staging` | `P=$($V staging-patch refresh "$P")` | Prints the pinned patch if it fits, else makes `subscriptions-staging-<today>.patch` plus a `.pr-note.md` to paste into the PR |
+| Once the PR is open, if refresh made a patch | `$V staging-patch remind "$P" <PR>` | Adds an Asana subtask under the PR's task, blocked by it, saying when and how to publish |
+| After the PR merges into develop | `$V staging-patch publish "$P" <PR>` | Uploads the patch to the staging task as `subscriptions-staging-<date>-pr<PR>.patch` and pins it, then completes the subtask |
+
+The patch doesn't fit when it **doesn't apply**, the branch **edits a patched line**, or the branch **adds a URL on a
+rewritten host** (quack, subscriptions, controller.netp) in a module the patch edits (app, subscriptions,
+network-protection). Refresh prints `check by hand` for such a URL in another module, and for a URL added without
+`environment=staging` where the patch adds it. Anything it can't carry stops with `can't carry`: ask the
+subscriptions team. Never commit the made patch.
+
+- **Stacked PR:** pass `--base <parent branch>` to refresh. If the parent needs a new patch too, publish it first.
+  Once this branch is rebased onto develop, drop `--base`.
+- **Remaking after the merge:** on develop, `P=$($V staging-patch) && P=$($V staging-patch refresh "$P" --base
+  "$(gh pr view <PR> --repo duckduckgo/Android --json mergeCommit -q .mergeCommit.oid)^")`. Without `--base`, develop
+  already has the PR's changes. Publish's refusals print this command filled in.
+- **Remind and publish** need the Asana token (`ASANA_ACCESS_TOKEN` or the Keychain item `asana-access-token`), show a
+  draft and write only after you type `yes`. An agent pipes `yes` only after the user's explicit yes in chat. Both can
+  be run again after a failure: remind adds a missing block, and publish uploads the patch again (delete the earlier
+  copy if you like). Publish refuses a file whose name is already on the task with other content, and says how to
+  rename it. If its pin marks another file, publish unpins its comment.
+- **Publish refuses** a patch that can't have seen all of the merged PR (even one already published), wasn't made
+  by refresh, came from a patch that is no longer pinned, or doesn't apply to `origin/develop`. It says why.
+- **Changing these scripts:** run `python3 -I .agents/skills/verify-android/tests/test_staging_patch.py` (or pytest).
+
 In CI, the patch is code anyone who can attach to that task controls: build it in a job with no secrets but the
 read token, and never ship the APK. CI emulators have no license-tester account, so CI covers the staging build
 and the unsubscribed paths only.
@@ -95,7 +123,7 @@ and the unsubscribed paths only.
 - **Restore (back to subscribed).** Settings, `$V tap id:subscriptionRestore`, `$V assert where RestoreSubscriptionActivity`, `$V tap "text:Restore Purchase"` ("Add via Google Play Account"); about 5 s later `textAlertDialogTitle` "You're all set." / "Your purchases have been restored.", `$V tap "text:OK"` (it lands on `SubscriptionsWebViewActivity`; `$V key back` to Settings). Works only while the sandbox subscription is still live.
 - **Both paths for one change.** One staging build, one device. Buy once, then use **Remove** for the non-subscriber path and **Restore** for the subscriber path, in either order, as two proofs or one proof with both sections. Prefer this to the debug app for the Free side: the debug app talks to production, so a difference could come from the backend rather than the change. Duck.ai's tier recipe is in [duck-ai.md](duck-ai.md).
 - **Before and after as a subscriber.** `$V build --base origin/develop --staging <patch>` builds the base's staging app in `build/verify/staging-base-worktree`, then `$V build --staging <patch>` and `prove.py compare --staging <proof>` run the proof on each (installs keep the app's data, so the subscription carries over; `install --base --staging` installs the base alone). The patch must apply to the base too.
-- **PIR without a US account (verification only).** `$V build --staging "$P" --with <path to fake-entitlements.patch>` (the patch is not in the repo: it makes `SubscriptionsManager.getActiveEntitlements()` and `getEntitlementsForPlan()` add `Product.PIR` when the system property `debug.ddg.fake_entitlements` reads `pir`; ask the skill's maintainers for it or recreate it), `$V install --staging`, a live subscription, then `$V subs fake pir` (sets `debug.ddg.fake_entitlements` and restarts; `$V subs fake off` undoes it). The patch adds PIR to the active entitlements and to every plan's feature list, so the paywall's feature lists are faked too, and `doctor` and every report name the patch. Proves the client's gating, the PIR onboarding and on-device scanning (scans use only PIR's unauthenticated `main_config.json` and broker specs, `DbpService.getMainConfig` and `getBrokerJsonFiles`). Doesn't prove the authenticated calls an opt-out needs (email generation, captcha, `@PirAuthRequired`): none ran in a scan, and the staging patch leaves `dbp.duckduckgo.com` on production, so a staging token would likely be refused there (not verified). Use synthetic profile data only.
+- **PIR without a US account (verification only).** `$V build --staging "$P" --with <path to fake-entitlements.patch>` (the patch is not in the repo: it makes `SubscriptionsManager.getActiveEntitlements()` and `getEntitlementsForPlan()` add `Product.PIR` when the system property `debug.ddg.fake_entitlements` reads `pir`; ask the skill's maintainers for it or recreate it), `$V install --staging`, a live subscription, then `$V subs fake pir` (sets `debug.ddg.fake_entitlements` and restarts; `$V subs fake off` undoes it). The patch adds PIR to the active entitlements and to every plan's feature list, so the paywall's feature lists are faked too, and `doctor` and every report name the patch. Proves the client's gating, the PIR onboarding and on-device scanning (scans use only PIR's unauthenticated `main_config.json` and broker specs, `DbpService.getMainConfig` and `getBrokerJsonFiles`). Doesn't prove the authenticated calls an opt-out needs (email generation, captcha, `@PirAuthRequired`): none ran in a scan. They reach staging DBP only with PIR dev settings > Use staging environment on ([pir.md](pir.md)). Staging DBP refuses that token: on 2026-12-10, a rest-of-world Plus with the fake entitlement got 401 on every opt-out email call. Opt-outs need a real US plan. Use synthetic profile data only.
 - **Pro.** `$V subs buy pro`, or by hand through the paywall's "See All Plans" and "Select Pro" (Screens). From an active Plus, `$V subs upgrade` ("Upgrade to Pro" in Subscription Settings). Internal "Subscription Settings" > "Switch subscription" also changes plan through Play (not driven). Pro to Plus: `subs-downgrade-plus` above, by hand (no `subs` command yet).
 
 ## Gotchas
@@ -115,6 +143,6 @@ and the unsubscribed paths only.
 - The Play sheet and the Play Points prompt are `com.android.vending` windows: `$V ui` and `$V text` don't see them, `$V where` prints `-`, and `$V windows` reads them. The sheet showed no account email on 2026-11-26, but check before publishing a shot of it.
 - Both apps can be installed side by side; `$V devices` shows `internal+staging app installed`. Commands drive the app `verify.sh install` last put on that device; to force one, set `VERIFY_PKG=com.duckduckgo.dev.android` (or `com.duckduckgo.mobile.android.debug`).
 - The token path of `staging-patch` was checked only against an invalid token (it reports the 401); a run with a valid `ASANA_ACCESS_TOKEN` hasn't been seen yet. The connector path was driven on 2026-11-26.
-- The patch changes `applicationId`, endpoints (the staging subscription, auth and VPN backends) and Play SKUs (`*-sandbox-*`). When it no longer applies, `build --staging` stops and says so; get the newer pinned patch from the Asana task rather than editing it.
+- The patch changes `applicationId`, endpoints (the staging subscription, auth and VPN backends) and Play SKUs (`*-sandbox-*`). When it no longer applies, `build --staging` stops and says so; make one that fits with `staging-patch refresh` (When the patch doesn't fit) rather than editing it by hand.
 - Staging builds incrementally in its own worktree, so the first `build --staging` takes as long as a clean build.
 - Driven on a license-tester account: `subs-unsubscribed`, `subs-paywall`, `subs-purchase-plus` (monthly), `subs-subscribed`, `subs-tier` (PLUS), `subs-duckai-tier`, `subs-remove` (incl. restart), `subs-restore` and `prove.py compare --staging` of a Plus proof; `subs-vpn` on a sandbox Plus (connect through staging, egress changed to the VPN's, then off with the tunnel gone); `subs-itr` (redirects to the homepage, see above); `subs-pir` with the fake entitlement on an EU Plus (row, setup, a scan with no auth errors); `subs-downgrade-plus` by hand; `subs-expired`; `subs-upgrade-pro` with `$V subs upgrade` (about 100 s) and `subs-purchase-pro` with `$V subs buy pro`, each followed by Duck.ai's tier proof.

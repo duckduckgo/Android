@@ -15,6 +15,7 @@ kotlin {
 }
 
 dependencies {
-    implementation project(':content-scope-privacy-features-api')
     implementation "com.google.devtools.ksp:symbol-processing-api:_"
+
+    compileOnly project(':content-scope-privacy-features-api')
 }

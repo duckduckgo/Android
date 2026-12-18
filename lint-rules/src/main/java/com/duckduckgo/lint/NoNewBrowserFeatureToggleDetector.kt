@@ -87,7 +87,6 @@ class NoNewBrowserFeatureToggleDetector : Detector(), SourceCodeScanner {
             "AndroidBrowserConfigFeature#self",
             "AndroidBrowserConfigFeature#collectFullWebViewVersion",
             "AndroidBrowserConfigFeature#screenLock",
-            "AndroidBrowserConfigFeature#cachedEntityLookup",
             "AndroidBrowserConfigFeature#stripWebViewImeInsets",
             "AndroidBrowserConfigFeature#errorPagePixel",
             "AndroidBrowserConfigFeature#errorCodePixel",

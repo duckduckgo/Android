@@ -32,6 +32,7 @@ import javax.inject.Inject
 interface ContextualSuggestedPromptsProvider {
     suspend fun resolveSuggestions(input: ResolvePageSuggestionsInput): ResolvedPageSuggestions
     suspend fun resolveTextSelectionSuggestions(input: ResolvePageSuggestionsInput): List<ContextualSuggestedPrompt>
+    suspend fun resolveImageSuggestions(input: ResolvePageSuggestionsInput): List<ContextualSuggestedPrompt>
     suspend fun maxSuggestedPrompts(): Int
     suspend fun prioritySuggestionIds(): Set<String>
 }
@@ -79,6 +80,14 @@ class RealContextualSuggestedPromptsProvider @Inject constructor(
             .map { localize(it, input) }
     }
 
+    override suspend fun resolveImageSuggestions(
+        input: ResolvePageSuggestionsInput,
+    ): List<ContextualSuggestedPrompt> = withContext(dispatcherProvider.io()) {
+        val catalog = bundledCatalog ?: return@withContext emptyList()
+        ContextualSuggestionsMatcher.resolveIds(IMAGE_SUGGESTION_IDS, input, catalog)
+            .map { localize(it, input) }
+    }
+
     private fun localize(
         suggestion: ContextualSuggestedPrompt,
         input: ResolvePageSuggestionsInput,
@@ -111,12 +120,26 @@ class RealContextualSuggestedPromptsProvider @Inject constructor(
     companion object {
         private const val CATALOG_ASSET_PATH = "PageSuggestionsCatalog.json"
         private const val SUGGESTION_ID_SUMMARIZE_PAGE = "summarize-page"
+
+        /**
+         * Summary chips with an evaluated on-device prompt, and so may be answered by on-device AI.
+         * Selection, video and book summaries stay on the cloud: selected text is out of scope across platforms,
+         * and video and book have no evaluated prompt.
+         */
+        val SUMMARIZE_SUGGESTION_IDS = setOf(
+            "summarize-thread",
+            "key-takeaways",
+            "faq-summary",
+            "event-details",
+        )
         private val TEXT_SELECTION_SUGGESTION_IDS = listOf("summarize-selection", "translate-selection")
+        private val IMAGE_SUGGESTION_IDS = listOf("describe-image", "explain-simply")
 
         private val LOCALIZED_COPY_RES = mapOf(
             "translate-page" to (R.string.duckAiSuggestionTranslatePageLabel to R.string.duckAiSuggestionTranslatePagePrompt),
             "summarize-selection" to (R.string.duckAiSuggestionSummarizeSelectionLabel to R.string.duckAiSuggestionSummarizeSelectionPrompt),
             "translate-selection" to (R.string.duckAiSuggestionTranslateSelectionLabel to R.string.duckAiSuggestionTranslateSelectionPrompt),
+            "describe-image" to (R.string.duckAiSuggestionDescribeImageLabel to R.string.duckAiSuggestionDescribeImagePrompt),
             "key-takeaways" to (R.string.duckAiSuggestionKeyTakeawaysLabel to R.string.duckAiSuggestionKeyTakeawaysPrompt),
             "explain-simply" to (R.string.duckAiSuggestionExplainSimplyLabel to R.string.duckAiSuggestionExplainSimplyPrompt),
             "counterarguments" to (R.string.duckAiSuggestionCounterargumentsLabel to R.string.duckAiSuggestionCounterargumentsPrompt),

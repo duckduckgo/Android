@@ -248,6 +248,7 @@
     <string name="singleTabFireDialogTitleDuckAi">Csevegés törlése?</string>
     <string name="singleTabFireDialogSubtitleSiteData">A webhelyadatok törlése kijelentkeztethet a fiókjaidból.</string>
     <string name="singleTabFireDialogSubtitleDownloads">Ez megszakítja a folyamatban lévő letöltéseket.</string>
+    <string name="singleTabFireDialogSubtitleChatsNotDeletedTapSettings" instruction="Shown under the Fire Button confirmation title. %1$s is an icon of the settings button at the top of this sheet, which opens Settings &gt; Data Clearing, where the user can choose to also delete Duck.ai chats">A Duck.ai-csevegések nem lesznek törölve. A módosításhoz koppints a %1$s lehetőségre.</string>
     <plurals name="tabsClearedSnackbarMessage">
         <item quantity="one" instruction="Placeholder is the number of tabs deleted, e.g. 1 tab and its data deleted">%1$d lap és adatai törölve</item>
         <item quantity="other" instruction="Placeholder is the number of tabs deleted, e.g. 3 tabs and their data deleted">%1$d lap és adataik törölve</item>
@@ -279,8 +280,8 @@
     <string name="settingsAutomaticallyClearWhenAppExit15Minutes">Kilépés az alkalmazásból 15 perc inaktivitás után</string>
     <string name="settingsAutomaticallyClearWhenAppExit30Minutes">Kilépés az alkalmazásból 30 perc inaktivitás után</string>
     <string name="settingsAutomaticallyClearWhenAppExit60Minutes">Kilépés az alkalmazásból 1 óra inaktivitás után</string>
-    <string name="settingsClearAiDataTitle">Duck.ai csevegések törlése</string>
-    <string name="settingsClearAiDataDeleteMessage">A Fire Button a Duck.ai-előzményeket is törli, a rögzített csevegéseket is beleértve.</string>
+    <string name="settingsDeleteAllIncludesAiChatsTitle" instruction="Title of a switch in Settings &gt; Data Clearing. Delete All is the button in the Fire Button confirmation that deletes all tabs and site data; translate it exactly as that button is translated. When the switch is on, that button also deletes Duck.ai chats">Az Összes törlése funkció a Duck.ai-csevegéseket is törli</string>
+    <string name="settingsDeleteAllIncludesAiChatsMessage" instruction="Description under the Delete All Includes Duck.ai Chats switch in Settings &gt; Data Clearing. Delete All is the button in the Fire Button confirmation that deletes all tabs and site data; translate it exactly as that button is translated">Ha be van kapcsolva, az Összes törlése lehetőség Fire Button használatával való kiválasztása törli a Duck.ai csevegéseket is, a kitűzött csevegésekkel együtt.</string>
     <!-- About Activity -->
     <string name="aboutActivityTitle">A DuckDuckGóról</string>
     <string name="aboutActivityTitleNew">További információ</string>
@@ -944,6 +945,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Próbáld ki a kezdőképernyő-minialkalmazásunkat.</string>
     <string name="preOnboardingWidgetPromptBody">A gyors és könnyű hozzáférés érdekében add hozzá kereső minialkalmazásunkat a kezdőképernyődhöz.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">A gyors és könnyű hozzáférés érdekében add hozzá Keresés és Duck.ai minialkalmazásunkat a kezdőképernyődhöz.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Minialkalmazás hozzáadása</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Kihagyás</string>
 
@@ -993,7 +995,7 @@
     <string name="aiPathModelChoiceTitle" instruction="Title above a list of AI models such as ChatGPT and Claude">Válassz egy AI-t, amelyet először kipróbálsz</string>
     <string name="aiPathModelChoiceBody" instruction="Swap means switching to a different AI model. Duck.ai is the name of the AI chat feature">A Duck.ai segítségével bármikor válthatsz.</string>
     <string name="aiPathTogglePositionTitle" instruction="Asks whether new tabs should open in AI chat mode instead of search mode">Szeretnéd, hogy az új lapok AI-csevegéssel nyíljanak meg?</string>
-    <string name="aiPathTogglePositionPictogramCaption" instruction="Search is the name of the search mode of a toggle in the address bar">Egyetlen koppintással átválthatsz a keresésre</string>
+    <string name="aiPathTogglePositionPictogramCaptionV2" instruction="Search is the name of the search mode of a toggle in the address bar">Egyetlen koppintással átválthatsz a keresésre.</string>
     <string name="aiPathWithToggleEnabledContextualEndDescription" instruction="Search is the name of the search mode of a toggle in the address bar">Indíts privát AI-csevegést a Duck.ai-jal, vagy válts a Keresésre a védett böngészéshez.</string>
 
     <string name="noAiPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo with other browsers"><![CDATA[Jó helyen jársz!<br/>AI-funkciók letiltva.]]></string>
@@ -1044,4 +1046,12 @@
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[A szerver tanúsítványa érvénytelen. Előfordulhat, hogy olyan szerverhez csatlakozol, amely megpróbál <b>%1$s</b> címűként viselkedni, veszélybe sodorva ezzel bizalmas adataidat.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">Úgy érted, <annotation type="redirect_link">^1</annotation>?</string>
     <string name="webViewErrorTimeout" instruction="Message shown when a website is taking too long to load">Az oldal betöltése túl sokáig tart.</string>
+
+    <!-- YouTube shortcut prompt and notification -->
+    <string name="youTubeShortcutPromptTitle" instruction="Title of a bottom sheet asking the user to add a Home screen shortcut that opens YouTube in the DuckDuckGo browser, where YouTube ads are blocked">Hirdetésmentes YouTube-ot megnyitó gyorsparancs hozzáadása</string>
+    <string name="youTubeShortcutPromptDescription">A kezdőképernyőn található gyorsparancs közvetlenül a YouTube-ra irányít, ahol hirdetésmentesen nézheted a videókat a DuckDuckGóban.</string>
+    <string name="youTubeShortcutPromptAddButton" instruction="Button that adds a shortcut to the device&apos;s Home screen. The shortcut opens YouTube in DuckDuckGo">Kezdőképernyő-gyorsparancs hozzáadása</string>
+    <string name="youTubeShortcutPromptNoThanks" instruction="Button that closes the YouTube shortcut prompt without adding a shortcut">Nem, köszönöm</string>
+    <string name="youTubeShortcutNotificationTitle" instruction="Title of a push notification offering a Home screen shortcut that opens YouTube in DuckDuckGo, where YouTube ads are blocked">Eleged van a YouTube-hirdetésekből?</string>
+    <string name="youTubeShortcutNotificationDescription">Egy kezdőképernyő-gyorsparancs hozzáadásával hirdetések nélkül nézhetsz YouTube-videókat a DuckDuckGóban.</string>
 </resources>

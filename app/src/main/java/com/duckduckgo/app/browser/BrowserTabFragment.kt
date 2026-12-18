@@ -148,6 +148,7 @@ import com.duckduckgo.app.browser.databinding.FragmentBrowserTabBinding
 import com.duckduckgo.app.browser.databinding.HttpAuthenticationBinding
 import com.duckduckgo.app.browser.downloader.BlobConverterInjector
 import com.duckduckgo.app.browser.duckchat.SwipeUpNewChatFeature
+import com.duckduckgo.app.browser.duckchat.SwipeUpNewChatIndicator
 import com.duckduckgo.app.browser.favicon.FaviconManager
 import com.duckduckgo.app.browser.filechooser.FileChooserIntentBuilder
 import com.duckduckgo.app.browser.filechooser.capture.launcher.UploadFromExternalMediaAppLauncher
@@ -184,7 +185,6 @@ import com.duckduckgo.app.browser.omnibar.OmnibarType
 import com.duckduckgo.app.browser.omnibar.QueryOrigin
 import com.duckduckgo.app.browser.omnibar.toBrowserViewMode
 import com.duckduckgo.app.browser.pdf.BubbleTooltipDrawable
-import com.duckduckgo.app.browser.pdf.DdgPdfViewerFragment
 import com.duckduckgo.app.browser.pdf.PdfDownloadTooltipPopup
 import com.duckduckgo.app.browser.pdf.PdfPixelName
 import com.duckduckgo.app.browser.pdf.PdfPreviewGenerator
@@ -218,6 +218,8 @@ import com.duckduckgo.app.browser.webauthn.WebViewPasskeyInitializer
 import com.duckduckgo.app.browser.webshare.WebShareChooser
 import com.duckduckgo.app.browser.webshare.WebViewCompatWebShareChooser
 import com.duckduckgo.app.browser.webview.ClipboardImageInjector
+import com.duckduckgo.app.browser.webview.MaliciousSiteBlockedWarningLayout
+import com.duckduckgo.app.browser.webview.SslWarningLayout
 import com.duckduckgo.app.browser.webview.WebContentDebugging
 import com.duckduckgo.app.browser.webview.WebViewBlobDownloadFeature
 import com.duckduckgo.app.clipboard.ClipboardInteractor
@@ -383,6 +385,7 @@ import com.duckduckgo.newtabpage.api.NewTabPageProvider
 import com.duckduckgo.newtabpage.api.NtpAfterIdleManager
 import com.duckduckgo.pagetranslation.api.PageTranslation
 import com.duckduckgo.pagetranslation.api.TabContent
+import com.duckduckgo.pdfviewer.api.PdfViewer
 import com.duckduckgo.privacy.dashboard.api.ui.DashboardOpener
 import com.duckduckgo.privacy.dashboard.api.ui.PrivacyDashboardHybridScreenParams.BrokenSiteForm
 import com.duckduckgo.privacy.dashboard.api.ui.PrivacyDashboardHybridScreenParams.BrokenSiteForm.BrokenSiteFormReportFlow
@@ -524,6 +527,9 @@ class BrowserTabFragment :
 
     @Inject
     lateinit var pdfPreviewGenerator: PdfPreviewGenerator
+
+    @Inject
+    lateinit var pdfViewer: PdfViewer
 
     @Inject
     lateinit var internalFeedbackScreenshotCapturer: InternalFeedbackScreenshotCapturer
@@ -844,11 +850,34 @@ class BrowserTabFragment :
     private val errorView
         get() = binding.includeErrorView
 
-    private val maliciousWarningView
-        get() = binding.maliciousSiteWarningLayout
+    private val maliciousWarningViewIfInflated: MaliciousSiteBlockedWarningLayout?
+        get() = binding.rootView.findViewById(R.id.maliciousSiteWarningLayout)
 
-    private val sslErrorView
-        get() = binding.sslErrorWarningLayout
+    private val maliciousWarningView: MaliciousSiteBlockedWarningLayout
+        get() = maliciousWarningViewIfInflated
+            ?: (binding.maliciousSiteWarningLayoutStub.inflate() as MaliciousSiteBlockedWarningLayout).also {
+                if (viewStateSavingDisabled) it.disableViewStateSaving()
+            }
+
+    private val sslErrorViewIfInflated: SslWarningLayout?
+        get() = binding.rootView.findViewById(R.id.sslErrorWarningLayout)
+
+    private val sslErrorView: SslWarningLayout
+        get() = sslErrorViewIfInflated
+            ?: (binding.sslErrorWarningLayoutStub.inflate() as SslWarningLayout).also {
+                if (viewStateSavingDisabled) it.disableViewStateSaving()
+            }
+
+    private val swipeUpNewChatIndicatorIfInflated: SwipeUpNewChatIndicator?
+        get() = binding.rootView.findViewById(R.id.swipeUpNewChatIndicator)
+
+    private val swipeUpNewChatIndicator: SwipeUpNewChatIndicator
+        get() = swipeUpNewChatIndicatorIfInflated
+            ?: (binding.swipeUpNewChatIndicatorStub.inflate() as SwipeUpNewChatIndicator).also {
+                it.content = binding.webViewContainer
+            }
+
+    private var viewStateSavingDisabled = false
 
     private val daxDialogIntroBubble
         get() = binding.includeNewBrowserTab.includeOnboardingDaxDialogBubble
@@ -1145,23 +1174,23 @@ class BrowserTabFragment :
             webView?.url?.toUri()?.isDuckAiConversation(duckChat) == true
 
         override fun onPull(distancePx: Int) {
-            binding.swipeUpNewChatIndicator.onPull(distancePx)
+            swipeUpNewChatIndicator.onPull(distancePx)
         }
 
         override fun onPullReleased(velocityPxPerSec: Float) {
             val releasedOnUrl = webView?.url
-            binding.swipeUpNewChatIndicator.onRelease(velocityPxPerSec) {
+            swipeUpNewChatIndicator.onRelease(velocityPxPerSec) {
                 if (!isAdded) return@onRelease
                 if (webView?.url == releasedOnUrl) {
                     viewModel.openNewDuckChatFromSwipeUp()
                 } else {
-                    binding.swipeUpNewChatIndicator.reset()
+                    swipeUpNewChatIndicator.reset()
                 }
             }
         }
 
         override fun onPullCancelled() {
-            binding.swipeUpNewChatIndicator.springBack()
+            swipeUpNewChatIndicatorIfInflated?.springBack()
         }
     }
 
@@ -1308,7 +1337,6 @@ class BrowserTabFragment :
         configureSwipeUpNewChat()
         configureAutoComplete()
         configureNewTab()
-        createBrowserMenu()
 
         configureNavigationBar()
         configureOmnibar()
@@ -1423,8 +1451,9 @@ class BrowserTabFragment :
                 errorView.redirectSuggestionMessage.isSaveEnabled = false
 
                 omnibar.disableViewStateSaving()
-                sslErrorView.disableViewStateSaving()
-                maliciousWarningView.disableViewStateSaving()
+                viewStateSavingDisabled = true
+                sslErrorViewIfInflated?.disableViewStateSaving()
+                maliciousWarningViewIfInflated?.disableViewStateSaving()
 
                 binding.includeBrokenSitePromptDialog.titleText.isSaveEnabled = false
                 binding.includeBrokenSitePromptDialog.bodyText.isSaveEnabled = false
@@ -1501,6 +1530,7 @@ class BrowserTabFragment :
             tabs = viewModel.tabs,
             currentTabUrl = viewModel.siteLiveData.asFlow().map { it?.url },
             query = query,
+            onSearchResultsPage = viewModel.isOnSearchResultsPage(),
             initialInputMode = viewModel.consumeInitialInputMode(),
             launch = launch,
             textSelection = textSelection,
@@ -1825,6 +1855,7 @@ class BrowserTabFragment :
         viewState: BrowserViewState,
         omnibarViewMode: Omnibar.ViewMode = omnibar.viewMode,
     ) {
+        val menu = bottomSheetMenu ?: return
         val currentSite = viewModel.siteLiveData.value
         val omnibarState = viewModel.omnibarViewState.value
         val serpLogoUrl = (omnibarState?.serpLogo as? SerpLogo.EasterEgg)?.logoUrl
@@ -1840,20 +1871,15 @@ class BrowserTabFragment :
             serpLogoUrl = serpLogoUrl,
         )
         logcat { "BrowserMenu: viewMode ${omnibar.viewMode} render browseMenuState $browseMenuState" }
-        bottomSheetMenu?.render(viewState = browseMenuState)
+        menu.render(viewState = browseMenuState)
     }
 
     private fun launchBrowserMenu(addExtraDelay: Boolean = false) {
-        val viewState = viewModel.browserViewState.value
-        if (bottomSheetMenu != null) {
-            recreateBrowserMenu()
-            viewState?.let {
-                renderBrowserMenu(viewState = viewState, omnibarViewMode = omnibar.viewMode)
-            }
-            launchBottomSheetMenu(addExtraDelay)
-        } else {
-            logcat { "Want to show browser menu without any view initialized" }
+        recreateBrowserMenu()
+        viewModel.browserViewState.value?.let { viewState ->
+            renderBrowserMenu(viewState = viewState, omnibarViewMode = omnibar.viewMode)
         }
+        launchBottomSheetMenu(addExtraDelay)
     }
 
     private fun createBottomSheetMenu() {
@@ -2240,7 +2266,7 @@ class BrowserTabFragment :
         }
         tabSwitcherLaunchJob = null
         removeContextualSheetIfWaitingForHide()
-        if (view != null) binding.swipeUpNewChatIndicator.reset()
+        if (view != null) swipeUpNewChatIndicatorIfInflated?.reset()
         nativeInputManager.onTabVisibilityChanged(false)
         reportTranslationTabState(false)
         pdfDownloadTooltipPopup?.dismiss()
@@ -2492,8 +2518,8 @@ class BrowserTabFragment :
         webView?.onPause()
         webView?.hide()
         errorView.errorLayout.gone()
-        sslErrorView.gone()
-        maliciousWarningView.gone()
+        sslErrorViewIfInflated?.gone()
+        maliciousWarningViewIfInflated?.gone()
         hidePdf()
 
         browserNavigationBarIntegration.configureNewTabViewMode()
@@ -2507,8 +2533,8 @@ class BrowserTabFragment :
         webView?.show()
         webView?.onResume()
         errorView.errorLayout.gone()
-        sslErrorView.gone()
-        maliciousWarningView.gone()
+        sslErrorViewIfInflated?.gone()
+        maliciousWarningViewIfInflated?.gone()
         hidePdf()
         omnibar.setViewMode(ViewMode.Browser(viewModel.url))
         browserNavigationBarIntegration.configureBrowserViewMode()
@@ -2544,22 +2570,13 @@ class BrowserTabFragment :
         webView?.onPause()
         webView?.hide()
         errorView.errorLayout.gone()
-        sslErrorView.gone()
-        maliciousWarningView.gone()
+        sslErrorViewIfInflated?.gone()
+        maliciousWarningViewIfInflated?.gone()
 
         binding.pdfViewerContainer.show()
-        val pdfFragment = DdgPdfViewerFragment()
-        pdfFragment.listener = object : DdgPdfViewerFragment.Listener {
-            override fun onLoadDocumentError(throwable: Throwable) {
-                viewModel.onPdfRenderFailure(throwable)
-            }
-        }
         childFragmentManager.beginTransaction()
-            .replace(R.id.pdfViewerContainer, pdfFragment, PDF_VIEWER_FRAGMENT_TAG)
+            .replace(R.id.pdfViewerContainer, pdfViewer.createFragment(cachedFileUri), PDF_VIEWER_FRAGMENT_TAG)
             .commitNowAllowingStateLoss()
-        // documentUri must be set AFTER the fragment is attached — PdfViewerFragmentV2's setter
-        // resolves a viewModels() delegate, which throws IllegalStateException if detached.
-        pdfFragment.documentUri(cachedFileUri)
 
         binding.swipeRefreshContainer.isEnabled = false
         omnibar.setViewMode(ViewMode.Pdf(url))
@@ -2581,7 +2598,7 @@ class BrowserTabFragment :
             currentWebViewTitle = webView?.title,
             currentWebViewCertificate = webView?.certificate,
         )
-        // PdfViewerFragmentV2 dispatches window insets to handle edge-to-edge, which can
+        // The PDF viewer dispatches window insets to handle edge-to-edge, which can
         // leave a bottom padding on the WebView. Re-dispatch so siblings recompute insets.
         ViewCompat.requestApplyInsets(binding.root)
     }
@@ -2597,8 +2614,8 @@ class BrowserTabFragment :
         webViewContainer.gone()
         newBrowserTab.newTabLayout.gone()
         newBrowserTab.newTabRootLayout.gone()
-        sslErrorView.gone()
-        maliciousWarningView.gone()
+        sslErrorViewIfInflated?.gone()
+        maliciousWarningViewIfInflated?.gone()
         renderRedirectSuggestion(viewModel.browserViewState.value?.redirectSuggestion)
         hidePdf()
         omnibar.setViewMode(ViewMode.Error)
@@ -2665,7 +2682,7 @@ class BrowserTabFragment :
         webViewContainer.gone()
         newBrowserTab.newTabLayout.gone()
         newBrowserTab.newTabRootLayout.gone()
-        sslErrorView.gone()
+        sslErrorViewIfInflated?.gone()
         errorView.errorLayout.gone()
         binding.browserLayout.gone()
         omnibar.setViewMode(ViewMode.MaliciousSiteWarning)
@@ -2712,12 +2729,12 @@ class BrowserTabFragment :
             logcat { "MaliciousSite: no previous page to load, showing home" }
             viewModel.recoverFromWarningPage(false)
             renderer.showNewTab()
-            maliciousWarningView.gone()
+            maliciousWarningViewIfInflated?.gone()
         }
     }
 
     private fun onEscapeMaliciousSite() {
-        maliciousWarningView.gone()
+        maliciousWarningViewIfInflated?.gone()
     }
 
     private fun closeCustomTab() {
@@ -2772,7 +2789,7 @@ class BrowserTabFragment :
         omnibar.setViewMode(ViewMode.SSLWarning)
         errorView.errorLayout.gone()
         binding.browserLayout.gone()
-        maliciousWarningView.gone()
+        maliciousWarningViewIfInflated?.gone()
         sslErrorView.bind(handler, errorResponse) { action ->
             viewModel.onSSLCertificateWarningAction(action, errorResponse.url, isActiveCustomTab())
         }
@@ -3387,6 +3404,7 @@ class BrowserTabFragment :
                     }
                 }
             }
+            is Command.LaunchDuckAIContextualSheet -> launchContextualDuckAi()
             is Command.StartAddressBarTrackersAnimation -> {
                 omnibar.startTrackersAnimation(it.trackerEntities)
             }
@@ -5045,7 +5063,6 @@ class BrowserTabFragment :
     }
 
     private fun configureSwipeUpNewChat() {
-        binding.swipeUpNewChatIndicator.content = binding.webViewContainer
         viewLifecycleOwner.lifecycleScope.launch {
             isSwipeUpNewChatEnabled = withContext(dispatchers.io()) { swipeUpNewChatFeature.self().isEnabled() }
         }
@@ -5534,7 +5551,7 @@ class BrowserTabFragment :
     private fun onTabHidden() {
         if (!isAdded) return
         removeContextualSheetIfWaitingForHide()
-        if (view != null) binding.swipeUpNewChatIndicator.reset()
+        if (view != null) swipeUpNewChatIndicatorIfInflated?.reset()
         nativeInputManager.onTabVisibilityChanged(false)
         reportTranslationTabState(false)
         viewModel.onViewHidden()
@@ -5576,7 +5593,7 @@ class BrowserTabFragment :
         val orientationChanged = lastOrientation != newConfig.orientation
         lastOrientation = newConfig.orientation
 
-        recreateBrowserMenu()
+        dismissBrowserMenu()
         viewModel.onConfigurationChanged(orientationChanged)
         if (orientationChanged) {
             renderer.reapplyBubbleForOrientation()
@@ -6537,7 +6554,7 @@ class BrowserTabFragment :
                 if (browserShowingChanged) {
                     if (browserShowing) {
                         showBrowser()
-                    } else {
+                    } else if (viewModel.isNewTabPageShowing(viewState)) {
                         showHome()
                     }
                 } else if (errorChanged) {
@@ -6546,7 +6563,7 @@ class BrowserTabFragment :
                     } else {
                         if (browserShowing) {
                             showBrowser()
-                        } else {
+                        } else if (viewModel.isNewTabPageShowing(viewState)) {
                             showHome()
                         }
                     }
@@ -6554,7 +6571,7 @@ class BrowserTabFragment :
                     if (viewState.sslError == NONE) {
                         if (browserShowing) {
                             showBrowser()
-                        } else {
+                        } else if (viewModel.isNewTabPageShowing(viewState)) {
                             showHome()
                         }
                     }
@@ -7015,7 +7032,6 @@ class BrowserTabFragment :
     }
 
     override fun continueDownload(pendingFileDownload: PendingFileDownload) {
-        logcat(INFO) { "Continuing to download ${pendingFileDownload.url}" }
         viewModel.download(pendingFileDownload)
     }
 

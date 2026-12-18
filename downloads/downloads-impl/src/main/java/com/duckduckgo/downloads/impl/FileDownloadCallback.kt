@@ -169,7 +169,7 @@ class FileDownloadCallback @Inject constructor(
     }
 
     override fun onError(url: String?, downloadId: Long?, reason: DownloadFailReason) {
-        logcat { "Failed to download file with url $url (id = $downloadId) and reason $reason." }
+        logcat { "Failed to download file (id = $downloadId) and reason $reason." }
         pixel.fire(DOWNLOAD_REQUEST_FAILED)
         handleFailedDownload(downloadId = downloadId ?: 0, url = url, reason = reason)
         downloadId?.let {

@@ -17,7 +17,9 @@
 package com.duckduckgo.pagetranslation.impl.session
 
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.pagetranslation.impl.PageTranslationFeature
 import com.duckduckgo.pagetranslation.impl.messaging.PageUnit
+import com.duckduckgo.pagetranslation.impl.settings
 import dev.zacsweers.metro.ContributesBinding
 import javax.inject.Inject
 
@@ -26,33 +28,42 @@ data class TranslationBatch(val units: List<PageUnit>, val isViewport: Boolean)
 
 interface TranslationBatchPlanner {
     /**
-     * Splits a page's units into batches: the viewport's units first, then the rest, each in page order. A batch holds only plain
-     * or only HTML units, and units are added until the next one would take it past 2,000 characters. A longer unit goes alone,
-     * and no unit is ever split. HTML is counted without its tags. When no unit is in the viewport, the first batch counts as the
-     * viewport.
+     * Splits a page's units into batches: the viewport's units first, then the rest. A batch holds only plain or only HTML units,
+     * each kind packed in page order until the next unit would take it past the configured character limit, and the batches of
+     * both kinds are ordered by their first unit's place on the page. A longer unit goes alone, and no unit is ever split. HTML is
+     * counted without its tags. When no unit is in the viewport, the first batch counts as the viewport.
      */
     fun plan(units: List<PageUnit>): List<TranslationBatch>
 }
 
 @ContributesBinding(AppScope::class)
-class RealTranslationBatchPlanner @Inject constructor() : TranslationBatchPlanner {
+class RealTranslationBatchPlanner @Inject constructor(
+    private val feature: PageTranslationFeature,
+) : TranslationBatchPlanner {
     override fun plan(units: List<PageUnit>): List<TranslationBatch> {
+        val limit = feature.settings().batchCharacterLimit
+        val pagePosition = units.withIndex().associate { (i, unit) -> unit.id to i }
         val (viewport, rest) = units.partition { it.isInViewport }
-        val viewportBatches = pack(viewport).map { TranslationBatch(it, isViewport = true) }
-        val restBatches = pack(rest).mapIndexed { i, batch ->
+        val viewportBatches = packByKind(viewport, limit, pagePosition).map { TranslationBatch(it, isViewport = true) }
+        val restBatches = packByKind(rest, limit, pagePosition).mapIndexed { i, batch ->
             TranslationBatch(batch, isViewport = viewportBatches.isEmpty() && i == 0)
         }
 
         return viewportBatches + restBatches
     }
 
-    private fun pack(units: List<PageUnit>): List<List<PageUnit>> {
+    private fun packByKind(units: List<PageUnit>, limit: Int, pagePosition: Map<Int, Int>): List<List<PageUnit>> {
+        val (html, plain) = units.partition { it.isHtml }
+        return (pack(html, limit) + pack(plain, limit)).sortedBy { pagePosition.getValue(it.first().id) }
+    }
+
+    private fun pack(units: List<PageUnit>, limit: Int): List<List<PageUnit>> {
         val batches = mutableListOf<MutableList<PageUnit>>()
         var characters = 0
         units.forEach { unit ->
             val current = batches.lastOrNull()
             val unitCharacters = unit.countCharacters()
-            if (current == null || current.first().isHtml != unit.isHtml || characters + unitCharacters > MAX_BATCH_CHARACTERS) {
+            if (current == null || unitCharacters > limit - characters) {
                 batches += mutableListOf(unit)
                 characters = unitCharacters
             } else {
@@ -68,6 +79,5 @@ class RealTranslationBatchPlanner @Inject constructor() : TranslationBatchPlanne
 
     private companion object {
         val HTML_TAG = Regex("<[^>]*>")
-        const val MAX_BATCH_CHARACTERS = 2_000
     }
 }

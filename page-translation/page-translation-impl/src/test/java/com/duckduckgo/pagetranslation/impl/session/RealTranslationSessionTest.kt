@@ -17,10 +17,14 @@
 package com.duckduckgo.pagetranslation.impl.session
 
 import android.webkit.WebView
+import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.engine.BatchTranslation
+import com.duckduckgo.pagetranslation.impl.engine.CacheScope
+import com.duckduckgo.pagetranslation.impl.engine.EngineTemperature
+import com.duckduckgo.pagetranslation.impl.engine.RealTranslationCache
 import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
 import com.duckduckgo.pagetranslation.impl.engine.TranslationUnit
 import com.duckduckgo.pagetranslation.impl.error.Connectivity
@@ -37,12 +41,17 @@ import com.duckduckgo.pagetranslation.impl.messaging.UnitTranslation
 import com.duckduckgo.pagetranslation.impl.offer.Detection
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOfferRules
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixelNames
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
+import com.duckduckgo.pagetranslation.impl.pixels.TranslationEntry
+import com.duckduckgo.pagetranslation.impl.pixels.verifyCountAndDaily
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Downloading
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Idle
 import com.duckduckgo.pagetranslation.impl.session.SessionState.PartlyTranslated
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Translated
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Translating
 import com.duckduckgo.pagetranslation.impl.translate.LanguagePackDownloadPrompt
+import com.duckduckgo.pagetranslation.impl.translationFeature
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +68,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
@@ -70,6 +80,8 @@ import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 class RealTranslationSessionTest {
     @get:Rule
@@ -77,6 +89,7 @@ class RealTranslationSessionTest {
 
     private val messaging = FakePageTranslationMessaging()
     private val engine = FakeTranslationEngine()
+    private val clock = TestTimeSource()
     private val isVisible = MutableStateFlow(true)
     private val state = MutableStateFlow<SessionState>(Idle)
     private val failures = mutableListOf<TranslationFailure>()
@@ -93,16 +106,20 @@ class RealTranslationSessionTest {
     private val errors = mutableListOf<Pair<TranslationError, LanguagePair>>()
     private val offerRules: TranslationOfferRules = mock()
     private val offers = mutableListOf<TranslationOffer>()
+    private val pixel: Pixel = mock()
+    private var cacheGeneration = 0
     private val session = RealTranslationSession(
+        cacheScope = { CacheScope("site", cacheGeneration++) },
         timeOrigin = TIME_ORIGIN,
         messaging = messaging,
         engine = engine,
-        planner = RealTranslationBatchPlanner(),
+        planner = RealTranslationBatchPlanner(translationFeature()),
         directories = directories,
         scheduler = scheduler,
         downloadPrompt = downloadPrompt,
         offerRules = offerRules,
         connectivity = connectivity,
+        pixels = PageTranslationPixels(pixel),
         isVisible = isVisible,
         onOffer = { offers += it },
         onStateChanged = { state.value = it },
@@ -110,11 +127,30 @@ class RealTranslationSessionTest {
         onError = { error, pair -> errors += error to pair },
         scope = CoroutineScope(coroutineRule.testDispatcher),
         io = coroutineRule.testDispatcher,
+        timeSource = clock,
     )
 
     @Test
+    fun reportTheStartWithAnInstalledPack() = runSessionTest {
+        session.translate(PAIR, TranslationEntry.Banner)
+        runCurrent()
+
+        pixel.verifyCountAndDaily("translate_started", mapOf("entry" to "banner", "downloaded" to "false", "pair" to PAIR.key))
+    }
+
+    @Test
+    fun reportTheStartWhenAPackDownloadIsConfirmed() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+
+        session.translate(PAIR, TranslationEntry.Retry)
+        runCurrent()
+
+        pixel.verifyCountAndDaily("translate_started", mapOf("entry" to "retry", "downloaded" to "true", "pair" to PAIR.key))
+    }
+
+    @Test
     fun reportTheOfferForTheDetectedLanguage() = runSessionTest {
-        val detection = Detection("es", isReliable = true)
+        val detection = Detection.Reliable("es")
         val offer = TranslationOffer.Translate(PAIR, withBanner = false)
         whenever(offerRules.decide(TabContent.WebPage, detection, bannerSuppressed = true)).thenReturn(offer)
 
@@ -132,7 +168,7 @@ class RealTranslationSessionTest {
         runCurrent()
 
         session.end()
-        engine.detection.complete(Detection("es", isReliable = true))
+        engine.detection.complete(Detection.Reliable("es"))
         runCurrent()
 
         assertTrue(offers.isEmpty())
@@ -195,6 +231,46 @@ class RealTranslationSessionTest {
     }
 
     @Test
+    fun timeTheViewportAndTheWholePageFromWhenThePackIsReady() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createPlainUnit(1, "b"))
+        messaging.applyReply = {
+            clock += if (it.single().id == 0) 2.seconds else 8.seconds
+            PageReply.Replied(1)
+        }
+
+        translate()
+        clock += 35.seconds
+        downloadStates.value = LanguagePackDownloadState.Downloaded
+        runCurrent()
+
+        verify(pixel).enqueueFire(
+            PageTranslationPixelNames.VIEWPORT_TRANSLATED,
+            mapOf("pair" to PAIR.key, "duration" to "2-3", "engine" to "cold", "units" to "0-100"),
+        )
+        verify(pixel).enqueueFire(
+            PageTranslationPixelNames.PAGE_TRANSLATED,
+            mapOf("pair" to PAIR.key, "duration" to "10-20", "engine" to "cold", "units" to "0-100", "coverage" to "100"),
+        )
+        verify(pixel).enqueueFire(PageTranslationPixelNames.TRANSLATED, type = Pixel.PixelType.Unique())
+    }
+
+    @Test
+    fun reportTheWholePageUnitsWithTheViewport() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true)) + List(150) { createPlainUnit(it + 1, "b") }
+        messaging.applyReply = { PageReply.Replied(it.size) }
+
+        translate()
+
+        verify(pixel).enqueueFire(
+            org.mockito.kotlin.eq(PageTranslationPixelNames.VIEWPORT_TRANSLATED),
+            org.mockito.kotlin.argThat { get("units") == "100-500" },
+            any(),
+            any(),
+        )
+    }
+
+    @Test
     fun reportTranslatedWhenThePageWritesFewerUnitsThanTheBatch() = runSessionTest {
         messaging.units = listOf(createPlainUnit(0, "a", vp = true), createPlainUnit(1, "b", vp = true))
         messaging.applyReply = { PageReply.Replied(1) }
@@ -202,6 +278,23 @@ class RealTranslationSessionTest {
         translate()
 
         assertEquals(Translated, state.value)
+        verify(pixel).enqueueFire(
+            PageTranslationPixelNames.PAGE_TRANSLATED,
+            mapOf("pair" to PAIR.key, "duration" to "0-5", "engine" to "cold", "units" to "0-100", "coverage" to "0-90"),
+        )
+    }
+
+    @Test
+    fun reportPartialCoverageWhenThePageWritesExactlyNinetyPercent() = runSessionTest {
+        messaging.units = List(10) { createPlainUnit(it, "word", vp = true) }
+        messaging.applyReply = { PageReply.Replied(9) }
+
+        translate()
+
+        verify(pixel).enqueueFire(
+            PageTranslationPixelNames.PAGE_TRANSLATED,
+            mapOf("pair" to PAIR.key, "duration" to "0-5", "engine" to "cold", "units" to "0-100", "coverage" to "90-100"),
+        )
     }
 
     @Test
@@ -221,7 +314,9 @@ class RealTranslationSessionTest {
 
         assertEquals(PartlyTranslated, state.value)
         assertEquals(listOf(listOf(0)), messaging.appliedIds)
-        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true)), failures)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true, stage = TranslationFailureStage.Translate)), failures)
+        pixel.verifyCountAndDaily("translation_failed", mapOf("pair" to PAIR.key, "partial" to "true", "stage" to "translate"))
+        verify(pixel).enqueueFire(PageTranslationPixelNames.TRANSLATED, type = Pixel.PixelType.Unique())
     }
 
     @Test
@@ -232,7 +327,9 @@ class RealTranslationSessionTest {
 
         assertEquals(Idle, state.value)
         assertEquals(emptyList<List<Int>>(), messaging.appliedIds)
-        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false)), failures)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false, stage = TranslationFailureStage.Translate)), failures)
+        pixel.verifyCountAndDaily("translation_failed", mapOf("pair" to PAIR.key, "partial" to "false", "stage" to "translate"))
+        verify(pixel, never()).enqueueFire(PageTranslationPixelNames.TRANSLATED, type = Pixel.PixelType.Unique())
     }
 
     @Test
@@ -243,7 +340,8 @@ class RealTranslationSessionTest {
         translate()
 
         assertEquals(Idle, state.value)
-        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false)), failures)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false, stage = TranslationFailureStage.Apply)), failures)
+        pixel.verifyCountAndDaily("translation_failed", mapOf("pair" to PAIR.key, "partial" to "false", "stage" to "apply"))
     }
 
     @Test
@@ -254,7 +352,8 @@ class RealTranslationSessionTest {
         translate()
 
         assertEquals(PartlyTranslated, state.value)
-        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true)), failures)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true, stage = TranslationFailureStage.Apply)), failures)
+        pixel.verifyCountAndDaily("translation_failed", mapOf("pair" to PAIR.key, "partial" to "false", "stage" to "apply"))
     }
 
     @Test
@@ -266,7 +365,8 @@ class RealTranslationSessionTest {
 
         assertEquals(Idle, state.value)
         assertEquals(listOf(listOf(0)), messaging.appliedIds)
-        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false)), failures)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false, stage = TranslationFailureStage.Apply)), failures)
+        pixel.verifyCountAndDaily("translation_failed", mapOf("pair" to PAIR.key, "partial" to "false", "stage" to "apply"))
     }
 
     @Test
@@ -277,6 +377,10 @@ class RealTranslationSessionTest {
 
         translate()
 
+        assertTrue(failures.isEmpty())
+        verify(pixel, never()).enqueueFire(PageTranslationPixelNames.TRANSLATED, type = Pixel.PixelType.Unique())
+        verify(pixel, never()).enqueueFire(org.mockito.kotlin.eq(PageTranslationPixelNames.VIEWPORT_TRANSLATED), any(), any(), any())
+        verify(pixel, never()).enqueueFire(org.mockito.kotlin.eq(PageTranslationPixelNames.PAGE_TRANSLATED), any(), any(), any())
         assertTrue(states.filterIsInstance<Translating>().none { it.progress.isNaN() })
         assertEquals(Idle, state.value)
     }
@@ -288,7 +392,8 @@ class RealTranslationSessionTest {
         translate()
 
         assertEquals(Idle, state.value)
-        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false)), failures)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false, stage = TranslationFailureStage.Extract)), failures)
+        pixel.verifyCountAndDaily("translation_failed", mapOf("pair" to PAIR.key, "partial" to "false", "stage" to "extract"))
     }
 
     @Test
@@ -299,7 +404,8 @@ class RealTranslationSessionTest {
 
         assertEquals(PartlyTranslated, state.value)
         assertEquals(listOf(listOf(0)), messaging.appliedIds)
-        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true)), failures)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true, stage = TranslationFailureStage.Translate)), failures)
+        pixel.verifyCountAndDaily("translation_failed", mapOf("pair" to PAIR.key, "partial" to "true", "stage" to "translate"))
     }
 
     @Test
@@ -372,6 +478,30 @@ class RealTranslationSessionTest {
 
         assertEquals(listOf(listOf(0), listOf(1), listOf(2)), messaging.appliedIds)
         assertEquals(3, engine.translatedTexts.size)
+    }
+
+    @Test
+    fun cacheEveryBatchOfAPageUnderTheScopeReadBeforeItsText() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createHtmlUnit(1, "<b>b</b>", vp = true), createPlainUnit(2, "c"))
+
+        translate()
+
+        assertEquals(3, engine.cacheScopes.size)
+        assertEquals(1, engine.cacheScopes.distinct().size)
+    }
+
+    @Test
+    fun cacheUnderTheScopeReadWhenTheTranslationStarted() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
+        isVisible.value = false
+        session.translate(PAIR)
+        runCurrent()
+        cacheGeneration = 7
+
+        isVisible.value = true
+        runCurrent()
+
+        assertEquals(listOf(CacheScope("site", 0)), engine.cacheScopes)
     }
 
     @Test
@@ -456,6 +586,19 @@ class RealTranslationSessionTest {
         translate()
 
         assertEquals(listOf(TranslationError.OFFLINE to PAIR), errors)
+        pixel.verifyCountAndDaily("download_failed", mapOf("pair" to PAIR.key, "reason" to "offline"))
+        verify(downloadPrompt, never()).confirmDownload(PAIR)
+        verify(scheduler, never()).download(PAIR)
+        assertEquals(Idle, state.value)
+    }
+
+    @Test
+    fun skipTranslatingFromGoingBackWhenThePackWasDeleted() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+
+        session.translate(PAIR, TranslationEntry.Revisit)
+        runCurrent()
+
         verify(downloadPrompt, never()).confirmDownload(PAIR)
         verify(scheduler, never()).download(PAIR)
         assertEquals(Idle, state.value)
@@ -539,12 +682,16 @@ class RealTranslationSessionTest {
     @Test
     fun goBackToIdleAndReportTheErrorWhenTheDownloadCannotBeQueued() = runSessionTest {
         whenever(directories.getInstalledPairs()).thenReturn(emptySet())
-        whenever(scheduler.download(PAIR)).thenReturn(DownloadRequest.Failed)
+        whenever(scheduler.download(PAIR)).thenReturn(DownloadRequest.Failed(IllegalStateException("private", IllegalArgumentException("private"))))
 
         translate()
 
         assertEquals(Idle, state.value)
         assertEquals(listOf(TranslationError.DOWNLOAD_FAILED to PAIR), errors)
+        pixel.verifyCountAndDaily(
+            "download_failed",
+            mapOf("pair" to PAIR.key, "reason" to "queue", "error" to "IllegalStateException", "cause" to "IllegalArgumentException"),
+        )
     }
 
     @Test
@@ -553,7 +700,7 @@ class RealTranslationSessionTest {
         val queuing = CompletableDeferred<Unit>()
         whenever(scheduler.download(PAIR)).doSuspendableAnswer {
             queuing.await()
-            DownloadRequest.Failed
+            DownloadRequest.Failed(IllegalStateException("private", IllegalArgumentException("private")))
         }
         translate()
 
@@ -650,16 +797,19 @@ class RealTranslationSessionTest {
             val offlineSession = RealTranslationSessionFactory(
                 messaging = messaging,
                 engine = engine,
-                planner = RealTranslationBatchPlanner(),
+                cache = RealTranslationCache(),
+                planner = RealTranslationBatchPlanner(translationFeature()),
                 directories = directories,
                 scheduler = scheduler,
                 downloadPrompt = downloadPrompt,
                 offerRules = offerRules,
                 connectivity = mock { on { isOnline() } doReturn false },
+                pixels = PageTranslationPixels(pixel),
                 appScope = CoroutineScope(io),
                 dispatchers = dispatchers,
             ).create(
                 TIME_ORIGIN,
+                "site",
                 isVisible,
                 onOffer = {},
                 onStateChanged = {},
@@ -732,6 +882,7 @@ class RealTranslationSessionTest {
     // translates by uppercasing, fails a batch holding FAILING and can't translate UNTRANSLATABLE
     private class FakeTranslationEngine : TranslationEngine {
         val translatedTexts = mutableListOf<String>()
+        val cacheScopes = mutableListOf<CacheScope>()
         val failingTexts = mutableSetOf<String>()
         lateinit var isVisible: () -> Boolean
         private val held = mutableMapOf<String, CompletableDeferred<Unit>>()
@@ -746,13 +897,19 @@ class RealTranslationSessionTest {
             return detection.await()
         }
 
-        override suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, isVisible: () -> Boolean): BatchTranslation {
+        override suspend fun translate(
+            pair: LanguagePair,
+            units: List<TranslationUnit>,
+            cacheScope: CacheScope,
+            isVisible: () -> Boolean,
+        ): BatchTranslation {
+            cacheScopes += cacheScope
             this.isVisible = isVisible
             held[units.first().text]?.await()
             translatedTexts += units.map { it.text }
             if (units.any { it.text == FAILING || it.text in failingTexts }) return BatchTranslation.Failed
 
-            return BatchTranslation.Translated(units.map { if (it.text == UNTRANSLATABLE) null else it.text.uppercase() })
+            return BatchTranslation.Translated(units.map { if (it.text == UNTRANSLATABLE) null else it.text.uppercase() }, EngineTemperature.Cold)
         }
 
         override suspend fun replacePack(pair: LanguagePair, replace: () -> Boolean) = error("unused")

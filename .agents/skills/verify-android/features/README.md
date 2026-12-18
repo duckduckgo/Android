@@ -14,7 +14,7 @@ Recipes for verifying user-facing behaviour of the internal debug build. Each is
 ## Driving conventions
 
 - Reach the starting state through the Common paths below and `open`; drive the step under test with `tap`, `type` and `web tap` on the entry points the file lists.
-- Select by `id:` first, then `text:` / `desc:`. When none fits, `android screen capture --annotate` and `android screen resolve` (`android screen --help`) find an element by its label.
+- Select by `id:` first, then `text:` / `desc:`. When none fits, `$V android screen capture --annotate` and `$V android screen resolve` (`$V android screen --help`) find an element by its label.
 - The New Tab Page and a loaded page use different ids for the same toolbar buttons (`inputModeWidgetNavFire` vs `fireIconMenu`); run `$V where` and `$V ui` when unsure.
 - `android layout` does not list `browserWebView`, so prove a page load by polling `$V web eval 'location.host'`, not with `$V wait id:browserWebView`.
 - Popup windows (the Duck.ai model and reasoning pickers) are not in `$V ui` or `$V text`; read them with `$V windows`.
@@ -38,6 +38,7 @@ Recipes reach their starting point the way a user does. `$V wait` for the first 
 - **Duck.ai chat:** browser menu, `$V tap id:newDuckChatMenuItem`, `$V wait id:duckAIHeader 25`.
 - **Subscription Settings:** (staging app, subscribed) Settings, `$V tap id:subscriptionSettingContainer`, `$V assert where SubscriptionSettingsActivity`. Unsubscribed, the same section holds `subscriptionGet` and `subscriptionRestore` (subscriptions.md).
 - **App Tracking Protection:** Settings, `$V scroll up` until `text:App Tracking Protection` is visible, `$V tap "text:App Tracking Protection"`: `VpnOnboardingActivity` until the user has onboarded, `DeviceShieldTrackerActivity` after (`steps.apptp`).
+- **PIR dev settings:** Settings, `$V scroll up` until `text:PIR dev settings` is visible (Internal Features), `$V tap "text:PIR dev settings"`, `$V assert where PirDevSettingsActivity`. Its "Open PIR Dashboard" (`id:pirOpenDashboard`) opens `PirDashboardWebViewActivity` whatever the subscription state.
 
 ## Proof and skip reporting
 
@@ -59,7 +60,9 @@ code) or not attempted.
 | [subscriptions.md](subscriptions.md) | Subscriptions on the staging app: paywall, Play sandbox purchase, switching tiers (Free, Plus, Pro), the subscribed Settings rows (VPN, Duck.ai, ITR, PIR), and running other recipes per tier | Settings, Subscription Settings |
 | [sync.md](sync.md) | Sync & Backup: turning Sync on and off, the login audit log check after real syncs (app open, background), Device Activity; setup through a debug broadcast | Sync & Backup, Sync Dev Settings |
 | [segment-skip.md](segment-skip.md) | Segment Skip: the segmentSkip flags (parent, mvpEnabled, softLaunchEnabled), skip-mode settings, dataset download, the state pixel, Ask to Skip, controls, Always with Undo Skip, Never, and Duck Player | Settings > Ad Blocking, a YouTube video with Duck Player set to Never or Always |
+| [duck-player.md](duck-player.md) | Duck Player: settings placement, Ask Every Time, Always, Never, opening from YouTube and search, playback, new tabs, and returning to YouTube | Settings, a YouTube watch page, a DuckDuckGo video result, or a Duck Player URL |
 | [page-translation.md](page-translation.md) | Page translation: the Translate banner on a foreign-language page, the language pack download, progress, Show Original, the offline error, swiping the banner, and Settings > Translations (Ask to Translate Pages, language packs) | a Spanish Wikipedia article (URLs in the recipe), Settings > Translations |
+| [pir.md](pir.md) | Personal Information Removal: Settings rows, dev settings, the free scan (landing page, profile steps, scan-only run, results, notification), the subscriber scan with opt-outs, the exported database, a rescan comparison, expiry, re-subscribing, scheduled runs and the staging backend switch | PIR dev settings, Settings |
 
 Without a recipe yet: bookmarks, page forms, the rest of Settings, onboarding, autofill and downloads.
 Paid plans: the debug build is subscribed only when its account already is, as in [vpn.md](vpn.md), and can't

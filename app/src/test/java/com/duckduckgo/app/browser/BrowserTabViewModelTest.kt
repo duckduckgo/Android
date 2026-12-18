@@ -332,6 +332,7 @@ import com.duckduckgo.downloads.api.FileDownloader.PendingFileDownload
 import com.duckduckgo.downloads.api.NewDownloadState
 import com.duckduckgo.downloads.api.model.DownloadItem
 import com.duckduckgo.downloads.store.DownloadStatus
+import com.duckduckgo.duckchat.api.AskAboutImageResult
 import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckAiEntryCallback
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
@@ -797,6 +798,7 @@ class BrowserTabViewModelTest {
     private val fakeNewTabReturnHatchFeature = FakeFeatureToggleFactory.create(NewTabReturnHatchFeature::class.java)
     private val mockDesktopModeSettings: DesktopModeSettings = mock()
     private val fakeRememberDesktopModeFeature = FakeFeatureToggleFactory.create(RememberDesktopModeFeature::class.java)
+    private val fakeWarningPageCallbackGuardFeature = FakeFeatureToggleFactory.create(WarningPageCallbackGuardFeature::class.java)
     private val mockSuggestRedirectEvaluator: SuggestRedirectEvaluator = mock()
     private val mockBadUrlErrorPageWideEvent: BadUrlErrorPageWideEvent = mock()
     private val mockDuckAiEntryCallback: DuckAiEntryCallback = mock()
@@ -1175,6 +1177,7 @@ class BrowserTabViewModelTest {
                 },
                 youTubeShortcutPrompt = mockYouTubeShortcutPrompt,
                 duckAiAskActions = mockDuckAiAskActions,
+                warningPageCallbackGuardFeature = fakeWarningPageCallbackGuardFeature,
             )
 
         if (loadData) {
@@ -2974,7 +2977,7 @@ class BrowserTabViewModelTest {
         completeLoadedPage()
         testee.willOverrideUrl("http://example.com/hop1")
         testee.onMainFrameNavigationDecided(true)
-        whenever(mockAppLinksHandler.handleAppLink(any(), any(), any(), anyOrNull(), any(), any(), any(), any())).thenReturn(true)
+        whenever(mockAppLinksHandler.handleAppLink(any(), any(), any(), anyOrNull(), any(), any(), any(), anyOrNull(), any())).thenReturn(true)
 
         val handled = testee.handleAppLink(SpecialUrlDetector.UrlType.AppLink(uriString = "http://app.example.com/hop2"), true, true)
         testee.onMainFrameNavigationDecided(false)
@@ -3392,6 +3395,62 @@ class BrowserTabViewModelTest {
         reportProgress(100)
         assertEquals(false, loadingViewState().isLoading)
         assertEquals(100, loadingViewState().progress)
+    }
+
+    @Test
+    fun whenVisitSiteFromMaliciousSiteWarningAndPageStartsThenBrowserShows() {
+        val maliciousUri = "https://www.malicious.com".toUri()
+        testee.onReceivedMaliciousSiteWarning(maliciousUri, Feed.PHISHING, exempted = false, clientSideHit = false, isMainframe = true)
+        assertFalse(browserViewState().browserShowing)
+        assertTrue(browserViewState().maliciousSiteBlocked)
+        assertFalse(browserViewState().isNewTabPageShowing)
+
+        testee.onMaliciousSiteUserAction(VisitSite, maliciousUri, Feed.PHISHING, activeCustomTab = false)
+        testee.onReceivedMaliciousSiteWarning(maliciousUri, Feed.PHISHING, exempted = true, clientSideHit = true, isMainframe = true)
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        assertTrue(browserViewState().browserShowing)
+        assertFalse(browserViewState().maliciousSiteBlocked)
+    }
+
+    @Test
+    fun whenWarningPageCallbackGuardDisabledThenWarningCountsAsNewTabPage() {
+        fakeWarningPageCallbackGuardFeature.self().setRawStoredState(State(enable = false))
+        val maliciousUri = "https://www.malicious.com".toUri()
+        testee.onReceivedMaliciousSiteWarning(maliciousUri, Feed.PHISHING, exempted = false, clientSideHit = false, isMainframe = true)
+        assertTrue(testee.isNewTabPageShowing(browserViewState()))
+
+        testee.onMaliciousSiteUserAction(VisitSite, maliciousUri, Feed.PHISHING, activeCustomTab = false)
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        assertFalse(browserViewState().browserShowing)
+        assertTrue(browserViewState().maliciousSiteBlocked)
+    }
+
+    @Test
+    fun whenPageStartsLateUnderMaliciousSiteWarningThenWarningStays() {
+        val maliciousUri = "https://www.malicious.com".toUri()
+        testee.onReceivedMaliciousSiteWarning(maliciousUri, Feed.PHISHING, exempted = false, clientSideHit = false, isMainframe = true)
+
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        assertFalse(browserViewState().browserShowing)
+        assertTrue(browserViewState().maliciousSiteBlocked)
+    }
+
+    @Test
+    fun whenSecondMaliciousSiteWarningAfterVisitSiteAndPageStartsLateThenWarningStays() {
+        val maliciousUri = "https://www.malicious.com".toUri()
+        testee.onReceivedMaliciousSiteWarning(maliciousUri, Feed.PHISHING, exempted = false, clientSideHit = false, isMainframe = true)
+        testee.onMaliciousSiteUserAction(VisitSite, maliciousUri, Feed.PHISHING, activeCustomTab = false)
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        val otherMaliciousUri = "https://www.other-malicious.com".toUri()
+        testee.onReceivedMaliciousSiteWarning(otherMaliciousUri, Feed.MALWARE, exempted = false, clientSideHit = false, isMainframe = true)
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        assertFalse(browserViewState().browserShowing)
+        assertTrue(browserViewState().maliciousSiteBlocked)
     }
 
     @Test
@@ -4895,19 +4954,31 @@ class BrowserTabViewModelTest {
 
     @Test
     fun whenOnLongPressRequiredActionWithAskDuckAiAboutImageThenImageIsAskedAboutAndNoSnackbarShown() = runTest {
-        whenever(mockDuckAiAskActions.askAboutImage(any(), any())).thenReturn(true)
+        whenever(mockDuckAiAskActions.askAboutImage(any(), any(), any())).thenReturn(AskAboutImageResult.OpenedNewChat)
         val target = LongPressTarget(url = "https://example.com", type = WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)
 
         val handled = testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/image.png"))
 
         assertTrue(handled)
-        verify(mockDuckAiAskActions).askAboutImage("https://example.com/image.png", false)
+        verify(mockDuckAiAskActions).askAboutImage("https://example.com/image.png", false, "abc")
+        assertCommandNotIssued<Command.ShowSnackbar>()
+        assertCommandNotIssued<Command.LaunchDuckAIContextualSheet>()
+    }
+
+    @Test
+    fun whenOnLongPressRequiredActionWithAskDuckAiAboutImageAndImageWaitsForTheContextualChatThenTheSheetIsShown() = runTest {
+        whenever(mockDuckAiAskActions.askAboutImage(any(), any(), any())).thenReturn(AskAboutImageResult.AttachedToContextualChat)
+        val target = LongPressTarget(url = "https://example.com", type = WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)
+
+        testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/image.png"))
+
+        assertCommandIssued<Command.LaunchDuckAIContextualSheet>()
         assertCommandNotIssued<Command.ShowSnackbar>()
     }
 
     @Test
     fun whenOnLongPressRequiredActionWithAskDuckAiAboutImageAndImageNotAttachedThenSnackbarShown() = runTest {
-        whenever(mockDuckAiAskActions.askAboutImage(any(), any())).thenReturn(false)
+        whenever(mockDuckAiAskActions.askAboutImage(any(), any(), any())).thenReturn(AskAboutImageResult.NotAsked)
         val target = LongPressTarget(url = "https://example.com", type = WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)
 
         testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/image.png"))
@@ -4920,14 +4991,14 @@ class BrowserTabViewModelTest {
     @Test
     fun whenOnLongPressRequiredActionWithAskDuckAiAboutImageTwiceThenFirstAskIsCancelled() = runTest {
         var firstAskCancelled = false
-        whenever(mockDuckAiAskActions.askAboutImage("https://example.com/first.png", false)).doSuspendableAnswer {
+        whenever(mockDuckAiAskActions.askAboutImage("https://example.com/first.png", false, "abc")).doSuspendableAnswer {
             try {
                 awaitCancellation()
             } finally {
                 firstAskCancelled = true
             }
         }
-        whenever(mockDuckAiAskActions.askAboutImage("https://example.com/second.png", false)).thenReturn(true)
+        whenever(mockDuckAiAskActions.askAboutImage("https://example.com/second.png", false, "abc")).thenReturn(AskAboutImageResult.OpenedNewChat)
         val target = LongPressTarget(url = "https://example.com", type = WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)
 
         testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/first.png"))
@@ -4935,7 +5006,7 @@ class BrowserTabViewModelTest {
         testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/second.png"))
 
         assertTrue(firstAskCancelled)
-        verify(mockDuckAiAskActions).askAboutImage("https://example.com/second.png", false)
+        verify(mockDuckAiAskActions).askAboutImage("https://example.com/second.png", false, "abc")
         assertCommandNotIssued<Command.ShowSnackbar>()
     }
 
@@ -5770,6 +5841,17 @@ class BrowserTabViewModelTest {
 
         assertFalse(browserViewState().browserShowing)
         assertTrue(result)
+    }
+
+    @Test
+    fun whenUserPressesBackToHomeAndPageStartsLateThenHomeStillShown() {
+        setupNavigation(isBrowsing = true, canGoBack = false, skipHome = false)
+        testee.onUserPressedBack()
+
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        assertFalse(browserViewState().browserShowing)
+        assertTrue(browserViewState().isNewTabPageShowing)
     }
 
     @Test
@@ -7600,7 +7682,9 @@ class BrowserTabViewModelTest {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
         whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
-        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(true), eq(null), eq(false), eq(true), any(), appLinkCaptor.capture())
+        verify(
+            mockAppLinksHandler,
+        ).handleAppLink(eq(true), eq(urlType), eq(true), eq(null), eq(false), eq(true), any(), anyOrNull(), appLinkCaptor.capture())
         appLinkCaptor.lastValue.invoke()
         assertCommandIssued<Command.ShowAppLinkPrompt>()
         verify(mockAppLinksHandler).setUserQueryState(false)
@@ -7611,7 +7695,9 @@ class BrowserTabViewModelTest {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
         whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(false)
-        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(true), eq(null), eq(false), eq(true), any(), appLinkCaptor.capture())
+        verify(
+            mockAppLinksHandler,
+        ).handleAppLink(eq(true), eq(urlType), eq(true), eq(null), eq(false), eq(true), any(), anyOrNull(), appLinkCaptor.capture())
         appLinkCaptor.lastValue.invoke()
         assertCommandIssued<Command.OpenAppLink>()
         verify(mockAppLinksHandler).setUserQueryState(false)
@@ -7624,7 +7710,7 @@ class BrowserTabViewModelTest {
         whenever(mockAppLinksHandler.isTrustedCaller(eq(urlType), eq("com.example.app"))).thenReturn(true)
         testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
-        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), any(), any(), any(), any(), appLinkCaptor.capture())
+        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), any(), any(), any(), any(), anyOrNull(), appLinkCaptor.capture())
         appLinkCaptor.lastValue.invoke()
         assertCommandIssued<Command.OpenAppLink>()
     }
@@ -7636,7 +7722,7 @@ class BrowserTabViewModelTest {
         whenever(mockAppLinksHandler.isTrustedCaller(eq(urlType), eq("com.example.app"))).thenReturn(false)
         testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
-        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), any(), any(), any(), any(), appLinkCaptor.capture())
+        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), any(), any(), any(), any(), anyOrNull(), appLinkCaptor.capture())
         appLinkCaptor.lastValue.invoke()
         assertCommandIssued<Command.ShowAppLinkPrompt>()
     }
@@ -7648,7 +7734,7 @@ class BrowserTabViewModelTest {
         whenever(mockAppLinksHandler.isTrustedCaller(eq(urlType), eq("com.example.app"))).thenReturn(true)
         testee.setIsCustomTab(isCustomTab = true, clientPackage = null, referrerPackage = "com.example.app")
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
-        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), anyOrNull(), any(), any(), any(), appLinkCaptor.capture())
+        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), anyOrNull(), any(), any(), any(), anyOrNull(), appLinkCaptor.capture())
         appLinkCaptor.lastValue.invoke()
         assertCommandIssued<Command.OpenAppLink>()
         assertCommandNotIssued<Command.ShowAppLinkPrompt>()
@@ -7661,7 +7747,7 @@ class BrowserTabViewModelTest {
         whenever(mockAppLinksHandler.isTrustedCaller(eq(urlType), anyOrNull())).thenReturn(false)
         testee.setIsCustomTab(isCustomTab = true, clientPackage = null, referrerPackage = null)
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
-        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), anyOrNull(), any(), any(), any(), appLinkCaptor.capture())
+        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), anyOrNull(), any(), any(), any(), anyOrNull(), appLinkCaptor.capture())
         appLinkCaptor.lastValue.invoke()
         assertCommandIssued<Command.ShowAppLinkPrompt>()
     }
@@ -8075,6 +8161,58 @@ class BrowserTabViewModelTest {
     }
 
     @Test
+    fun whenPlainTabAndAppLinkTargetsReferrerWithoutGestureFromSameSiteThenLoadedInTab() {
+        delegateAppLinksHandlerToRealImplementation()
+        whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
+        setPlainTabLaunchedBy("com.example.origin")
+
+        val handled = testee.handleAppLink(
+            appLinkResolvingTo("com.example.origin"),
+            isForMainFrame = true,
+            hasGesture = false,
+            sourceUrl = "http://www.example.com/client/mobile?payload=abc",
+        )
+
+        assertFalse(handled)
+        assertCommandNotIssued<Command.OpenAppLink>()
+        assertCommandNotIssued<Command.ShowAppLinkPrompt>()
+    }
+
+    @Test
+    fun whenPlainTabAndAppLinkTargetsReferrerWithGestureFromSameSiteThenOpenedWithoutPrompt() {
+        delegateAppLinksHandlerToRealImplementation()
+        whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
+        setPlainTabLaunchedBy("com.example.origin")
+
+        testee.handleAppLink(
+            appLinkResolvingTo("com.example.origin"),
+            isForMainFrame = true,
+            hasGesture = true,
+            sourceUrl = "http://www.example.com/client/mobile?payload=abc",
+        )
+
+        assertCommandIssued<Command.OpenAppLink>()
+        assertCommandNotIssued<Command.ShowAppLinkPrompt>()
+    }
+
+    @Test
+    fun whenPlainTabAndAppLinkTargetsReferrerWithoutGestureFromOtherSiteThenOpenedWithoutPrompt() {
+        delegateAppLinksHandlerToRealImplementation()
+        whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
+        setPlainTabLaunchedBy("com.example.origin")
+
+        testee.handleAppLink(
+            appLinkResolvingTo("com.example.origin"),
+            isForMainFrame = true,
+            hasGesture = false,
+            sourceUrl = "https://login.idp.test/authorize?client_id=origin",
+        )
+
+        assertCommandIssued<Command.OpenAppLink>()
+        assertCommandNotIssued<Command.ShowAppLinkPrompt>()
+    }
+
+    @Test
     fun whenPlainTabAndNeverAndAppLinkTargetsReferrerWithoutGestureThenOpened() {
         delegateAppLinksHandlerToRealImplementation(appLinksEnabled = false)
         setAppLinksSettingNever()
@@ -8229,7 +8367,6 @@ class BrowserTabViewModelTest {
         val state = State(enable = enabled)
         fakeCustomTabsFeature.handleTrustedCallersNonHttpLinks().setRawStoredState(state)
         fakeCustomTabsFeature.handleTrustedCallersWhenAppLinksDisabled().setRawStoredState(state)
-        fakeCustomTabsFeature.closeTabAfterTrustedCallerNavigation().setRawStoredState(state)
     }
 
     private fun appLinkResolvingTo(packageName: String) =
@@ -8243,7 +8380,7 @@ class BrowserTabViewModelTest {
         whenever(mockAppLinksHandler.isTrustedCaller(any(), anyOrNull())).thenAnswer {
             real.isTrustedCaller(it.arguments[0] as SpecialUrlDetector.UrlType.AppLink, it.arguments[1] as String?)
         }
-        whenever(mockAppLinksHandler.handleAppLink(any(), any(), any(), anyOrNull(), any(), any(), any(), any())).thenAnswer {
+        whenever(mockAppLinksHandler.handleAppLink(any(), any(), any(), anyOrNull(), any(), any(), any(), anyOrNull(), any())).thenAnswer {
             @Suppress("UNCHECKED_CAST")
             real.handleAppLink(
                 it.arguments[0] as Boolean,
@@ -8253,7 +8390,8 @@ class BrowserTabViewModelTest {
                 it.arguments[4] as Boolean,
                 it.arguments[5] as Boolean,
                 it.arguments[6] as Boolean,
-                it.arguments[7] as () -> Unit,
+                it.arguments[7] as String?,
+                it.arguments[8] as () -> Unit,
             )
         }
     }
@@ -8301,17 +8439,18 @@ class BrowserTabViewModelTest {
         testee.setIsCustomTab(isCustomTab = true, clientPackage = null, referrerPackage = "com.example.app")
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
         // The launch carve-out must receive only the verified (session) package, never the referrer fallback.
-        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(false), eq(null), any(), any(), any(), appLinkCaptor.capture())
+        verify(
+            mockAppLinksHandler,
+        ).handleAppLink(eq(true), eq(urlType), eq(false), eq(null), any(), any(), any(), anyOrNull(), appLinkCaptor.capture())
     }
 
     @Test
-    fun whenAppLinkClickedInCustomTabAndTrustedCallerAndCloseTabFeatureEnabledThenOpenAppLinkRequestsFinishOnLaunch() {
-        fakeCustomTabsFeature.closeTabAfterTrustedCallerNavigation().setRawStoredState(State(enable = true))
+    fun whenAppLinkClickedInCustomTabAndTrustedCallerThenOpenAppLinkRequestsFinishOnLaunch() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
         whenever(mockAppLinksHandler.isTrustedCaller(eq(urlType), eq("com.example.app"))).thenReturn(true)
         testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
-        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), any(), any(), any(), any(), appLinkCaptor.capture())
+        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), any(), any(), any(), any(), anyOrNull(), appLinkCaptor.capture())
         appLinkCaptor.lastValue.invoke()
         assertCommandIssued<Command.OpenAppLink> {
             assertTrue(leaveTabOnLaunch)
@@ -8319,28 +8458,13 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenAppLinkClickedInCustomTabAndTrustedCallerButCloseTabFeatureDisabledThenOpenAppLinkDoesNotRequestFinish() {
-        fakeCustomTabsFeature.closeTabAfterTrustedCallerNavigation().setRawStoredState(State(enable = false))
-        val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
-        whenever(mockAppLinksHandler.isTrustedCaller(eq(urlType), eq("com.example.app"))).thenReturn(true)
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
-        testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
-        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), any(), any(), any(), any(), appLinkCaptor.capture())
-        appLinkCaptor.lastValue.invoke()
-        assertCommandIssued<Command.OpenAppLink> {
-            assertFalse(leaveTabOnLaunch)
-        }
-    }
-
-    @Test
-    fun whenAppLinkClickedInCustomTabAndAlwaysTriggerDomainAndCloseTabFeatureEnabledThenOpenAppLinkDoesNotRequestFinish() {
-        fakeCustomTabsFeature.closeTabAfterTrustedCallerNavigation().setRawStoredState(State(enable = true))
+    fun whenAppLinkClickedInCustomTabAndAlwaysTriggerDomainThenOpenAppLinkDoesNotRequestFinish() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
         whenever(mockAppLinksHandler.isTrustedCaller(eq(urlType), eq("com.example.app"))).thenReturn(false)
         whenever(mockAppLinksHandler.isAlwaysTriggerDomain(eq(urlType))).thenReturn(true)
         testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
-        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), any(), any(), any(), any(), appLinkCaptor.capture())
+        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), any(), any(), any(), any(), anyOrNull(), appLinkCaptor.capture())
         appLinkCaptor.lastValue.invoke()
         assertCommandIssued<Command.OpenAppLink> {
             assertFalse(leaveTabOnLaunch)
@@ -8355,7 +8479,7 @@ class BrowserTabViewModelTest {
         whenever(mockAppLinksHandler.isAlwaysTriggerDomain(eq(urlType))).thenReturn(true)
         testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
-        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), any(), any(), any(), any(), appLinkCaptor.capture())
+        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), any(), any(), any(), any(), anyOrNull(), appLinkCaptor.capture())
         appLinkCaptor.lastValue.invoke()
         assertCommandIssued<Command.OpenAppLink>()
     }
@@ -8367,7 +8491,7 @@ class BrowserTabViewModelTest {
         whenever(mockAppLinksHandler.isTrustedCaller(eq(urlType), eq("com.example.app"))).thenReturn(false)
         testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
-        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), any(), any(), any(), any(), appLinkCaptor.capture())
+        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), any(), any(), any(), any(), anyOrNull(), appLinkCaptor.capture())
         appLinkCaptor.lastValue.invoke()
         assertCommandIssued<Command.OpenAppLink>()
     }
@@ -8376,7 +8500,9 @@ class BrowserTabViewModelTest {
     fun whenHandleAppLinkCalledThenGestureIsForwardedToHandler() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
-        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(false), eq(null), eq(false), eq(true), any(), appLinkCaptor.capture())
+        verify(
+            mockAppLinksHandler,
+        ).handleAppLink(eq(true), eq(urlType), eq(false), eq(null), eq(false), eq(true), any(), anyOrNull(), appLinkCaptor.capture())
     }
 
     @Test
@@ -8386,7 +8512,7 @@ class BrowserTabViewModelTest {
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
         verify(
             mockAppLinksHandler,
-        ).handleAppLink(eq(true), eq(urlType), eq(false), eq("com.example.app"), eq(false), eq(true), any(), appLinkCaptor.capture())
+        ).handleAppLink(eq(true), eq(urlType), eq(false), eq("com.example.app"), eq(false), eq(true), any(), anyOrNull(), appLinkCaptor.capture())
     }
 
     @Test
@@ -8394,7 +8520,9 @@ class BrowserTabViewModelTest {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
         testee.setIsCustomTab(isCustomTab = false)
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
-        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(false), eq(null), eq(false), eq(true), any(), appLinkCaptor.capture())
+        verify(
+            mockAppLinksHandler,
+        ).handleAppLink(eq(true), eq(urlType), eq(false), eq(null), eq(false), eq(true), any(), anyOrNull(), appLinkCaptor.capture())
     }
 
     @Test
@@ -8407,7 +8535,9 @@ class BrowserTabViewModelTest {
 
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
 
-        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(true), eq("com.example.app"), eq(false), any(), eq(true), any())
+        verify(
+            mockAppLinksHandler,
+        ).handleAppLink(eq(true), eq(urlType), eq(true), eq("com.example.app"), eq(false), any(), eq(true), anyOrNull(), any())
     }
 
     @Test
@@ -8420,7 +8550,9 @@ class BrowserTabViewModelTest {
 
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
 
-        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(true), eq("com.example.app"), eq(false), any(), eq(false), any())
+        verify(
+            mockAppLinksHandler,
+        ).handleAppLink(eq(true), eq(urlType), eq(true), eq("com.example.app"), eq(false), any(), eq(false), anyOrNull(), any())
     }
 
     @Test
@@ -8432,7 +8564,9 @@ class BrowserTabViewModelTest {
 
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
 
-        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(true), eq("com.example.app"), eq(false), any(), eq(false), any())
+        verify(
+            mockAppLinksHandler,
+        ).handleAppLink(eq(true), eq(urlType), eq(true), eq("com.example.app"), eq(false), any(), eq(false), anyOrNull(), any())
     }
 
     @Test
@@ -8444,7 +8578,7 @@ class BrowserTabViewModelTest {
 
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
 
-        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(true), eq(null), eq(false), any(), eq(false), any())
+        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(true), eq(null), eq(false), any(), eq(false), anyOrNull(), any())
     }
 
     @Test
@@ -8459,7 +8593,7 @@ class BrowserTabViewModelTest {
 
         verify(
             mockAppLinksHandler,
-        ).handleAppLink(eq(true), eq(urlType), eq(true), eq(null), eq(false), any(), eq(true), appLinkCaptor.capture())
+        ).handleAppLink(eq(true), eq(urlType), eq(true), eq(null), eq(false), any(), eq(true), anyOrNull(), appLinkCaptor.capture())
         appLinkCaptor.lastValue.invoke()
         assertCommandIssued<Command.OpenAppLink>()
         assertCommandNotIssued<Command.ShowAppLinkPrompt>()
@@ -8469,7 +8603,6 @@ class BrowserTabViewModelTest {
     fun whenTrustedCallerAppLinkWithoutGestureUnderNeverIsLaunchedThenOpenAppLinkWithoutPrompt() {
         whenever(ctaViewModelMockSettingsStore.appLinksEnabled).thenReturn(false)
         fakeCustomTabsFeature.handleTrustedCallersWhenAppLinksDisabled().setRawStoredState(State(enable = true))
-        fakeCustomTabsFeature.closeTabAfterTrustedCallerNavigation().setRawStoredState(State(enable = true))
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
         whenever(mockAppLinksHandler.isTrustedCaller(urlType, "com.example.app")).thenReturn(true)
         testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
@@ -8478,7 +8611,7 @@ class BrowserTabViewModelTest {
 
         verify(
             mockAppLinksHandler,
-        ).handleAppLink(eq(true), eq(urlType), eq(false), eq("com.example.app"), eq(false), any(), eq(true), appLinkCaptor.capture())
+        ).handleAppLink(eq(true), eq(urlType), eq(false), eq("com.example.app"), eq(false), any(), eq(true), anyOrNull(), appLinkCaptor.capture())
         appLinkCaptor.lastValue.invoke()
         assertCommandIssued<Command.OpenAppLink> { assertTrue(leaveTabOnLaunch) }
         assertCommandNotIssued<Command.ShowAppLinkPrompt>()
@@ -8555,7 +8688,6 @@ class BrowserTabViewModelTest {
     fun whenHandleNonHttpAppLinkCalledInCustomTabWithNeverAndTrustedCallerOverrideThenHandleTrustedCallerOnly() {
         whenever(ctaViewModelMockSettingsStore.appLinksEnabled).thenReturn(false)
         fakeCustomTabsFeature.handleTrustedCallersWhenAppLinksDisabled().setRawStoredState(State(enable = true))
-        fakeCustomTabsFeature.closeTabAfterTrustedCallerNavigation().setRawStoredState(State(enable = true))
         testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
         val urlType = SpecialUrlDetector.UrlType.NonHttpAppLink("example://details", Intent(), exampleUrl)
 
@@ -8712,12 +8844,12 @@ class BrowserTabViewModelTest {
         assertTrue(testee.handleNonHttpAppLink(urlType, hasGesture = false))
         assertCommandIssued<Command.HandleNonHttpAppLink> {
             assertNull(this.trustedCallerPackage)
+            assertFalse(leaveTabOnTrustedCallerLaunch)
         }
     }
 
     @Test
-    fun whenHandleNonHttpAppLinkCalledAndCloseTabAfterTrustedCallerNavigationEnabledThenFinishCustomTabOnTrustedCallerLaunch() {
-        fakeCustomTabsFeature.closeTabAfterTrustedCallerNavigation().setRawStoredState(State(enable = true))
+    fun whenHandleNonHttpAppLinkCalledInCustomTabThenFinishOnTrustedCallerLaunch() {
         whenever(ctaViewModelMockSettingsStore.appLinksEnabled).thenReturn(true)
         whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
         testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
@@ -8725,19 +8857,6 @@ class BrowserTabViewModelTest {
         assertTrue(testee.handleNonHttpAppLink(urlType, hasGesture = false))
         assertCommandIssued<Command.HandleNonHttpAppLink> {
             assertTrue(this.leaveTabOnTrustedCallerLaunch)
-        }
-    }
-
-    @Test
-    fun whenHandleNonHttpAppLinkCalledAndCloseTabAfterTrustedCallerNavigationDisabledThenDoNotFinishCustomTab() {
-        fakeCustomTabsFeature.closeTabAfterTrustedCallerNavigation().setRawStoredState(State(enable = false))
-        whenever(ctaViewModelMockSettingsStore.appLinksEnabled).thenReturn(true)
-        whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
-        val urlType = SpecialUrlDetector.UrlType.NonHttpAppLink("example://details", Intent(), exampleUrl)
-        assertTrue(testee.handleNonHttpAppLink(urlType, hasGesture = false))
-        assertCommandIssued<Command.HandleNonHttpAppLink> {
-            assertFalse(this.leaveTabOnTrustedCallerLaunch)
         }
     }
 
@@ -10844,6 +10963,36 @@ class BrowserTabViewModelTest {
         assertEquals(EXPIRED, browserViewState().sslError)
         assertEquals(false, browserViewState().showPrivacyShield.isEnabled())
         assertEquals(false, loadingViewState().isLoading)
+        assertFalse(browserViewState().isNewTabPageShowing)
+    }
+
+    @Test
+    fun whenPageStartsLateUnderSslWarningThenWarningStays() {
+        whenever(mockEnabledToggle.isEnabled()).thenReturn(true)
+        val url = exampleUrl
+        givenCurrentSite(url)
+        val sslErrorResponse = SslErrorResponse(SslError(SslError.SSL_EXPIRED, aRSASslCertificate(), url), EXPIRED, url)
+        testee.onReceivedSslError(aHandler(), sslErrorResponse)
+
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        assertFalse(browserViewState().browserShowing)
+        assertEquals(EXPIRED, browserViewState().sslError)
+    }
+
+    @Test
+    fun whenSslWarningProceededAndPageStartsThenBrowserShows() {
+        whenever(mockEnabledToggle.isEnabled()).thenReturn(true)
+        val url = exampleUrl
+        givenCurrentSite(url)
+        val sslErrorResponse = SslErrorResponse(SslError(SslError.SSL_EXPIRED, aRSASslCertificate(), url), EXPIRED, url)
+        testee.onReceivedSslError(aHandler(), sslErrorResponse)
+
+        testee.onSSLCertificateWarningAction(Action.Proceed, url, false)
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        assertTrue(browserViewState().browserShowing)
+        assertEquals(NONE, browserViewState().sslError)
     }
 
     @Test
@@ -14206,6 +14355,20 @@ class BrowserTabViewModelTest {
     }
 
     @Test
+    fun whenSearchResultsPageLoadedThenOnSearchResultsPage() {
+        loadUrl("https://duckduckgo.com/?q=test")
+
+        assertTrue(testee.isOnSearchResultsPage())
+    }
+
+    @Test
+    fun whenNonSearchPageLoadedThenNotOnSearchResultsPage() {
+        loadUrl("duck://player/abc123")
+
+        assertFalse(testee.isOnSearchResultsPage())
+    }
+
+    @Test
     fun whenFavouriteLogoSetAndSerpLoadsAfterNonSerpPageThenFavouriteShownBeforePageFinishes() = runTest {
         val favouriteUrl = "https://example.com/favourite-logo.png"
         favouriteLogoFlow.value = favouriteUrl
@@ -15350,6 +15513,35 @@ class BrowserTabViewModelTest {
     }
 
     @Test
+    fun whenTabIsSetUpThenItHandlesOpenChatRequestsForItsTabId() = runTest {
+        verify(mockDuckChatJSHelper).handleOpenChatRequests(eq("abc"), any(), any())
+    }
+
+    @Test
+    fun whenOpenChatHelperPushesEventThenItIsSentToThisTabsPage() = runTest {
+        val push = argumentCaptor<suspend (SubscriptionEventData) -> Unit>()
+        verify(mockDuckChatJSHelper).handleOpenChatRequests(eq("abc"), push.capture(), any())
+        val event = SubscriptionEventData(DUCK_CHAT_FEATURE_NAME, "submitOpenChatAction", JSONObject().put("chatId", "chat-1"))
+
+        testee.subscriptionEventDataFlow.test {
+            push.firstValue(event)
+
+            assertEquals(event, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenOpenChatHelperAsksToLoadUrlThenUrlLoadsInThisTab() = runTest {
+        val loadUrl = argumentCaptor<(String) -> Unit>()
+        verify(mockDuckChatJSHelper).handleOpenChatRequests(eq("abc"), any(), loadUrl.capture())
+
+        loadUrl.firstValue("https://duck.ai/?chatID=chat-1")
+
+        assertCommandIssued<Navigate> { assertEquals("https://duck.ai/?chatID=chat-1", url) }
+    }
+
+    @Test
     fun whenObserveTriggerVoiceSessionEndEmitsDifferentTabIdThenNoEventDispatched() = runTest {
         testee.subscriptionEventDataFlow.test {
             voiceSessionEndTriggerFlow.emit("some-other-tab")
@@ -16435,7 +16627,7 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenPdfRefreshFailsThenRenderFailurePixelFiresAndStandardDownloadCommandEmitted() = runTest {
+    fun whenPdfRefreshFailsThenDownloadFailurePixelFiresAndStandardDownloadCommandEmitted() = runTest {
         val pdfUrl = "https://example.com/doc.pdf"
         val originalUri = Uri.parse("file:///cache/doc.pdf")
         loadUrl(pdfUrl)
@@ -16450,7 +16642,7 @@ class BrowserTabViewModelTest {
         testee.onRefreshRequested(triggeredByUser = true)
         advanceUntilIdle()
 
-        verify(mockPixel).fire(PdfPixelName.PDF_RENDER_FAILURE, parameters = mapOf("error_type" to "io_error"))
+        verify(mockPixel).fire(PdfPixelName.PDF_DOWNLOAD_FAILURE, parameters = mapOf("error_type" to "io_error"))
         assertEquals(originalUri, browserViewState().currentPdfCachedUri)
         assertCommandIssued<Command.RequestFileDownload> {
             assertEquals(pdfUrl, this.url)
@@ -16701,32 +16893,36 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenPdfDownloadFailsWithIoErrorThenRenderFailurePixelFiresWithErrorType() = runTest {
+    fun whenPdfDownloadFailsWithIoErrorThenDownloadFailurePixelFiresWithErrorType() = runTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         whenever(mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false))
             .thenReturn(PdfDownloadResult.Failure(PdfErrorType.IO_ERROR))
 
         testee.requestFileDownload(mock(), "https://example.com/doc.pdf", null, "application/pdf", true, false)
 
-        verify(mockPixel).fire(PdfPixelName.PDF_RENDER_FAILURE, parameters = mapOf("error_type" to "io_error"))
+        verify(mockPixel).fire(PdfPixelName.PDF_DOWNLOAD_FAILURE, parameters = mapOf("error_type" to "io_error"))
     }
 
     @Test
-    fun whenPdfDownloadFailsWithUnknownThenRenderFailurePixelFiresWithUnknownErrorType() = runTest {
+    fun whenPdfDownloadFailsWithSecurityErrorThenDownloadFailurePixelFiresWithSecurityErrorType() = runTest {
+        whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
+        whenever(mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false))
+            .thenReturn(PdfDownloadResult.Failure(PdfErrorType.SECURITY_ERROR))
+
+        testee.requestFileDownload(mock(), "https://example.com/doc.pdf", null, "application/pdf", true, false)
+
+        verify(mockPixel).fire(PdfPixelName.PDF_DOWNLOAD_FAILURE, parameters = mapOf("error_type" to "security_error"))
+    }
+
+    @Test
+    fun whenPdfDownloadFailsWithUnknownThenDownloadFailurePixelFiresWithUnknownErrorType() = runTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         whenever(mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false))
             .thenReturn(PdfDownloadResult.Failure(PdfErrorType.UNKNOWN))
 
         testee.requestFileDownload(mock(), "https://example.com/doc.pdf", null, "application/pdf", true, false)
 
-        verify(mockPixel).fire(PdfPixelName.PDF_RENDER_FAILURE, parameters = mapOf("error_type" to "unknown"))
-    }
-
-    @Test
-    fun whenOnPdfRenderFailureThenRenderFailurePixelFiresWithUnknownErrorType() {
-        testee.onPdfRenderFailure(RuntimeException("malformed pdf"))
-
-        verify(mockPixel).fire(PdfPixelName.PDF_RENDER_FAILURE, parameters = mapOf("error_type" to "unknown"))
+        verify(mockPixel).fire(PdfPixelName.PDF_DOWNLOAD_FAILURE, parameters = mapOf("error_type" to "unknown"))
     }
 
     @Test
@@ -17017,8 +17213,9 @@ class BrowserTabViewModelTest {
 
     @Test
     fun whenDismissDuckAiFireOnboardingCtaInCustomAiOnboardingFlowThenCtaNotDismissed() = runTest {
-        // Custom AI onboarding defers dismissal to the end of the orchestrator run, so the CTA must survive here.
+        // The legacy custom AI plan defers dismissal to the end of the orchestrator run, so the CTA must survive here.
         whenever(mockCustomAiOnboardingStore.isEnabled()).thenReturn(true)
+        whenever(mockCustomAiOnboardingStore.isSegmentedAiPath()).thenReturn(false)
         dismissedCtaDaoChannel.send(emptyList())
         val cta = DaxDuckAiFireButtonContextualCta(mockOnboardingStore, mockAppInstallStore, isLightTheme = true, deviceInfo = mockDeviceInfo)
         testee.ctaViewState.value = ctaViewState().copy(cta = cta)
@@ -17027,6 +17224,20 @@ class BrowserTabViewModelTest {
         advanceUntilIdle()
 
         verify(mockDismissedCtaDao, never()).insert(DismissedCta(CtaId.DAX_DUCK_AI_FIRE_BUTTON))
+    }
+
+    @Test
+    fun whenDismissDuckAiFireOnboardingCtaInCustomAiOnboardingFlowOnSegmentedAiPathThenCtaDismissed() = runTest {
+        whenever(mockCustomAiOnboardingStore.isEnabled()).thenReturn(true)
+        whenever(mockCustomAiOnboardingStore.isSegmentedAiPath()).thenReturn(true)
+        dismissedCtaDaoChannel.send(emptyList())
+        val cta = DaxDuckAiFireButtonContextualCta(mockOnboardingStore, mockAppInstallStore, isLightTheme = true, deviceInfo = mockDeviceInfo)
+        testee.ctaViewState.value = ctaViewState().copy(cta = cta)
+
+        testee.dismissDuckAiFireOnboardingCta()
+        advanceUntilIdle()
+
+        verify(mockDismissedCtaDao).insert(DismissedCta(CtaId.DAX_DUCK_AI_FIRE_BUTTON))
     }
 
     @Test

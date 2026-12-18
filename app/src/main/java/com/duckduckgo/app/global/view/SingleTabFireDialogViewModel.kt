@@ -54,6 +54,7 @@ import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.downloads.api.DownloadsRepository
 import com.duckduckgo.downloads.store.DownloadStatus
 import com.duckduckgo.duckchat.api.DuckChat
+import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -91,6 +92,7 @@ class SingleTabFireDialogViewModel @Inject constructor(
     private val downloadsRepository: DownloadsRepository,
     private val duckChat: DuckChat,
     private val browserMode: BrowserMode,
+    private val duckAiChatStore: DuckAiChatStore,
 ) : ViewModel() {
 
     private val isFireMode: Boolean get() = browserMode == BrowserMode.FIRE
@@ -114,7 +116,7 @@ class SingleTabFireDialogViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val state = viewState.filterIsInstance<ViewState.Loaded>().firstOrNull()
-            onShow(state?.isSiteDataSubtitleVisible ?: false)
+            onShow(state)
         }
     }
 
@@ -367,13 +369,16 @@ class SingleTabFireDialogViewModel @Inject constructor(
         }
     }
 
-    private suspend fun onShow(isDataSubtitleVisible: Boolean) {
+    private suspend fun onShow(state: ViewState.Loaded?) {
         command.send(Command.OnShow)
         pixel.fire(AppPixelName.FIRE_DIALOG_SHOWN, mapOf(Pixel.PixelParameter.BROWSER_MODE to browserMode.name.lowercase()))
 
-        if (isDataSubtitleVisible) {
-            withContext(dispatcherProvider.io()) {
+        withContext(dispatcherProvider.io()) {
+            if (state?.isSiteDataSubtitleVisible == true) {
                 settingsDataStore.singleTabFireDialogShownCount++
+            }
+            if (state?.isChatsSubtitleVisible == true) {
+                settingsDataStore.fireDialogChatsSubtitleShownCount++
             }
         }
     }
@@ -395,6 +400,13 @@ class SingleTabFireDialogViewModel @Inject constructor(
             dialogOrigin == DuckAiContextualChat ||
             dialogOrigin is Hatch
         val shownCount = settingsDataStore.singleTabFireDialogShownCount
+        // Duck.ai tabs are excluded later in ViewState, where the Duck.ai-tab layout is decided.
+        val isChatsSubtitleEligible = (dialogOrigin == Browser || dialogOrigin == FireDialogOrigin.TabSwitcher || dialogOrigin is Hatch) &&
+            !isFireMode &&
+            !isDuckAiChatsSelected &&
+            settingsDataStore.fireDialogChatsSubtitleShownCount < CHATS_SUBTITLE_SHOWN_LIMIT &&
+            duckChat.isEnabled() &&
+            duckAiChatStore.hasChats()
 
         val titleSource: TitleSource = when (dialogOrigin) {
             is FireDialogOrigin.ChatHistory -> TitleSource.Plural(
@@ -423,6 +435,7 @@ class SingleTabFireDialogViewModel @Inject constructor(
                 isDownloadsSubtitleEligible = downloads.any { download -> download.downloadStatus == DownloadStatus.STARTED },
                 isFirePictogramVisible = settingsDataStore.fireAnimationEnabled,
                 titleSource = titleSource,
+                isChatsSubtitleEligible = isChatsSubtitleEligible,
             ),
             origin = dialogOrigin,
         )
@@ -496,6 +509,17 @@ class SingleTabFireDialogViewModel @Inject constructor(
             val isDownloadsSubtitleVisible: Boolean
                 get() = stateData.isDownloadsSubtitleEligible && !isDuckAiTabInBrowser
 
+            /** Yields to the other subtitles, which carry the more urgent warning. */
+            val isChatsSubtitleVisible: Boolean
+                get() = stateData.isChatsSubtitleEligible &&
+                    !isDuckAiTabInBrowser &&
+                    !isSiteDataSubtitleVisible &&
+                    !isDownloadsSubtitleVisible
+
+            /** Settings opens the sheet from Data Clearing itself, so the button would lead back to the same screen. */
+            val isDataClearingSettingsButtonVisible: Boolean
+                get() = origin != FireDialogOrigin.Settings
+
             data class StateData(
                 val isDuckAiChatsSelected: Boolean = false,
                 val isSingleTabEnabled: Boolean = false,
@@ -505,6 +529,7 @@ class SingleTabFireDialogViewModel @Inject constructor(
                 val isDownloadsSubtitleEligible: Boolean = false,
                 val isFirePictogramVisible: Boolean = true,
                 val titleSource: TitleSource = TitleSource.Static(R.string.singleTabFireDialogTitle),
+                val isChatsSubtitleEligible: Boolean = false,
             )
         }
     }
@@ -529,6 +554,7 @@ class SingleTabFireDialogViewModel @Inject constructor(
 
     companion object {
         private const val DIALOG_WARNING_MESSAGE_SHOWN_LIMIT = 2
+        private const val CHATS_SUBTITLE_SHOWN_LIMIT = 3
         private const val TAB_UPDATE_TIMEOUT_MS = 5000L
     }
 }

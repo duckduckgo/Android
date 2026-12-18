@@ -27,7 +27,6 @@ android {
 }
 
 dependencies {
-    implementation project(path: ':codegen-annotations')
     implementation project(path: ':common-utils')
     implementation project(':di')
     implementation project(':test-seeder-api')

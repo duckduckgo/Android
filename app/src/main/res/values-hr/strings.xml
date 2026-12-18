@@ -252,6 +252,7 @@
     <string name="singleTabFireDialogTitleDuckAi">Izbrisati ovo čavrljanje?</string>
     <string name="singleTabFireDialogSubtitleSiteData">Brisanje podataka mrežnih lokacija može te odjaviti s računa.</string>
     <string name="singleTabFireDialogSubtitleDownloads">Ovo će otkazati preuzimanja u tijeku.</string>
+    <string name="singleTabFireDialogSubtitleChatsNotDeletedTapSettings" instruction="Shown under the Fire Button confirmation title. %1$s is an icon of the settings button at the top of this sheet, which opens Settings &gt; Data Clearing, where the user can choose to also delete Duck.ai chats">Razgovori u Duck.ai neće biti izbrisani. Dodirni %1$s za promjenu.</string>
     <plurals name="tabsClearedSnackbarMessage">
         <item quantity="one" instruction="Placeholder is the number of tabs deleted, e.g. 1 tab and its data deleted">%1$d kartica i njihovi podaci izbrisani</item>
         <item quantity="few">%1$d kartice i njihovi podaci izbrisani</item>
@@ -285,8 +286,8 @@
     <string name="settingsAutomaticallyClearWhenAppExit15Minutes">Izlaz iz aplikacije, neaktivna 15 minuta</string>
     <string name="settingsAutomaticallyClearWhenAppExit30Minutes">Izlaz iz aplikacije, neaktivna 30 minuta</string>
     <string name="settingsAutomaticallyClearWhenAppExit60Minutes">Izlaz iz aplikacije, neaktivna 1 sat</string>
-    <string name="settingsClearAiDataTitle">Izbriši Duck.ai čavrljanja</string>
-    <string name="settingsClearAiDataDeleteMessage">Fire Button će također izbrisati povijest Duck.ai, uključujući prikvačene razgovore.</string>
+    <string name="settingsDeleteAllIncludesAiChatsTitle" instruction="Title of a switch in Settings &gt; Data Clearing. Delete All is the button in the Fire Button confirmation that deletes all tabs and site data; translate it exactly as that button is translated. When the switch is on, that button also deletes Duck.ai chats">Naredba Izbriši sve uključuje čavrljanja s Duck.ai-om</string>
+    <string name="settingsDeleteAllIncludesAiChatsMessage" instruction="Description under the Delete All Includes Duck.ai Chats switch in Settings &gt; Data Clearing. Delete All is the button in the Fire Button confirmation that deletes all tabs and site data; translate it exactly as that button is translated">Kada je opcija Izbriši sve uključena, njenim odabirom i upotrebom gumba Fire Button izbrisat će se i tvoja čavrljanja s Duck.ai-om, uključujući prikvačena čavrljanja.</string>
     <!-- About Activity -->
     <string name="aboutActivityTitle">O DuckDuckGou</string>
     <string name="aboutActivityTitleNew">O</string>
@@ -980,6 +981,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Probaj naš widget za početni zaslon.</string>
     <string name="preOnboardingWidgetPromptBody">Dodaj naš widget za pretraživanje na početni zaslon za brz i jednostavan pristup.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Dodaj naš widget za pretraživanje i Duck.ai na početni zaslon za brz i jednostavan pristup.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Dodaj widget</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Preskoči</string>
 
@@ -1029,7 +1031,7 @@
     <string name="aiPathModelChoiceTitle" instruction="Title above a list of AI models such as ChatGPT and Claude">Odaberi AI koji želiš prvo isprobati</string>
     <string name="aiPathModelChoiceBody" instruction="Swap means switching to a different AI model. Duck.ai is the name of the AI chat feature">Uz Duck.ai možeš se prebaciti kad god poželiš.</string>
     <string name="aiPathTogglePositionTitle" instruction="Asks whether new tabs should open in AI chat mode instead of search mode">Želiš li da se nove kartice otvaraju s AI čavrljanjem?</string>
-    <string name="aiPathTogglePositionPictogramCaption" instruction="Search is the name of the search mode of a toggle in the address bar">Možeš se jednim dodirom prebaciti na Pretraživanje</string>
+    <string name="aiPathTogglePositionPictogramCaptionV2" instruction="Search is the name of the search mode of a toggle in the address bar">Možeš se jednim dodirom prebaciti na Pretraživanje.</string>
     <string name="aiPathWithToggleEnabledContextualEndDescription" instruction="Search is the name of the search mode of a toggle in the address bar">Započni privatno AI čavrljanje uz Duck.ai ili se prebaci na opciju traženja za zaštićeno pregledavanje.</string>
 
     <string name="noAiPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo with other browsers"><![CDATA[Na pravom si mjestu!<br/>Značajke umjetne inteligencije isključene su.]]></string>
@@ -1080,4 +1082,12 @@
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[Certifikat za ovaj poslužitelj nije valjan. Možda se povezuješ s poslužiteljem koji se pretvara da je <b>%1$s</b>, što bi moglo ugroziti tvoje povjerljive podatke.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">Jesi li mislio <annotation type="redirect_link">^1</annotation>?</string>
     <string name="webViewErrorTimeout" instruction="Message shown when a website is taking too long to load">Učitavanje ove stranice traje predugo.</string>
+
+    <!-- YouTube shortcut prompt and notification -->
+    <string name="youTubeShortcutPromptTitle" instruction="Title of a bottom sheet asking the user to add a Home screen shortcut that opens YouTube in the DuckDuckGo browser, where YouTube ads are blocked">Dodaj prečac za YouTube bez oglasa</string>
+    <string name="youTubeShortcutPromptDescription">Naš prečac na početnom zaslonu vodi te izravno na YouTube, gdje sadržaj u pregledniku DuckDuckGo možeš gledati bez oglasa.</string>
+    <string name="youTubeShortcutPromptAddButton" instruction="Button that adds a shortcut to the device&apos;s Home screen. The shortcut opens YouTube in DuckDuckGo">Dodaj prečac na početni zaslon</string>
+    <string name="youTubeShortcutPromptNoThanks" instruction="Button that closes the YouTube shortcut prompt without adding a shortcut">Ne, hvala</string>
+    <string name="youTubeShortcutNotificationTitle" instruction="Title of a push notification offering a Home screen shortcut that opens YouTube in DuckDuckGo, where YouTube ads are blocked">Dosta ti je YouTube oglasa?</string>
+    <string name="youTubeShortcutNotificationDescription">Dodaj prečac na početni zaslon za gledanje YouTubea bez oglasa u pregledniku DuckDuckGo.</string>
 </resources>

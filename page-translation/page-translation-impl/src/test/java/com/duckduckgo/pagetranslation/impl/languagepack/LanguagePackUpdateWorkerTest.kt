@@ -24,18 +24,21 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.ListenableWorker.Result
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.workDataOf
+import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.pagetranslation.impl.PageTranslationFeature
+import com.duckduckgo.pagetranslation.impl.engine.CacheScope
 import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
 import com.duckduckgo.pagetranslation.impl.engine.TranslationUnit
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadWorker.Companion.PAIR_KEY
-import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackFetcher.FetchResult
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.TranslationModel
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
+import com.duckduckgo.pagetranslation.impl.pixels.verifyCountAndDaily
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -61,6 +64,7 @@ class LanguagePackUpdateWorkerTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val feature = FakeFeatureToggleFactory.create(PageTranslationFeature::class.java)
     private val store: ModelsManifestStore = mock()
+    private val pixel: Pixel = mock()
     private val fetcher: LanguagePackFetcher = mock()
     private val installer: LanguagePackInstaller = mock()
     private val directories = RealLanguagePackDirectories(context)
@@ -68,7 +72,8 @@ class LanguagePackUpdateWorkerTest {
 
     private val engine = object : TranslationEngine {
         override suspend fun detectLanguage(text: String, isVisible: () -> Boolean) = error("unused")
-        override suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, isVisible: () -> Boolean) = error("unused")
+        override suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, cacheScope: CacheScope, isVisible: () -> Boolean) =
+            error("unused")
         override suspend fun replacePack(pair: LanguagePair, replace: () -> Boolean) = replace()
     }
 
@@ -83,9 +88,18 @@ class LanguagePackUpdateWorkerTest {
         }
         whenever(fetcher.fetch(any(), any(), any(), any())).doSuspendableAnswer {
             it.getArgument<File>(2).apply { mkdirs() }.resolve(VERSION_FILE).writeText(NEW_MODEL.version)
-            FetchResult.SUCCESS
+            PackTransferResult.Success
         }
-        whenever(installer.install(any(), any(), any(), any())).doSuspendableAnswer { it.getArgument<suspend () -> Boolean>(3).invoke() }
+        whenever(installer.install(any(), any(), any(), any())).doSuspendableAnswer {
+            if (it.getArgument<suspend () -> Boolean>(
+                    3,
+                ).invoke()
+            ) {
+                PackTransferResult.Success
+            } else {
+                PackTransferResult.Failed(PackTransferResult.Reason.Other)
+            }
+        }
         packDirectory.apply { mkdirs() }.resolve(VERSION_FILE).writeText("2.0")
     }
 
@@ -139,7 +153,7 @@ class LanguagePackUpdateWorkerTest {
     @Test
     fun keepTheInstalledPackWhenTheNewPackCannotBeMovedIntoPlace() = runTest {
         // no staging directory to rename into place
-        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(FetchResult.SUCCESS)
+        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(PackTransferResult.Success)
 
         assertEquals(Result.retry(), createWorker().doWork())
 
@@ -215,7 +229,7 @@ class LanguagePackUpdateWorkerTest {
 
     @Test
     fun keepTheInstalledPackAndRetryWhenTheDownloadFails() = runTest {
-        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(FetchResult.FAILURE)
+        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(PackTransferResult.Failed(PackTransferResult.Reason.Other))
 
         assertEquals(Result.retry(), createWorker().doWork())
 
@@ -224,7 +238,7 @@ class LanguagePackUpdateWorkerTest {
 
     @Test
     fun keepTheInstalledPackAndRetryWhenTheInstallFails() = runTest {
-        whenever(installer.install(any(), any(), any(), any())).thenReturn(false)
+        whenever(installer.install(any(), any(), any(), any())).thenReturn(PackTransferResult.Failed(PackTransferResult.Reason.Other))
 
         assertEquals(Result.retry(), createWorker().doWork())
 
@@ -242,9 +256,18 @@ class LanguagePackUpdateWorkerTest {
 
     @Test
     fun giveUpWithoutFailingTheChainAfterTheLastAttempt() = runTest {
-        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(FetchResult.FAILURE)
+        val exception = IllegalStateException("private", IllegalArgumentException("private"))
+        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(PackTransferResult.Failed(PackTransferResult.Reason.Hash, exception))
+
+        assertEquals(Result.retry(), createWorker(runAttemptCount = 1).doWork())
+        verifyNoInteractions(pixel)
 
         assertEquals(Result.success(), createWorker(runAttemptCount = 2).doWork())
+        assertEquals("2.0", packDirectory.resolve(VERSION_FILE).readText())
+        pixel.verifyCountAndDaily(
+            "model_update_failed",
+            mapOf("pair" to PAIR.key, "reason" to "hash", "error" to "IllegalStateException", "cause" to "IllegalArgumentException"),
+        )
     }
 
     private fun useNetwork(type: Int) {
@@ -264,6 +287,7 @@ class LanguagePackUpdateWorkerTest {
             it.installer = lazyOf(installer)
             it.engine = lazyOf(engine)
             it.directories = directories
+            it.pixels = PageTranslationPixels(pixel)
             it.dispatchers = coroutineRule.testDispatcherProvider
         }
 

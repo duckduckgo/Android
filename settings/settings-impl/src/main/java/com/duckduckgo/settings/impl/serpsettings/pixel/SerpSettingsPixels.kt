@@ -17,12 +17,6 @@
 package com.duckduckgo.settings.impl.serpsettings.pixel
 
 import com.duckduckgo.app.statistics.pixels.Pixel
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin.PixelParameter
-import com.duckduckgo.di.scopes.AppScope
-import com.duckduckgo.settings.impl.serpsettings.pixel.SerpSettingsPixelName.SERP_SETTINGS_OPEN_DUCK_AI
-import dev.zacsweers.metro.ContributesIntoSet
-import javax.inject.Inject
 
 enum class SerpSettingsPixelName(override val pixelName: String) : Pixel.PixelName {
     SERP_SETTINGS_OPEN_DUCK_AI("serp_settings_open_duck-ai"),
@@ -40,19 +34,4 @@ internal fun Pixel.fireSerpSettingsCountAndDaily(
 ) {
     fire(countPixel)
     fire(dailyPixel, type = Pixel.PixelType.Daily())
-}
-
-@ContributesIntoSet(AppScope::class)
-class SerpSettingsPixelParamRemovalPlugin @Inject constructor() : PixelParamRemovalPlugin {
-    override fun names(): List<Pair<String, Set<PixelParameter>>> {
-        return listOf(
-            SERP_SETTINGS_OPEN_DUCK_AI.pixelName to PixelParameter.removeAtb(),
-            SerpSettingsPixelName.SERP_SETTINGS_SERIALIZATION_FAILED_COUNT.pixelName to PixelParameter.removeAtb(),
-            SerpSettingsPixelName.SERP_SETTINGS_SERIALIZATION_FAILED_DAILY.pixelName to PixelParameter.removeAtb(),
-            SerpSettingsPixelName.SERP_SETTINGS_KEYVALUE_STORE_READ_ERROR_COUNT.pixelName to PixelParameter.removeAtb(),
-            SerpSettingsPixelName.SERP_SETTINGS_KEYVALUE_STORE_READ_ERROR_DAILY.pixelName to PixelParameter.removeAtb(),
-            SerpSettingsPixelName.SERP_SETTINGS_KEYVALUE_STORE_WRITE_ERROR_COUNT.pixelName to PixelParameter.removeAtb(),
-            SerpSettingsPixelName.SERP_SETTINGS_KEYVALUE_STORE_WRITE_ERROR_DAILY.pixelName to PixelParameter.removeAtb(),
-        )
-    }
 }

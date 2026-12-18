@@ -84,7 +84,7 @@ class OnboardingDuckAiNewTabTogglePositionDataPluginImpl @Inject constructor(
         val OFFERED = listOf(
             PositionSpec(
                 position = DefaultTogglePosition.DUCK_AI,
-                labelRes = R.string.duckChatOnboardingNewTabTogglePositionDuckAi,
+                labelRes = R.string.duckChatOnboardingNewTabTogglePositionDuckAiV2,
             ),
             PositionSpec(
                 position = DefaultTogglePosition.LAST_USED,

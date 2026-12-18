@@ -120,7 +120,7 @@ class AppTPBlockListInterceptorApiPlugin @Inject constructor(
 object MetricPixelRemovalInterceptor : PixelParamRemovalPlugin {
     override fun names(): List<Pair<String, Set<PixelParameter>>> {
         return listOf(
-            DeviceShieldPixelNames.ATP_TDS_EXPERIMENT_DOWNLOAD_FAILED.pixelName to PixelParameter.removeAll(),
+            DeviceShieldPixelNames.ATP_TDS_EXPERIMENT_DOWNLOAD_FAILED.pixelName to PixelParameter.removeVersion(),
         )
     }
 }

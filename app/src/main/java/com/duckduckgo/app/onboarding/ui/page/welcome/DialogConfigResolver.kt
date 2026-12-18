@@ -108,13 +108,19 @@ class DialogConfigResolver @Inject constructor(
             ),
         )
 
-        NewUserOnboardingActivityDialog.WidgetPrompt -> DialogConfig(
+        is NewUserOnboardingActivityDialog.WidgetPrompt -> DialogConfig(
             background = OnboardingBackground.Horizon,
             embellishment = Embellishment.LeftWing,
             cardArrow = CardArrowConfig.AtEnd,
             content = ContentConfig.WidgetPrompt(
                 title = TextConfig.Resource(R.string.experimentHomeScreenWidgetBottomSheetDialogTitle),
-                body = TextConfig.Resource(R.string.experimentHomeScreenWidgetBottomSheetDialogSubTitle),
+                body = TextConfig.Resource(
+                    if (dialog.withDuckAi) {
+                        R.string.preOnboardingWidgetPromptBodyCustomAi
+                    } else {
+                        R.string.experimentHomeScreenWidgetBottomSheetDialogSubTitle
+                    },
+                ),
             ),
             primaryCta = CtaConfig(
                 text = TextConfig.Resource(R.string.preOnboardingWidgetPromptPrimaryCta),
@@ -213,7 +219,7 @@ class DialogConfigResolver @Inject constructor(
                 title = TextConfig.Resource(R.string.aiPathTogglePositionTitle),
                 pictogramLightRes = CommonR.drawable.toggle_ai_chat_default_lighttheme,
                 pictogramDarkRes = CommonR.drawable.toggle_ai_chat_default_darktheme,
-                pictogramCaption = TextConfig.Resource(R.string.aiPathTogglePositionPictogramCaption),
+                pictogramCaption = TextConfig.Resource(R.string.aiPathTogglePositionPictogramCaptionV2),
                 options = dialog.options,
             ),
         )

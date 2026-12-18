@@ -44,6 +44,8 @@ interface CustomAiOnboardingStore {
      * Calling [isEnabled] does not re-evaluate.
      */
     suspend fun isEnabled(): Boolean
+
+    suspend fun isSegmentedAiPath(): Boolean
 }
 
 interface CustomAiOnboardingResolver {
@@ -52,8 +54,9 @@ interface CustomAiOnboardingResolver {
      *
      * Awaits Play Install Referrer resolution (bounded by a built-in timeout), then ANDs the referral
      * signal (`onboarding=ai`) with the feature preconditions. Timeout / non-Play-build / referrer
-     * failure / preconditions not met -> `false`. The result is persisted so later [CustomAiOnboardingStore.isEnabled]
-     * reads return this same value without re-evaluating.
+     * failure / preconditions not met -> `false`. The result, and whether the run takes the segmented AI Chat path, are
+     * persisted so later [CustomAiOnboardingStore.isEnabled] and [CustomAiOnboardingStore.isSegmentedAiPath] reads return
+     * these same values without re-evaluating.
      *
      * Should be called once at an onboarding plan build time to pick the onboarding run. Re-invoking recomputes and overwrites.
      */
@@ -93,7 +96,11 @@ class CustomAiOnboardingStoreImpl @Inject constructor(
             val customAiOnboardingEnabled = customAiOnboardingFeature.self().isEnabled()
 
             val resolution = referrerExists && customAiOnboardingEnabled
-            preferences.edit { putBoolean(PREFS_KEY_ENABLED, resolution) }
+            val segmentedAiPath = resolution && customAiOnboardingFeature.useSegmentedAiPath().isEnabled()
+            preferences.edit {
+                putBoolean(PREFS_KEY_ENABLED, resolution)
+                putBoolean(PREFS_KEY_SEGMENTED_AI_PATH, segmentedAiPath)
+            }
 
             return@withContext resolution
         }
@@ -102,6 +109,12 @@ class CustomAiOnboardingStoreImpl @Inject constructor(
     override suspend fun isEnabled(): Boolean = resolveMutex.withLock {
         withContext(dispatcherProvider.io()) {
             preferences.getBoolean(PREFS_KEY_ENABLED, false)
+        }
+    }
+
+    override suspend fun isSegmentedAiPath(): Boolean = resolveMutex.withLock {
+        withContext(dispatcherProvider.io()) {
+            preferences.getBoolean(PREFS_KEY_SEGMENTED_AI_PATH, false)
         }
     }
 
@@ -115,5 +128,6 @@ class CustomAiOnboardingStoreImpl @Inject constructor(
         private const val PREFS_KEY_REFERRER_PARAM_PRESENT = "customAiOnboardingReferrerParamPresent"
 
         private const val PREFS_KEY_ENABLED = "customAiOnboardingEnabled"
+        private const val PREFS_KEY_SEGMENTED_AI_PATH = "customAiOnboardingSegmentedAiPath"
     }
 }

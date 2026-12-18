@@ -16,17 +16,29 @@
 
 package com.duckduckgo.pagetranslation.impl.session
 
+import android.webkit.WebBackForwardList
 import android.webkit.WebView
+import com.duckduckgo.app.statistics.pixels.Pixel
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.error.TranslationError
 import com.duckduckgo.pagetranslation.impl.error.TranslationErrorPresenter
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
-import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
+import com.duckduckgo.pagetranslation.impl.menu.RealTabMenus
+import com.duckduckgo.pagetranslation.impl.menu.RealTranslationMenuViewStateResolver
+import com.duckduckgo.pagetranslation.impl.menu.TabMenu
+import com.duckduckgo.pagetranslation.impl.menu.TranslationMenuViewState
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
+import com.duckduckgo.pagetranslation.impl.pixels.TranslationEntry
+import com.duckduckgo.pagetranslation.impl.pixels.verifyCountAndDaily
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Idle
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Translated
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -44,17 +56,274 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RealTabTranslationTest {
     private val sessionFactory = FakeTranslationSessionFactory()
     private val webView: WebView = mock { on { url } doReturn URL }
     private val attachedWebView = AttachedWebView().also { it.attach(webView) }
     private val errors: TranslationErrorPresenter = mock()
-    private val tabTranslation = RealTabTranslation(sessionFactory, attachedWebView, errors)
+    private val pixel: Pixel = mock()
+    private val declinedSites = FakeDeclinedBannerSites()
+    private val tabTranslation = newTabTranslation()
+
+    private fun newTabTranslation() = RealTabTranslation(
+        sessionFactory,
+        attachedWebView,
+        errors,
+        PageTranslationPixels(pixel),
+        declinedSites,
+        BrowserMode.REGULAR,
+    )
+        .also { it.onWebViewAttached(TAB) }
 
     private val session: FakeTranslationSession
         get() = sessionFactory.sessions.last()
 
     private fun FakeTranslationSessionFactory.translatedPairs() = sessions.map { it.translated }
+
+    @Test
+    fun historyUrlChangeMakesThePageTranslatableAgainWithNoDotOrBanner() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+        val oldSession = session
+        val firstNotice = checkNotNull(tabTranslation.unseenTranslation.value)
+
+        tabTranslation.onSameDocumentNavigation(URL)
+        assertEquals(Translated, tabTranslation.state.value)
+
+        tabTranslation.onSameDocumentNavigation(OTHER_URL)
+        assertTrue(oldSession.isEnded)
+        assertEquals(Idle, tabTranslation.state.value)
+        assertEquals(BANNER_OFFER, tabTranslation.offer.value)
+        assertNull(tabTranslation.bannerOffer.value)
+        assertNull(tabTranslation.unseenTranslation.value)
+
+        tabTranslation.translate(PAIR)
+        tabTranslation.acknowledgeTranslation(firstNotice)
+        assertEquals(Translated, tabTranslation.state.value)
+        assertTrue(tabTranslation.unseenTranslation.value != null)
+    }
+
+    @Test
+    fun aUrlThatReplacesTheHistoryEntryKeepsTranslatingThePage() {
+        val loaded = historyAt(1)
+        whenever(webView.copyBackForwardList()).thenReturn(loaded)
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        session.stateOnTranslate = SessionState.Translating(progress = 0.1f)
+        tabTranslation.translate(PAIR)
+        val translating = session
+
+        tabTranslation.onSameDocumentNavigation(OTHER_URL)
+
+        assertFalse(translating.isEnded)
+        assertEquals(translating, session)
+        assertEquals(SessionState.Translating(progress = 0.1f), tabTranslation.state.value)
+    }
+
+    @Test
+    fun aUrlThatReplacesTheEntryAPagePushedBeforeTranslatingKeepsTranslating() {
+        val loaded = historyAt(1)
+        val pushed = historyAt(2)
+        whenever(webView.copyBackForwardList()).thenReturn(loaded)
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        whenever(webView.copyBackForwardList()).thenReturn(pushed)
+        tabTranslation.onSameDocumentNavigation(OTHER_URL)
+        session.stateOnTranslate = SessionState.Translating(progress = 0.1f)
+        tabTranslation.translate(PAIR)
+        val translating = session
+
+        tabTranslation.onSameDocumentNavigation("https://example.es/third")
+
+        assertFalse(translating.isEnded)
+        assertEquals(translating, session)
+    }
+
+    @Test
+    fun goingBackToATranslatedPageThatReplacedItsUrlTranslatesItAgain() {
+        val loaded = historyAt(1)
+        whenever(webView.copyBackForwardList()).thenReturn(loaded)
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+        whenever(webView.url).thenReturn(OTHER_URL)
+        tabTranslation.onSameDocumentNavigation(OTHER_URL)
+        whenever(webView.url).thenReturn("https://example.es/third")
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        whenever(webView.url).thenReturn(OTHER_URL)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(THIRD, SAMPLE)
+
+        session.offer(BANNER_OFFER)
+
+        assertEquals(listOf(PAIR), session.translated)
+    }
+
+    @Test
+    fun aUrlInANewHistoryEntryStartsANewPageEvenWhileTranslating() {
+        val loaded = historyAt(1)
+        whenever(webView.copyBackForwardList()).thenReturn(loaded)
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        session.stateOnTranslate = SessionState.Translating(progress = 0.1f)
+        tabTranslation.translate(PAIR)
+        val translating = session
+
+        val pushed = historyAt(2)
+        whenever(webView.copyBackForwardList()).thenReturn(pushed)
+        tabTranslation.onSameDocumentNavigation(OTHER_URL)
+
+        assertTrue(translating.isEnded)
+        assertEquals(Idle, tabTranslation.state.value)
+        assertEquals(BANNER_OFFER, tabTranslation.offer.value)
+    }
+
+    private fun historyAt(index: Int): WebBackForwardList = mock { on { currentIndex } doReturn index }
+
+    @Test
+    fun openingAndClosingTheMenuClearsTheNoticeWithoutResettingTranslation() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+
+        val menus = RealTabMenus(TestScope(UnconfinedTestDispatcher()))
+        val menu = TabMenu(tabTranslation, menus, RealTranslationMenuViewStateResolver())
+        menu.onAttached("tab")
+        menu.onTabStateChanged(isVisible = true, TabContent.WebPage)
+        val shown = menus.visibleViewState.value as TranslationMenuViewState.ShowOriginal
+        assertTrue(shown.showDot)
+
+        menus.acknowledgeTranslation(checkNotNull(shown.unseenTranslation))
+
+        assertEquals(TranslationMenuViewState.ShowOriginal(), menus.visibleViewState.value)
+        assertEquals(Translated, tabTranslation.state.value)
+    }
+
+    @Test
+    fun aDeclinedBannerSuppressesTheSameSiteAcrossPagesButKeepsTheMenuOffer() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.onBannerDeclined(checkNotNull(tabTranslation.bannerOffer.value))
+
+        whenever(webView.url).thenReturn("https://www.example.es/other")
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        session.offer(BANNER_OFFER)
+
+        assertNull(tabTranslation.bannerOffer.value)
+        assertEquals(BANNER_OFFER, tabTranslation.offer.value)
+
+        whenever(webView.url).thenReturn("https://another.es/")
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND + 1, SAMPLE)
+        session.offer(BANNER_OFFER)
+
+        assertEquals(PAIR, tabTranslation.bannerOffer.value?.pair)
+    }
+
+    @Test
+    fun afterATranslationTheNextPageAtTheSameSiteIsOfferedTheBannerAgain() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.onBannerDeclined(checkNotNull(tabTranslation.bannerOffer.value))
+        tabTranslation.translate(PAIR)
+
+        whenever(webView.url).thenReturn(OTHER_URL)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        session.offer(BANNER_OFFER)
+
+        assertEquals(PAIR, tabTranslation.bannerOffer.value?.pair)
+    }
+
+    @Test
+    fun goingToAnotherSiteForgetsTheDeclinedSite() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.onBannerDeclined(checkNotNull(tabTranslation.bannerOffer.value))
+
+        whenever(webView.url).thenReturn("https://another.es/")
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        whenever(webView.url).thenReturn(URL)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND + 1, SAMPLE)
+        session.offer(BANNER_OFFER)
+
+        assertEquals(PAIR, tabTranslation.bannerOffer.value?.pair)
+    }
+
+    @Test
+    fun aBannerThatWasNotDeclinedDoesNotSuppressTheNextPageAtTheSameSite() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        whenever(webView.url).thenReturn(OTHER_URL)
+
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        session.offer(BANNER_OFFER)
+
+        assertEquals(PAIR, tabTranslation.bannerOffer.value?.pair)
+    }
+
+    @Test
+    fun whenOnlyTheFragmentChangesThenTheTranslatedPageStaysTranslated() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+
+        tabTranslation.onSameDocumentNavigation(URL + "#section-2")
+
+        assertEquals(1, sessionFactory.sessions.size)
+        assertEquals(Translated, tabTranslation.state.value)
+    }
+
+    @Test
+    fun whenThePageRewritesItsUrlBeforeTheOfferThenTheBannerIsStillOffered() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        tabTranslation.onSameDocumentNavigation(URL + "?ref=home")
+        session.offer(BANNER_OFFER)
+
+        assertEquals(PAIR, tabTranslation.bannerOffer.value?.pair)
+    }
+
+    @Test
+    fun whenOnlyTheFragmentChangesBeforeTheBannerShowsThenTheOfferIsStillCurrent() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        val offer = checkNotNull(tabTranslation.bannerOffer.value)
+
+        whenever(webView.url).thenReturn("$URL#section")
+
+        assertTrue(tabTranslation.isCurrentBannerOffer(offer))
+    }
+
+    @Test
+    fun whenTheTabIsRecreatedThenADeclinedSiteIsNotOfferedTheBannerAgain() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.onBannerDeclined(checkNotNull(tabTranslation.bannerOffer.value))
+
+        val recreated = newTabTranslation()
+        recreated.onNavigationStarted()
+        recreated.onDocumentLoaded(SECOND, SAMPLE)
+        session.offer(BANNER_OFFER)
+
+        assertEquals(BANNER_OFFER, recreated.offer.value)
+        assertNull(recreated.bannerOffer.value)
+    }
 
     @Test
     fun startASessionForTheDocument() {
@@ -188,6 +457,7 @@ class RealTabTranslationTest {
 
         assertTrue(session.isEnded)
         verify(webView).reload()
+        pixel.verifyCountAndDaily("show_original")
 
         tabTranslation.onNavigationStarted()
 
@@ -333,7 +603,8 @@ class RealTabTranslationTest {
         session.offer(BANNER_OFFER)
 
         assertEquals(BANNER_OFFER, tabTranslation.offer.value)
-        assertEquals(BannerOffer(PAIR, document = 1), tabTranslation.bannerOffer.value)
+        assertEquals(1L, tabTranslation.bannerOffer.value?.document)
+        assertEquals(PAIR, tabTranslation.bannerOffer.value?.pair)
     }
 
     @Test
@@ -379,7 +650,8 @@ class RealTabTranslationTest {
 
         session.offer(BANNER_OFFER)
 
-        assertEquals(BannerOffer(PAIR, document = 2), tabTranslation.bannerOffer.value)
+        assertEquals(2L, tabTranslation.bannerOffer.value?.document)
+        assertEquals(PAIR, tabTranslation.bannerOffer.value?.pair)
     }
 
     @Test
@@ -543,6 +815,267 @@ class RealTabTranslationTest {
         }
     }
 
+    @Test
+    fun goingBackToATranslatedPageTranslatesItAgainWithoutTheBanner() {
+        translateFirstPageThenGoBackToIt()
+
+        session.offer(BANNER_OFFER)
+
+        assertEquals(listOf(PAIR), session.translated)
+        assertNull(tabTranslation.bannerOffer.value)
+        assertEquals(Translated, tabTranslation.state.value)
+        assertTrue(tabTranslation.isSilent.value)
+
+        tabTranslation.endSession()
+        assertFalse(tabTranslation.isSilent.value)
+    }
+
+    @Test
+    fun goingBackToAPageLeftWhileItWasTranslatingTranslatesItAgain() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        session.stateOnTranslate = SessionState.Translating(progress = 0.1f)
+        tabTranslation.translate(PAIR)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(THIRD, SAMPLE)
+
+        session.offer(BANNER_OFFER)
+
+        assertEquals(listOf(PAIR), session.translated)
+    }
+
+    @Test
+    fun goingBackToAPageThatReplacedItsUrlTranslatesItAgain() {
+        val first = historyAt(1)
+        whenever(webView.copyBackForwardList()).thenReturn(first)
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+        whenever(webView.url).thenReturn(OTHER_URL)
+        tabTranslation.onSameDocumentNavigation(OTHER_URL)
+        whenever(webView.url).thenReturn("https://example.es/third")
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        whenever(webView.url).thenReturn(OTHER_URL)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(THIRD, SAMPLE)
+
+        session.offer(BANNER_OFFER)
+
+        assertEquals(listOf(PAIR), session.translated)
+    }
+
+    @Test
+    fun goingBackToAPageShownInTheOriginalOffersItAgain() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+        tabTranslation.showOriginal()
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(THIRD, SAMPLE)
+
+        session.offer(BANNER_OFFER)
+
+        assertTrue(session.translated.isEmpty())
+        assertEquals(BANNER_OFFER, tabTranslation.offer.value)
+    }
+
+    @Test
+    fun reloadingATranslatedPageTranslatesItAgainSilently() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+
+        session.offer(BANNER_OFFER)
+
+        assertEquals(listOf(PAIR), session.translated)
+        assertTrue(tabTranslation.isSilent.value)
+    }
+
+    @Test
+    fun aPageTranslatedIntoAnotherTargetIsOfferedInsteadOfTranslatedAgain() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+
+        session.offer(TranslationOffer.Translate(LanguagePair("es", "fr"), withBanner = true))
+
+        assertTrue(session.translated.isEmpty())
+        assertEquals(LanguagePair("es", "fr"), tabTranslation.bannerOffer.value?.pair)
+    }
+
+    @Test
+    fun aPageLoadedWhileTheTranslationIsStillOnTheSameHistoryEntryIsNotRememberedAsTranslated() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        whenever(webView.url).thenReturn(OTHER_URL)
+        tabTranslation.translate(PAIR)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+
+        session.offer(BANNER_OFFER)
+
+        assertTrue(session.translated.isEmpty())
+    }
+
+    @Test
+    fun translatingAPageAgainAutomaticallyKeepsTheSiteDeclined() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+        whenever(webView.url).thenReturn(OTHER_URL)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.onBannerDeclined(checkNotNull(tabTranslation.bannerOffer.value))
+        whenever(webView.url).thenReturn(URL)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(THIRD, SAMPLE)
+        session.offer(BANNER_OFFER)
+
+        whenever(webView.url).thenReturn(OTHER_URL)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(THIRD + 1, SAMPLE)
+        session.offer(BANNER_OFFER)
+
+        assertNull(tabTranslation.bannerOffer.value)
+    }
+
+    @Test
+    fun aPageThatCanNotBeTranslatedAgainAutomaticallyIsOfferedTheBanner() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        session.skipsRevisit = true
+
+        session.offer(BANNER_OFFER)
+
+        assertEquals(PAIR, tabTranslation.bannerOffer.value?.pair)
+        assertFalse(tabTranslation.isSilent.value)
+    }
+
+    @Test
+    fun aPageTheTabTranslatedIsNotRememberedUnderTheUrlOfTheNextHistoryEntry() {
+        val first = historyAt(1)
+        val second = historyAt(2)
+        whenever(webView.copyBackForwardList()).thenReturn(first)
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        whenever(webView.url).thenReturn(OTHER_URL)
+        whenever(webView.copyBackForwardList()).thenReturn(second)
+        tabTranslation.translate(PAIR)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+
+        session.offer(BANNER_OFFER)
+
+        assertTrue(session.translated.isEmpty())
+    }
+
+    @Test
+    fun aReloadedPageThatPushesAnotherUrlBeforeItsLanguageIsDetectedOffersIt() {
+        val first = historyAt(1)
+        val second = historyAt(2)
+        whenever(webView.copyBackForwardList()).thenReturn(first)
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        whenever(webView.copyBackForwardList()).thenReturn(second)
+        tabTranslation.onSameDocumentNavigation(OTHER_URL)
+
+        session.offer(BANNER_OFFER)
+
+        assertTrue(session.translated.isEmpty())
+    }
+
+    @Test
+    fun anUntranslatedPageReplacingItsUrlKeepsTheRememberedPageWhereItWas() {
+        val first = historyAt(1)
+        whenever(webView.copyBackForwardList()).thenReturn(first)
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        session.offer(TranslationOffer.Translate(LanguagePair("de", "en"), withBanner = true))
+        whenever(webView.url).thenReturn(OTHER_URL)
+        tabTranslation.onSameDocumentNavigation(OTHER_URL)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(THIRD, SAMPLE)
+
+        session.offer(BANNER_OFFER)
+
+        assertTrue(session.translated.isEmpty())
+    }
+
+    @Test
+    fun showOriginalRedirectedToAnotherTranslatedPageShowsItInTheOriginal() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+        whenever(webView.url).thenReturn(OTHER_URL)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+        tabTranslation.showOriginal()
+        whenever(webView.url).thenReturn(URL)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(THIRD, SAMPLE)
+
+        session.offer(BANNER_OFFER)
+
+        assertTrue(session.translated.isEmpty())
+    }
+
+    @Test
+    fun openingAnotherPageAfterTranslatingOffersIt() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+        whenever(webView.url).thenReturn(OTHER_URL)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+
+        session.offer(BANNER_OFFER)
+
+        assertTrue(session.translated.isEmpty())
+        assertTrue(tabTranslation.bannerOffer.value != null)
+    }
+
+    @Test
+    fun goingBackToATranslatedPageNowInAnotherLanguageOffersIt() {
+        translateFirstPageThenGoBackToIt()
+
+        session.offer(TranslationOffer.Translate(LanguagePair("de", "en"), withBanner = true))
+
+        assertTrue(session.translated.isEmpty())
+    }
+
+    private fun translateFirstPageThenGoBackToIt() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+        whenever(webView.url).thenReturn(OTHER_URL)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        whenever(webView.url).thenReturn("$URL#top")
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(THIRD, SAMPLE)
+    }
+
     private fun retryShownFor(error: TranslationError): () -> Unit {
         val retry = argumentCaptor<() -> Unit>()
         verify(errors).show(eq(error), retry.capture())
@@ -554,6 +1087,7 @@ class RealTabTranslationTest {
 
         override fun create(
             timeOrigin: Double,
+            cachePartition: String,
             isVisible: StateFlow<Boolean>,
             onOffer: (TranslationOffer) -> Unit,
             onStateChanged: (SessionState) -> Unit,
@@ -584,9 +1118,13 @@ class RealTabTranslationTest {
 
         fun offer(offer: TranslationOffer) = onOffer(offer)
 
-        override fun translate(pair: LanguagePair) {
+        var stateOnTranslate: SessionState = Translated
+        var skipsRevisit = false
+
+        override fun translate(pair: LanguagePair, entry: TranslationEntry, onSkipped: () -> Unit) {
+            if (skipsRevisit && entry == TranslationEntry.Revisit) return onSkipped()
             translated += pair
-            onStateChanged(Translated)
+            onStateChanged(stateOnTranslate)
         }
 
         override fun end() {
@@ -596,7 +1134,7 @@ class RealTabTranslationTest {
         fun raise(error: TranslationError) = onError(error, PAIR)
 
         fun fail(pair: LanguagePair, hasAppliedUnits: Boolean) {
-            onFailed(TranslationFailure(pair, hasAppliedUnits))
+            onFailed(TranslationFailure(pair, hasAppliedUnits, TranslationFailureStage.Translate))
             onStateChanged(if (hasAppliedUnits) SessionState.PartlyTranslated else Idle)
         }
     }
@@ -605,9 +1143,21 @@ class RealTabTranslationTest {
         val PAIR = LanguagePair("es", "en")
         const val FIRST = 1732634400123.456
         const val SECOND = 1732634460123.456
+        const val THIRD = 1732634520123.456
         const val URL = "https://example.es/"
+        const val TAB = "tab"
         const val SAMPLE = "Hola, mundo"
         val BANNER_OFFER = TranslationOffer.Translate(PAIR, withBanner = true)
         const val OTHER_URL = "https://example.es/other"
+    }
+}
+
+private class FakeDeclinedBannerSites : DeclinedBannerSites {
+    private val sites = mutableMapOf<String, String>()
+
+    override fun get(tabId: String) = sites[tabId]
+
+    override fun set(tabId: String, site: String?) {
+        if (site == null) sites.remove(tabId) else sites[tabId] = site
     }
 }

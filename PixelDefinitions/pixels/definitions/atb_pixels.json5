@@ -111,13 +111,13 @@
             },
             {
                 "key": "webViewPackage",
-                "description": "Package name of the WebView provider in use when the crash was reported.",
+                "description": "Package name from the last saved WebView snapshot for the reporting process. The snapshot can come from an earlier launch if startup ended before a new snapshot was saved. Reports 'unknown' when the package name is unavailable.",
                 "type": "string",
                 "examples": ["com.google.android.webview"]
             },
             {
                 "key": "webViewVersion",
-                "description": "Major version of the WebView provider when the crash was reported, or the full version when the nativeCrashReportsFullWebViewVersion flag is enabled.",
+                "description": "Version from the last saved WebView snapshot for the reporting process. Reports the major version by default and the full version when nativeCrashReportsFullWebViewVersion is enabled on the reporting launch. Reports 'unknown' when the version is unavailable.",
                 "type": "string",
                 "examples": ["153", "153.0.8010.39"]
             }

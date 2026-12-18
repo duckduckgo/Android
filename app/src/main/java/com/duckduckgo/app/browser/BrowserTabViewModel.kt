@@ -230,7 +230,6 @@ import com.duckduckgo.app.browser.pdf.CachedFileDownloader
 import com.duckduckgo.app.browser.pdf.InlinePdfHandler
 import com.duckduckgo.app.browser.pdf.PdfDownloadResult
 import com.duckduckgo.app.browser.pdf.PdfDownloadTooltipDataStore
-import com.duckduckgo.app.browser.pdf.PdfErrorType
 import com.duckduckgo.app.browser.pdf.PdfPageContextRegistry
 import com.duckduckgo.app.browser.pdf.PdfPixelName
 import com.duckduckgo.app.browser.pdf.PdfRenderDecision
@@ -401,6 +400,7 @@ import com.duckduckgo.downloads.api.FileDownloader.PendingFileDownload
 import com.duckduckgo.downloads.api.NewDownloadState
 import com.duckduckgo.downloads.api.model.DownloadItem
 import com.duckduckgo.downloads.store.DownloadStatus
+import com.duckduckgo.duckchat.api.AskAboutImageResult
 import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckAiEntryCallback
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
@@ -654,6 +654,7 @@ class BrowserTabViewModel @Inject constructor(
     private val suggestQueryTimingProvider: SuggestQueryTimingProvider,
     private val youTubeShortcutPrompt: YouTubeShortcutPrompt,
     private val duckAiAskActions: DuckAiAskActions,
+    private val warningPageCallbackGuardFeature: WarningPageCallbackGuardFeature,
 ) : ViewModel(),
     WebViewClientListener,
     EditSavedSiteListener,
@@ -663,6 +664,7 @@ class BrowserTabViewModel @Inject constructor(
     NewTabPageModalPresenter {
     private var buildingSiteFactoryJob: Job? = null
     private var pendingVoiceSessionEndJob: Job? = null
+    private var openChatRequestsJob: Job? = null
     private var browserMenuHighlightJob: Job? = null
     private val browserMenuViewMode = MutableStateFlow(BrowserViewMode.Browser)
     private var lastAutoCompleteState: AutoCompleteViewState? = null
@@ -693,6 +695,10 @@ class BrowserTabViewModel @Inject constructor(
 
     // if navigating from home, want to know if a site was loaded previously to decide whether to reset WebView
     private var returnedHomeAfterSiteLoaded = false
+
+    // The page behind a malicious site warning may only show after the user picks Visit Site; a late onPageStarted must not reveal it
+    private var maliciousSiteVisitAccepted = false
+
     private var onboardingCompletionPromoPending = false
     var skipHome = false
     var hasCtaBeenShownForCurrentPage: AtomicBoolean = AtomicBoolean(false)
@@ -730,6 +736,8 @@ class BrowserTabViewModel @Inject constructor(
 
     val url: String?
         get() = site?.url
+
+    fun isOnSearchResultsPage(): Boolean = url?.let { duckDuckGoUrlDetector.isDuckDuckGoQueryUrl(it) } == true
 
     val title: String?
         get() = site?.title
@@ -1075,6 +1083,7 @@ class BrowserTabViewModel @Inject constructor(
         site = siteLiveData.value
 
         observePendingVoiceSessionEnd(tabId)
+        observeOpenChatRequests(tabId)
         observeBrowserMenuHighlight(tabId)
 
         initialUrl?.let {
@@ -1124,6 +1133,17 @@ class BrowserTabViewModel @Inject constructor(
                     val event = duckChatJSHelper.onNativeAction(NativeAction.END_VOICE_SESSION)
                     _subscriptionEventDataChannel.send(event)
                 }
+        }
+    }
+
+    private fun observeOpenChatRequests(tabId: String) {
+        openChatRequestsJob?.cancel()
+        openChatRequestsJob = viewModelScope.launch {
+            duckChatJSHelper.handleOpenChatRequests(
+                tabId = tabId,
+                push = { _subscriptionEventDataChannel.send(it) },
+                loadUrl = { url -> command.value = NavigationCommand.Navigate(url, getUrlHeaders(url)) },
+            )
         }
     }
 
@@ -3053,13 +3073,19 @@ class BrowserTabViewModel @Inject constructor(
         }
     }
 
+    fun isNewTabPageShowing(viewState: BrowserViewState): Boolean =
+        if (warningPageCallbackGuardFeature.self().isEnabled()) viewState.isNewTabPageShowing else !viewState.browserShowing
+
     override fun pageStarted(
         webViewNavigationState: WebViewNavigationState,
         activeExperiments: List<Toggle>,
     ) {
         // A reload or a new page ends a Duck.ai chat in this tab, so its waiting tool calls must not run.
         duckChatJSHelper.cancelPendingClientToolCalls(tabId, contextual = false)
-        if (!currentBrowserViewState().browserShowing) return
+        val viewState = currentBrowserViewState()
+        if (isNewTabPageShowing(viewState)) return
+        if (viewState.maliciousSiteBlocked && !maliciousSiteVisitAccepted) return
+        if (viewState.sslError != NONE) return
 
         this.activeExperiments = activeExperiments
 
@@ -3200,6 +3226,7 @@ class BrowserTabViewModel @Inject constructor(
             VisitSite -> {
                 val params = mapOf(CATEGORY_KEY to feed.name.lowercase())
                 pixel.fire(AppPixelName.MALICIOUS_SITE_PROTECTION_VISIT_SITE, params)
+                maliciousSiteVisitAccepted = true
                 command.value = BypassMaliciousSiteWarning(siteUrl, feed)
                 val documentUrlString = siteUrl.toString()
                 startLoading(
@@ -3839,8 +3866,10 @@ class BrowserTabViewModel @Inject constructor(
 
             is RequiredAction.AskDuckAiAboutImage -> {
                 askDuckAiJob += viewModelScope.launch {
-                    if (!duckAiAskActions.askAboutImage(requiredAction.url, currentBrowserViewState().isDesktopBrowsingMode)) {
-                        command.value = Command.ShowSnackbar(R.string.askDuckAiAboutImageFailed)
+                    when (duckAiAskActions.askAboutImage(requiredAction.url, currentBrowserViewState().isDesktopBrowsingMode, tabId)) {
+                        AskAboutImageResult.NotAsked -> command.value = Command.ShowSnackbar(R.string.askDuckAiAboutImageFailed)
+                        AskAboutImageResult.AttachedToContextualChat -> command.value = Command.LaunchDuckAIContextualSheet
+                        AskAboutImageResult.OpenedNewChat -> Unit
                     }
                 }
                 true
@@ -4369,6 +4398,7 @@ class BrowserTabViewModel @Inject constructor(
         appLink: AppLink,
         isForMainFrame: Boolean,
         hasGesture: Boolean,
+        sourceUrl: String?,
     ): Boolean {
         val appLinksEnabled = appSettingsPreferencesStore.appLinksEnabled
         val trustedCallerOverridesDisabledAppLinks = !appLinksEnabled &&
@@ -4381,6 +4411,7 @@ class BrowserTabViewModel @Inject constructor(
             appLinksEnabled,
             !appSettingsPreferencesStore.showAppLinksPrompt,
             trustedCallerOverridesDisabledAppLinks,
+            sourceUrl,
         ) { appLinkClicked(appLink, hasGesture) }
     }
 
@@ -4415,7 +4446,7 @@ class BrowserTabViewModel @Inject constructor(
                 consumePlainTabTrust()
                 // The handoff opens another app, leaving a stale tab behind; leave it, but only once
                 // the app has actually launched, so a failed launch doesn't strand the user on a closed tab.
-                command.value = OpenAppLink(appLink, leaveTabOnLaunch = leaveTabAfterTrustedHandoff())
+                command.value = OpenAppLink(appLink, leaveTabOnLaunch = true)
             }
             inCustomTab && appLinksHandler.isAlwaysTriggerDomain(appLink) -> command.value = OpenAppLink(appLink)
             appSettingsPreferencesStore.showAppLinksPrompt -> command.value = ShowAppLinkPrompt(appLink)
@@ -4433,9 +4464,6 @@ class BrowserTabViewModel @Inject constructor(
             (!overridingDisabledAppLinks || customTabsFeature.handleTrustedCallersWhenAppLinksDisabled().isEnabled())
         return if (enabled) customTab.clientPackage ?: customTab.referrerPackage else null
     }
-
-    private fun leaveTabAfterTrustedHandoff(): Boolean =
-        customTab == null || customTabsFeature.closeTabAfterTrustedCallerNavigation().isEnabled()
 
     // A plain tab trusts its launching app once; a custom tab keeps its caller for the whole session.
     private fun consumePlainTabTrust() {
@@ -4468,7 +4496,7 @@ class BrowserTabViewModel @Inject constructor(
             showConfirmation = appLinksEnabled && appSettingsPreferencesStore.showAppLinksPrompt,
             trustedCallerPackage = trustedCaller,
             trustedCallerOnly = !appLinksEnabled,
-            leaveTabOnTrustedCallerLaunch = trustedCaller != null && leaveTabAfterTrustedHandoff(),
+            leaveTabOnTrustedCallerLaunch = trustedCaller != null,
         )
     }
 
@@ -4745,7 +4773,7 @@ class BrowserTabViewModel @Inject constructor(
                 }
                 is PdfDownloadResult.Failure -> {
                     pixel.fire(
-                        PdfPixelName.PDF_RENDER_FAILURE,
+                        PdfPixelName.PDF_DOWNLOAD_FAILURE,
                         parameters = mapOf("error_type" to result.errorType.paramValue),
                     )
                     sendRequestFileDownloadCommand(url, contentDisposition, mimeType, requestUserConfirmation)
@@ -4755,13 +4783,6 @@ class BrowserTabViewModel @Inject constructor(
     }
 
     fun pdfDownloadCommands(): Flow<DownloadCommand> = pdfDownloadCommandFlow.asSharedFlow()
-
-    fun onPdfRenderFailure(@Suppress("UNUSED_PARAMETER") throwable: Throwable) {
-        pixel.fire(
-            PdfPixelName.PDF_RENDER_FAILURE,
-            parameters = mapOf("error_type" to PdfErrorType.UNKNOWN.paramValue),
-        )
-    }
 
     /**
      * Re-publishes the current site's privacy state when the user toggles protections
@@ -5179,6 +5200,7 @@ class BrowserTabViewModel @Inject constructor(
             viewModelScope.launch(dispatchers.main()) {
                 finishLoading(finalProgress = 100, url = siteUrlString, trackersAnimationEnabled = false)
 
+                maliciousSiteVisitAccepted = false
                 browserViewState.value =
                     browserStateModifier.copyForMaliciousSiteWarningShowing(currentBrowserViewState(), maliciousSiteStatus)
 
@@ -6502,10 +6524,10 @@ class BrowserTabViewModel @Inject constructor(
 
     fun dismissDuckAiFireOnboardingCta() {
         viewModelScope.launch {
-            // Custom AI onboarding defers dismissal to the end of the linear orchestrator
+            // Legacy custom AI onboarding defers dismissal to the end of the linear orchestrator
             // run, so the CTA survives if the app is killed mid-onboarding and the flow
             // has to re-run on next launch.
-            if (customAiOnboardingStore.isEnabled()) return@launch
+            if (customAiOnboardingStore.isEnabled() && !customAiOnboardingStore.isSegmentedAiPath()) return@launch
 
             val cta = ctaViewState.value?.cta ?: return@launch
             if (cta is DaxDuckAiFireButtonContextualCta) {

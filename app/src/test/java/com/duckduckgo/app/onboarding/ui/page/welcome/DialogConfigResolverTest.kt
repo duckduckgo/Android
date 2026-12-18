@@ -366,7 +366,7 @@ class DialogConfigResolverTest {
 
     @Test
     fun `resolves the widget prompt dialog with add and skip ctas`() {
-        val config = testee.resolve(NewUserOnboardingActivityDialog.WidgetPrompt, isCustomAiFlow = false)!!
+        val config = testee.resolve(NewUserOnboardingActivityDialog.WidgetPrompt(), isCustomAiFlow = false)!!
 
         assertEquals(OnboardingBackground.Horizon, config.background)
         assertEquals(Embellishment.LeftWing, config.embellishment)
@@ -391,6 +391,29 @@ class DialogConfigResolverTest {
                 CtaAction.Emit(NewUserOnboardingEvent.WidgetPromptSkipped),
             ),
             config.secondaryCta,
+        )
+    }
+
+    @Test
+    fun `resolves the widget prompt body that mentions duck ai when the dialog asks for it`() {
+        val config = testee.resolve(NewUserOnboardingActivityDialog.WidgetPrompt(withDuckAi = true), isCustomAiFlow = true)!!
+
+        assertEquals(
+            ContentConfig.WidgetPrompt(
+                title = TextConfig.Resource(R.string.experimentHomeScreenWidgetBottomSheetDialogTitle),
+                body = TextConfig.Resource(R.string.preOnboardingWidgetPromptBodyCustomAi),
+            ),
+            config.content,
+        )
+    }
+
+    @Test
+    fun `resolves the default widget prompt body on the legacy custom ai flow`() {
+        val config = testee.resolve(NewUserOnboardingActivityDialog.WidgetPrompt(withDuckAi = false), isCustomAiFlow = true)!!
+
+        assertEquals(
+            TextConfig.Resource(R.string.experimentHomeScreenWidgetBottomSheetDialogSubTitle),
+            (config.content as ContentConfig.WidgetPrompt).body,
         )
     }
 
@@ -456,7 +479,7 @@ class DialogConfigResolverTest {
                 title = TextConfig.Resource(R.string.aiPathTogglePositionTitle),
                 pictogramLightRes = CommonR.drawable.toggle_ai_chat_default_lighttheme,
                 pictogramDarkRes = CommonR.drawable.toggle_ai_chat_default_darktheme,
-                pictogramCaption = TextConfig.Resource(R.string.aiPathTogglePositionPictogramCaption),
+                pictogramCaption = TextConfig.Resource(R.string.aiPathTogglePositionPictogramCaptionV2),
                 options = options,
             ),
             config.content,

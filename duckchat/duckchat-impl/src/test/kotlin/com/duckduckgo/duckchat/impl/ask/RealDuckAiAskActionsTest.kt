@@ -23,8 +23,11 @@ import com.duckduckgo.app.tabs.BrowserNav
 import com.duckduckgo.app.tabs.DuckChatLaunch
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.duckchat.api.AskAboutImageResult
 import com.duckduckgo.duckchat.api.DuckChatEntryPoint
 import com.duckduckgo.duckchat.impl.DuckChatInternal
+import com.duckduckgo.duckchat.impl.contextual.ContextualChatInProgress
+import com.duckduckgo.duckchat.impl.contextual.RealContextualPendingImages
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.helper.PendingChatAttachment
 import com.duckduckgo.duckchat.impl.helper.RealPendingChatAttachmentsStore
@@ -32,10 +35,14 @@ import com.duckduckgo.duckchat.impl.models.AIChatModel
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.ModelState
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachment
+import com.duckduckgo.duckchat.store.impl.DuckAiChat
+import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -78,6 +85,9 @@ class RealDuckAiAskActionsTest {
     private val launchIntent = Intent()
     private val browserNav: BrowserNav = mock { on { openDuckChat(any(), any(), anyOrNull(), any()) } doReturn launchIntent }
     private val context: Context = mock()
+    private val contextualPendingImages = RealContextualPendingImages()
+    private val contextualChatInProgress: ContextualChatInProgress = mock()
+    private val chatStore: DuckAiChatStore = mock()
 
     private val testee = RealDuckAiAskActions(
         duckChat = duckChat,
@@ -85,6 +95,9 @@ class RealDuckAiAskActionsTest {
         modelManager = modelManager,
         imageFetcher = imageFetcher,
         pendingAttachments = pendingAttachments,
+        contextualPendingImages = contextualPendingImages,
+        contextualChatInProgress = contextualChatInProgress,
+        chatStore = chatStore,
         browserNav = browserNav,
         context = context,
         browserMode = BrowserMode.FIRE,
@@ -154,7 +167,7 @@ class RealDuckAiAskActionsTest {
 
     @Test
     fun whenAskedThenNewChatOpensWithATokenForTheDownloadAndTheModel() = runTest {
-        assertTrue(testee.askAboutImage(IMAGE_URL, isDesktop = false))
+        assertEquals(AskAboutImageResult.OpenedNewChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
 
         val pending = pendingImage()
         assertEquals(BrowserMode.FIRE, pending.mode)
@@ -168,7 +181,7 @@ class RealDuckAiAskActionsTest {
     fun whenAskedFromADesktopTabThenTheImageIsFetchedAsDesktop() = runTest {
         whenever(imageFetcher.fetch(IMAGE_URL, BrowserMode.FIRE, isDesktop = true)).thenReturn(image)
 
-        testee.askAboutImage(IMAGE_URL, isDesktop = true)
+        testee.askAboutImage(IMAGE_URL, isDesktop = true, TAB_ID)
 
         assertEquals(image, pendingImage().image.await())
     }
@@ -177,7 +190,7 @@ class RealDuckAiAskActionsTest {
     fun whenAskedThenNewChatOpensBeforeTheImageIsFetched() = runTest {
         whenever(imageFetcher.fetch(IMAGE_URL, BrowserMode.FIRE, isDesktop = false)).doSuspendableAnswer { awaitCancellation() }
 
-        assertTrue(testee.askAboutImage(IMAGE_URL, isDesktop = false))
+        assertEquals(AskAboutImageResult.OpenedNewChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
 
         val pending = pendingImage()
         assertTrue(pending.image.isActive)
@@ -189,7 +202,7 @@ class RealDuckAiAskActionsTest {
         models.value = ModelState()
         whenever(modelManager.fetchModels()).doSuspendableAnswer { awaitCancellation() }
 
-        assertTrue(testee.askAboutImage(IMAGE_URL, isDesktop = false))
+        assertEquals(AskAboutImageResult.OpenedNewChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
 
         val pending = pendingImage()
         assertTrue(pending.model.isActive)
@@ -198,7 +211,7 @@ class RealDuckAiAskActionsTest {
 
     @Test
     fun whenAskedThenTheEntryIsReported() = runTest {
-        testee.askAboutImage(IMAGE_URL, isDesktop = false)
+        testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID)
 
         verify(duckChat).reportDuckChatEntry(DuckChatEntryPoint.IMAGE_LONG_PRESS, opensNewTab = true, hasPrompt = false)
     }
@@ -207,16 +220,16 @@ class RealDuckAiAskActionsTest {
     fun whenImageCannotBeFetchedThenTheChatStillOpensAndItsDownloadEndsEmpty() = runTest {
         whenever(imageFetcher.fetch(IMAGE_URL, BrowserMode.FIRE, isDesktop = false)).thenReturn(null)
 
-        assertTrue(testee.askAboutImage(IMAGE_URL, isDesktop = false))
+        assertEquals(AskAboutImageResult.OpenedNewChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
 
         assertNull(pendingImage().image.await())
     }
 
     @Test
-    fun whenAskingAboutImagesIsOffThenFalseAndNothingIsFetchedOrOpened() = runTest {
+    fun whenAskingAboutImagesIsOffThenNotAskedAndNothingIsFetchedOrOpened() = runTest {
         duckChatFeature.askDuckAiLongPress().setRawStoredState(State(enable = false))
 
-        assertFalse(testee.askAboutImage(IMAGE_URL, isDesktop = false))
+        assertEquals(AskAboutImageResult.NotAsked, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
 
         verifyNoInteractions(imageFetcher, browserNav, context)
     }
@@ -227,7 +240,7 @@ class RealDuckAiAskActionsTest {
         models.value = ModelState()
         whenever(modelManager.fetchModels()).thenAnswer { models.value = loaded }
 
-        assertTrue(testee.askAboutImage(IMAGE_URL, isDesktop = false))
+        assertEquals(AskAboutImageResult.OpenedNewChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
 
         assertEquals(imageModel, pendingImage().model.await())
     }
@@ -236,7 +249,7 @@ class RealDuckAiAskActionsTest {
     fun whenModelsCannotBeLoadedThenTheChatOpensWithNoModelForTheImage() = runTest {
         models.value = ModelState()
 
-        assertTrue(testee.askAboutImage(IMAGE_URL, isDesktop = false))
+        assertEquals(AskAboutImageResult.OpenedNewChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
 
         assertNull(pendingImage().model.await())
     }
@@ -245,7 +258,7 @@ class RealDuckAiAskActionsTest {
     fun whenNoModelAcceptsImagesThenTheChatOpensWithNoModelForTheImage() = runTest {
         models.value = ModelState(models = listOf(textModel), selectedModelId = textModel.id)
 
-        assertTrue(testee.askAboutImage(IMAGE_URL, isDesktop = false))
+        assertEquals(AskAboutImageResult.OpenedNewChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
 
         assertNull(pendingImage().model.await())
         verify(context).startActivity(launchIntent)
@@ -255,9 +268,129 @@ class RealDuckAiAskActionsTest {
     fun whenAskedThenTheModelIsLeftToTheChatsInput() = runTest {
         models.value = models.value.copy(selectedModelId = textModel.id)
 
-        testee.askAboutImage(IMAGE_URL, isDesktop = false)
+        testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID)
 
         verify(modelManager, never()).selectModel(any())
+    }
+
+    @Test
+    fun whenTheContextualSheetIsAvailableThenTheImageWaitsForTheTabsContextualChatAndNoTabOpens() = runTest {
+        enableContextualSheet()
+
+        assertEquals(AskAboutImageResult.AttachedToContextualChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
+
+        val token = contextualPendingImages.take(TAB_ID)!!
+        val pending = pendingAttachments.take(token, BrowserMode.FIRE) as PendingChatAttachment.Image
+        assertEquals(image, pending.image.await())
+        assertEquals(imageModel, pending.model.await())
+        verifyNoInteractions(browserNav, context)
+    }
+
+    @Test
+    fun whenTheTabsContextualChatIsOnAModelThatCannotReadImagesThenTheImageOpensInANewChatTab() = runTest {
+        enableContextualSheet()
+        givenContextualChatOn(textModel)
+
+        assertEquals(AskAboutImageResult.OpenedNewChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
+
+        assertFalse(contextualPendingImages.has(TAB_ID))
+        verify(context).startActivity(launchIntent)
+        verify(duckChat).reportDuckChatEntry(DuckChatEntryPoint.IMAGE_LONG_PRESS, opensNewTab = true, hasPrompt = false)
+    }
+
+    @Test
+    fun whenTheTabsContextualChatIsOnAModelThatReadsImagesThenTheImageJoinsIt() = runTest {
+        enableContextualSheet()
+        givenContextualChatOn(imageModel)
+
+        assertEquals(AskAboutImageResult.AttachedToContextualChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
+
+        assertTrue(contextualPendingImages.has(TAB_ID))
+        assertFalse(contextualPendingImages.startsNewChat(TAB_ID))
+        verifyNoInteractions(browserNav, context)
+    }
+
+    @Test
+    fun whenTheTabsContextualChatWasDeletedThenTheImageWaitsForANewContextualChat() = runTest {
+        enableContextualSheet()
+        givenContextualChatOn(imageModel)
+        whenever(chatStore.getChatById("chat")).thenReturn(null)
+
+        assertEquals(AskAboutImageResult.AttachedToContextualChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
+
+        assertTrue(contextualPendingImages.startsNewChat(TAB_ID))
+        verifyNoInteractions(browserNav, context)
+    }
+
+    @Test
+    fun whenTheTabsContextualChatModelIsUnknownThenTheImageJoinsIt() = runTest {
+        enableContextualSheet()
+        givenContextualChatOn(model("unknown", supportsImageUpload = false), listed = false)
+
+        assertEquals(AskAboutImageResult.AttachedToContextualChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
+
+        assertTrue(contextualPendingImages.has(TAB_ID))
+    }
+
+    @Test
+    fun whenTheModelListLoadsAfterAColdStartThenAChatOnAModelWithoutImagesOpensANewTab() = runTest {
+        enableContextualSheet()
+        givenContextualChatOn(textModel)
+        val loaded = models.value
+        models.value = ModelState(models = emptyList(), selectedModelId = null)
+        whenever(modelManager.fetchModels()).doSuspendableAnswer {
+            delay(500)
+            models.value = loaded
+        }
+
+        assertEquals(AskAboutImageResult.OpenedNewChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
+
+        assertFalse(contextualPendingImages.has(TAB_ID))
+    }
+
+    @Test
+    fun whenTheModelListDoesNotLoadInTimeAfterAColdStartThenTheImageJoinsTheChat() = runTest {
+        enableContextualSheet()
+        givenContextualChatOn(textModel)
+        models.value = ModelState(models = emptyList(), selectedModelId = null)
+        whenever(modelManager.fetchModels()).doSuspendableAnswer { awaitCancellation() }
+
+        assertEquals(AskAboutImageResult.AttachedToContextualChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
+
+        assertEquals(1_000L, currentTime)
+        val token = contextualPendingImages.take(TAB_ID)!!
+        (pendingAttachments.take(token, BrowserMode.FIRE) as PendingChatAttachment.Image).model.cancel()
+    }
+
+    @Test
+    fun whenAskedInTheContextualSheetThenNoDuckAiTabEntryIsReported() = runTest {
+        enableContextualSheet()
+
+        testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID)
+
+        verify(duckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
+    }
+
+    @Test
+    fun whenTheContextualSheetHasNoNativeInputThenANewChatOpens() = runTest {
+        whenever(duckChat.isDuckChatContextualModeEnabled()).thenReturn(true)
+
+        assertEquals(AskAboutImageResult.OpenedNewChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
+
+        assertFalse(contextualPendingImages.has(TAB_ID))
+        verify(context).startActivity(launchIntent)
+    }
+
+    private suspend fun givenContextualChatOn(model: AIChatModel, listed: Boolean = true) {
+        whenever(duckChat.isDuckChatUrl(any())).thenReturn(true)
+        whenever(contextualChatInProgress.chatUrl(TAB_ID)).thenReturn("https://duckduckgo.com/?ia=chat&chatID=chat")
+        whenever(chatStore.getChatById("chat")).thenReturn(DuckAiChat(chatId = "chat", title = "", model = model.id, lastEdit = "", pinned = false))
+        if (!listed) models.value = models.value.copy(models = models.value.models - model)
+    }
+
+    private fun enableContextualSheet() {
+        whenever(duckChat.isDuckChatContextualModeEnabled()).thenReturn(true)
+        whenever(duckChat.isContextualNativeInputEnabled()).thenReturn(true)
     }
 
     private fun pendingImage() = pendingAttachments.take(openedLaunch().token, BrowserMode.FIRE) as PendingChatAttachment.Image
@@ -280,5 +413,6 @@ class RealDuckAiAskActionsTest {
 
     private companion object {
         const val IMAGE_URL = "https://example.com/image.png"
+        const val TAB_ID = "tab"
     }
 }

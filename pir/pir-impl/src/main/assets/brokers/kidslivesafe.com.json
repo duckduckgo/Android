@@ -1,7 +1,7 @@
 {
   "name": "Kids Live Safe",
   "url": "kidslivesafe.com",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "addedDatetime": 1791417600000,
   "optOutUrl": "https://www.kidslivesafe.com/help-center/privacy-requests",
   "steps": [
@@ -702,6 +702,7 @@
           "_comment": "Kids Live Safe sends a confirmation link. Decoupled: native releases the webview and picks up the link later.",
           "actionType": "emailConfirmation",
           "pollingTime": 30,
+          "emailExpiry": 3600,
           "id": "4332c170-eb30-492a-80cb-32c4c20e33fd"
         },
         {

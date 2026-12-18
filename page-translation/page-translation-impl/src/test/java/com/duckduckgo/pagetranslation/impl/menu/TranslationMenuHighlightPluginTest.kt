@@ -46,6 +46,7 @@ class TranslationMenuHighlightPluginTest {
     private fun attachedTab(tabId: String, states: MutableStateFlow<SessionState>): TabMenu {
         val tabTranslation: TabTranslation = mock {
             on { state } doReturn states
+            on { unseenTranslation } doReturn MutableStateFlow<Long?>(1L)
             on { offer } doReturn MutableStateFlow(TranslationOffer.Translate(LanguagePair("es", "en"), withBanner = true))
         }
         val tab = TabMenu(tabTranslation, tabMenus, RealTranslationMenuViewStateResolver())

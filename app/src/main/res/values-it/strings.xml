@@ -248,6 +248,7 @@
     <string name="singleTabFireDialogTitleDuckAi">Eliminare questa chat?</string>
     <string name="singleTabFireDialogSubtitleSiteData">L\'eliminazione dei dati del sito può comportare la disconnessione dagli account.</string>
     <string name="singleTabFireDialogSubtitleDownloads">Questa operazione annullerà i download in corso.</string>
+    <string name="singleTabFireDialogSubtitleChatsNotDeletedTapSettings" instruction="Shown under the Fire Button confirmation title. %1$s is an icon of the settings button at the top of this sheet, which opens Settings &gt; Data Clearing, where the user can choose to also delete Duck.ai chats">Le chat di Duck.ai non verranno eliminate. Tocca %1$s per modificare.</string>
     <plurals name="tabsClearedSnackbarMessage">
         <item quantity="one" instruction="Placeholder is the number of tabs deleted, e.g. 1 tab and its data deleted">%1$d scheda e i relativi dati eliminati</item>
         <item quantity="other" instruction="Placeholder is the number of tabs deleted, e.g. 3 tabs and their data deleted">%1$d schede e i relativi dati eliminati</item>
@@ -279,8 +280,8 @@
     <string name="settingsAutomaticallyClearWhenAppExit15Minutes">Uscita dall\'app, inattività di 15 minuti</string>
     <string name="settingsAutomaticallyClearWhenAppExit30Minutes">Uscita dall\'app, inattività di 30 minuti</string>
     <string name="settingsAutomaticallyClearWhenAppExit60Minutes">Uscita dall\'app, inattività di 1 ora</string>
-    <string name="settingsClearAiDataTitle">Elimina le chat di Duck.ai</string>
-    <string name="settingsClearAiDataDeleteMessage">Fire Button eliminerà anche la cronologia di Duck.ai, incluse le chat fissate.</string>
+    <string name="settingsDeleteAllIncludesAiChatsTitle" instruction="Title of a switch in Settings &gt; Data Clearing. Delete All is the button in the Fire Button confirmation that deletes all tabs and site data; translate it exactly as that button is translated. When the switch is on, that button also deletes Duck.ai chats">“Elimina tutto” include le chat di Duck.ai</string>
+    <string name="settingsDeleteAllIncludesAiChatsMessage" instruction="Description under the Delete All Includes Duck.ai Chats switch in Settings &gt; Data Clearing. Delete All is the button in the Fire Button confirmation that deletes all tabs and site data; translate it exactly as that button is translated">Quando è attiva, scegliendo Elimina tutto con Fire Button vengono eliminate anche le tue chat di Duck.ai, incluse quelle fissate.</string>
     <!-- About Activity -->
     <string name="aboutActivityTitle">Info su DuckDuckGo</string>
     <string name="aboutActivityTitleNew">Informazioni</string>
@@ -944,6 +945,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Prova il nostro widget per la schermata iniziale.</string>
     <string name="preOnboardingWidgetPromptBody">Aggiungi il nostro widget di ricerca alla schermata iniziale per accedere all\'app in modo facile e veloce.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Aggiungi il nostro widget di ricerca e Duck.ai alla schermata iniziale per accedervi in modo facile e veloce.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Aggiungi widget</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Salta</string>
 
@@ -993,7 +995,7 @@
     <string name="aiPathModelChoiceTitle" instruction="Title above a list of AI models such as ChatGPT and Claude">Scegli un\'AI da provare per prima</string>
     <string name="aiPathModelChoiceBody" instruction="Swap means switching to a different AI model. Duck.ai is the name of the AI chat feature">Con Duck.ai, puoi cambiare in qualsiasi momento.</string>
     <string name="aiPathTogglePositionTitle" instruction="Asks whether new tabs should open in AI chat mode instead of search mode">Vuoi che le nuove schede si aprano con la chat AI?</string>
-    <string name="aiPathTogglePositionPictogramCaption" instruction="Search is the name of the search mode of a toggle in the address bar">Puoi passare a Cerca con un tocco</string>
+    <string name="aiPathTogglePositionPictogramCaptionV2" instruction="Search is the name of the search mode of a toggle in the address bar">Puoi passare a Cerca con un tocco.</string>
     <string name="aiPathWithToggleEnabledContextualEndDescription" instruction="Search is the name of the search mode of a toggle in the address bar">Avvia una chat privata con l\'AI con Duck.ai oppure attiva la Ricerca per navigazione protetta.</string>
 
     <string name="noAiPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo with other browsers"><![CDATA[Sei nel posto giusto!<br/>Funzionalità AI disattivate.]]></string>
@@ -1044,4 +1046,12 @@
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[Il certificato di questo server non è valido. Potresti collegarti a un server che finge di essere <b>%1$s</b> e che potrebbe mettere a rischio le tue informazioni riservate.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">Forse cercavi <annotation type="redirect_link">^1</annotation>?</string>
     <string name="webViewErrorTimeout" instruction="Message shown when a website is taking too long to load">Questa pagina sta impiegando troppo tempo per caricarsi.</string>
+
+    <!-- YouTube shortcut prompt and notification -->
+    <string name="youTubeShortcutPromptTitle" instruction="Title of a bottom sheet asking the user to add a Home screen shortcut that opens YouTube in the DuckDuckGo browser, where YouTube ads are blocked">Aggiungi una scorciatoia per YouTube senza annunci</string>
+    <string name="youTubeShortcutPromptDescription">La nostra scorciatoia nella schermata Home ti porta direttamente su YouTube per guardarlo senza annunci con DuckDuckGo.</string>
+    <string name="youTubeShortcutPromptAddButton" instruction="Button that adds a shortcut to the device&apos;s Home screen. The shortcut opens YouTube in DuckDuckGo">Aggiungi scorciatoia alla schermata Home</string>
+    <string name="youTubeShortcutPromptNoThanks" instruction="Button that closes the YouTube shortcut prompt without adding a shortcut">No, grazie</string>
+    <string name="youTubeShortcutNotificationTitle" instruction="Title of a push notification offering a Home screen shortcut that opens YouTube in DuckDuckGo, where YouTube ads are blocked">Stanco degli annunci su YouTube?</string>
+    <string name="youTubeShortcutNotificationDescription">Aggiungi una scorciatoia alla schermata Home per guardare YouTube senza annunci con DuckDuckGo.</string>
 </resources>

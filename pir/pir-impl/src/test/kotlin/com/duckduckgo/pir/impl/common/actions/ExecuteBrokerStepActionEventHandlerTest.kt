@@ -674,6 +674,36 @@ class ExecuteBrokerStepActionEventHandlerTest {
     }
 
     @Test
+    fun whenOptOutFillFormDelayProvidedThenUsesProvidedDelay() = runTest {
+        fakeGatedActionDelayProvider.optOutFillFormDelayMs = 2_000L
+        val action = BrokerAction.FillForm(id = "action-fill", elements = emptyList(), selector = "form")
+        val optOutStep = OptOutStep(
+            broker = testBroker,
+            step = OptOutStepActions(
+                stepType = "optout",
+                actions = listOf(action),
+                optOutType = "form",
+            ),
+            profileToOptOut = testExtractedProfile,
+        )
+        val state = State(
+            runType = RunType.OPTOUT,
+            brokerStep = optOutStep,
+            profileQuery = testProfileQuery,
+            currentActionIndex = 0,
+            stageStatus = PirStageStatus(
+                currentStage = PirStage.OTHER,
+                stageStartMs = 0,
+            ),
+        )
+        val event = ExecuteBrokerStepAction(UserProfile(userProfile = testProfileQuery))
+
+        val result = testee.invoke(state, event)
+
+        assertEquals(2_000L, (result.sideEffect as PushJsAction).pushDelay)
+    }
+
+    @Test
     fun whenGetCaptchaInfoActionThenStageIsCaptchaParse() = runTest {
         val action = BrokerAction.GetCaptchaInfo(id = "action-captcha", selector = "captcha")
         val scanStep = ScanStep(
@@ -1067,6 +1097,44 @@ class ExecuteBrokerStepActionEventHandlerTest {
 
         val sideEffect = result.sideEffect as AwaitEmailData
         assertEquals(5, sideEffect.pollingIntervalSeconds)
+    }
+
+    @Test
+    fun whenGetEmailDataPollingTimeIsStoredAsDecimalThenPollsAtThatInterval() = runTest {
+        assertEquals(3, awaitEmailDataPollingIntervalFor(pollingTime = "3.0"))
+    }
+
+    @Test
+    fun whenGetEmailDataPollingTimeHasFractionalSecondsThenRoundsToWholeSeconds() = runTest {
+        assertEquals(3, awaitEmailDataPollingIntervalFor(pollingTime = "2.6"))
+    }
+
+    @Test
+    fun whenGetEmailDataPollingTimeIsBelowHalfASecondThenPollsEverySecond() = runTest {
+        assertEquals(1, awaitEmailDataPollingIntervalFor(pollingTime = "0.2"))
+    }
+
+    @Test
+    fun whenGetEmailDataPollingTimeIsNotPositiveThenFallsBackToDefault() = runTest {
+        assertEquals(5, awaitEmailDataPollingIntervalFor(pollingTime = "0"))
+        assertEquals(5, awaitEmailDataPollingIntervalFor(pollingTime = "-3"))
+    }
+
+    private suspend fun awaitEmailDataPollingIntervalFor(pollingTime: String): Int {
+        val action = BrokerAction.GetEmailData(id = "get-email-data-1", pollingTime = pollingTime, extract = listOf("verificationCode"))
+        val state = State(
+            runType = RunType.MANUAL,
+            brokerStep = ScanStep(
+                broker = testBroker,
+                step = ScanStepActions(stepType = "scan", actions = listOf(action), scanType = "initial"),
+            ),
+            profileQuery = testProfileQuery,
+            stageStatus = PirStageStatus(currentStage = PirStage.OTHER, stageStartMs = testStageStartMs),
+        )
+
+        val result = testee.invoke(state, ExecuteBrokerStepAction(UserProfile(userProfile = testProfileQuery)))
+
+        return (result.sideEffect as AwaitEmailData).pollingIntervalSeconds
     }
 
     @Test

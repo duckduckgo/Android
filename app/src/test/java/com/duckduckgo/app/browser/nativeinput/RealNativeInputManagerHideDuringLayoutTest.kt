@@ -79,6 +79,9 @@ class RealNativeInputManagerHideDuringLayoutTest {
             override suspend fun create(context: Context, tabId: String): View = View(context)
         },
         FakeFeatureToggleFactory.create(NativeInputRecalculateContentPaddingOnTabSwitchFeature::class.java),
+        object : AppForegroundVisits {
+            override val current = MutableStateFlow(0)
+        },
     )
 
     private val rootView = object : FrameLayout(activity) {

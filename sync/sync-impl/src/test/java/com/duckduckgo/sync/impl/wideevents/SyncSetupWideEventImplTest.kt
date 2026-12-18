@@ -950,6 +950,44 @@ class SyncSetupWideEventImplTest {
     }
 
     @Test
+    fun `own confirmation denial cancels with sync_confirmation_denied`() = runTest {
+        enableUnifiedEvent()
+        startSelectedFlow(launchSource = "other", setupMode = SetupMode.MULTI_DEVICE)
+        advanceUntilIdle()
+
+        wideEvent.onUnifiedPairingOutcome(DispatchOutcome.Failed("user_denied", AccountErrorCodes.PAIRING_CANCELLED.code))
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(
+            wideEventId = 1L,
+            status = FlowStatus.Cancelled,
+            metadata = mapOf("status_reason" to "sync_confirmation_denied"),
+        )
+    }
+
+    @Test
+    fun `peer confirmation denial cancels with peer_left`() = runTest {
+        enableUnifiedEvent()
+        startSelectedFlow(launchSource = "other", setupMode = SetupMode.MULTI_DEVICE)
+        advanceUntilIdle()
+
+        wideEvent.onUnifiedPairingOutcome(
+            DispatchOutcome.Failed(
+                "peer_denied_recovery_code",
+                AccountErrorCodes.PAIRING_REJECTED.code,
+                cancellationReason = SetupCancellationReason.PEER_LEFT,
+            ),
+        )
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(
+            wideEventId = 1L,
+            status = FlowStatus.Cancelled,
+            metadata = mapOf("status_reason" to "peer_left"),
+        )
+    }
+
+    @Test
     fun `pairing cancellation finishes the unified attempt as cancelled with the reason`(
         @TestParameter reason: SetupCancellationReason,
     ) = runTest {

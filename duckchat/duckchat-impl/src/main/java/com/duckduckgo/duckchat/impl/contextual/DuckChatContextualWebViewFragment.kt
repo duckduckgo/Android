@@ -380,6 +380,7 @@ class DuckChatContextualWebViewFragment :
                             RealDuckChatJSHelper.DUCK_CHAT_FEATURE_NAME -> {
                                 appCoroutineScope.launch(dispatcherProvider.io()) {
                                     if (!viewModel.handleJSCall(method)) {
+                                        viewModel.awaitPageForJsCall(method, data)
                                         val (contextRequest, pageContext, allowAutomaticAttachment, sheetUrl) =
                                             withContext(dispatcherProvider.main()) {
                                                 SheetJsCallState(
@@ -524,6 +525,7 @@ class DuckChatContextualWebViewFragment :
         observeViewModel()
 
         viewModel.onSheetOpened(tabId)
+        if (contextualNativeInputManager.attachPendingImage(tabId, startsNewChat = false)) viewModel.onImageAttached()
     }
 
     private fun configureBottomSheet(view: View) {
@@ -660,6 +662,9 @@ class DuckChatContextualWebViewFragment :
                     DuckChatContextualSharedViewModel.Command.ReloadChat -> {
                         logcat { "Duck.ai Contextual: ReloadChat" }
                         viewModel.onSheetReopened()
+                        if (contextualNativeInputManager.attachPendingImage(viewModel.viewState.value.tabId, startsNewChat = false)) {
+                            viewModel.onImageAttached()
+                        }
                     }
 
                     is DuckChatContextualSharedViewModel.Command.OnContextualFireConfirmed -> {

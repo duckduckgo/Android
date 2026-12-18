@@ -34,6 +34,7 @@ import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.Companion.SOU
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.Companion.TARGET_VOCAB_FILE
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.Companion.VOCAB_FILE
 import com.duckduckgo.pagetranslation.impl.offer.Detection
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import com.duckduckgo.pagetranslation.impl.translatekit.TranslateKitLibrary
 import com.duckduckgo.pagetranslation.impl.translatekit.Translator
 import com.duckduckgo.translatekit.ModelSpec
@@ -53,6 +54,7 @@ import logcat.logcat
 import java.io.File
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeSource
 
 /** One piece of a page's text, as the C-S-S bundle's extract returns it. */
 data class TranslationUnit(val text: String, val isHtml: Boolean)
@@ -62,10 +64,15 @@ sealed interface BatchTranslation {
      * One entry per unit, in the units' order: the translated text of a plain unit, translate-kit's JSON tree of an HTML unit,
      * or null for a unit that couldn't be translated.
      */
-    data class Translated(val translations: List<String?>) : BatchTranslation
+    data class Translated(val translations: List<String?>, val temperature: EngineTemperature) : BatchTranslation
 
     /** Page translation is off, translate-kit isn't loaded, or the pair's language pack isn't installed or failed to load. */
     data object Failed : BatchTranslation
+}
+
+enum class EngineTemperature(val pixelValue: String) {
+    Cold("cold"),
+    Warm("warm"),
 }
 
 /**
@@ -76,11 +83,14 @@ sealed interface BatchTranslation {
  * A caller that's canceled while its call waits drops it. A call that's already running finishes and its result is dropped.
  */
 interface TranslationEngine {
-    /** Returns null when page translation is off, translate-kit isn't loaded, or it detects no language or fails. */
+    /** Returns null when page translation is off, translate-kit isn't loaded, or detection throws. */
     suspend fun detectLanguage(text: String, isVisible: () -> Boolean): Detection?
 
-    /** Translates [units] with [pair]'s installed language pack, replacing another pair's loaded translator. */
-    suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, isVisible: () -> Boolean): BatchTranslation
+    /**
+     * Translates [units] with [pair]'s installed language pack, replacing another pair's loaded translator, reusing and keeping
+     * translations in the cache's [cacheScope].
+     */
+    suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, cacheScope: CacheScope, isVisible: () -> Boolean): BatchTranslation
 
     /**
      * Waits until no translator of [pair] is loaded, then runs [replace] while none can be loaded, so a pack is never replaced
@@ -98,6 +108,8 @@ class RealTranslationEngine @Inject constructor(
     private val directories: LanguagePackDirectories,
     private val scheduler: LanguagePackScheduler,
     @AppCoroutineScope private val appScope: CoroutineScope,
+    private val pixels: PageTranslationPixels,
+    private val cache: TranslationCache,
     dispatchers: DispatcherProvider,
 ) : TranslationEngine, MainProcessLifecycleObserver {
     // translate-kit's calls block, and a translator must not be closed while it translates
@@ -119,6 +131,7 @@ class RealTranslationEngine @Inject constructor(
 
     // only touched on engineDispatcher; a pack that failed to load fails again until it's replaced, and each failure checks it again
     private var failedPackVersion: PackVersion? = null
+    private val cachedPackVersions = mutableMapOf<LanguagePair, PackVersion>()
 
     // registered only while a translator is loaded, so no translation code runs on the main thread under memory pressure otherwise
     private val memoryCallbacks = object : ComponentCallbacks2 {
@@ -139,24 +152,41 @@ class RealTranslationEngine @Inject constructor(
         val result = try {
             library.detectLanguage(text)
         } catch (e: RuntimeException) {
-            logcat(ERROR) { "Page translation language detection failed: ${e.asLog()}" }
+            pixels.languageDetectionFailed(e)
+            logcat(ERROR) { "Page translation language detection failed: ${e.javaClass.simpleName}" }
             return@runCall null
         }
-        result.language?.let { Detection(it, result.isReliable) }
+        val language = result.language
+        if (language != null && result.isReliable) Detection.Reliable(language) else Detection.Unreliable
     }
 
-    override suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, isVisible: () -> Boolean): BatchTranslation =
-        runCall(isVisible) {
+    override suspend fun translate(
+        pair: LanguagePair,
+        units: List<TranslationUnit>,
+        cacheScope: CacheScope,
+        isVisible: () -> Boolean,
+    ): BatchTranslation {
+        return runCall(isVisible) {
+            val previous = loadedTranslator
             val translator = getTranslator(pair) ?: return@runCall BatchTranslation.Failed
+            val temperature = if (previous === loadedTranslator) EngineTemperature.Warm else EngineTemperature.Cold
 
-            BatchTranslation.Translated(translateUnits(translator, units))
+            val cached = units.map { cache.get(pair, it, cacheScope) }
+            val misses = units.filterIndexed { i, _ -> cached[i] == null }.distinct()
+            val translated = misses.zip(translateUnits(translator, misses)).toMap()
+            translated.forEach { (unit, translation) -> translation?.let { cache.put(pair, unit, it, cacheScope) } }
+
+            BatchTranslation.Translated(units.mapIndexed { i, unit -> cached[i] ?: translated[unit] }, temperature)
         }
+    }
 
     override suspend fun replacePack(pair: LanguagePair, replace: () -> Boolean): Boolean {
         while (true) {
             loadedPair.first { it != pair }
             // a call can load the pair's translator again before this runs on the engine's thread
-            withContext(engineDispatcher) { if (loadedTranslator?.pair == pair) null else replace() }?.let { return it }
+            withContext(engineDispatcher) {
+                if (loadedTranslator?.pair == pair) null else replace().also { if (it) cache.clear(pair) }
+            }?.let { return it }
         }
     }
 
@@ -175,18 +205,25 @@ class RealTranslationEngine @Inject constructor(
     private fun getTranslator(pair: LanguagePair): Translator? {
         val packDirectory = directories.getPackDirectory(pair)
 
-        // a loaded translator must stop translating once page translation is turned off or its pack is deleted
+        // a loaded translator must stop translating once page translation is turned off or its pack is deleted or installed again
         val canTranslate = library.init() && packDirectory.exists()
-        loadedTranslator?.takeIf { canTranslate && it.pair == pair }?.let { return it.translator }
+        val packVersion = PackVersion(pair, packDirectory.lastModified())
+        loadedTranslator?.takeIf { canTranslate && it.pair == pair && cachedPackVersions[pair] == packVersion }?.let { return it.translator }
 
         unloadTranslator()
         if (!canTranslate) return null
 
-        val packVersion = PackVersion(pair, packDirectory.lastModified())
         if (packVersion == failedPackVersion) return null
 
         return try {
-            library.loadTranslator(createModelSpec(pair, packDirectory)).also { loadedTranslator = LoadedTranslator(pair, it) }
+            val spec = createModelSpec(pair, packDirectory)
+            val start = TimeSource.Monotonic.markNow()
+            val translator = library.loadTranslator(spec)
+            loadedTranslator = LoadedTranslator(pair, translator)
+            // a pack can be deleted and downloaded again without being replaced, so its old translations are dropped here
+            if (cachedPackVersions.put(pair, packVersion) != packVersion) cache.clear(pair)
+            pixels.modelLoaded(pair, start.elapsedNow())
+            translator
         } catch (e: IllegalArgumentException) {
             logcat(ERROR) { "Page translation language pack failed to load: ${e.asLog()}" }
             failedPackVersion = packVersion

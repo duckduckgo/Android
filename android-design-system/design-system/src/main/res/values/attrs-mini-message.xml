@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="MiniMessageView">
+        <attr name="headerImage" format="reference" />
+        <attr name="titleText" format="string" />
+        <attr name="messageText" format="string" />
+        <attr name="primaryButtonText" />
+        <attr name="primaryButtonIcon" format="reference" />
+        <attr name="secondaryButtonText" format="string" />
+    </declare-styleable>
+</resources>

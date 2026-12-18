@@ -107,6 +107,20 @@ interface PirRemoteFeatures {
      */
     @DefaultValue(DefaultFeatureValue.FALSE)
     fun scanWebViewSize(): Toggle
+
+    /**
+     * Kill-switch for email confirmation follow-ups. When disabled, an opt-out whose broker sets `emailExpiry` schedules
+     * no early checks, and its confirmation link is opened only by the periodic email confirmation worker.
+     */
+    @DefaultValue(DefaultFeatureValue.TRUE)
+    fun emailConfirmationFollowUps(): Toggle
+
+    /**
+     * Kill-switch for per-run WebView profiles. When disabled, PIR WebViews stay in the default profile and every run's
+     * cleanup clears the shared store, as before.
+     */
+    @DefaultValue(DefaultFeatureValue.TRUE)
+    fun webViewProfiles(): Toggle
 }
 
 @SingleIn(AppScope::class)
