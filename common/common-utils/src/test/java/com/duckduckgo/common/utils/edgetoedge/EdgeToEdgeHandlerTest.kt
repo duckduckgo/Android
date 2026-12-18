@@ -159,7 +159,13 @@ class EdgeToEdgeHandlerTest {
         val navigation = WindowInsetsAnimationCompat(WindowInsetsCompat.Type.navigationBars(), null, 300)
         fun insets(bottom: Int) = WindowInsetsCompat.Builder().setInsets(ime, Insets.of(0, 0, 0, bottom)).build()
         val applied = mutableListOf<Int>()
-        val callback = ImeInsetAnimation { applied.add(it.getInsets(ime).bottom) }
+        var insetRequests = 0
+        val view = object : View(activity) {
+            override fun requestApplyInsets() {
+                insetRequests++
+            }
+        }
+        val callback = ImeInsetAnimation(view) { applied.add(it.getInsets(ime).bottom) }
 
         callback.applyTargetInsets(insets(0))
         callback.onPrepare(opening)
@@ -172,9 +178,36 @@ class EdgeToEdgeHandlerTest {
         callback.onProgress(insets(400), mutableListOf(navigation))
         callback.onEnd(navigation)
         assertEquals(listOf(0, 200, 100), applied)
+        assertEquals(0, insetRequests)
 
         callback.onEnd(closing)
+        assertEquals(1, insetRequests)
+        assertEquals(listOf(0, 200, 100), applied)
+        callback.applyTargetInsets(insets(0))
         assertEquals(listOf(0, 200, 100, 0), applied)
+    }
+
+    @Test
+    fun whenImeCloseIsCancelledThenNeverAppliesItsOldTarget() {
+        val ime = WindowInsetsCompat.Type.ime()
+        val closing = WindowInsetsAnimationCompat(ime, null, 300)
+        val reopening = WindowInsetsAnimationCompat(ime, null, 300)
+        fun insets(bottom: Int) = WindowInsetsCompat.Builder().setInsets(ime, Insets.of(0, 0, 0, bottom)).build()
+        val applied = mutableListOf<Int>()
+        val callback = ImeInsetAnimation(anchor) { applied.add(it.getInsets(ime).bottom) }
+
+        callback.applyTargetInsets(insets(400))
+        callback.onPrepare(closing)
+        callback.applyTargetInsets(insets(0))
+        callback.onProgress(insets(180), mutableListOf(closing))
+        callback.onEnd(closing)
+        callback.onPrepare(reopening)
+        callback.applyTargetInsets(insets(400))
+        callback.onProgress(insets(180), mutableListOf(reopening))
+        callback.onEnd(reopening)
+        callback.applyTargetInsets(insets(400))
+
+        assertEquals(listOf(400, 180, 180, 400), applied)
     }
 
     private fun dispatchStatusBarAndCutout(

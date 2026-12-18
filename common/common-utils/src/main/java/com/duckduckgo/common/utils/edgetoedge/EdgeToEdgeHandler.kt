@@ -17,6 +17,7 @@
 package com.duckduckgo.common.utils.edgetoedge
 
 import android.content.Context
+import android.os.Build
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -202,7 +203,7 @@ class EdgeToEdgeHandler @Inject constructor() {
      * Adds the navigation-bar + cutout + IME inset as [view]'s bottom margin, so a scrolling bottom bar clips at the nav-bar edge when hidden.
      *
      * @param view The view whose bottom margin is updated; must use [ViewGroup.MarginLayoutParams].
-     * @param animateIme Whether to follow the keyboard as it moves.
+     * @param animateIme Whether to follow the keyboard as it moves. Only supported on Android 12 and later.
      */
     fun applyNavigationBarInsetsAsMargin(view: View, animateIme: Boolean = false) {
         val initialBottom = (view.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
@@ -219,8 +220,9 @@ class EdgeToEdgeHandler @Inject constructor() {
                 }
             }
         }
-        if (animateIme) {
-            val animation = ImeInsetAnimation(applyMargin)
+        // Android 11 can skip the end callback when an IME animation is canceled before it starts.
+        if (animateIme && Build.VERSION.SDK_INT >= 31) {
+            val animation = ImeInsetAnimation(view, applyMargin)
             ViewCompat.setWindowInsetsAnimationCallback(view, animation)
             view.addOnAttachStateChangeListener(animation)
             view.applyInsets(animation::applyTargetInsets)
@@ -424,41 +426,38 @@ class EdgeToEdgeHandler @Inject constructor() {
 }
 
 internal class ImeInsetAnimation(
+    private val view: View,
     private val applyInsets: (WindowInsetsCompat) -> Unit,
 ) : WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE), View.OnAttachStateChangeListener {
-    private val running = mutableSetOf<WindowInsetsAnimationCompat>()
-    private var targetInsets: WindowInsetsCompat? = null
+    private val imeAnimations = mutableSetOf<WindowInsetsAnimationCompat>()
 
     fun applyTargetInsets(insets: WindowInsetsCompat) {
         // Android dispatches the end state's insets before the first animation frame.
-        if (running.isEmpty()) applyInsets(insets) else targetInsets = insets
+        if (imeAnimations.isEmpty()) applyInsets(insets)
     }
 
     override fun onPrepare(animation: WindowInsetsAnimationCompat) {
-        if (animation.typeMask and WindowInsetsCompat.Type.ime() != 0) running.add(animation)
+        if (animation.typeMask and WindowInsetsCompat.Type.ime() != 0) imeAnimations.add(animation)
     }
 
     override fun onProgress(
         insets: WindowInsetsCompat,
         runningAnimations: MutableList<WindowInsetsAnimationCompat>,
     ): WindowInsetsCompat {
-        if (runningAnimations.any { it in running }) applyInsets(insets)
+        if (runningAnimations.any { it in imeAnimations }) applyInsets(insets)
         return insets
     }
 
     override fun onEnd(animation: WindowInsetsAnimationCompat) {
-        if (running.remove(animation) && running.isEmpty()) finish()
+        if (imeAnimations.remove(animation) && imeAnimations.isEmpty()) {
+            // A cancellation can make the original target stale before the next layout.
+            ViewCompat.requestApplyInsets(view)
+        }
     }
 
-    override fun onViewAttachedToWindow(view: View) = Unit
+    override fun onViewAttachedToWindow(view: View) = ViewCompat.requestApplyInsets(view)
 
     override fun onViewDetachedFromWindow(view: View) {
-        running.clear()
-        finish()
-    }
-
-    private fun finish() {
-        targetInsets?.let(applyInsets)
-        targetInsets = null
+        imeAnimations.clear()
     }
 }
