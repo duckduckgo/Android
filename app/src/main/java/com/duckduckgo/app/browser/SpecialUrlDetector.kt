@@ -41,6 +41,15 @@ import logcat.asLog
 import logcat.logcat
 import java.net.URISyntaxException
 
+internal fun keepNonBrowserActivities(activities: List<ResolveInfo>): List<ResolveInfo> {
+    return activities.filter { resolveInfo ->
+        resolveInfo.filter != null && !(isBrowserFilter(resolveInfo.filter))
+    }
+}
+
+private fun isBrowserFilter(filter: IntentFilter) =
+    filter.countDataAuthorities() == 0 && filter.countDataPaths() == 0
+
 class SpecialUrlDetectorImpl(
     private val packageManager: PackageManager,
     private val ampLinks: AmpLinks,
@@ -158,12 +167,6 @@ class SpecialUrlDetectorImpl(
         }
     }
 
-    private fun keepNonBrowserActivities(activities: List<ResolveInfo>): List<ResolveInfo> {
-        return activities.filter { resolveInfo ->
-            resolveInfo.filter != null && !(isBrowserFilter(resolveInfo.filter))
-        }
-    }
-
     private fun getDefaultActivity(intent: Intent): ResolveInfo? {
         return packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
     }
@@ -177,9 +180,6 @@ class SpecialUrlDetectorImpl(
         intent.component = ComponentName(nonBrowserActivity.activityInfo.packageName, nonBrowserActivity.activityInfo.name)
         return intent
     }
-
-    private fun isBrowserFilter(filter: IntentFilter) =
-        filter.countDataAuthorities() == 0 && filter.countDataPaths() == 0
 
     @VisibleForTesting
     internal fun checkForIntent(
