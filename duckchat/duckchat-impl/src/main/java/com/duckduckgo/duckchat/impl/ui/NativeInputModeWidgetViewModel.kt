@@ -409,7 +409,7 @@ class NativeInputModeWidgetViewModel @Inject constructor(
         inputOutcomeTracker.promptSubmitted(submitMethod)
         activeDuckAiTabId(surface)?.let {
             responseWaitWideEvent.onNativePromptSubmitted(it, browserMode, reasoningEffort, rawTool)
-            pendingResponseTracker.onNativePromptSubmitted(it, browserMode)
+            pendingResponseTracker.onNativePromptSubmitted(it, browserMode, tool)
         }
     }
 
