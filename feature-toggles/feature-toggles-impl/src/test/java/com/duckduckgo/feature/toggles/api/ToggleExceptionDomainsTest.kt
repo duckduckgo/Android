@@ -19,7 +19,6 @@ package com.duckduckgo.feature.toggles.api
 import com.duckduckgo.feature.toggles.api.Toggle.DefaultFeatureValue
 import com.duckduckgo.feature.toggles.api.internal.CachedToggleStore
 import com.duckduckgo.url.DaxDomain
-import com.duckduckgo.url.DaxDomainType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
@@ -106,9 +105,7 @@ class ToggleExceptionDomainsTest {
     }
 
     private data class FakeDaxDomain(val host: String) : DaxDomain {
-        override val type = DaxDomainType.REGISTRABLE_DOMAIN
+        override fun hash() = host
         override fun sameOrSubdomain(child: DaxDomain) = child == this
-        override fun toTldPlusOne() = this
-        override fun toTldPlusOneOrSelf() = this
     }
 }

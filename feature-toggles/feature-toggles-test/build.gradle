@@ -23,8 +23,8 @@ apply from: "$rootProject.projectDir/code-formatting.gradle"
 
 dependencies {
     implementation project(':feature-toggles-api')
+    implementation project(':unified-url-model-test')
     implementation KotlinX.coroutines.core
-    implementation Square.okHttp3.okHttp
 }
 
 java {
