@@ -24,6 +24,7 @@ import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.api.DuckAiHostProvider
 import com.duckduckgo.duckchat.impl.DuckChatConstants
 import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
+import com.duckduckgo.duckchat.impl.responseready.ResponseNotificationsStateChangedPlugin
 import com.duckduckgo.js.messaging.api.JsMessage
 import com.duckduckgo.js.messaging.api.JsMessageCallback
 import com.duckduckgo.js.messaging.api.JsMessageHandler
@@ -68,6 +69,7 @@ class SetAIChatHistoryEnabledHandler @Inject constructor(
 
                 appCoroutineScope.launch(serialIo) {
                     duckChatFeatureRepository.setAIChatHistoryEnabled(enabled)
+                    if (!enabled) jsMessaging.sendSubscriptionEvent(ResponseNotificationsStateChangedPlugin.eventData(enabled = false))
                 }
             }
 

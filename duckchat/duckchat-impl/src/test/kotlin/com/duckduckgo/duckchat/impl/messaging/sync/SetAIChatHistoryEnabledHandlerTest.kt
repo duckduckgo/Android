@@ -106,6 +106,25 @@ class SetAIChatHistoryEnabledHandlerTest {
         verify(mockDuckChatFeatureRepository).setAIChatHistoryEnabled(false)
     }
 
+    @Test
+    fun `when history is turned off then the page is told notifications are off`() = runTest {
+        handler.getJsMessageHandler().process(createJsMessage(JSONObject().put("enabled", false)), fakeJsMessaging, null)
+        advanceUntilIdle()
+
+        val event = fakeJsMessaging.getSubscriptionEvents().single()
+        assertEquals("aiChat", event.featureName)
+        assertEquals("responseNotificationsStateChanged", event.subscriptionName)
+        assertEquals(false, event.params.getBoolean("enabled"))
+    }
+
+    @Test
+    fun `when history is turned on then the page is told nothing`() = runTest {
+        handler.getJsMessageHandler().process(createJsMessage(JSONObject().put("enabled", true)), fakeJsMessaging, null)
+        advanceUntilIdle()
+
+        assertEquals(emptyList<Any>(), fakeJsMessaging.getSubscriptionEvents())
+    }
+
     private fun createJsMessage(params: JSONObject): JsMessage {
         return JsMessage(
             context = "test",
