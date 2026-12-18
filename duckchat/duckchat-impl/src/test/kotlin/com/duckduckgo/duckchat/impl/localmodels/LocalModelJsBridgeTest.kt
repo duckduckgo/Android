@@ -457,6 +457,20 @@ class LocalModelJsBridgeTest {
     }
 
     @Test
+    fun whenDownloadingButNotOptedInAndUserInstallsThenAccessIsInstalling() = runTest {
+        localModels.state.value = LocalModelState.Downloading
+        optedIn.value = false
+        val prompts = collectPrompts()
+
+        val reply = requestAccess()
+        prompts.single().answer(install = true)
+
+        assertEquals("installing", reply.await())
+        assertTrue(optedIn.value)
+        assertEquals(1, localModels.setUpCalls)
+    }
+
+    @Test
     fun whenPromptWasClosedThreeTimesThenAccessIsDeclinedWithoutAPrompt() = runTest {
         optedIn.value = false
         dismissCount = 3

@@ -244,7 +244,7 @@ class LocalModelJsBridge @Inject constructor(
     ): String {
         when (localModels.state.value) {
             is LocalModelState.Ready -> if (dataStore.isOnDeviceAiEnabled()) return ALLOWED
-            is LocalModelState.Downloading -> return INSTALLING
+            is LocalModelState.Downloading -> if (dataStore.isOnDeviceAiEnabled()) return INSTALLING
             else -> Unit
         }
         if (dataStore.onDeviceAiPromptDismissedCount() >= MAX_ACCESS_PROMPTS) return DECLINED
