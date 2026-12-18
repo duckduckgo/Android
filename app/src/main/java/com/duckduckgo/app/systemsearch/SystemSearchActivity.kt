@@ -16,6 +16,7 @@
 
 package com.duckduckgo.app.systemsearch
 
+import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -313,7 +314,39 @@ class SystemSearchActivity : DuckDuckGoActivity() {
     }
 
     private fun handleDigitalAssistIntent() {
+        requestUnlockIfLocked()
         viewModel.onDigitalAssistOpened()
+    }
+
+    /**
+     * ACTION_ASSIST can be fired from the lock screen (e.g. long-press power button).
+     * Without this, the activity starts behind the keyguard and is only visible after unlocking.
+     * We show over the lock screen just long enough to ask the system for the bouncer (PIN/biometric),
+     * so browser content (history, favourites, tabs) is never usable without authentication.
+     */
+    private fun requestUnlockIfLocked() {
+        val keyguardManager = getSystemService(KeyguardManager::class.java) ?: return
+        if (!keyguardManager.isKeyguardLocked) return
+
+        setShowWhenLocked(true)
+        keyguardManager.requestDismissKeyguard(
+            this,
+            object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() {
+                    setShowWhenLocked(false)
+                }
+
+                override fun onDismissCancelled() {
+                    setShowWhenLocked(false)
+                    finish()
+                }
+
+                override fun onDismissError() {
+                    setShowWhenLocked(false)
+                    finish()
+                }
+            },
+        )
     }
 
     private fun configureFlowCollectors() {
