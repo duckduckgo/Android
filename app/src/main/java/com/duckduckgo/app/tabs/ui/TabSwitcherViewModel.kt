@@ -462,11 +462,9 @@ class TabSwitcherViewModel @Inject constructor(
         pixel.fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_ASK_DUCK_AI)
         pixel.fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_ASK_DUCK_AI_DAILY, type = Daily())
 
-        val selectedTabIds = tabs
-            .filterIsInstance<SelectableTab>()
-            .filter { it.isSelected && !it.isNewTabPage }
-            .map { it.id }
-        askAboutTabs(selectedTabIds, DuckChatEntryPoint.TAB_SWITCHER_SELECT_MODE)
+        (viewState.value.mode as? Selection)?.let { mode ->
+            askAboutTabs(mode.selectedTabs, DuckChatEntryPoint.TAB_SWITCHER_SELECT_MODE)
+        }
     }
 
     fun undoBookmarkAction() {

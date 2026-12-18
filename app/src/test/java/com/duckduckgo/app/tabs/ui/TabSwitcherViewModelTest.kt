@@ -1466,7 +1466,7 @@ class TabSwitcherViewModelTest {
     }
 
     @Test
-    fun whenAskAboutSelectedTabsTappedThenChatOpenedAboutSelectedWebPageTabsAndSwitcherClosed() = runTest {
+    fun whenAskAboutSelectedTabsTappedThenChatOpenedAboutSelectedTabsAndSwitcherClosed() = runTest {
         givenTabsCanBeAskedAbout(askableTabIds = listOf("1", "2"))
         whenever(mockDuckAiAskActions.askAboutTabs(any(), any())).thenReturn(AskAboutTabsResult.Opened)
         testee.onSelectionModeRequested()
@@ -1474,7 +1474,7 @@ class TabSwitcherViewModelTest {
 
         testee.onAskAboutSelectedTabs()
 
-        verify(mockDuckAiAskActions).askAboutTabs(listOf("1", "2"), DuckChatEntryPoint.TAB_SWITCHER_SELECT_MODE)
+        verify(mockDuckAiAskActions).askAboutTabs(listOf("1", "2", "3"), DuckChatEntryPoint.TAB_SWITCHER_SELECT_MODE)
         verify(mockCommandObserver).onChanged(commandCaptor.capture())
         assertEquals(Command.Close, commandCaptor.lastValue)
     }
