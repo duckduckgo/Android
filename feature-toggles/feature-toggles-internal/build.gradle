@@ -30,6 +30,7 @@ dependencies {
 	implementation project(":feature-toggles-api")
 	implementation project(':internal-features-api')
 	implementation project(':navigation-api')
+	implementation "com.duckduckgo:android-quack:_"
 	implementation "com.squareup.logcat:logcat:_"
 	implementation AndroidX.appCompat
 	implementation AndroidX.constraintLayout
@@ -37,6 +38,7 @@ dependencies {
 	implementation Google.android.material
 	implementation KotlinX.coroutines.android
 
+	testImplementation project(':feature-toggles-test')
 	testImplementation "org.mockito.kotlin:mockito-kotlin:_"
 	testImplementation CashApp.turbine
 	testImplementation(KotlinX.coroutines.test) {
