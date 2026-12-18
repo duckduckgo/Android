@@ -17,6 +17,8 @@
 package com.duckduckgo.autofill.impl.ui.credential.management
 
 import android.annotation.SuppressLint
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
 import com.duckduckgo.app.browser.favicon.FaviconManager
@@ -34,7 +36,9 @@ import com.duckduckgo.autofill.api.AutofillScreenLaunchSource.SettingsActivity
 import com.duckduckgo.autofill.api.AutofillScreenLaunchSource.Sync
 import com.duckduckgo.autofill.api.domain.app.LoginCredentials
 import com.duckduckgo.autofill.api.email.EmailManager
-import com.duckduckgo.autofill.impl.deviceauth.DeviceAuthenticator
+import com.duckduckgo.autofill.impl.deviceauth.DELETE_ALL_PASSWORDS_REQUEST
+import com.duckduckgo.autofill.impl.deviceauth.FakeAutofillAuthenticators
+import com.duckduckgo.autofill.impl.deviceauth.PASSWORDS_ACCESS_REQUEST
 import com.duckduckgo.autofill.impl.encoding.UrlUnicodeNormalizerImpl
 import com.duckduckgo.autofill.impl.importing.capability.PasswordImportAvailability
 import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames
@@ -61,7 +65,7 @@ import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsMa
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.ExitCredentialMode
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.ExitListMode
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.ExitLockedMode
-import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.LaunchDeviceAuth
+import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.FinishWithoutAuthentication
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.OfferUserUndoMassDeletion
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.ShowCredentialMode
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.ShowDeviceUnsupportedMode
@@ -76,7 +80,7 @@ import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsMa
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.ListModeCommand.LaunchDeleteAllPasswordsConfirmation
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.ListModeCommand.LaunchImportGooglePasswords
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.ListModeCommand.LaunchReportAutofillBreakageConfirmation
-import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.ListModeCommand.PromptUserToAuthenticateMassDeletion
+import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.google.ImportFromGooglePasswordsDialog
 import com.duckduckgo.autofill.impl.ui.credential.management.searching.CredentialListFilter
 import com.duckduckgo.autofill.impl.ui.credential.management.survey.AutofillSurvey
 import com.duckduckgo.autofill.impl.ui.credential.management.survey.SurveyDetails
@@ -85,11 +89,21 @@ import com.duckduckgo.autofill.impl.ui.credential.management.viewing.duckaddress
 import com.duckduckgo.autofill.impl.ui.credential.repository.DuckAddressStatusRepository
 import com.duckduckgo.autofill.impl.urlmatcher.AutofillDomainNameUrlMatcher
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.FailureReason
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Response
+import com.duckduckgo.deviceauth.test.FakeDeviceAuthenticator
+import com.duckduckgo.deviceauth.test.FakeDeviceAuthenticator.Call
+import com.duckduckgo.deviceauth.test.FakeDeviceSecurity
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -107,6 +121,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.robolectric.Robolectric
 import kotlin.reflect.KClass
 
 @SuppressLint("DenyListedApi")
@@ -122,7 +137,8 @@ class AutofillSettingsActivityScreenViewModelTest {
     private val duckAddressStatusRepository: DuckAddressStatusRepository = mock()
     private val clipboardInteractor: AutofillClipboardInteractor = mock()
     private val pixel: Pixel = mock()
-    private val deviceAuthenticator: DeviceAuthenticator = mock()
+    private val deviceSecurity = FakeDeviceSecurity()
+    private val autofillAuthenticators = FakeAutofillAuthenticators()
     private val credentialListFilter: CredentialListFilter = TestFilterPassthrough()
     private val faviconManager: FaviconManager = mock()
     private val webUrlIdentifier: WebUrlIdentifier = mock()
@@ -136,28 +152,33 @@ class AutofillSettingsActivityScreenViewModelTest {
     private val autofillFeature = FakeFeatureToggleFactory.create(AutofillFeature::class.java)
     private val autofillEffectDispatcher: AutofillEffectDispatcher = mock()
 
-    private val testee = AutofillPasswordsManagementViewModel(
-        autofillStore = mockStore,
-        clipboardInteractor = clipboardInteractor,
-        deviceAuthenticator = deviceAuthenticator,
-        pixel = pixel,
-        dispatchers = coroutineTestRule.testDispatcherProvider,
-        credentialListFilter = credentialListFilter,
-        faviconManager = faviconManager,
-        webUrlIdentifier = webUrlIdentifier,
-        duckAddressStatusRepository = duckAddressStatusRepository,
-        emailManager = emailManager,
-        duckAddressIdentifier = duckAddressIdentifier,
-        syncEngine = mock(),
-        neverSavedSiteRepository = neverSavedSiteRepository,
-        urlMatcher = urlMatcher,
-        autofillBreakageReportSender = autofillBreakageReportSender,
-        autofillBreakageReportDataStore = autofillBreakageReportDataStore,
-        autofillBreakageReportCanShowRules = autofillBreakageReportCanShowRules,
-        passwordImportAvailability = passwordImportAvailability,
-        autofillFeature = autofillFeature,
-        autofillEffectDispatcher = autofillEffectDispatcher,
-    )
+    private val testee by lazy {
+        AutofillPasswordsManagementViewModel(
+            autofillStore = mockStore,
+            clipboardInteractor = clipboardInteractor,
+            deviceSecurity = deviceSecurity,
+            autofillAuthenticators = autofillAuthenticators,
+            pixel = pixel,
+            dispatchers = coroutineTestRule.testDispatcherProvider,
+            credentialListFilter = credentialListFilter,
+            faviconManager = faviconManager,
+            webUrlIdentifier = webUrlIdentifier,
+            duckAddressStatusRepository = duckAddressStatusRepository,
+            emailManager = emailManager,
+            duckAddressIdentifier = duckAddressIdentifier,
+            syncEngine = mock(),
+            neverSavedSiteRepository = neverSavedSiteRepository,
+            urlMatcher = urlMatcher,
+            autofillBreakageReportSender = autofillBreakageReportSender,
+            autofillBreakageReportDataStore = autofillBreakageReportDataStore,
+            autofillBreakageReportCanShowRules = autofillBreakageReportCanShowRules,
+            passwordImportAvailability = passwordImportAvailability,
+            autofillFeature = autofillFeature,
+            autofillEffectDispatcher = autofillEffectDispatcher,
+        )
+    }
+
+    private val passwordsAuthenticator: FakeDeviceAuthenticator get() = testee.passwordsAuthenticator as FakeDeviceAuthenticator
 
     @Before
     fun setup() {
@@ -167,7 +188,6 @@ class AutofillSettingsActivityScreenViewModelTest {
             whenever(mockStore.getAllCredentials()).thenReturn(emptyFlow())
             whenever(mockStore.getCredentialCount()).thenReturn(flowOf(Result.success(0)))
             whenever(neverSavedSiteRepository.neverSaveListCount()).thenReturn(emptyFlow())
-            whenever(deviceAuthenticator.isAuthenticationRequiredForAutofill()).thenReturn(true)
             whenever(passwordImportAvailability.canImport()).thenReturn(true)
             whenever(autofillEffectDispatcher.effects).thenReturn(MutableSharedFlow())
             autofillFeature.self().setRawStoredState(State(enable = true))
@@ -634,16 +654,61 @@ class AutofillSettingsActivityScreenViewModelTest {
     }
 
     @Test
-    fun whenLaunchDeviceAuthThenUpdateStateToIsAuthenticatingAndEmitLaunchDeviceCommand() = runTest {
+    fun whenLaunchDeviceAuthAndUserVerifiesThenAuthenticatesForPasswordsAndUnlocks() = runTest {
         configureDeviceToBeSupported()
         configureDeviceToHaveValidAuthentication(true)
         configureStoreToHaveThisManyCredentialsStored(1)
         testee.launchDeviceAuth()
 
+        assertEquals(listOf(Call(PASSWORDS_ACCESS_REQUEST, required = false)), passwordsAuthenticator.calls)
         testee.commands.test {
-            awaitItem().first().assertCommandType(LaunchDeviceAuth::class)
+            val commands = awaitItem()
+            assertEquals(ShowLockedMode, commands.first())
+            assertTrue(commands.contains(ExitLockedMode))
+            assertFalse(commands.contains(FinishWithoutAuthentication))
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun whenLaunchDeviceAuthAndUserCancelsThenFinishWithoutUnlocking() = runTest {
+        configureDeviceToBeSupported()
+        configureDeviceToHaveValidAuthentication(true)
+        configureStoreToHaveThisManyCredentialsStored(1)
+        passwordsAuthenticator.response = Response.Canceled.ByUser
+        testee.launchDeviceAuth()
+
+        testee.commands.test {
+            assertEquals(listOf(ShowLockedMode, FinishWithoutAuthentication), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenLaunchDeviceAuthAndAuthenticationFailsThenFinishWithoutUnlocking() = runTest {
+        configureDeviceToBeSupported()
+        configureDeviceToHaveValidAuthentication(true)
+        configureStoreToHaveThisManyCredentialsStored(1)
+        passwordsAuthenticator.response = Response.Failed(FailureReason.Lockout, "error")
+        testee.launchDeviceAuth()
+
+        testee.commands.test {
+            assertEquals(listOf(ShowLockedMode, FinishWithoutAuthentication), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenLaunchDeviceAuthWhileAPromptIsShowingThenDoesNotPromptAgain() = runTest {
+        configureDeviceToBeSupported()
+        configureDeviceToHaveValidAuthentication(true)
+        configureStoreToHaveThisManyCredentialsStored(1)
+        passwordsAuthenticator.holdResponse()
+        testee.launchDeviceAuth()
+        testee.launchDeviceAuth()
+
+        assertEquals(1, passwordsAuthenticator.calls.size)
+        passwordsAuthenticator.releaseResponse()
     }
 
     @Test
@@ -656,38 +721,192 @@ class AutofillSettingsActivityScreenViewModelTest {
         testee.commands.test {
             val commands = this.awaitItem()
             assertTrue(commands.contains(ExitLockedMode))
-            assertFalse(commands.contains(LaunchDeviceAuth))
+            assertTrue(passwordsAuthenticator.calls.isEmpty())
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun whenLaunchDeviceAuthWithAuthPromptSuppressedThenIsUnlockedAndAuthNotLaunched() = runTest {
+    fun whenLaunchDeviceAuthDuringImportThenIsUnlockedAndAuthNotLaunched() = runTest {
         configureDeviceToBeSupported()
         configureDeviceToHaveValidAuthentication(true)
         configureStoreToHaveThisManyCredentialsStored(1)
-        testee.launchDeviceAuth(suppressAuthPrompt = true)
+        testee.onImportStarted()
+        testee.launchDeviceAuth()
 
         testee.commands.test {
             val commands = this.awaitItem()
             assertTrue(commands.contains(ExitLockedMode))
-            assertFalse(commands.contains(LaunchDeviceAuth))
+            assertTrue(passwordsAuthenticator.calls.isEmpty())
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun whenLaunchDeviceAuthWithAuthPromptSuppressedButNoValidAuthThenDisabledShown() = runTest {
+    fun whenLaunchDeviceAuthDuringImportButNoValidAuthThenDisabledShown() = runTest {
         configureDeviceToBeSupported()
         configureDeviceToHaveValidAuthentication(false)
-        testee.launchDeviceAuth(suppressAuthPrompt = true)
+        testee.onImportStarted()
+        testee.launchDeviceAuth()
 
         testee.commands.test {
             val commands = this.awaitItem()
             assertTrue(commands.contains(ShowDisabledMode))
-            assertFalse(commands.contains(LaunchDeviceAuth))
+            assertTrue(passwordsAuthenticator.calls.isEmpty())
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun whenImportStartedThenPasswordsAuthenticationSuppressedUntilFirstPauseAfterItFinishes() = runTest {
+        testee.onImportStarted()
+        assertTrue(passwordsAuthenticator.isSuppressed)
+
+        testee.onScreenPaused()
+        assertTrue(passwordsAuthenticator.isSuppressed)
+
+        testee.onImportFinished()
+        assertTrue(passwordsAuthenticator.isSuppressed)
+
+        testee.onScreenPaused()
+        assertFalse(passwordsAuthenticator.isSuppressed)
+    }
+
+    @Test
+    fun whenRecreatedScreenStartsAndForwardsImportFinishedThenItUnlocksWithoutPromptUntilItsNextPause() = runTest {
+        configureDeviceToBeSupported()
+        configureDeviceToHaveValidAuthentication(true)
+        configureStoreToHaveThisManyCredentialsStored(1)
+        testee.onImportStarted()
+
+        testee.launchDeviceAuth()
+        testee.onImportFinished()
+        assertTrue(passwordsAuthenticator.calls.isEmpty())
+        assertTrue(testee.commands.value.contains(ExitLockedMode))
+
+        testee.onScreenPaused()
+        assertFalse(passwordsAuthenticator.isSuppressed)
+    }
+
+    @Test
+    fun whenAnotherImportStartsThenOnlyItsSuppressionRemains() = runTest {
+        testee.onImportStarted()
+        testee.onImportStarted()
+        testee.onImportFinished()
+
+        testee.onScreenPaused()
+
+        assertFalse(passwordsAuthenticator.isSuppressed)
+    }
+
+    @Test
+    fun whenImportFinishedWithoutStartingThenNothingSuppressed() = runTest {
+        testee.onImportFinished()
+        testee.onScreenPaused()
+        testee.onImportStarted()
+
+        testee.onScreenPaused()
+
+        assertTrue(passwordsAuthenticator.isSuppressed)
+    }
+
+    @Test
+    fun whenViewModelEndsDuringImportThenSuppressionEnds() = runTest {
+        testee.onImportStarted()
+
+        testee.viewModelScope.cancel()
+
+        assertFalse(passwordsAuthenticator.isSuppressed)
+    }
+
+    @Test
+    fun whenDeleteAllConfirmedDuringImportThenStillPromptsAndNothingDeletedOnCancel() = runTest {
+        testee.onImportStarted()
+        passwordsAuthenticator.response = Response.Canceled.ByUser
+
+        testee.onDeleteAllPasswordsConfirmed()
+
+        assertEquals(listOf(Call(DELETE_ALL_PASSWORDS_REQUEST, required = true)), passwordsAuthenticator.calls)
+        verify(mockStore, never()).deleteAllCredentials()
+    }
+
+    @Test
+    fun whenPasswordsImportDialogReportsAnImportThenPasswordsAuthenticationSuppressedUntilNextPauseAfterIt() = runTest {
+        val passwordsScreen = Robolectric.buildActivity(FragmentActivity::class.java).setup().get()
+        ImportFromGooglePasswordsDialog.listenForImports(
+            fragmentManager = passwordsScreen.supportFragmentManager,
+            owner = passwordsScreen,
+            onImportStarted = testee::onImportStarted,
+            onImportFinished = testee::onImportFinished,
+        )
+        var suppressedWhileImporting = false
+
+        ImportFromGooglePasswordsDialog.reportImport(passwordsScreen.supportFragmentManager) {
+            suppressedWhileImporting = passwordsAuthenticator.isSuppressed
+        }
+
+        assertTrue(suppressedWhileImporting)
+        assertTrue(passwordsAuthenticator.isSuppressed)
+        testee.onScreenPaused()
+        assertFalse(passwordsAuthenticator.isSuppressed)
+    }
+
+    @Test
+    fun whenPasswordsImportDialogReportsAFailedImportThenSuppressionStillEndsAtNextPause() = runTest {
+        val passwordsScreen = Robolectric.buildActivity(FragmentActivity::class.java).setup().get()
+        ImportFromGooglePasswordsDialog.listenForImports(
+            fragmentManager = passwordsScreen.supportFragmentManager,
+            owner = passwordsScreen,
+            onImportStarted = testee::onImportStarted,
+            onImportFinished = testee::onImportFinished,
+        )
+
+        runCatching { ImportFromGooglePasswordsDialog.reportImport(passwordsScreen.supportFragmentManager) { error("import failed") } }
+
+        testee.onScreenPaused()
+        assertFalse(passwordsAuthenticator.isSuppressed)
+    }
+
+    @Test
+    fun whenImportFinishedIsReportedToRecreatedScreenThenSuppressionEndsAtNextPause() = runTest {
+        val passwordsScreen = Robolectric.buildActivity(FragmentActivity::class.java).setup()
+        ImportFromGooglePasswordsDialog.listenForImports(
+            fragmentManager = passwordsScreen.get().supportFragmentManager,
+            owner = passwordsScreen.get(),
+            onImportStarted = testee::onImportStarted,
+            onImportFinished = testee::onImportFinished,
+        )
+        val oldFragmentManager = passwordsScreen.get().supportFragmentManager
+        val import = launch { ImportFromGooglePasswordsDialog.reportImport(oldFragmentManager) { awaitCancellation() } }
+        runCurrent()
+
+        passwordsScreen.recreate()
+        import.cancelAndJoin()
+        ImportFromGooglePasswordsDialog.reportImportFinished(passwordsScreen.get().supportFragmentManager)
+        ImportFromGooglePasswordsDialog.listenForImports(
+            fragmentManager = passwordsScreen.get().supportFragmentManager,
+            owner = passwordsScreen.get(),
+            onImportStarted = testee::onImportStarted,
+            onImportFinished = testee::onImportFinished,
+        )
+
+        assertTrue(passwordsAuthenticator.isSuppressed)
+        testee.onScreenPaused()
+        assertFalse(passwordsAuthenticator.isSuppressed)
+    }
+
+    @Test
+    fun whenImportDialogReportsAnImportWithNoPasswordsListenerThenImportRunsAndNothingSuppressed() = runTest {
+        val settingsScreen = Robolectric.buildActivity(FragmentActivity::class.java).setup().get()
+        var imported = false
+
+        ImportFromGooglePasswordsDialog.reportImport(settingsScreen.supportFragmentManager) {
+            imported = true
+            assertFalse(passwordsAuthenticator.isSuppressed)
+        }
+
+        assertTrue(imported)
+        assertFalse(passwordsAuthenticator.isSuppressed)
     }
 
     @Test
@@ -699,26 +918,20 @@ class AutofillSettingsActivityScreenViewModelTest {
         testee.commands.test {
             val commands = this.awaitItem()
             assertTrue(commands.contains(ExitLockedMode))
-            assertFalse(commands.contains(LaunchDeviceAuth))
+            assertTrue(passwordsAuthenticator.calls.isEmpty())
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun whenLaunchedDeviceAuthHasEndedAndLaunchedAgainThenEmitLaunchDeviceCommandTwice() = runTest {
+    fun whenLaunchedDeviceAuthHasEndedAndLaunchedAgainThenAuthenticatesTwice() = runTest {
         configureDeviceToBeSupported()
         configureDeviceToHaveValidAuthentication(true)
         configureStoreToHaveThisManyCredentialsStored(1)
         testee.launchDeviceAuth()
         testee.launchDeviceAuth()
 
-        testee.commands.test {
-            assertEquals(
-                listOf(LaunchDeviceAuth, LaunchDeviceAuth),
-                this.expectMostRecentItem().toList(),
-            )
-            cancelAndIgnoreRemainingEvents()
-        }
+        assertEquals(2, passwordsAuthenticator.calls.size)
     }
 
     @Test
@@ -729,7 +942,7 @@ class AutofillSettingsActivityScreenViewModelTest {
         testee.commands.test {
             val commands = awaitItem()
             assertTrue(commands.contains(ShowDisabledMode))
-            assertFalse(commands.contains(LaunchDeviceAuth))
+            assertTrue(passwordsAuthenticator.calls.isEmpty())
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -913,28 +1126,34 @@ class AutofillSettingsActivityScreenViewModelTest {
     }
 
     @Test
+    fun whenDeleteAllPasswordsConfirmedThenRequiresAFreshVerification() = runTest {
+        whenever(mockStore.deleteAllCredentials()).thenReturn(emptyList())
+        testee.onDeleteAllPasswordsConfirmed()
+
+        assertEquals(listOf(Call(DELETE_ALL_PASSWORDS_REQUEST, required = true)), passwordsAuthenticator.calls)
+    }
+
+    @Test
     fun whenDeleteAllPasswordsConfirmedButNoPasswordsSavedThenDoesNotIssueCommandToShowUndoSnackbar() = runTest {
         whenever(mockStore.deleteAllCredentials()).thenReturn(emptyList())
         testee.onDeleteAllPasswordsConfirmed()
-        testee.commandsListView.test {
-            awaitItem().verifyHasCommandToAuthenticateMassDeletion()
+        testee.commands.test {
+            awaitItem().verifyDoesNotHaveCommandToShowUndoDeletionSnackbar()
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun whenDeleteAllPasswordsConfirmedWithPasswordsSavedThenDoesIssueCommandToShowUndoSnackbar() = runTest {
+    fun whenAuthenticationCanceledToMassDeletePasswordsThenNothingDeleted() = runTest {
+        passwordsAuthenticator.response = Response.Canceled.ByUser
         testee.onDeleteAllPasswordsConfirmed()
-        testee.commandsListView.test {
-            awaitItem().verifyHasCommandToAuthenticateMassDeletion()
-            cancelAndIgnoreRemainingEvents()
-        }
+        verify(mockStore, never()).deleteAllCredentials()
     }
 
     @Test
     fun whenAuthenticationSucceedsToMassDeletePasswordsThenDoesIssueCommandToShowUndoSnackbar() = runTest {
         whenever(mockStore.deleteAllCredentials()).thenReturn(listOf(someCredentials()))
-        testee.onAuthenticatedToDeleteAllPasswords()
+        testee.onDeleteAllPasswordsConfirmed()
         testee.commands.test {
             awaitItem().verifyDoesHaveCommandToShowUndoDeletionSnackbar(1)
             cancelAndIgnoreRemainingEvents()
@@ -944,7 +1163,7 @@ class AutofillSettingsActivityScreenViewModelTest {
     @Test
     fun whenAuthenticationSucceedsToMassDeletePasswordsThenPixelSent() = runTest {
         whenever(mockStore.deleteAllCredentials()).thenReturn(listOf(someCredentials()))
-        testee.onAuthenticatedToDeleteAllPasswords()
+        testee.onDeleteAllPasswordsConfirmed()
         verify(pixel).fire(AutofillPixelNames.AUTOFILL_DELETE_ALL_LOGINS)
     }
 
@@ -1133,12 +1352,6 @@ class AutofillSettingsActivityScreenViewModelTest {
         assertNotNull(confirmationCommand)
     }
 
-    private fun List<ListModeCommand>.verifyHasCommandToAuthenticateMassDeletion() {
-        val command = this.firstOrNull { it is PromptUserToAuthenticateMassDeletion }
-        assertNotNull(command)
-        assertTrue((command as PromptUserToAuthenticateMassDeletion).authConfiguration.requireUserAction)
-    }
-
     private fun List<Command>.verifyDoesNotHaveCommandToShowUndoDeletionSnackbar() {
         val confirmationCommand = this.firstOrNull { it is OfferUserUndoMassDeletion }
         assertNull(confirmationCommand)
@@ -1153,7 +1366,7 @@ class AutofillSettingsActivityScreenViewModelTest {
     }
 
     private fun configureDeviceToHaveValidAuthentication(hasValidAuth: Boolean) {
-        whenever(deviceAuthenticator.hasValidDeviceAuthentication()).thenReturn(hasValidAuth)
+        deviceSecurity.screenLockSet = hasValidAuth
     }
 
     private suspend fun configureDeviceToBeUnsupported() {

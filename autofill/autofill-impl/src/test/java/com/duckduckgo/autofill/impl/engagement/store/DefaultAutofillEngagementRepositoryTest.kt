@@ -7,7 +7,6 @@ import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelName
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType
 import com.duckduckgo.autofill.FakeAutofillServiceStore
-import com.duckduckgo.autofill.impl.deviceauth.DeviceAuthenticator
 import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames
 import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames.AUTOFILL_ENGAGEMENT_ACTIVE_USER
 import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames.AUTOFILL_ENGAGEMENT_ENABLED_USER
@@ -22,6 +21,7 @@ import com.duckduckgo.autofill.impl.store.InternalAutofillStore
 import com.duckduckgo.autofill.store.AutofillPrefsStore
 import com.duckduckgo.autofill.store.engagement.AutofillEngagementDatabase
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.deviceauth.test.FakeDeviceSecurity
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -53,7 +53,7 @@ class DefaultAutofillEngagementRepositoryTest {
     private val autofillStore: InternalAutofillStore = mock()
     private val autofillServiceStore: AutofillServiceStore = FakeAutofillServiceStore()
     private val secureStorage: SecureStorage = mock()
-    private val deviceAuthenticator: DeviceAuthenticator = mock()
+    private val deviceSecurity = FakeDeviceSecurity()
     private val autofillPrefsStore: AutofillPrefsStore = mock()
 
     @Before
@@ -61,7 +61,7 @@ class DefaultAutofillEngagementRepositoryTest {
         coroutineTestRule.testScope.runTest {
             whenever(autofillStore.getCredentialCount()).thenReturn(flowOf(Result.success(0)))
             whenever(secureStorage.canAccessSecureStorage()).thenReturn(true)
-            whenever(deviceAuthenticator.hasValidDeviceAuthentication()).thenReturn(true)
+            deviceSecurity.screenLockSet = true
         }
     }
 
@@ -72,7 +72,7 @@ class DefaultAutofillEngagementRepositoryTest {
         engagementBucketing = DefaultAutofillEngagementBucketing(),
         dispatchers = coroutineTestRule.testDispatcherProvider,
         secureStorage = secureStorage,
-        deviceAuthenticator = deviceAuthenticator,
+        deviceSecurity = deviceSecurity,
         autofillServiceStore = autofillServiceStore,
         autofillPrefsStore = autofillPrefsStore,
     )
@@ -181,7 +181,7 @@ class DefaultAutofillEngagementRepositoryTest {
 
     @Test
     fun whenSearchedWithNoDeviceAuthThenToggledPixelNotSent() = runTest {
-        whenever(deviceAuthenticator.hasValidDeviceAuthentication()).thenReturn(false)
+        deviceSecurity.screenLockSet = false
         testee.recordSearchedToday()
         AUTOFILL_TOGGLED_ON_SEARCH.verifyNotSent()
         AUTOFILL_TOGGLED_OFF_SEARCH.verifyNotSent()

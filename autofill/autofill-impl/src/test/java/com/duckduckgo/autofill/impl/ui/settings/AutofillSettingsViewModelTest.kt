@@ -7,7 +7,6 @@ import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.autofill.api.AutofillFeature
 import com.duckduckgo.autofill.api.AutofillImportLaunchSource.AutofillSettings
 import com.duckduckgo.autofill.api.AutofillScreenLaunchSource
-import com.duckduckgo.autofill.impl.deviceauth.DeviceAuthenticator
 import com.duckduckgo.autofill.impl.importing.capability.PasswordImportAvailability
 import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames.AUTOFILL_ENABLE_AUTOFILL_TOGGLE_MANUALLY_DISABLED
 import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames.AUTOFILL_ENABLE_AUTOFILL_TOGGLE_MANUALLY_ENABLED
@@ -19,6 +18,7 @@ import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames.AUTOFILL_SYNC_DESKT
 import com.duckduckgo.autofill.impl.store.InternalAutofillStore
 import com.duckduckgo.autofill.impl.store.NeverSavedSiteRepository
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.deviceauth.test.FakeDeviceSecurity
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
 import kotlinx.coroutines.flow.emptyFlow
@@ -50,7 +50,7 @@ class AutofillSettingsViewModelTest {
     private val neverSavedSiteRepository: NeverSavedSiteRepository = mock()
     private val autofillFeature = FakeFeatureToggleFactory.create(AutofillFeature::class.java)
     private val passwordImportAvailability: PasswordImportAvailability = mock()
-    private val deviceAuthenticator: DeviceAuthenticator = mock()
+    private val deviceSecurity = FakeDeviceSecurity()
     private val launchSource = AutofillScreenLaunchSource.SettingsActivity
 
     private val testee = AutofillSettingsViewModel(
@@ -60,7 +60,7 @@ class AutofillSettingsViewModelTest {
         neverSavedSiteRepository = neverSavedSiteRepository,
         autofillFeature = autofillFeature,
         passwordImportAvailability = passwordImportAvailability,
-        deviceAuthenticator = deviceAuthenticator,
+        deviceSecurity = deviceSecurity,
     )
 
     @Before
@@ -69,7 +69,6 @@ class AutofillSettingsViewModelTest {
             whenever(mockStore.getAllCredentials()).thenReturn(emptyFlow())
             whenever(mockStore.getCredentialCount()).thenReturn(flowOf(Result.success(0)))
             whenever(neverSavedSiteRepository.neverSaveListCount()).thenReturn(emptyFlow())
-            whenever(deviceAuthenticator.isAuthenticationRequiredForAutofill()).thenReturn(true)
             whenever(passwordImportAvailability.canImport()).thenReturn(true)
             whenever(mockStore.autofillAvailable()).thenReturn(true)
             autofillFeature.self().setRawStoredState(State(enable = true))
@@ -153,7 +152,7 @@ class AutofillSettingsViewModelTest {
 
     @Test
     fun whenDeviceMissingValidAuthenticationThenUpdateStateToDisabled() = runTest {
-        whenever(deviceAuthenticator.hasValidDeviceAuthentication()).thenReturn(false)
+        deviceSecurity.screenLockSet = false
         testee.viewState(launchSource).test {
             assertTrue(awaitItem().autofillDisabled)
             cancelAndIgnoreRemainingEvents()
@@ -162,14 +161,14 @@ class AutofillSettingsViewModelTest {
 
     @Test
     fun whenCheckDeviceRequirementsThenUpdateStateUpdates() = runTest {
-        whenever(deviceAuthenticator.hasValidDeviceAuthentication()).thenReturn(true)
+        deviceSecurity.screenLockSet = true
         testee.viewState(launchSource).test {
             awaitItem().let {
                 assertFalse(it.autofillDisabled)
                 assertFalse(it.autofillUnsupported)
             }
             whenever(mockStore.autofillAvailable()).thenReturn(false)
-            whenever(deviceAuthenticator.hasValidDeviceAuthentication()).thenReturn(false)
+            deviceSecurity.screenLockSet = false
             testee.checkDeviceRequirements()
             awaitItem().let {
                 assertTrue(it.autofillDisabled)

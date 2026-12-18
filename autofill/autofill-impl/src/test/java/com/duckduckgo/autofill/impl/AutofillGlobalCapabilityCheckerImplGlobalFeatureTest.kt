@@ -18,9 +18,9 @@ package com.duckduckgo.autofill.impl
 
 import com.duckduckgo.autofill.api.AutofillFeature
 import com.duckduckgo.autofill.api.InternalTestUserChecker
-import com.duckduckgo.autofill.impl.deviceauth.DeviceAuthenticator
 import com.duckduckgo.autofill.impl.store.InternalAutofillStore
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.deviceauth.test.FakeDeviceSecurity
 import com.duckduckgo.feature.toggles.api.Toggle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -43,14 +43,14 @@ class AutofillGlobalCapabilityCheckerImplGlobalFeatureTest(
     private val autofillFeature: AutofillFeature = mock()
     private val internalTestUserChecker: InternalTestUserChecker = mock()
     private val autofillStore: InternalAutofillStore = mock()
-    private val deviceAuthenticator: DeviceAuthenticator = mock()
+    private val deviceSecurity = FakeDeviceSecurity()
     private val exceptionChecker: com.duckduckgo.autofill.api.Autofill = mock()
 
     private val testee = AutofillGlobalCapabilityCheckerImpl(
         autofillFeature = autofillFeature,
         internalTestUserChecker = internalTestUserChecker,
         autofillStore = autofillStore,
-        deviceAuthenticator = deviceAuthenticator,
+        deviceSecurity = deviceSecurity,
         autofill = exceptionChecker,
         dispatcherProvider = coroutineTestRule.testDispatcherProvider,
     )

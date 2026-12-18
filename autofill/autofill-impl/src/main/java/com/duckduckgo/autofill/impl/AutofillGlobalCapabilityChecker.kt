@@ -18,9 +18,9 @@ package com.duckduckgo.autofill.impl
 
 import com.duckduckgo.autofill.api.AutofillFeature
 import com.duckduckgo.autofill.api.InternalTestUserChecker
-import com.duckduckgo.autofill.impl.deviceauth.DeviceAuthenticator
 import com.duckduckgo.autofill.impl.store.InternalAutofillStore
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.deviceauth.api.DeviceSecurity
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.withContext
@@ -37,7 +37,7 @@ class AutofillGlobalCapabilityCheckerImpl @Inject constructor(
     private val autofillFeature: AutofillFeature,
     private val internalTestUserChecker: InternalTestUserChecker,
     private val autofillStore: InternalAutofillStore,
-    private val deviceAuthenticator: DeviceAuthenticator,
+    private val deviceSecurity: DeviceSecurity,
     private val autofill: com.duckduckgo.autofill.api.Autofill,
     private val dispatcherProvider: DispatcherProvider,
 ) : AutofillGlobalCapabilityChecker {
@@ -45,7 +45,7 @@ class AutofillGlobalCapabilityCheckerImpl @Inject constructor(
     override suspend fun isSecureAutofillAvailable(): Boolean {
         return withContext(dispatcherProvider.io()) {
             if (!autofillStore.autofillAvailable()) return@withContext false
-            if (deviceAuthenticator.isAuthenticationRequiredForAutofill() && !deviceAuthenticator.hasValidDeviceAuthentication()) {
+            if (deviceSecurity.isAuthenticationRequired() && !deviceSecurity.isScreenLockSet()) {
                 return@withContext false
             }
             return@withContext true
