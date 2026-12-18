@@ -815,6 +815,20 @@ class TabDataRepositoryTest {
     }
 
     @Test
+    fun whenAddFromSourceTabWithSourceNotInRepositoryThenTabOpensWithoutSource() = runTest {
+        val db = createDatabase()
+        val dao = db.tabsDao()
+        val testee = tabDataRepository(dao)
+
+        val addedTabId = testee.addFromSourceTab("http://www.example.com", skipHome = false, sourceTabId = "tabFromOtherMode")
+
+        val addedTab = testee.liveSelectedTab.blockingObserve()
+        assertEquals(addedTabId, addedTab?.tabId)
+        assertNull(addedTab?.sourceTabId)
+        db.close()
+    }
+
+    @Test
     fun whenGetDeletableTabIdsCalledThenReturnsAListWithDeletableTabIds() = runTest {
         val db = createDatabase()
         val dao = db.tabsDao()

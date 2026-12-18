@@ -27,18 +27,73 @@ import com.duckduckgo.app.browser.mode.SelectedTextSearch
 import com.duckduckgo.app.pixels.toPixelLaunchSourceValue
 import com.duckduckgo.app.tabs.DuckChatLaunch
 import com.duckduckgo.app.tabs.DuckChatLaunchOrigin
+import com.duckduckgo.app.tabs.model.TabEntity
+import com.duckduckgo.app.tabs.model.TabRepository
+import com.duckduckgo.browsermode.api.BrowserMode
+import com.duckduckgo.browsermode.api.BrowserModeDataProvider
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 
 @RunWith(AndroidJUnit4::class)
 class AppBrowserNavTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val testee = AppBrowserNav()
+    private val regularTabs: TabRepository = mock()
+    private val fireTabs: TabRepository = mock()
+    private val tabRepositories: BrowserModeDataProvider<TabRepository> = mock {
+        on { forMode(BrowserMode.REGULAR) } doReturn regularTabs
+        on { forMode(BrowserMode.FIRE) } doReturn fireTabs
+    }
+    private val testee = AppBrowserNav(tabRepositories)
+
+    @Test
+    fun whenOpenExistingTabForATabInAModeThenIntentCarriesTabUrlAndMode() = runTest {
+        whenever(fireTabs.getTab("tab-123")).thenReturn(TabEntity(tabId = "tab-123", url = "https://example.com"))
+
+        val intent = testee.openExistingTab(context, "tab-123")
+
+        assertEquals("tab-123", intent.getStringExtra(BrowserActivity.OPEN_EXISTING_TAB_ID_EXTRA))
+        assertEquals("https://example.com", intent.getStringExtra(BrowserActivity.OPEN_EXISTING_TAB_FALLBACK_URL_EXTRA))
+        assertEquals(BrowserMode.FIRE.name, intent.getStringExtra(BrowserActivity.LAUNCH_TARGET_MODE))
+    }
+
+    @Test
+    fun whenOpenExistingTabForATabWithNoUrlThenIntentCarriesModeButNoFallbackUrl() = runTest {
+        whenever(fireTabs.getTab("tab-123")).thenReturn(TabEntity(tabId = "tab-123", url = null))
+
+        val intent = testee.openExistingTab(context, "tab-123")
+
+        assertEquals("tab-123", intent.getStringExtra(BrowserActivity.OPEN_EXISTING_TAB_ID_EXTRA))
+        assertNull(intent.getStringExtra(BrowserActivity.OPEN_EXISTING_TAB_FALLBACK_URL_EXTRA))
+        assertEquals(BrowserMode.FIRE.name, intent.getStringExtra(BrowserActivity.LAUNCH_TARGET_MODE))
+    }
+
+    @Test
+    fun whenOpenExistingTabForATabWithABlankUrlThenIntentCarriesNoFallbackUrl() = runTest {
+        whenever(regularTabs.getTab("tab-123")).thenReturn(TabEntity(tabId = "tab-123", url = ""))
+
+        val intent = testee.openExistingTab(context, "tab-123")
+
+        assertNull(intent.getStringExtra(BrowserActivity.OPEN_EXISTING_TAB_FALLBACK_URL_EXTRA))
+    }
+
+    @Test
+    fun whenOpenExistingTabForAMissingTabThenIntentOnlyBringsTheBrowserForward() = runTest {
+        val intent = testee.openExistingTab(context, "tab-123")
+
+        assertNull(intent.getStringExtra(BrowserActivity.OPEN_EXISTING_TAB_ID_EXTRA))
+        assertNull(intent.getStringExtra(BrowserActivity.OPEN_EXISTING_TAB_FALLBACK_URL_EXTRA))
+        assertNull(intent.getStringExtra(BrowserActivity.LAUNCH_TARGET_MODE))
+        assertNull(intent.getStringExtra(Intent.EXTRA_TEXT))
+    }
 
     @Test
     fun whenOpenInNewTabWithSourceTabIdThenIntentCarriesSourceTab() {
@@ -52,6 +107,20 @@ class AppBrowserNavTest {
         val intent = testee.openInNewTab(context, "https://example.com")
 
         assertNull(intent.getStringExtra(BrowserActivity.SOURCE_TAB_ID_EXTRA))
+    }
+
+    @Test
+    fun whenOpenInNewTabWithModeThenIntentCarriesTargetMode() {
+        val intent = testee.openInNewTab(context, "https://example.com", mode = BrowserMode.FIRE)
+
+        assertEquals(BrowserMode.FIRE.name, intent.getStringExtra(BrowserActivity.LAUNCH_TARGET_MODE))
+    }
+
+    @Test
+    fun whenOpenInNewTabWithoutModeThenIntentHasNoTargetMode() {
+        val intent = testee.openInNewTab(context, "https://example.com")
+
+        assertNull(intent.getStringExtra(BrowserActivity.LAUNCH_TARGET_MODE))
     }
 
     @Test
