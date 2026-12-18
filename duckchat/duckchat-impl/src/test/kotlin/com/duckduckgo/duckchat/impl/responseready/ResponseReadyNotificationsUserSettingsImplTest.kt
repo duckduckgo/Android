@@ -275,11 +275,14 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     }
 
     @Test
-    fun `when Chat History is already off at start then the setting is not turned off`() = runTest {
+    fun `when the first Chat History value is a placeholder off then the stored setting is kept`() = runTest {
         repository.userEnabled = true
         repository.historyEnabled.value = false
-
         assertEquals(State.NEEDS_CHAT_HISTORY, state)
+
+        repository.historyEnabled.value = true
+
+        assertEquals(State.ON, state)
         assertTrue(repository.userEnabled)
     }
 
