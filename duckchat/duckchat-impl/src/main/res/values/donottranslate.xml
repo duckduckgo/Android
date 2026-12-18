@@ -115,4 +115,8 @@
     <string name="duckAiOnDeviceAiInstallDialogMessage">On-device AIs help analyze page content privately and reduce Duck.ai plan usage. The system AI will be used for future page summaries.</string>
     <string name="duckAiOnDeviceAiInstallDialogInstall">Install</string>
     <string name="duckAiOnDeviceAiInstallDialogNoThanks">No Thanks</string>
+
+    <string name="duckAiModelPickerPdfNotSupported">PDF\'s not supported</string>
+    <string name="duckAiModelPickerImageNotSupported">Image not supported</string>
+    <string name="duckAiModelPickerAttachmentsNotSupported">Attachments not supported</string>
 </resources>
