@@ -273,8 +273,7 @@ class ChatHistoryFragment : DuckDuckGoFragment(R.layout.fragment_chat_history) {
                     setFireActionVisible(true)
                 } else {
                     applyDefaultToolbar()
-                    // Fire-all wipes every chat including Pinned — show whenever any chat is present.
-                    setFireActionVisible(state.pinned.isNotEmpty() || state.recent.isNotEmpty())
+                    setFireActionVisible(state.recent.isNotEmpty())
                 }
                 renderConfirmation(state.confirmation)
             }
