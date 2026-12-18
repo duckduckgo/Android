@@ -24,4 +24,9 @@ data class DownloadItem(
     val contentLength: Long,
     val createdAt: String,
     val filePath: String,
+    /**
+     * True only for files downloaded in regular browsing mode. False for Fire mode downloads and for downloads whose
+     * mode is unknown, so features that must never surface Fire mode data can skip anything that isn't true.
+     */
+    val fromRegularMode: Boolean,
 )

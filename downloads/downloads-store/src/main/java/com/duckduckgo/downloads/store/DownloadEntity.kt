@@ -16,6 +16,7 @@
 
 package com.duckduckgo.downloads.store
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.duckduckgo.common.utils.formatters.time.DatabaseDateFormatter
@@ -30,4 +31,5 @@ data class DownloadEntity(
     val contentLength: Long = 0,
     val filePath: String,
     val createdAt: String = DatabaseDateFormatter.timestamp(),
+    @ColumnInfo(defaultValue = "0") val fromRegularMode: Boolean,
 )
