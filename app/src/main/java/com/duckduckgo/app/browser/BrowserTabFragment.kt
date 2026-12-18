@@ -1351,7 +1351,7 @@ class BrowserTabFragment :
         edgeToEdgeHandler.applyNavigationBarInsetsAsMargin(
             binding.rootView,
             animateIme = !tabDisplayedInCustomTabScreen && omnibarType == OmnibarType.SINGLE_BOTTOM &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && bottomOmnibarKeyboardAnimationFeature.self().isEnabled(),
+                minSdk30() && bottomOmnibarKeyboardAnimationFeature.self().isEnabled(),
         )
         val hasBottomBar = !tabDisplayedInCustomTabScreen &&
             (omnibar.omnibarType == OmnibarType.SPLIT || omnibar.omnibarType == OmnibarType.SINGLE_BOTTOM)
