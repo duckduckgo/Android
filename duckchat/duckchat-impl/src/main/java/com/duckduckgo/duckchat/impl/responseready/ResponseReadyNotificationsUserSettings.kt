@@ -130,8 +130,9 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
     // Writes run in the app scope so they complete even if the caller goes away while they run.
     override suspend fun tryEnable(): Boolean = mainScope.async {
         if (!permission.canPost()) permissionBroker.runPermissionFlow()
-        // Chat History may have turned off while the permission flow ran.
-        if (isHistoryEnabled) store(permission.canPost())
+        // Read from storage: Chat History may have turned off while the permission flow ran, and right after a cold start the
+        // observed value is still a placeholder.
+        if (duckChatFeatureRepository.isAIChatHistoryEnabled()) store(permission.canPost())
         update() == State.ON
     }.await()
 

@@ -228,6 +228,16 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     }
 
     @Test
+    fun `when turned on before the observed Chat History value loads then stored on`() = runTest {
+        repository.historyEnabled.value = false
+        whenever(repository.mock.isAIChatHistoryEnabled()).thenReturn(true)
+
+        testee.tryEnable()
+
+        assertTrue(repository.userEnabled)
+    }
+
+    @Test
     fun `when turned off then stored off`() = runTest {
         repository.userEnabled = true
         assertEquals(State.ON, state)
@@ -291,6 +301,7 @@ class ResponseReadyNotificationsUserSettingsImplTest {
                 Unit
             }
             onBlocking { isDuckChatUserEnabled() }.thenAnswer { duckChatUserEnabled.value }
+            onBlocking { isAIChatHistoryEnabled() }.thenAnswer { historyEnabled.value }
             on { observeDuckChatUserEnabled() } doReturn duckChatUserEnabled
             on { observeAIChatHistoryEnabled() } doReturn historyEnabled
         }
