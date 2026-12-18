@@ -13383,6 +13383,45 @@ class BrowserTabViewModelTest {
     }
 
     @Test
+    fun whenMultipleAutoConsentPopupsAreHandledThenOnlyTheFirstRequestsAnimation() {
+        val site = givenCurrentSite(exampleUrl)
+        setBrowserShowing(true)
+
+        testee.onAutoConsentPopUpHandled(false)
+        whenever(site.trackerCount).thenReturn(5)
+        testee.onAutoConsentPopUpHandled(true)
+
+        val commands = captureCommands().allValues
+        assertEquals(1, commands.filterIsInstance<ShowAutoconsentAnimation>().size)
+        assertTrue(commands.none { it is EnqueueCookiesAnimation })
+    }
+
+    @Test
+    fun whenPageReloadsThenAutoConsentMayRequestAnotherAnimation() {
+        givenCurrentSite(exampleUrl)
+        setBrowserShowing(true)
+        testee.onAutoConsentPopUpHandled(false)
+
+        testee.onMainFrameNavigationCommitted()
+        testee.onAutoConsentPopUpHandled(true)
+
+        assertEquals(2, captureCommands().allValues.filterIsInstance<ShowAutoconsentAnimation>().size)
+    }
+
+    @Test
+    fun whenTrackersAnimationIsDisabledThenShowAutoConsentAnimationImmediately() {
+        val site = givenCurrentSite(exampleUrl)
+        setBrowserShowing(true)
+        whenever(site.trackerCount).thenReturn(5)
+        testee.loadingViewState.value = LoadingViewState(trackersAnimationEnabled = false)
+
+        testee.onAutoConsentPopUpHandled(false)
+
+        assertCommandIssued<ShowAutoconsentAnimation>()
+        assertCommandNotIssued<EnqueueCookiesAnimation>()
+    }
+
+    @Test
     fun whenAutoConsentPopupHandledOffMainThreadThenPostCommandOnMainThread() = runTest(
         StandardTestDispatcher(coroutineRule.testDispatcher.scheduler),
     ) {

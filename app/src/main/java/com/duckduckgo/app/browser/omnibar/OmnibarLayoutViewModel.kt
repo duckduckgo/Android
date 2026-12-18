@@ -818,20 +818,16 @@ class OmnibarLayoutViewModel @Inject constructor(
 
             is LaunchTrackersAnimation -> {
                 if (!decoration.entities.isNullOrEmpty()) {
-                    _viewState.update {
-                        it.copy(
-                            leadingIconState = PrivacyShield,
-                        )
-                    }
-                    viewModelScope.launch {
-                        command.send(
-                            Command.StartTrackersAnimation(
-                                entities = decoration.entities,
-                                isCustomTab = viewState.value.viewMode is CustomTab,
-                                useSoftwareRenderingMode = viewState.value.useSoftwareRenderingMode,
-                            ),
-                        )
-                    }
+                    _viewState.update { it.copy(leadingIconState = PrivacyShield) }
+                }
+                viewModelScope.launch {
+                    command.send(
+                        Command.StartTrackersAnimation(
+                            entities = decoration.entities,
+                            isCustomTab = viewState.value.viewMode is CustomTab,
+                            useSoftwareRenderingMode = viewState.value.useSoftwareRenderingMode,
+                        ),
+                    )
                 }
             }
 
