@@ -49,6 +49,7 @@ class TabTouchHelper(
 ) {
     var mode: Mode = Mode.Normal
 
+    private var layoutType: LayoutType = LayoutType.GRID
     private val dragDetector = TabDragDetector(touchSlop)
     private var isDragging = false
 
@@ -87,6 +88,23 @@ class TabTouchHelper(
 
     override fun canDropOver(recyclerView: RecyclerView, current: ViewHolder, target: ViewHolder): Boolean =
         !target.isTabAnimatedTabViewHolder()
+
+    override fun chooseDropTarget(
+        selected: ViewHolder,
+        dropTargets: List<ViewHolder>,
+        curX: Int,
+        curY: Int,
+    ): ViewHolder? {
+        if (layoutType == LayoutType.LIST) return super.chooseDropTarget(selected, dropTargets, curX, curY)
+
+        // A dragged card can align with its target without crossing the edge AndroidX checks.
+        val centerX = curX + selected.itemView.width / 2
+        val centerY = curY + selected.itemView.height / 2
+        return dropTargets.firstOrNull { target ->
+            val view = target.itemView
+            centerX >= view.left && centerX < view.right && centerY >= view.top && centerY < view.bottom
+        }
+    }
 
     /*
      * Triggered by drag & drop events
@@ -150,6 +168,7 @@ class TabTouchHelper(
     }
 
     fun onLayoutTypeChanged(layoutType: LayoutType) {
+        this.layoutType = layoutType
         when (layoutType) {
             LayoutType.GRID -> setDefaultDragDirs(ItemTouchHelper.START or ItemTouchHelper.END or ItemTouchHelper.UP or ItemTouchHelper.DOWN)
             LayoutType.LIST -> setDefaultDragDirs(ItemTouchHelper.UP or ItemTouchHelper.DOWN)
