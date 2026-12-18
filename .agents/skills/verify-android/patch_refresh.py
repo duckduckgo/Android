@@ -8,7 +8,8 @@ the patch removes too, or the branch adds a URL on a host the patch points at st
 Two warnings change nothing: such a URL in another module, and a URL added to a file where the patch adds
 environment=staging. The branch is the working tree against <base> (default: the merge-base with origin/develop),
 untracked files included, agent tooling folders left out. With no rule fired this prints the pinned patch's path.
-Otherwise it applies the patch in Python, carries a failing hunk only when all its changes are host rewrites, points
+Otherwise it applies the patch in Python, carries a failing hunk only when all its changes are host rewrites or
+commented-out lines (and drops a commented-out line that is no longer in the code), points
 every remaining URL on a rewritten host at staging (in the patched files and on the branch's added lines in the
 modules the patch edits), and writes <out>/subscriptions-staging-<today>.patch with a .source.json and a
 .pr-note.md beside it: a Description line for whoever merges and Steps to test for reviewers, to paste into the PR.
@@ -224,17 +225,23 @@ def find_block(lines, block, want):
     return min(hits, key=lambda i: abs(i - want)) if hits else None
 
 
+def commented_out(m, p):
+    body = m.lstrip()
+    indent = m[:len(m) - len(body)]
+    return bool(body.strip()) and p.startswith(indent + "//") and p[len(indent) + 2:].lstrip(" ") == body
+
+
 def carry(path, lines, hunk, hosts):
-    """Replays a hunk that no longer applies, when all its changes are 1:1 host rewrites."""
+    """Replays a hunk that no longer applies, when all its changes are 1:1 host rewrites or commented-out lines."""
     def stop(reason):
         raise Stop((path, hunk, reason))
     todo = []
     for minus, plus in runs(hunk):
         if len(minus) != len(plus):
-            stop(f"{len(minus)} removed and {len(plus)} added lines are not one host rewrite each")
+            stop(f"{len(minus)} removed and {len(plus)} added lines are not one host rewrite or commented-out line each")
         for m, p in zip(minus, plus):
-            if m == p or rewrite(m, hosts) != p:
-                stop(f"not a host rewrite: {m.strip()}")
+            if m == p or (rewrite(m, hosts) != p and not commented_out(m, p)):
+                stop(f"not a host rewrite or a commented-out line: {m.strip()}")
             todo.append((m, p))
     done = {"rewritten": 0, "already": 0, "missing": 0}
     for m, p in todo:

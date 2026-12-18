@@ -91,7 +91,8 @@ one and print a warning. Any name is accepted (the `.apk` files on the task are 
 The patch doesn't fit when it **doesn't apply**, the branch **edits a patched line**, or the branch **adds a URL on a
 rewritten host** (quack, subscriptions, controller.netp) in a module the patch edits (app, subscriptions,
 network-protection). Refresh prints `check by hand` for such a URL in another module, and for a URL added without
-`environment=staging` where the patch adds it. Anything it can't carry stops with `can't carry`: ask the
+`environment=staging` where the patch adds it. It carries host rewrites and commented-out lines, and drops a
+commented-out line that is no longer in the code. Anything else it can't carry stops with `can't carry`: ask the
 subscriptions team. Never commit the made patch.
 
 - **Stacked PR:** pass `--base <parent branch>` to refresh. If the parent needs a new patch too, publish it first.
