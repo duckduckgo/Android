@@ -868,6 +868,27 @@ class DuckDuckGoAppLinksHandlerTest {
     }
 
     @Test
+    fun whenPageReloadsItselfWithGestureBeforeFirstTriggerAndTargetAppHandlesPageThenLoadInTabWithoutLaunching() {
+        testee.updatePreviousUrl(null)
+        testee.updatePreviousUrl("https://www.wsj.com/articles/one")
+        sourcePageHandledBy(appHandler(WSJ))
+
+        assertFalse(handleSameHostAppLink(targetPackage = WSJ, hasGesture = true, clientPackage = null))
+        verifyNoInteractions(mockCallback)
+    }
+
+    @Test
+    fun whenSameHostFlagDisabledAndPageReloadsItselfWithGestureBeforeFirstTriggerThenLaunchAppLink() {
+        appLinkFeature.sameHostStaysInBrowser().setRawStoredState(State(false))
+        testee.updatePreviousUrl(null)
+        testee.updatePreviousUrl("https://www.wsj.com/articles/one")
+        sourcePageHandledBy(appHandler(WSJ))
+
+        handleSameHostAppLink(targetPackage = WSJ, hasGesture = true, clientPackage = null)
+        verify(mockCallback).invoke()
+    }
+
+    @Test
     fun whenSameHostOnAlwaysTriggerDomainAndTargetAppHandlesSourcePageThenLaunchAppLink() {
         sourcePageHandledBy(appHandler(DIGID))
 
