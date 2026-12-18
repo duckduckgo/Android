@@ -206,6 +206,17 @@ class AttachmentViewModel @Inject constructor(
         .map { state -> state.selectedTool?.let { Tool.from(it) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    // Starts from the global selection so attachments work before a tab has published any state. An ongoing chat
+    // follows its own model, not the global one, once that model is known.
+    private val attachmentModelState: StateFlow<ModelState> = combine(
+        modelManager.modelState,
+        nativeInputStateProvider.state.onStart<NativeInputState?> { emit(null) },
+        effectiveModelProvider.effectiveModel.onStart { emit(EffectiveModel.Unresolved) },
+    ) { modelState, inputState, effective ->
+        val tabState = inputState?.let(modelState::forTab) ?: modelState
+        effective.modelFor(inputState?.chatId)?.let { tabState.copy(selectedModelId = it) } ?: tabState
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, modelManager.modelState.value)
+
     val attachmentState: StateFlow<AttachmentState> = combine(
         combine(
             combine(imageAttachments, pendingImage, ::Pair),
@@ -216,16 +227,7 @@ class AttachmentViewModel @Inject constructor(
         ) { (images, pending), files, pageContext, selections, limitReached ->
             AttachmentLists(images, pending, files, pageContext, selections, limitReached)
         },
-        // Starts from the global selection so attachments work before a tab has published any state. An ongoing chat
-        // follows its own model, not the global one, once that model is known.
-        combine(
-            modelManager.modelState,
-            nativeInputStateProvider.state.onStart<NativeInputState?> { emit(null) },
-            effectiveModelProvider.effectiveModel.onStart { emit(EffectiveModel.Unresolved) },
-        ) { modelState, inputState, effective ->
-            val tabState = inputState?.let(modelState::forTab) ?: modelState
-            effective.modelFor(inputState?.chatId)?.let { tabState.copy(selectedModelId = it) } ?: tabState
-        },
+        attachmentModelState,
         combine(limitsHandler.conversationImagesSent, limitsHandler.conversationFilesUsed) { imgSent, filesUsed -> Pair(imgSent, filesUsed) },
         isDuckAiModeFlow,
         combine(_pastedTexts, typedLength, pastedTextEnabled, ::Triple),
@@ -518,7 +520,7 @@ class AttachmentViewModel @Inject constructor(
     private fun attachFromOtherApp(uris: List<Uri>, imageSource: ImageSource, entryPoint: AttachmentEntryPoint) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
-            val modelState = modelManager.modelState.first { it.models.isNotEmpty() }
+            val modelState = attachmentModelState.first { it.models.isNotEmpty() }
             val attachable = withContext(dispatchers.io()) { uris.filter { it.isAllowedSource() && it.isAttachable(modelState) } }
             if (attachable.isNotEmpty()) onMixedAttachmentsPicked(attachable, imageSource, entryPoint)
         }

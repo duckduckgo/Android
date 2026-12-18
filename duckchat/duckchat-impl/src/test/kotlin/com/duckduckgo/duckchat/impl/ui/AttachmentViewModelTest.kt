@@ -350,6 +350,24 @@ class AttachmentViewModelTest {
     }
 
     @Test
+    fun whenNewChatPickIsSetAndEffectiveModelIsUnresolvedThenImageUploadFollowsThePick() = runTest {
+        whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
+        val global = aModel(id = "global", supportsImageUpload = true)
+        val picked = aModel(id = "picked", supportsImageUpload = false)
+        modelStateFlow.value = ModelState(models = listOf(global, picked), selectedModelId = "global")
+
+        nativeInputStateStore.publish(
+            "tab-duckai",
+            NativeInputState.zero().copy(inputContext = NativeInputState.InputContext.DUCK_AI, newChatModelId = "picked"),
+        )
+        effectiveModelFlow.value = EffectiveModel.Unresolved
+        selectedTabFlow.value = TabEntity(tabId = "tab-duckai", position = 0)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.attachmentState.value.supportsImageUpload)
+    }
+
+    @Test
     fun whenExistingChatModelDoesNotSupportImageUploadThenImageUploadFollowsTheChatNotTheGlobalModel() = runTest {
         whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
         givenExistingChat(globalSupportsImages = true, chatModelSupportsImages = false)
@@ -1753,6 +1771,20 @@ class AttachmentViewModelTest {
         assertTrue(consumed)
         assertEquals(1, viewModel.attachmentState.value.images.size)
         verify(duckChatPixels).fireImageAttached(eq("paste"), any())
+    }
+
+    @Test
+    fun whenImagePastedIntoExistingChatWhoseModelTakesOnlyFilesThenItIsDropped() = runTest {
+        givenPasteAttachments(enabled = true)
+        val uri = givenCopiedImage("content://media/external/images/media/1")
+        givenExistingChat(globalSupportsImages = true, chatModelSupportsImages = false, chatModelFileTypes = listOf("application/pdf"))
+        effectiveModelFlow.value = EffectiveModel.Resolved(chatId = "chat-1", modelId = "chat-model")
+        advanceUntilIdle()
+
+        viewModel.onContentPasted(listOf(uri))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.images.isEmpty())
     }
 
     @Test
