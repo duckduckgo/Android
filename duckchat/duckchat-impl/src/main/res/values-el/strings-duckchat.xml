@@ -310,10 +310,11 @@
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Αφαίρεση αρχείου</string>
-    <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">Μπορείτε να επισυνάψετε μόνο %1$d αρχεία ανά συνομιλία.</string>
-    <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">Το αρχείο υπερβαίνει το μέγιστο μέγεθος των %1$d MB.</string>
-    <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">Ένα από τα συνημμένα αρχεία έχει περισσότερες σελίδες από όσες υποστηρίζουμε. Μεταφορτώστε αρχεία με %1$d σελίδες ή λιγότερες.</string>
-    <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">Τα συνημμένα αρχεία υπερβαίνουν το όριο συνολικού μεγέθους των %1$d MB.</string>
+    <string name="duckChatFileAttachmentLimitPerConversationError" instruction="%1$d is the maximum number of files allowed in a single conversation.">Μπορείς να προσθέσεις μόνο %1$d αρχεία ανά συνομιλία.</string>
+    <string name="duckChatFileAttachmentTooLargeError" instruction="%1$d is the maximum file size in MB.">Αυτό το αρχείο είναι πολύ μεγάλο. Το μέγιστο μέγεθος αρχείου είναι %1$d MB.</string>
+    <string name="duckChatFileAttachmentTooManyPagesError" instruction="%1$d is the maximum number of pages per file.">Ένα από τα αρχεία που προστέθηκαν έχει περισσότερες σελίδες από όσες υποστηρίζουμε. Πρόσθεσε αρχεία με %1$d σελίδες ή λιγότερες.</string>
+    <string name="duckChatFileAttachmentTotalSizeLimitExceededError" instruction="%1$d is the total size limit in MB.">Τα αρχεία που προστέθηκαν υπερβαίνουν το συνολικό όριο μεγέθους των %1$d MB.</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">Δεν είναι δυνατή η ανάγνωση αυτής της σελίδας. Δοκίμασε να την προσθέσεις ξανά.</string>
     <string name="fileCaptureBrowseDisambiguationTitle">Μεταφόρτωση αρχείου</string>
 
     <!-- Options button -->

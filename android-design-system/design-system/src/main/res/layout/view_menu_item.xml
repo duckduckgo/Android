@@ -47,7 +47,7 @@
         android:maxLines="1"
         android:visibility="gone"
         app:textType="secondary"
-        app:typography="body1"
+        app:typography="body2"
         tools:text="English"
         tools:visibility="visible" />
 

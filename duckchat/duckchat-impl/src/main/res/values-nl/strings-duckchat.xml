@@ -310,10 +310,11 @@
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Bestand verwijderen</string>
-    <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">Je kunt slechts %1$d bestanden per gesprek bijvoegen.</string>
-    <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">Het bestand overschrijdt de maximale grootte van %1$d MB.</string>
-    <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">Een van de bijgevoegde bestanden bevat meer pagina\'s dan we ondersteunen. Upload bestanden met %1$d pagina\'s of minder.</string>
-    <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">De bijgevoegde bestanden overschrijden de maximale totale grootte van %1$d MB.</string>
+    <string name="duckChatFileAttachmentLimitPerConversationError" instruction="%1$d is the maximum number of files allowed in a single conversation.">Je kunt per gesprek maximaal %1$d bestanden bijvoegen.</string>
+    <string name="duckChatFileAttachmentTooLargeError" instruction="%1$d is the maximum file size in MB.">Dit bestand is te groot. De maximale bestandsgrootte is %1$dMB.</string>
+    <string name="duckChatFileAttachmentTooManyPagesError" instruction="%1$d is the maximum number of pages per file.">Een van de toegevoegde bestanden bevat meer pagina\'s dan we ondersteunen. Voeg bestanden toe met %1$d pagina\'s of minder.</string>
+    <string name="duckChatFileAttachmentTotalSizeLimitExceededError" instruction="%1$d is the total size limit in MB.">De toegevoegde bestanden overschrijden de totale groottelimiet van %1$dMB.</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">Deze pagina kan niet worden gelezen. Probeer het opnieuw toe te voegen.</string>
     <string name="fileCaptureBrowseDisambiguationTitle">Bestand uploaden</string>
 
     <!-- Options button -->

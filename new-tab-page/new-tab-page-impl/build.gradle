@@ -25,6 +25,7 @@ apply from: "$rootProject.projectDir/gradle/android-library.gradle"
 dependencies {
     api AndroidX.dataStore.preferences
 
+    implementation project(':app-build-config-api')
     implementation project(':browser-api')
     implementation project(':browser-mode-api')
     implementation project(path: ':codegen-annotations')
@@ -33,8 +34,12 @@ dependencies {
     implementation project(':design-system')
     implementation project(path: ':di')
     implementation project(':duckchat-api')
+    implementation project(':experiments-api')
+    implementation project(':feature-toggles-api')
+    implementation project(':feature-toggles-internal-api')
     implementation project(':navigation-api')
     implementation project(":new-tab-page-api")
+    implementation project(':privacy-config-api')
     implementation project(':saved-sites-api')
     implementation project(':statistics-api')
     implementation "com.facebook.shimmer:shimmer:_"

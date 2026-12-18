@@ -27,14 +27,21 @@ android {
 }
 
 dependencies {
+    implementation project(':app-build-config-api')
     implementation project(':browser-api')
+    implementation project(':browser-mode-api')
     implementation project(':codegen-annotations')
     implementation project(':common-utils')
+    implementation project(':data-clearing-api')
     implementation project(':design-system')
     implementation project(':di')
+    implementation project(':duckchat-api')
+    implementation project(':experiments-api')
     implementation project(':feature-toggles-api')
+    implementation project(':feature-toggles-internal-api')
     implementation project(':navigation-api')
     implementation project(':page-translation-api')
+    implementation project(':privacy-config-api')
     implementation project(':settings-api')
     implementation project(':statistics-api')
     implementation "com.duckduckgo.translatekit:translate-kit-android:_"

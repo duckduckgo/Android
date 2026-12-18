@@ -28,10 +28,10 @@ data class TranslationBatch(val units: List<PageUnit>, val isViewport: Boolean)
 
 interface TranslationBatchPlanner {
     /**
-     * Splits a page's units into batches: the viewport's units first, then the rest, each in page order. A batch holds only plain
-     * or only HTML units, and units are added until the next one would take it past the configured character limit. A longer unit goes alone,
-     * and no unit is ever split. HTML is counted without its tags. When no unit is in the viewport, the first batch counts as the
-     * viewport.
+     * Splits a page's units into batches: the viewport's units first, then the rest. A batch holds only plain or only HTML units,
+     * each kind packed in page order until the next unit would take it past the configured character limit, and the batches of
+     * both kinds are ordered by their first unit's place on the page. A longer unit goes alone, and no unit is ever split. HTML is
+     * counted without its tags. When no unit is in the viewport, the first batch counts as the viewport.
      */
     fun plan(units: List<PageUnit>): List<TranslationBatch>
 }
@@ -42,13 +42,19 @@ class RealTranslationBatchPlanner @Inject constructor(
 ) : TranslationBatchPlanner {
     override fun plan(units: List<PageUnit>): List<TranslationBatch> {
         val limit = feature.settings().batchCharacterLimit
+        val pagePosition = units.withIndex().associate { (i, unit) -> unit.id to i }
         val (viewport, rest) = units.partition { it.isInViewport }
-        val viewportBatches = pack(viewport, limit).map { TranslationBatch(it, isViewport = true) }
-        val restBatches = pack(rest, limit).mapIndexed { i, batch ->
+        val viewportBatches = packByKind(viewport, limit, pagePosition).map { TranslationBatch(it, isViewport = true) }
+        val restBatches = packByKind(rest, limit, pagePosition).mapIndexed { i, batch ->
             TranslationBatch(batch, isViewport = viewportBatches.isEmpty() && i == 0)
         }
 
         return viewportBatches + restBatches
+    }
+
+    private fun packByKind(units: List<PageUnit>, limit: Int, pagePosition: Map<Int, Int>): List<List<PageUnit>> {
+        val (html, plain) = units.partition { it.isHtml }
+        return (pack(html, limit) + pack(plain, limit)).sortedBy { pagePosition.getValue(it.first().id) }
     }
 
     private fun pack(units: List<PageUnit>, limit: Int): List<List<PageUnit>> {
@@ -57,7 +63,7 @@ class RealTranslationBatchPlanner @Inject constructor(
         units.forEach { unit ->
             val current = batches.lastOrNull()
             val unitCharacters = unit.countCharacters()
-            if (current == null || current.first().isHtml != unit.isHtml || unitCharacters > limit - characters) {
+            if (current == null || unitCharacters > limit - characters) {
                 batches += mutableListOf(unit)
                 characters = unitCharacters
             } else {

@@ -151,7 +151,7 @@ class RealDuckAiDebugServer @Inject constructor(
                         if (chatId.isBlank()) {
                             newFixedLengthResponse(Response.Status.BAD_REQUEST, MIME_PLAINTEXT, "Missing chatId")
                         } else {
-                            chatsDao.upsert(DuckAiBridgeChatEntity(chatId = chatId, data = body))
+                            chatsDao.upsert(DuckAiBridgeChatEntity.fromJson(chatId = chatId, data = body))
                             jsonResponse("""{"ok":true}""")
                         }
                     }
@@ -161,7 +161,7 @@ class RealDuckAiDebugServer @Inject constructor(
                         val body = readBody(session)
                         runCatching { JSONObject(body) }.getOrNull()
                             ?: return newFixedLengthResponse(Response.Status.BAD_REQUEST, MIME_PLAINTEXT, "Invalid JSON")
-                        chatsDao.upsert(DuckAiBridgeChatEntity(chatId = chatId, data = body))
+                        chatsDao.upsert(DuckAiBridgeChatEntity.fromJson(chatId = chatId, data = body))
                         jsonResponse("""{"ok":true}""")
                     }
 

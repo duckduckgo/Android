@@ -47,6 +47,11 @@ class RealPirGatedActionDelayProviderTest {
     }
 
     @Test
+    fun whenOptOutFillFormDelayRequestedThenReturns5Seconds() = runTest {
+        assertEquals(5_000L, testee.getOptOutFillFormDelayMs())
+    }
+
+    @Test
     fun whenSettingsNullThenReturnsDefault() = runTest {
         whenever(mockSelfToggle.getSettings()).thenReturn(null)
 

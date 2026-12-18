@@ -103,6 +103,11 @@ class DuckChatSettingsActivity : DuckDuckGoActivity() {
             updateWidgets()
         }
 
+    private val onDeviceAiToggleListener =
+        CompoundButton.OnCheckedChangeListener { _, isChecked ->
+            viewModel.onOnDeviceAiToggled(isChecked)
+        }
+
     @Inject
     lateinit var globalActivityStarter: GlobalActivityStarter
 
@@ -193,6 +198,11 @@ class DuckChatSettingsActivity : DuckDuckGoActivity() {
             viewState.isAutomaticContextEnabled,
             userEnabledAutomaticPageContextToggleListener,
         )
+
+        inputScreenSettingsBinding.duckAiOnDeviceAiDivider.isVisible = viewState.isOnDeviceAiVisible
+        inputScreenSettingsBinding.duckAiOnDeviceAiSectionHeader.isVisible = viewState.isOnDeviceAiVisible
+        inputScreenSettingsBinding.duckAiOnDeviceAiToggle.isVisible = viewState.isOnDeviceAiVisible
+        inputScreenSettingsBinding.duckAiOnDeviceAiToggle.quietlySetIsChecked(viewState.isOnDeviceAiEnabled, onDeviceAiToggleListener)
 
         // align content with the main Duck.ai toggle's text
         val offset =

@@ -29,8 +29,8 @@ import dev.zacsweers.metro.binding
 object StatisticsPixelParamsRemovalPlugin : PixelParamRemovalPlugin {
     override fun names(): List<Pair<String, Set<PixelParameter>>> {
         return listOf(
-            StatisticsPixelName.BROWSER_DAILY_ACTIVE_FEATURE_STATE.pixelName to PixelParameter.removeAll(),
-            StatisticsPixelName.RETENTION_SEGMENTS.pixelName to PixelParameter.removeAll(),
+            StatisticsPixelName.BROWSER_DAILY_ACTIVE_FEATURE_STATE.pixelName to PixelParameter.removeVersion(),
+            StatisticsPixelName.RETENTION_SEGMENTS.pixelName to PixelParameter.removeVersion(),
         )
     }
 }

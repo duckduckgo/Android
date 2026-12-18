@@ -674,6 +674,36 @@ class ExecuteBrokerStepActionEventHandlerTest {
     }
 
     @Test
+    fun whenOptOutFillFormDelayProvidedThenUsesProvidedDelay() = runTest {
+        fakeGatedActionDelayProvider.optOutFillFormDelayMs = 2_000L
+        val action = BrokerAction.FillForm(id = "action-fill", elements = emptyList(), selector = "form")
+        val optOutStep = OptOutStep(
+            broker = testBroker,
+            step = OptOutStepActions(
+                stepType = "optout",
+                actions = listOf(action),
+                optOutType = "form",
+            ),
+            profileToOptOut = testExtractedProfile,
+        )
+        val state = State(
+            runType = RunType.OPTOUT,
+            brokerStep = optOutStep,
+            profileQuery = testProfileQuery,
+            currentActionIndex = 0,
+            stageStatus = PirStageStatus(
+                currentStage = PirStage.OTHER,
+                stageStartMs = 0,
+            ),
+        )
+        val event = ExecuteBrokerStepAction(UserProfile(userProfile = testProfileQuery))
+
+        val result = testee.invoke(state, event)
+
+        assertEquals(2_000L, (result.sideEffect as PushJsAction).pushDelay)
+    }
+
+    @Test
     fun whenGetCaptchaInfoActionThenStageIsCaptchaParse() = runTest {
         val action = BrokerAction.GetCaptchaInfo(id = "action-captcha", selector = "captcha")
         val scanStep = ScanStep(

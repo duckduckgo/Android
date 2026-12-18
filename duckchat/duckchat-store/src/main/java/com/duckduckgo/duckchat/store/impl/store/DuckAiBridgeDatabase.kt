@@ -30,7 +30,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  */
 @Database(
     entities = [DuckAiBridgeChatEntity::class, DuckAiBridgeSettingEntity::class, DuckAiBridgeFileMetaEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class DuckAiBridgeDatabase : RoomDatabase() {
@@ -56,5 +56,32 @@ abstract class DuckAiBridgeDatabase : RoomDatabase() {
                 )
             }
         }
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(database: SupportSQLiteDatabase) = database.addChatModelColumn()
+        }
+    }
+}
+
+/**
+ * Adds [DuckAiBridgeChatEntity.model] and backfills it from each row's JSON. Rows are read one at a time so a large
+ * history is never held in memory at once.
+ */
+internal fun SupportSQLiteDatabase.addChatModelColumn() {
+    execSQL("ALTER TABLE `duck_ai_chats` ADD COLUMN `model` TEXT")
+    val chatIds = query("SELECT `chatId` FROM `duck_ai_chats`").use { cursor ->
+        List(cursor.count) {
+            cursor.moveToNext()
+            cursor.getString(0)
+        }
+    }
+    chatIds.forEach { chatId ->
+        // A row too large for a CursorWindow cannot be read here; leaving its model null must not block the upgrade.
+        val data = runCatching {
+            query("SELECT `data` FROM `duck_ai_chats` WHERE `chatId` = ?", arrayOf(chatId)).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull() ?: return@forEach
+        val model = chatModelOf(data) ?: return@forEach
+        execSQL("UPDATE `duck_ai_chats` SET `model` = ? WHERE `chatId` = ?", arrayOf(model, chatId))
     }
 }

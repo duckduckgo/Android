@@ -500,7 +500,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
 
         viewModel.awaitClearDataFinishedNotification()
         if (savedInstanceState == null && !intent.launchedFromRecents && dataClearer.dataClearerState.value != ApplicationClearDataState.FINISHED) {
-            dataClearer.deferredQuery = intent.intentText
+            dataClearer.deferredQuery = restartQuery(intent)
         }
         initializeServiceWorker()
 
@@ -851,7 +851,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
         } else {
             logcat(INFO) { "Automatic data clearer not yet finished, so deferring processing of intent" }
             lastIntent = intent
-            dataClearer.deferredQuery = intent.intentText
+            dataClearer.deferredQuery = restartQuery(intent)
         }
     }
 
@@ -1047,7 +1047,18 @@ open class BrowserActivity : DuckDuckGoActivity() {
             return
         }
 
+        val targetMode = intent.getStringExtra(LAUNCH_TARGET_MODE)?.let { name -> BrowserMode.entries.firstOrNull { it.name == name } }
+        if (targetMode != null) {
+            switchModeThen(targetMode, PendingAction.ProcessIntent(intent), BrowserModeSwitchSource.OPEN_TAB)
+            return
+        }
+
         processIntent(intent)
+    }
+
+    private fun skipIntent() {
+        if (intentLanding == IntentLanding.Processing) onIntentLanded(displayedTabId)
+        duckAiEntryCallback.value.onLaunchIntentHandled()
     }
 
     private fun processIntent(intent: Intent) {
@@ -1153,8 +1164,27 @@ open class BrowserActivity : DuckDuckGoActivity() {
 
         val existingTabId = intent.getStringExtra(OPEN_EXISTING_TAB_ID_EXTRA)
         if (existingTabId != null) {
-            onIntentLanded(existingTabId)
-            openExistingTab(existingTabId)
+            val fallbackUrl = intent.getStringExtra(OPEN_EXISTING_TAB_FALLBACK_URL_EXTRA)
+            if (fallbackUrl == null) {
+                onIntentLanded(existingTabId)
+                openExistingTab(existingTabId)
+                return
+            }
+            val landingId = onIntentOpening()
+            lifecycleScope.launch {
+                // A clear may have deleted the tab since the intent was built.
+                if (viewModel.hasTab(existingTabId)) {
+                    onIntentLanded(existingTabId, landingId)
+                    openExistingTab(existingTabId)
+                } else {
+                    val tabId = if (swipingTabsFeature.isEnabled) {
+                        tabManager.openNewTab(query = fallbackUrl, skipHome = true)
+                    } else {
+                        viewModel.onOpenInNewTabRequested(query = fallbackUrl, skipHome = true)
+                    }
+                    onIntentLanded(tabId, landingId)
+                }
+            }
             return
         }
 
@@ -1688,6 +1718,17 @@ open class BrowserActivity : DuckDuckGoActivity() {
     }
 
     companion object {
+        /**
+         * The URL to reopen if an automatic clear restarts the app before [intent] is handled.
+         * Null for a Fire tab, because every automatic clear deletes all Fire tabs and Fire chats.
+         */
+        @VisibleForTesting
+        internal fun restartQuery(intent: Intent): String? {
+            val targetMode = intent.getStringExtra(LAUNCH_TARGET_MODE)
+            if (targetMode != null && targetMode != BrowserMode.REGULAR.name) return null
+            return intent.intentText ?: intent.getStringExtra(OPEN_EXISTING_TAB_FALLBACK_URL_EXTRA)
+        }
+
         fun intent(
             context: Context,
             launchSource: BrowserLaunchSource,
@@ -1700,6 +1741,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
             isExternal: Boolean = false,
             interstitialScreen: Boolean = false,
             openExistingTabId: String? = null,
+            openExistingTabFallbackUrl: String? = null,
             openDuckChat: Boolean = false,
             duckChatContextual: Boolean = false,
             duckChatTextSelection: String? = null,
@@ -1714,6 +1756,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
             deletedTabCount: Int = 0,
             launchingAppPackage: String? = null,
             nativeInputLaunch: NativeInputLaunch? = null,
+            targetMode: BrowserMode? = null,
         ): Intent {
             val intent = Intent(context, BrowserActivity::class.java)
             intent.putExtra(EXTRA_TEXT, queryExtra)
@@ -1726,6 +1769,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
             intent.putExtra(LAUNCHING_APP_PACKAGE_EXTRA, launchingAppPackage)
             intent.putExtra(LAUNCH_FROM_INTERSTITIAL_EXTRA, interstitialScreen)
             intent.putExtra(OPEN_EXISTING_TAB_ID_EXTRA, openExistingTabId)
+            intent.putExtra(OPEN_EXISTING_TAB_FALLBACK_URL_EXTRA, openExistingTabFallbackUrl)
             intent.putExtra(OPEN_DUCK_CHAT, openDuckChat)
             intent.putExtra(DUCK_CHAT_CONTEXTUAL, duckChatContextual)
             intent.putExtra(DUCK_CHAT_TEXT_SELECTION, duckChatTextSelection)
@@ -1741,6 +1785,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
             intent.putExtra(DELETED_TAB_COUNT_EXTRA, deletedTabCount)
             intent.putExtra(NATIVE_INPUT_LAUNCH_ACTION_EXTRA, nativeInputLaunch?.name)
             intent.putExtra(LAUNCH_REQUIRES_REGULAR_MODE, launchSource.requiresRegularMode)
+            intent.putExtra(LAUNCH_TARGET_MODE, targetMode?.name)
             intent.putExtra(IN_APP_NAVIGATION_EXTRA, launchSource == InAppNavigation)
             intent.putExtra(LAUNCH_SOURCE_PIXEL_VALUE, launchSource.toPixelLaunchSourceValue())
             return intent
@@ -1756,6 +1801,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
         const val SOURCE_TAB_ID_EXTRA = "SOURCE_TAB_ID_EXTRA"
         private const val LAUNCH_FROM_INTERSTITIAL_EXTRA = "INTERSTITIAL_SCREEN_EXTRA"
         const val OPEN_EXISTING_TAB_ID_EXTRA = "OPEN_EXISTING_TAB_ID_EXTRA"
+        const val OPEN_EXISTING_TAB_FALLBACK_URL_EXTRA = "OPEN_EXISTING_TAB_FALLBACK_URL_EXTRA"
 
         const val LAUNCH_FROM_EXTERNAL_EXTRA = "LAUNCH_FROM_EXTERNAL_EXTRA"
 
@@ -1765,6 +1811,12 @@ open class BrowserActivity : DuckDuckGoActivity() {
          * Stamped by entry points that must reach BrowserActivity in [BrowserMode.REGULAR].
          */
         const val LAUNCH_REQUIRES_REGULAR_MODE = "LAUNCH_REQUIRES_REGULAR_MODE"
+
+        /**
+         * The [BrowserMode] name the intent's tab must open in. Unlike [LAUNCH_REQUIRES_REGULAR_MODE], the intent is dropped
+         * if that mode is unavailable.
+         */
+        const val LAUNCH_TARGET_MODE = "LAUNCH_TARGET_MODE"
         private const val IN_APP_NAVIGATION_EXTRA = "IN_APP_NAVIGATION_EXTRA"
 
         /**
@@ -2117,6 +2169,9 @@ open class BrowserActivity : DuckDuckGoActivity() {
         }
         if (viewModel.switchToMode(targetMode, source)) {
             pendingModeSwitch = PendingModeSwitch(targetMode, action, source)
+        } else if (action is PendingAction.ProcessIntent && action.intent.getStringExtra(LAUNCH_TARGET_MODE) != null) {
+            // Switch rejected. An intent bound to a mode never runs in the other one.
+            skipIntent()
         } else {
             // Switch rejected (e.g. Fire mode unavailable); run the action in the current mode.
             runAction(action)

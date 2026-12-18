@@ -46,8 +46,11 @@ import com.duckduckgo.duckchat.impl.store.DuckChatContextualDataStore
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.history.api.NavigationHistory
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,10 +65,12 @@ import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 
 @RunWith(AndroidJUnit4::class)
@@ -188,7 +193,43 @@ class DataClearingTest {
         verify(mockClearDataAction, never()).clearBrowserDataOnly(any())
         verify(mockClearDataAction, never()).clearDuckAiChatsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
+    }
+
+    @Test
+    fun whenManualClearWithTabsOnly_thenTellPluginsRegularTabsWereCleared() = runTest {
+        configureManualOptions(setOf(FireClearOption.TABS))
+
+        testee.clearDataUsingManualFireOptions(shouldRestartIfRequired = false, wasAppUsedSinceLastClear = true, browserMode = BrowserMode.REGULAR)
+
+        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.Tabs.AllForMode(BrowserMode.REGULAR)))
+    }
+
+    @Test
+    fun whenManualClearWithDataOnly_thenTellPluginsRegularBrowserDataWasCleared() = runTest {
+        configureManualOptions(setOf(FireClearOption.DATA))
+
+        testee.clearDataUsingManualFireOptions(shouldRestartIfRequired = false, wasAppUsedSinceLastClear = true, browserMode = BrowserMode.REGULAR)
+
+        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.BrowserData.AllForMode(BrowserMode.REGULAR)))
+    }
+
+    @Test
+    fun whenManualClearWithoutTabs_thenDoNotTellPluginsRegularTabsWereCleared() = runTest {
+        configureManualOptions(setOf(FireClearOption.DATA))
+
+        testee.clearDataUsingManualFireOptions(shouldRestartIfRequired = false, wasAppUsedSinceLastClear = true, browserMode = BrowserMode.REGULAR)
+
+        verify(mockDataClearingTrigger, never()).clearData(setOf(ClearableData.Tabs.AllForMode(BrowserMode.REGULAR)))
+    }
+
+    @Test
+    fun whenClearSingleTabData_thenTellPluginsTheRegularTabWasCleared() = runTest {
+        whenever(mockTabVisitedSitesRepository.getVisitedSites("tab1")).thenReturn(emptySet())
+
+        testee.clearSingleTabData("tab1", browserMode = BrowserMode.REGULAR)
+
+        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.Tabs.SingleForMode("tab1", BrowserMode.REGULAR)))
     }
 
     @Test
@@ -250,7 +291,7 @@ class DataClearingTest {
         verify(mockClearDataAction).clearBrowserDataOnly(true)
         verify(mockClearDataAction, never()).clearDuckAiChatsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -263,7 +304,7 @@ class DataClearingTest {
         verify(mockClearDataAction).clearBrowserDataOnly(true)
         verify(mockClearDataAction, never()).clearDuckAiChatsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -276,7 +317,7 @@ class DataClearingTest {
         verify(mockClearDataAction, never()).clearBrowserDataOnly(any())
         verify(mockClearDataAction).clearDuckAiChatsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -300,7 +341,7 @@ class DataClearingTest {
         verify(mockClearDataAction).clearBrowserDataOnly(true)
         verify(mockClearDataAction).clearDuckAiChatsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -313,7 +354,7 @@ class DataClearingTest {
         verify(mockClearDataAction, never()).clearBrowserDataOnly(any())
         verify(mockClearDataAction, never()).clearDuckAiChatsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -326,7 +367,7 @@ class DataClearingTest {
         verify(mockClearDataAction, never()).clearBrowserDataOnly(any())
         verify(mockClearDataAction, never()).clearDuckAiChatsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -337,7 +378,7 @@ class DataClearingTest {
 
         verify(mockClearDataAction).clearTabsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -386,7 +427,7 @@ class DataClearingTest {
 
         verify(mockClearDataAction, never()).clearDuckAiChatsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -411,7 +452,7 @@ class DataClearingTest {
 
         verify(mockClearDataAction, never()).clearDuckAiChatsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(false)
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -438,6 +479,29 @@ class DataClearingTest {
         verify(mockClearDataAction).clearTabsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
         verify(mockClearDataAction, never()).killProcess()
+    }
+
+    @Test
+    fun whenTwoAutomaticClearsOverlap_thenSecondStartsDeletingTabsOnlyAfterFirstFinishes() = runTest {
+        configureAutomaticOptions(setOf(FireClearOption.TABS))
+        val firstClearCanFinish = CompletableDeferred<Unit>()
+        var tabClearsStarted = 0
+        whenever(mockClearDataAction.clearTabsOnly()).doSuspendableAnswer {
+            tabClearsStarted++
+            if (tabClearsStarted == 1) firstClearCanFinish.await()
+        }
+
+        val backgroundClear = launch { testee.clearDataUsingAutomaticFireOptions(killProcessIfNeeded = true) }
+        val foregroundClear = launch { testee.clearDataUsingAutomaticFireOptions(killProcessIfNeeded = false) }
+        advanceUntilIdle()
+
+        assertEquals(1, tabClearsStarted)
+
+        firstClearCanFinish.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(2, tabClearsStarted)
+        assertTrue(backgroundClear.isCompleted && foregroundClear.isCompleted)
     }
 
     @Test
@@ -929,7 +993,8 @@ class DataClearingTest {
 
         testee.clearSingleTabData("tab1", browserMode = BrowserMode.REGULAR)
 
-        verify(mockDataClearingTrigger, never()).clearData(any())
+        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.Tabs.SingleForMode("tab1", BrowserMode.REGULAR)))
+        verifyNoMoreInteractions(mockDataClearingTrigger)
     }
 
     @Test
@@ -977,7 +1042,8 @@ class DataClearingTest {
 
         testee.clearSingleTabData("tab1", browserMode = BrowserMode.REGULAR)
 
-        verify(mockDataClearingTrigger, never()).clearData(any())
+        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.Tabs.SingleForMode("tab1", BrowserMode.REGULAR)))
+        verifyNoMoreInteractions(mockDataClearingTrigger)
     }
 
     @Test
@@ -1156,7 +1222,7 @@ class DataClearingTest {
         testee.clearSelectedDuckAiChats(setOf("https://duck.ai?chatID=a"), BrowserMode.REGULAR)
 
         verify(mockClearDataAction, never()).setAppUsedSinceLastClearFlag(any())
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -1335,7 +1401,9 @@ class DataClearingTest {
         verify(mockClearDataAction).clearTabsOnly()
         verify(mockClearDataAction).clearBrowserDataOnly(true)
         // No Fire dispatch at all (Tabs+BrowserData would have been the FIRE set).
-        verify(mockDataClearingTrigger, never()).clearData(any())
+        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.Tabs.AllForMode(BrowserMode.REGULAR)))
+        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.BrowserData.AllForMode(BrowserMode.REGULAR)))
+        verifyNoMoreInteractions(mockDataClearingTrigger)
     }
 
     @Test
@@ -1391,7 +1459,7 @@ class DataClearingTest {
 
         testee.clearDataUsingManualFireOptions(shouldRestartIfRequired = false, wasAppUsedSinceLastClear = true, browserMode = BrowserMode.FIRE)
 
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
         verify(mockClearDataAction, never()).setAppUsedSinceLastClearFlag(any())
     }
 
@@ -1405,6 +1473,8 @@ class DataClearingTest {
         // Automatic callers run the Regular legacy path based on the selected options...
         verify(mockClearDataAction).clearTabsOnly()
         verify(mockClearDataAction).clearBrowserDataOnly(false)
+        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.Tabs.AllForMode(BrowserMode.REGULAR)))
+        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.BrowserData.AllForMode(BrowserMode.REGULAR)))
         // ...and always dispatch the full Fire set when Fire mode is available, regardless of which
         // options were selected (note DUCKAI_CHATS was not selected, yet the Fire chat type is dispatched).
         verify(mockDataClearingTrigger).clearData(
