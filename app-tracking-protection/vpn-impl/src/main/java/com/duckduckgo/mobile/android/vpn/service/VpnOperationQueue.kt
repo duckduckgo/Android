@@ -48,6 +48,9 @@ internal sealed interface VpnOperation {
 
     data class Stop(val reason: VpnStopReason, val startId: Int) : VpnOperation
 
+    /** Re-reads the always-on and lockdown settings, which Android lets the user change without restarting the VPN. */
+    data object RefreshAlwaysOnState : VpnOperation
+
     /** Service is being destroyed: tear down the network stack. Terminal. */
     data object Destroy : VpnOperation
 }
@@ -60,7 +63,8 @@ internal sealed interface VpnOperation {
  * operations (submitted, not yet started) are collapsed:
  * - consecutive starts merge into one;
  * - a stop drops every pending start and replaces a pending stop, unless that one is a revocation, whose reason is kept;
- * - a destroy drops pending starts, keeps a pending stop to run before it, and closes the queue.
+ * - a destroy drops pending starts, keeps a pending stop to run before it, and closes the queue;
+ * - an always-on refresh is dropped when one is already pending.
  * Merged operations keep the latest start id. The running operation is never cancelled.
  */
 internal class VpnOperationQueue(
@@ -135,6 +139,9 @@ internal class VpnOperationQueue(
                 } else {
                     pending.addLast(operation)
                 }
+            }
+            VpnOperation.RefreshAlwaysOnState -> {
+                if (VpnOperation.RefreshAlwaysOnState !in pending) pending.addLast(operation)
             }
             VpnOperation.Destroy -> {
                 pending.removeAll { it is VpnOperation.Start }
