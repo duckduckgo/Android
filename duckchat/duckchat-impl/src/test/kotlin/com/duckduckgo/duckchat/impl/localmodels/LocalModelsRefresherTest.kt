@@ -22,6 +22,7 @@ import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
+import com.duckduckgo.localmodels.api.LocalModel
 import com.duckduckgo.localmodels.api.LocalModelError
 import com.duckduckgo.localmodels.api.LocalModelState
 import com.duckduckgo.localmodels.api.LocalModels
@@ -87,10 +88,34 @@ class LocalModelsRefresherTest {
     }
 
     @Test
-    fun whenAppStartsEnabledAfterASetupErrorInThisProcessThenSetUpIsNotRetried() = runTest {
+    fun whenAppReturnsEnabledAfterAFailedSetupThenSetUpIsRetried() = runTest {
         duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
         whenever(duckChatDataStore.isOnDeviceAiEnabled()).thenReturn(true)
         localModelState.value = LocalModelState.NotSetUp(errorCode = LocalModelError.NETWORK)
+
+        testee.onStart(lifecycleOwner)
+        coroutineRule.testScope.testScheduler.advanceUntilIdle()
+
+        verify(localModels).setUp()
+    }
+
+    @Test
+    fun whenAppReturnsEnabledAfterADiskFullFailureThenSetUpIsNotRetried() = runTest {
+        duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
+        whenever(duckChatDataStore.isOnDeviceAiEnabled()).thenReturn(true)
+        localModelState.value = LocalModelState.NotSetUp(errorCode = LocalModelError.DISK_FULL)
+
+        testee.onStart(lifecycleOwner)
+        coroutineRule.testScope.testScheduler.advanceUntilIdle()
+
+        verify(localModels, never()).setUp()
+    }
+
+    @Test
+    fun whenAppStartsEnabledWithModelReadyThenSetUpIsNotCalled() = runTest {
+        duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
+        whenever(duckChatDataStore.isOnDeviceAiEnabled()).thenReturn(true)
+        localModelState.value = LocalModelState.Ready(LocalModel(id = "gemini-nano", name = "Gemini Nano"), tasks = emptySet())
 
         testee.onStart(lifecycleOwner)
         coroutineRule.testScope.testScheduler.advanceUntilIdle()

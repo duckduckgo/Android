@@ -1666,6 +1666,7 @@ class DuckChatSettingsViewModelTest {
         runTest {
             @Suppress("DenyListedApi")
             duckChatFeature.localModels().setRawStoredState(State(enable = true))
+            onDeviceAiEnabled.value = true
             testee = createViewModel()
 
             testee.viewState.test {
@@ -1685,7 +1686,7 @@ class DuckChatSettingsViewModelTest {
         }
 
     @Test
-    fun `view state - on-device AI switch shows off after a failed setup`() =
+    fun `view state - on-device AI switch stays on after a failed setup`() =
         runTest {
             @Suppress("DenyListedApi")
             duckChatFeature.localModels().setRawStoredState(State(enable = true))
@@ -1695,8 +1696,38 @@ class DuckChatSettingsViewModelTest {
 
             testee.viewState.test {
                 val state = expectMostRecentItem()
-                assertTrue(state.isOnDeviceAiVisible)
+                assertTrue(state.isOnDeviceAiEnabled)
+                assertEquals(R.string.duckAiOnDeviceAiStatusFailed, state.onDeviceAiStatus)
+            }
+        }
+
+    @Test
+    fun `view state - on-device AI status asks to free space after a disk-full failure`() =
+        runTest {
+            @Suppress("DenyListedApi")
+            duckChatFeature.localModels().setRawStoredState(State(enable = true))
+            onDeviceAiEnabled.value = true
+            localModelState.value = LocalModelState.NotSetUp(errorCode = LocalModelError.DISK_FULL)
+            testee = createViewModel()
+
+            testee.viewState.test {
+                assertEquals(R.string.duckAiOnDeviceAiStatusDiskFull, expectMostRecentItem().onDeviceAiStatus)
+            }
+        }
+
+    @Test
+    fun `view state - on-device AI status hidden while the switch is off`() =
+        runTest {
+            @Suppress("DenyListedApi")
+            duckChatFeature.localModels().setRawStoredState(State(enable = true))
+            onDeviceAiEnabled.value = false
+            localModelState.value = LocalModelState.Downloading
+            testee = createViewModel()
+
+            testee.viewState.test {
+                val state = expectMostRecentItem()
                 assertFalse(state.isOnDeviceAiEnabled)
+                assertNull(state.onDeviceAiStatus)
             }
         }
 

@@ -23,6 +23,7 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
+import com.duckduckgo.localmodels.api.LocalModelError
 import com.duckduckgo.localmodels.api.LocalModelState
 import com.duckduckgo.localmodels.api.LocalModels
 import dev.zacsweers.metro.ContributesIntoSet
@@ -50,18 +51,19 @@ class LocalModelsRefresher @Inject constructor(
         appCoroutineScope.launch(dispatcherProvider.io()) {
             if (!duckChatFeature.localModels().isEnabled()) return@launch
             localModels.refresh()
-            resumeSetUpIfInterrupted()
+            retrySetUpIfMissing()
         }
     }
 
-    // A setup error is kept only in memory, so after a restart an enabled setting with no model would never retry.
-    // NotSetUp with an error means it failed in this process; the settings switch handles that retry.
-    private suspend fun resumeSetUpIfInterrupted() {
+    // Retrying only on a return to the foreground covers a failed download and one cut short by a restart.
+    // Retrying straight after a failure would spin, since AICore can fail at once with no network.
+    // A full disk isn't retried: it can't succeed until the user frees space, so the user turns it on again then.
+    private suspend fun retrySetUpIfMissing() {
         if (!duckChatDataStore.isOnDeviceAiEnabled()) return
         val state = withTimeoutOrNull(ENGINE_SELECTION_TIMEOUT) {
             localModels.state.first { it !is LocalModelState.Unsupported }
         }
-        if (state is LocalModelState.NotSetUp && state.errorCode == null) localModels.setUp()
+        if (state is LocalModelState.NotSetUp && state.errorCode != LocalModelError.DISK_FULL) localModels.setUp()
     }
 
     private companion object {

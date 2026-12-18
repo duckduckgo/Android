@@ -119,5 +119,6 @@
     <string name="duckAiOnDeviceAiGeminiDialogTitle">Duck.ai wants to use On-Device AI (Gemini)</string>
     <string name="duckAiOnDeviceAiGeminiDialogMessage">On-device AIs help analyze page content privately and reduce Duck.ai plan usage.</string>
     <string name="duckAiOnDeviceAiStatusDownloading">Downloading…</string>
-    <string name="duckAiOnDeviceAiStatusFailed">Download failed, try again</string>
+    <string name="duckAiOnDeviceAiStatusFailed">Download failed, we\'ll try again</string>
+    <string name="duckAiOnDeviceAiStatusDiskFull">Not enough storage. Free up space, then turn this off and on.</string>
 </resources>

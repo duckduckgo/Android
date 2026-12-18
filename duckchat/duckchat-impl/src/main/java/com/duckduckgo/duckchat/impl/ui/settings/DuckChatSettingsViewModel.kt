@@ -40,6 +40,7 @@ import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Comman
 import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Command.OpenLinkInNewTab
 import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Command.OpenShortcutSettings
 import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Command.ShowSearchAssistDialog
+import com.duckduckgo.localmodels.api.LocalModelError
 import com.duckduckgo.localmodels.api.LocalModelState
 import com.duckduckgo.localmodels.api.LocalModels
 import com.duckduckgo.navigation.api.GlobalActivityStarter
@@ -182,9 +183,9 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
                 isDuckAiWebSettingsVisible = isDuckChatUserEnabled,
                 isOnDeviceAiVisible = isDuckChatUserEnabled && featureVisibility.isLocalModelsEnabled &&
                     featureVisibility.localModelState !is LocalModelState.Unsupported,
-                // A failed setup shows the switch off, so turning it back on retries the download.
-                isOnDeviceAiEnabled = featureState.isOnDeviceAiEnabled && !featureVisibility.localModelState.isSetupFailed(),
-                onDeviceAiStatus = onDeviceAiStatus(featureVisibility.localModelState),
+                isOnDeviceAiEnabled = featureState.isOnDeviceAiEnabled,
+                // Turning the switch off can't stop an AICore download, so the status is only shown while it is on.
+                onDeviceAiStatus = onDeviceAiStatus(featureVisibility.localModelState).takeIf { featureState.isOnDeviceAiEnabled },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ViewState())
 
@@ -257,11 +258,10 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
     @StringRes
     private fun onDeviceAiStatus(state: LocalModelState): Int? = when {
         state is LocalModelState.Downloading -> R.string.duckAiOnDeviceAiStatusDownloading
-        state.isSetupFailed() -> R.string.duckAiOnDeviceAiStatusFailed
+        state is LocalModelState.NotSetUp && state.errorCode == LocalModelError.DISK_FULL -> R.string.duckAiOnDeviceAiStatusDiskFull
+        state is LocalModelState.NotSetUp && state.errorCode != null -> R.string.duckAiOnDeviceAiStatusFailed
         else -> null
     }
-
-    private fun LocalModelState.isSetupFailed(): Boolean = this is LocalModelState.NotSetUp && errorCode != null
 
     // Settings can close right after the switch, which would cancel a viewModelScope write and skip setUp/remove.
     fun onOnDeviceAiToggled(checked: Boolean) {
