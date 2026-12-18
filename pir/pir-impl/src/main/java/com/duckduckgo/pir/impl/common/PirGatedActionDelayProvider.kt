@@ -22,6 +22,7 @@ import com.duckduckgo.pir.impl.PirRemoteFeatures
 import com.duckduckgo.pir.impl.common.PirJobConstants.DEFAULT_GATED_ACTION_PUSH_DELAY_MS
 import com.duckduckgo.pir.impl.common.PirJobConstants.MAX_GATED_ACTION_PUSH_DELAY_MS
 import com.duckduckgo.pir.impl.common.PirJobConstants.MIN_GATED_ACTION_PUSH_DELAY_MS
+import com.duckduckgo.pir.impl.common.PirJobConstants.OPT_OUT_FILL_FORM_PUSH_DELAY_MS
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -32,6 +33,11 @@ interface PirGatedActionDelayProvider {
      * Resolves how long to wait before pushing a Click or Expectation action to the page.
      */
     suspend fun getGatedActionDelayMs(): Long
+
+    /**
+     * Resolves how long to wait before pushing a FillForm action during opt-out and email-confirmation runs.
+     */
+    suspend fun getOptOutFillFormDelayMs(): Long
 }
 
 @ContributesBinding(AppScope::class)
@@ -51,6 +57,8 @@ class RealPirGatedActionDelayProvider @Inject constructor(
                 .coerceIn(MIN_GATED_ACTION_PUSH_DELAY_MS, MAX_GATED_ACTION_PUSH_DELAY_MS)
         }.getOrDefault(DEFAULT_GATED_ACTION_PUSH_DELAY_MS)
     }
+
+    override suspend fun getOptOutFillFormDelayMs(): Long = OPT_OUT_FILL_FORM_PUSH_DELAY_MS
 
     companion object {
         private const val SETTINGS_KEY_GATED_ACTION_DELAY_MS = "gatedActionDelayMs"

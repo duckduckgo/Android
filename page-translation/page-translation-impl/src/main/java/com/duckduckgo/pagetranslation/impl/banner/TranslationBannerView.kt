@@ -34,6 +34,7 @@ import com.duckduckgo.pagetranslation.impl.R
 import com.duckduckgo.pagetranslation.impl.databinding.ViewTranslationBannerBinding
 import com.duckduckgo.pagetranslation.impl.language.DeviceLanguages
 import com.duckduckgo.pagetranslation.impl.language.pairName
+import com.duckduckgo.pagetranslation.impl.language.withPairArrowIcon
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -164,11 +165,10 @@ class TranslationBannerView @JvmOverloads constructor(
             is BannerContent.Translated -> context.getString(R.string.pageTranslationProgressTranslatedTitle) to pairNames
         }
         binding.translationBannerTitle.text = title
-        binding.translationBannerLanguages.text = subtitle
+        binding.translationBannerLanguages.text = context.withPairArrowIcon(subtitle)
         binding.translationBannerLanguages.visibility = if (subtitle.isEmpty()) INVISIBLE else VISIBLE
         val isOffer = content is BannerContent.Offer
-        // the hidden button keeps the card's size, so every content has the same height
-        binding.translationBannerButton.visibility = if (isOffer) VISIBLE else INVISIBLE
+        binding.translationBannerButton.isVisible = isOffer
         binding.translationBannerButton.isEnabled = isOffer
         binding.translationBannerProgress.isVisible = content is BannerContent.Progress
 

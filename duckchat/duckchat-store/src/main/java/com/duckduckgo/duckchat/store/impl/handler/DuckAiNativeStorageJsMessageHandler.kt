@@ -272,7 +272,7 @@ class DuckAiNativeStorageJsMessageHandler @Inject constructor(
                         if (chatId.isNotBlank()) {
                             logcat { "DuckAiNativeStorage: putChat chatId=$chatId" }
                             try {
-                                chatsDao.upsert(DuckAiBridgeChatEntity(chatId = chatId, data = dataObj.toString()))
+                                chatsDao.upsert(DuckAiBridgeChatEntity.fromJson(chatId = chatId, data = dataObj.toString()))
                             } catch (e: Exception) {
                                 pixels.reportChatPutError()
                             }
@@ -289,7 +289,7 @@ class DuckAiNativeStorageJsMessageHandler @Inject constructor(
                                 if (chatId.isBlank()) {
                                     null
                                 } else {
-                                    DuckAiBridgeChatEntity(chatId = chatId, data = dataObj.toString())
+                                    DuckAiBridgeChatEntity.fromJson(chatId = chatId, data = dataObj.toString())
                                 }
                             }
                             logcat { "DuckAiNativeStorage: ${jsMessage.method} count=${entities.size}" }

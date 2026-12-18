@@ -258,13 +258,26 @@ subprojects {
 subprojects {
     apply plugin: 'com.autonomousapps.dependency-analysis'
 
-    if (project.name.endsWith('-impl')) {
+    if (project.name.endsWith('-impl') || project.name.endsWith('-internal')) {
         dependencyAnalysis {
             issues {
-                // -impl classes are public only because Kotlin defaults to public, not because other modules should use them.
+                // -impl and -internal classes are public only because Kotlin defaults to public, not because other modules should use them.
+                // Only :app depends on -internal modules, and only :app and -internal modules depend on -impl modules.
                 // We ignore api vs implementation advice here and keep unused and transitive dependency checks.
                 // We can't use abi { exclusions { } } for this, because the plugin keeps one ABI handler for the whole build.
                 onIncorrectConfiguration {
+                    severity('ignore')
+                }
+            }
+        }
+    }
+
+    if (project.name.startsWith('example-feature')) {
+        dependencyAnalysis {
+            issues {
+                // The example-feature modules are templates that `./gradlew newModule` copies. They have no sources, so every
+                // declared dependency looks unused, but the copies need them (IntermoduleDependencyManager looks for the -api line).
+                onAny {
                     severity('ignore')
                 }
             }
@@ -279,6 +292,12 @@ dependencyAnalysis {
                 // We report only issues between our own modules. The plugin fully matches this regex against a dependency's identifier and GAV:
                 // project paths always start with ':' (e.g. ':sync-api'), while external libraries start with their group (e.g. 'com.squareup.okio:okio').
                 excludeRegex('[^:].*')
+            }
+            onIncorrectConfiguration {
+                // Metro annotations such as @ContributesBinding(AppScope::class) on public classes, and code generated for
+                // @ContributesRemoteFeature, make these look like part of a module's ABI. They are DI wiring, not public types,
+                // and exposing :di as api would put it on -api modules' compile classpaths.
+                exclude(':di', ':codegen-annotations', ':feature-toggles-internal-api', ':experiments-api', ':privacy-config-api')
             }
         }
     }

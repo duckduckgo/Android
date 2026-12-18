@@ -41,10 +41,12 @@ class BannerProgressSourceTest {
     private val pair = LanguagePair("es", "en")
     private val offers = MutableStateFlow<TranslationOffer>(TranslationOffer.Translate(pair, withBanner = true))
     private val sessionStates = MutableStateFlow<SessionState>(SessionState.Idle)
+    private val silent = MutableStateFlow(false)
 
     private val tabTranslation: TabTranslation = mock {
         on { state } doReturn sessionStates
         on { offer } doReturn offers
+        on { isSilent } doReturn silent
     }
     private val manifestStore: ModelsManifestStore = mock()
     private val testee = RealBannerProgressSource(tabTranslation, manifestStore)
@@ -101,6 +103,15 @@ class BannerProgressSourceTest {
         sessionStates.value = SessionState.Translating(progress = 0.9f)
 
         assertEquals(listOf<BannerPhase>(BannerPhase.Idle), collected())
+    }
+
+    @Test
+    fun whenTheTranslationIsSilentThenIdle() = runTest {
+        silent.value = true
+        sessionStates.value = SessionState.Translating(progress = 0.5f)
+
+        assertEquals(listOf<BannerPhase>(BannerPhase.Idle), collected())
+        assertEquals(listOf(0f), collectedProgress())
     }
 
     @Test
