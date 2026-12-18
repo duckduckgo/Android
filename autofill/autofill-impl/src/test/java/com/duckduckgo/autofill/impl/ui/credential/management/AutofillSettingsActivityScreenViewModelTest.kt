@@ -715,6 +715,33 @@ class AutofillSettingsActivityScreenViewModelTest {
     }
 
     @Test
+    fun whenLaunchDeviceAuthAgainWithoutLockingThenDoesNotAuthenticateAgain() = runTest {
+        configureDeviceToBeSupported()
+        configureDeviceToHaveValidAuthentication(true)
+        configureStoreToHaveThisManyCredentialsStored(1)
+        testee.launchDeviceAuth()
+        testee.launchDeviceAuth()
+
+        assertEquals(listOf(Call(PASSWORDS_ACCESS_REQUEST, required = false)), passwordsAuthenticator.calls)
+    }
+
+    @Test
+    fun whenLaunchDeviceAuthAfterLockThenAuthenticatesAgain() = runTest {
+        configureDeviceToBeSupported()
+        configureDeviceToHaveValidAuthentication(true)
+        configureStoreToHaveThisManyCredentialsStored(1)
+        testee.launchDeviceAuth()
+        testee.lock()
+        testee.launchDeviceAuth()
+
+        assertEquals(2, passwordsAuthenticator.calls.size)
+        testee.commands.test {
+            assertEquals(ExitLockedMode, awaitItem().last())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun whenLaunchDeviceAuthWithNoSavedCredentialsThenIsUnlockedAndAuthNotLaunched() = runTest {
         configureDeviceToBeSupported()
         configureDeviceToHaveValidAuthentication(true)
@@ -1032,17 +1059,6 @@ class AutofillSettingsActivityScreenViewModelTest {
             assertTrue(passwordsAuthenticator.calls.isEmpty())
             cancelAndIgnoreRemainingEvents()
         }
-    }
-
-    @Test
-    fun whenLaunchedDeviceAuthHasEndedAndLaunchedAgainThenAuthenticatesTwice() = runTest {
-        configureDeviceToBeSupported()
-        configureDeviceToHaveValidAuthentication(true)
-        configureStoreToHaveThisManyCredentialsStored(1)
-        testee.launchDeviceAuth()
-        testee.launchDeviceAuth()
-
-        assertEquals(2, passwordsAuthenticator.calls.size)
     }
 
     @Test

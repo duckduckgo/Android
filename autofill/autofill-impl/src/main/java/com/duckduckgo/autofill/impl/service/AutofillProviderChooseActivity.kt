@@ -111,6 +111,13 @@ class AutofillProviderChooseActivity : DuckDuckGoActivity() {
         pixel.fire(AUTOFILL_SERVICE_PASSWORDS_OPEN)
     }
 
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) {
+            viewModel.onScreenStopped()
+        }
+    }
+
     private fun configureEdgeToEdgeInsets() {
         edgeToEdgeHandler.applyHorizontalSystemBarInsets(binding.root)
         edgeToEdgeHandler.applyStatusBarInsets(binding.appBarLayout)
