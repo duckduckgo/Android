@@ -16,6 +16,7 @@
 
 package com.duckduckgo.duckchat.impl.helper
 
+import androidx.annotation.VisibleForTesting
 import com.duckduckgo.app.browser.DuckDuckGoUrlDetector
 import com.duckduckgo.app.browser.favicon.FaviconManager
 import com.duckduckgo.app.di.AppCoroutineScope
@@ -53,6 +54,7 @@ import com.duckduckgo.duckchat.impl.feature.DuckAiChatHistoryFeature
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.feature.maxHistoryCount
 import com.duckduckgo.duckchat.impl.feature.recentDaysCutoff
+import com.duckduckgo.duckchat.impl.history.OpenChatRequestStore
 import com.duckduckgo.duckchat.impl.messaging.sync.isSyncable
 import com.duckduckgo.duckchat.impl.models.AIChatAttachmentUsage
 import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
@@ -75,8 +77,10 @@ import com.duckduckgo.js.messaging.api.JsCallbackData
 import com.duckduckgo.js.messaging.api.SubscriptionEventData
 import com.duckduckgo.subscriptions.api.Subscriptions
 import dev.zacsweers.metro.ContributesBinding
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -105,6 +109,17 @@ interface DuckChatJSHelper {
     ): JsCallbackData?
 
     fun onNativeAction(action: NativeAction): SubscriptionEventData
+
+    /**
+     * Opens each chat picked in the Chats list for [tabId] in that tab's Duck.ai page, by sending `submitOpenChatAction`
+     * through [push]. When the page can't open it or doesn't answer in time (e.g. an older page), calls [loadUrl] with the
+     * chat's URL so the tab loads it instead. Suspends until cancelled.
+     */
+    suspend fun handleOpenChatRequests(
+        tabId: String,
+        push: suspend (SubscriptionEventData) -> Unit,
+        loadUrl: (String) -> Unit,
+    )
 
     suspend fun enrichPageContextIfPossible(
         tabId: String,
@@ -136,6 +151,13 @@ interface DuckChatJSHelper {
 enum class Mode {
     FULL,
     CONTEXTUAL,
+}
+
+/** The page's answer to `submitOpenChatAction`. */
+enum class OpenChatOutcome {
+    OPENED,
+    NOT_FOUND,
+    FAILED,
 }
 
 enum class NativeAction {
@@ -183,10 +205,12 @@ class RealDuckChatJSHelper @Inject constructor(
     private val clientToolsExecutor: ClientToolsExecutor,
     private val userDefaultModelSetting: DuckAiUserDefaultModelSetting,
     private val responseNotificationsUserSettings: ResponseReadyNotificationsUserSettings,
+    private val openChatRequestStore: OpenChatRequestStore,
 ) : DuckChatJSHelper {
 
     private val registerOpenedJob = ConflatedJob()
     private val activeEditSessionId = AtomicReference<String?>(null)
+    private val pendingOpenChat = AtomicReference<PendingOpenChat?>(null)
 
     override suspend fun processJsCallbackMessage(
         featureName: String,
@@ -473,6 +497,11 @@ class RealDuckChatJSHelper @Inject constructor(
                 null
             }
 
+            METHOD_OPEN_CHAT_ACTION_HANDLED -> {
+                onOpenChatActionHandled(data)
+                null
+            }
+
             else -> {
                 logcat { "Duck.ai: JS method $method" }
                 null
@@ -502,6 +531,60 @@ class RealDuckChatJSHelper @Inject constructor(
             subscriptionName,
             params,
         )
+    }
+
+    // collectLatest: a newer pick cancels an older one still waiting, so the older never falls back.
+    override suspend fun handleOpenChatRequests(
+        tabId: String,
+        push: suspend (SubscriptionEventData) -> Unit,
+        loadUrl: (String) -> Unit,
+    ) {
+        openChatRequestStore.requestsFor(tabId).collectLatest { request ->
+            if (openChat(request.chatId, push) == OpenChatOutcome.OPENED) {
+                // No page load may follow (e.g. the chat was already open), so claim the pick's entry point here.
+                withContext(dispatcherProvider.io()) {
+                    tabSessions.tryClaimEntryPointSource(tabId, request.fallbackUrl)
+                }
+            } else {
+                loadUrl(request.fallbackUrl)
+            }
+        }
+    }
+
+    /**
+     * Asks the Duck.ai page to open [chatId] in place by sending `submitOpenChatAction` through [push], superseding
+     * an earlier open still waiting for its answer.
+     *
+     * @return the page's answer, or null when superseded or the page doesn't answer in time (e.g. an older page).
+     */
+    @VisibleForTesting
+    internal suspend fun openChat(
+        chatId: String,
+        push: suspend (SubscriptionEventData) -> Unit,
+    ): OpenChatOutcome? {
+        val pending = PendingOpenChat(chatId)
+        pendingOpenChat.getAndSet(pending)?.reply?.complete(null)
+        return try {
+            push(SubscriptionEventData(DUCK_CHAT_FEATURE_NAME, SUBSCRIPTION_OPEN_CHAT, JSONObject().put(OPEN_CHAT_CHAT_ID, chatId)))
+            withTimeoutOrNull(OPEN_CHAT_REPLY_TIMEOUT_MS) { pending.reply.await() }
+        } finally {
+            pendingOpenChat.compareAndSet(pending, null)
+        }
+    }
+
+    private fun onOpenChatActionHandled(data: JSONObject?) {
+        val chatId = data?.optString(OPEN_CHAT_CHAT_ID) ?: return
+        val pending = pendingOpenChat.get()?.takeIf { it.chatId == chatId } ?: return
+        val outcome = when (data.optString(OPEN_CHAT_STATUS)) {
+            OPEN_CHAT_STATUS_OPENED -> OpenChatOutcome.OPENED
+            OPEN_CHAT_STATUS_NOT_FOUND -> OpenChatOutcome.NOT_FOUND
+            else -> OpenChatOutcome.FAILED
+        }
+        pending.reply.complete(outcome)
+    }
+
+    private class PendingOpenChat(val chatId: String) {
+        val reply = CompletableDeferred<OpenChatOutcome?>()
     }
 
     override suspend fun enrichPageContextIfPossible(
@@ -1024,6 +1107,12 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val METHOD_TOGGLE_PAGE_CONTEXT = "togglePageContextTelemetry"
         private const val METHOD_VOICE_SESSION_STARTED = "voiceSessionStarted"
         private const val METHOD_VOICE_SESSION_ENDED = "voiceSessionEnded"
+        private const val METHOD_OPEN_CHAT_ACTION_HANDLED = "openChatActionHandled"
+        private const val OPEN_CHAT_CHAT_ID = "chatId"
+        private const val OPEN_CHAT_STATUS = "status"
+        private const val OPEN_CHAT_STATUS_OPENED = "opened"
+        private const val OPEN_CHAT_STATUS_NOT_FOUND = "notFound"
+        const val OPEN_CHAT_REPLY_TIMEOUT_MS = 1_500L
         private const val AI_CHAT_PAYLOAD = "aiChatPayload"
         private const val METHOD_OPEN_KEYBOARD_PAYLOAD = "selector"
         private const val IS_HANDOFF_ENABLED = "isAIChatHandoffEnabled"
@@ -1071,6 +1160,7 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val SUCCESS = "success"
         private const val ERROR = "error"
         private const val SUBSCRIPTION_NEW_CHAT = "submitNewChatAction"
+        private const val SUBSCRIPTION_OPEN_CHAT = "submitOpenChatAction"
         private const val SUBSCRIPTION_TOGGLE_SIDEBAR = "submitToggleSidebarAction"
         private const val SUBSCRIPTION_DUCK_AI_SETTINGS = "submitOpenSettingsAction"
         private const val SETTINGS_SECTION = "section"

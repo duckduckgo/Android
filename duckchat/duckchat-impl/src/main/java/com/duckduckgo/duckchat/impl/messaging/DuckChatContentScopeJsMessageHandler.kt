@@ -78,6 +78,7 @@ class DuckChatContentScopeJsMessageHandler @Inject constructor(
                     "executeClientTool",
                     "getResponseNotificationsState",
                     "setResponseNotificationsEnabled",
+                    "openChatActionHandled",
                 )
         }
 }

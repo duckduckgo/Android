@@ -37,9 +37,9 @@
     <string name="pageTranslationProgressTranslatedTitle">Stran je prevedena</string>
 
     <!-- Language pack download sheet -->
-    <string name="pageTranslationDownloadSheetTitleLanguagePack" instruction="Title of the sheet asking to download what&apos;s needed to translate pages in a language on the device">Želite prenesti jezikovni paket?</string>
-    <string name="pageTranslationDownloadSheetDescriptionThisLanguage" instruction="Explains the language pack download; the language is named on the line below">Ta enkratni prenos omogoča zasebno prevajanje strani v tem jeziku v napravi.</string>
-    <string name="pageTranslationDownloadSheetLanguage" instruction="Languages of the language pack, shown above its size. Placeholder is the page&apos;s language and the language it&apos;s translated to, e.g. Spanish → English">Jezik: %1$s</string>
+    <string name="pageTranslationDownloadSheetTitle" instruction="Title of the sheet asking to download what&apos;s needed to translate pages in a language on the device">Želite prenesti jezikovni paket?</string>
+    <string name="pageTranslationDownloadSheetDescription" instruction="Explains the language pack download; the language is named on the line below">Ta enkratni prenos omogoča zasebno prevajanje strani v napravi.</string>
+    <string name="pageTranslationDownloadSheetPageLanguage" instruction="Language of the language pack, shown above its size. Placeholder is the page&apos;s language, e.g. Spanish">Jezik: %1$s</string>
     <string name="pageTranslationDownloadSheetSize" instruction="Placeholder is a file size with its unit, e.g. 23 MB">Velikost prenosa: %1$s</string>
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Prenesi in prevedi</string>
 

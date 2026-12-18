@@ -127,6 +127,18 @@
 
     </androidx.core.widget.NestedScrollView>
 
+    <com.duckduckgo.common.ui.view.button.IconButton
+        android:id="@+id/dataClearingSettingsButton"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_gravity="top|end"
+        android:layout_margin="@dimen/keyline_3"
+        android:background="@drawable/selectable_circular_ripple"
+        android:contentDescription="@string/dataClearingActivityTitle"
+        android:padding="@dimen/keyline_2"
+        android:visibility="gone"
+        app:srcCompat="@drawable/ic_customize_24" />
+
     <com.google.android.material.progressindicator.CircularProgressIndicator
         android:id="@+id/clearingProgressIndicator"
         android:layout_width="wrap_content"

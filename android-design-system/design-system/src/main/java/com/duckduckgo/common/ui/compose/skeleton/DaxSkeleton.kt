@@ -33,7 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -90,9 +90,9 @@ private fun DaxSkeletonShape(
 /** Applies one shimmer phase and coordinate system to every skeleton shape in this subtree. */
 @Composable
 internal fun Modifier.daxSkeletonShimmer(animated: Boolean): Modifier {
-    val progress = if (animated) {
+    val progressState: State<Float>? = if (animated) {
         val transition = rememberInfiniteTransition(label = "DaxSkeletonShimmer")
-        val animatedProgress by transition.animateFloat(
+        transition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -104,15 +104,16 @@ internal fun Modifier.daxSkeletonShimmer(animated: Boolean): Modifier {
             ),
             label = "DaxSkeletonShimmerProgress",
         )
-        animatedProgress
     } else {
-        DaxSkeletonDefaults.RestingProgress
+        null
     }
 
     return graphicsLayer {
         compositingStrategy = CompositingStrategy.Offscreen
     }.drawWithContent {
         drawContent()
+
+        val progress = progressState?.value ?: DaxSkeletonDefaults.RestingProgress
 
         val tilt = DaxSkeletonDefaults.SweepTiltRadians
         val tiltCos = cos(tilt)

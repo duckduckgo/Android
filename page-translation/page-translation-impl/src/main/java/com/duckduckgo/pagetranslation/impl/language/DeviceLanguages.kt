@@ -17,10 +17,14 @@
 package com.duckduckgo.pagetranslation.impl.language
 
 import android.content.Context
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.LocaleManagerCompat
 import androidx.core.os.LocaleListCompat
+import com.duckduckgo.common.ui.view.verticallyCenteredImageSpan
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.pagetranslation.impl.R
 import dev.zacsweers.metro.ContributesBinding
 import java.util.Locale
 import javax.inject.Inject
@@ -61,4 +65,13 @@ class RealDeviceLanguages @Inject constructor(
 /**
  * Both names of [pair], e.g. "Spanish → English", so neither has to sit inside a sentence.
  */
-fun DeviceLanguages.pairName(pair: LanguagePair): String = "${displayName(pair.source)} → ${displayName(pair.target)}"
+fun DeviceLanguages.pairName(pair: LanguagePair): String = "${displayName(pair.source)} $PAIR_ARROW ${displayName(pair.target)}"
+
+fun Context.withPairArrowIcon(text: CharSequence): CharSequence {
+    val index = text.indexOf(PAIR_ARROW)
+    if (index < 0) return text
+    val icon = verticallyCenteredImageSpan(R.drawable.ic_arrow_right_12) ?: return text
+    return SpannableStringBuilder(text).apply { setSpan(icon, index, index + PAIR_ARROW.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+}
+
+private const val PAIR_ARROW = "→"

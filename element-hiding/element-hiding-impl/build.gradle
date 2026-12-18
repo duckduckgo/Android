@@ -26,14 +26,11 @@ android {
 }
 
 dependencies {
-    implementation project(path: ':app-build-config-api')
-    implementation project(path: ':codegen-annotations')
     implementation project(path: ':common-utils')
     implementation project(path: ':content-scope-scripts-api')
     implementation project(path: ':data-store-api')
     implementation project(path: ':di')
     implementation project(path: ':element-hiding-store')
-    implementation project(path: ':feature-toggles-api')
     implementation project(path: ':privacy-config-api')
     implementation "com.squareup.logcat:logcat:_"
     implementation AndroidX.appCompat
@@ -52,7 +49,6 @@ dependencies {
     implementation Square.okHttp3.okHttp
     implementation Square.retrofit2.converter.moshi
 
-    testImplementation project(path: ':common-test')
     testImplementation 'app.cash.turbine:turbine:_'
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"
     testImplementation AndroidX.archCore.testing

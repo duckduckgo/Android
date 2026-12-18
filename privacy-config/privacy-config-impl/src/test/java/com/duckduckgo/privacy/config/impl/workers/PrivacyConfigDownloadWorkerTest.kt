@@ -49,7 +49,7 @@ class PrivacyConfigDownloadWorkerTest {
     @Test
     fun whenDoWorkIfDownloadReturnsTrueThenReturnSuccess() =
         runTest {
-            whenever(mockPrivacyConfigDownloader.download()).thenReturn(Success)
+            whenever(mockPrivacyConfigDownloader.download()).thenReturn(Success(1))
 
             val worker =
                 TestListenableWorkerBuilder<PrivacyConfigDownloadWorker>(context = context).build()

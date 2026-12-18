@@ -63,7 +63,7 @@ class BannerControllerTest {
         BannerController(progressSource, tabTranslation, PageTranslationPixels(pixel), TIMEOUT, TRANSLATED, FILL, offerDelayMillis = 0)
 
     @Test
-    fun onlyShowTheCurrentOfferOnceItsPageHasBeenLoadedForTheConfiguredDelay() = runTest {
+    fun onlyShowTheCurrentOfferOnceItHasBeenOfferedForTheConfiguredDelay() = runTest {
         val controller = BannerController(
             progressSource,
             tabTranslation,
@@ -74,7 +74,7 @@ class BannerControllerTest {
         backgroundScope.launch { controller.run() }
         controller.setOnScreen(true)
 
-        offers.value = first.copy(loadedAt = testScheduler.timeSource.markNow())
+        offers.value = first
         runCurrent()
         advanceTimeBy(300)
         assertTrue(controller.state.value is BannerState.Hidden)
@@ -84,12 +84,10 @@ class BannerControllerTest {
         advanceTimeBy(300)
         assertTrue(controller.state.value is BannerState.Hidden)
 
-        val loadedAt = testScheduler.timeSource.markNow()
-        advanceTimeBy(200)
-        val current = second.copy(loadedAt = loadedAt)
+        val current = second
         offers.value = current
         runCurrent()
-        advanceTimeBy(299)
+        advanceTimeBy(499)
         assertTrue(controller.state.value is BannerState.Hidden)
         advanceTimeBy(1)
         runCurrent()
