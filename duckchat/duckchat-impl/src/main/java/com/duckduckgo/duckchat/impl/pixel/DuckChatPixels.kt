@@ -70,6 +70,7 @@ import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.PRODUCT_TELEMETRY_SU
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.PRODUCT_TELEMETRY_SURFACE_DUCK_AI_OPEN_DAILY
 import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
 import com.duckduckgo.duckchat.impl.responding.RespondingServiceStartFailure
+import com.duckduckgo.duckchat.impl.responseready.optincard.ResponseReadyOptInCardDecider.RefusalReason
 import com.duckduckgo.feature.toggles.api.send
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.CoroutineScope
@@ -210,6 +211,9 @@ interface DuckChatPixels {
     fun reportResponseReadyWaitTimedOut()
     fun reportResponseReadyNotificationPosted()
     fun reportResponseReadyNotificationTapped()
+    fun reportResponseReadyOptInCardShown()
+    fun reportResponseReadyOptInCardAllowed()
+    fun reportResponseReadyOptInCardDismissed(reason: RefusalReason)
 
     fun fireImageGenerationSelected(surface: DuckChatPixelSurface)
     fun fireImageGenerationDeselected(surface: DuckChatPixelSurface)
@@ -1036,6 +1040,28 @@ class RealDuckChatPixels @Inject constructor(
         )
     }
 
+    override fun reportResponseReadyOptInCardShown() {
+        fireCountAndDaily(
+            DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_SHOWN_COUNT,
+            DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_SHOWN_DAILY,
+        )
+    }
+
+    override fun reportResponseReadyOptInCardAllowed() {
+        fireCountAndDaily(
+            DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_ALLOWED_COUNT,
+            DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_ALLOWED_DAILY,
+        )
+    }
+
+    override fun reportResponseReadyOptInCardDismissed(reason: RefusalReason) {
+        fireCountAndDaily(
+            DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_DISMISSED_COUNT,
+            DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_DISMISSED_DAILY,
+            parameters = mapOf(DuckChatPixelParameters.REASON to reason.pixelValue),
+        )
+    }
+
     override fun fireImageGenerationSelected(surface: DuckChatPixelSurface) = fireCountAndDaily(
         DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_IMAGE_GENERATION_SELECTED_COUNT,
         DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_IMAGE_GENERATION_SELECTED_DAILY,
@@ -1804,6 +1830,12 @@ enum class DuckChatPixelName(override val pixelName: String) : Pixel.PixelName {
     DUCK_CHAT_RESPONSE_READY_NOTIFICATION_POSTED_DAILY("aichat_response-ready_notification_posted_daily"),
     DUCK_CHAT_RESPONSE_READY_NOTIFICATION_TAPPED_COUNT("aichat_response-ready_notification_tapped_count"),
     DUCK_CHAT_RESPONSE_READY_NOTIFICATION_TAPPED_DAILY("aichat_response-ready_notification_tapped_daily"),
+    DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_SHOWN_COUNT("aichat_response-ready_opt-in-card_shown_count"),
+    DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_SHOWN_DAILY("aichat_response-ready_opt-in-card_shown_daily"),
+    DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_ALLOWED_COUNT("aichat_response-ready_opt-in-card_allowed_count"),
+    DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_ALLOWED_DAILY("aichat_response-ready_opt-in-card_allowed_daily"),
+    DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_DISMISSED_COUNT("aichat_response-ready_opt-in-card_dismissed_count"),
+    DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_DISMISSED_DAILY("aichat_response-ready_opt-in-card_dismissed_daily"),
     DUCK_CHAT_CONTEXTUAL_FIRE_BUTTON_TAPPED_FIRST("m_aichat_contextual_fire_button_tapped_first"),
     DUCK_CHAT_CONTEXTUAL_FIRE_BUTTON_TAPPED_DAILY("m_aichat_contextual_fire_button_tapped_daily"),
     DUCK_CHAT_CONTEXTUAL_FIRE_BUTTON_TAPPED_COUNT("m_aichat_contextual_fire_button_tapped_count"),

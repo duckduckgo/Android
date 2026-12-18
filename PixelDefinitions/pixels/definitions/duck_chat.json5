@@ -1123,6 +1123,27 @@
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
     },
+    "aichat_response-ready_opt-in-card_shown": {
+        "description": "The card above the Duck.ai input offering notifications when a response is ready appeared in a tab, after a long response or an image generation. Not sent again when the user returns to the tab or the input is rebuilt.",
+        "owners": ["LukasPaczos"],
+        "triggers": ["impression"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "aichat_response-ready_opt-in-card_allowed": {
+        "description": "The user tapped Allow on the card offering Duck.ai response-ready notifications, and the setting is now on.",
+        "owners": ["LukasPaczos"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "aichat_response-ready_opt-in-card_dismissed": {
+        "description": "The user refused the card offering Duck.ai response-ready notifications: they tapped Don't Allow, or tapped Allow and the setting was still off when the permission flow ended.",
+        "owners": ["LukasPaczos"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": ["appVersion", "responseReadyOptInCardDismissReason"]
+    },
     "m_aichat_unified_input_image_generation_selected_count": {
         "description": "User selected the image generation tool in the Unified Input",
         "owners": ["malmstein"],

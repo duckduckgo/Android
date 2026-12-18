@@ -20,7 +20,7 @@ import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -117,7 +117,7 @@ class OptInCardRemoteSettingsTest {
     }
 
     @Test
-    fun `when the kill switch is not set remotely then it is off`() {
-        assertFalse(feature.responseReadyOptInCard().isEnabled())
+    fun `when the kill switch is not set remotely then it is on`() {
+        assertTrue(feature.responseReadyOptInCard().isEnabled())
     }
 }

@@ -73,6 +73,7 @@ import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState.InteractionLock
 import com.duckduckgo.duckchat.api.nativeinput.NewChatHintsRenderer
 import com.duckduckgo.duckchat.api.toChatIdOrNull
+import com.duckduckgo.duckchat.impl.responseready.optincard.ResponseReadyOptInCardRenderer
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.NativeInputWidget
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
 import com.duckduckgo.navigation.api.GlobalActivityStarter
@@ -230,6 +231,7 @@ class RealNativeInputManager @Inject constructor(
     private val edgeToEdgeHandler: EdgeToEdgeHandler,
     private val duckAiChatStore: DuckAiChatStore,
     private val newChatHintsRenderer: NewChatHintsRenderer,
+    private val responseReadyOptInCardRenderer: ResponseReadyOptInCardRenderer,
     private val nativeInputRecalculateContentPaddingOnTabSwitchFeature: NativeInputRecalculateContentPaddingOnTabSwitchFeature,
     private val appForegroundVisits: AppForegroundVisits,
 ) : NativeInputManager {
@@ -246,6 +248,7 @@ class RealNativeInputManager @Inject constructor(
     private var floatingSubmitContainer: View? = null
     private var widgetRoot: View? = null
     private var newChatHintsView: View? = null
+    private var optInCardView: View? = null
     private var navBarRoot: View? = null
     private var navBarShown: Boolean? = null
     private var lastOpenedInVisit: Int? = null
@@ -540,6 +543,8 @@ class RealNativeInputManager @Inject constructor(
             // stale top padding.
             layoutCoordinator.suspendContentReflow()
             widgetFrom(widgetView)?.setFooterSuppressed(true)
+            // This exit only runs once the mode has left Duck.ai, where the card has no place, so it goes for good.
+            removeOptInCard()
             animator.animateExit(
                 widgetCard = card,
                 widgetView = widgetView,
@@ -799,6 +804,13 @@ class RealNativeInputManager @Inject constructor(
                     layoutCoordinator.configureNewChatHints(widgetView, hints)
                     rootView.addView(hints)
                     newChatHintsView = hints
+                }
+                // After the hints, so creating the card never delays them.
+                val optInCard = responseReadyOptInCardRenderer.create(cardContext, tabId)
+                val optInCardSlot = widgetView.findViewById<ViewGroup?>(R.id.responseReadyOptInCardSlot)
+                if (optInCard != null && optInCardSlot != null && widgetRoot === widgetView && !isExiting) {
+                    optInCardSlot.addView(optInCard)
+                    optInCardView = optInCard
                 }
             }
         }
@@ -1082,6 +1094,7 @@ class RealNativeInputManager @Inject constructor(
         inputFocusUrlType = DuckAiChatUrlType.NotDuckAi
         newChatHintsView?.let(rootView::removeView)
         newChatHintsView = null
+        removeOptInCard()
         animator.cancelAnimation()
         var removed = false
         rootView.findViewById<View?>(R.id.inputModeRoot)?.let {
@@ -1115,6 +1128,15 @@ class RealNativeInputManager @Inject constructor(
         lastCallbacks = null
         isExiting = false
         return removed
+    }
+
+    private fun removeOptInCard() {
+        val card = optInCardView ?: return
+        (card.parent as? ViewGroup)?.let { slot ->
+            slot.removeView(card)
+            slot.gone()
+        }
+        optInCardView = null
     }
 
     private fun createWidgetView(layoutInflater: LayoutInflater, isBottom: Boolean): View {

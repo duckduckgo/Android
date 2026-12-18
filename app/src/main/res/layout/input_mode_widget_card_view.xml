@@ -39,6 +39,14 @@
         android:clipToPadding="false"
         android:orientation="vertical">
 
+        <FrameLayout
+            android:id="@+id/responseReadyOptInCardSlot"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:visibility="gone" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

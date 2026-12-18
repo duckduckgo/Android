@@ -26,6 +26,7 @@ import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.models.Tool
 import com.duckduckgo.duckchat.impl.pendingresponse.DuckAiPendingResponseTracker
 import com.duckduckgo.duckchat.impl.pendingresponse.OnScreenResponse
+import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
 import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings
 import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings.State
@@ -33,6 +34,7 @@ import com.duckduckgo.duckchat.impl.responseready.optincard.ResponseReadyOptInCa
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -45,6 +47,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.LocalDateTime
 import kotlin.time.Duration
@@ -65,6 +70,7 @@ class ResponseReadyOptInCardDeciderImplTest {
     private val everEnabled = MutableStateFlow(false)
     private val repository: DuckChatFeatureRepository = mock()
     private val preferences = InMemoryPreferencesDataStore()
+    private val pixels: DuckChatPixels = mock()
     private val scheduleStore = OptInCardScheduleStore(preferences)
     private val clock = object : CurrentTimeProvider {
         override fun elapsedRealtime(): Long = scheduler.currentTime
@@ -97,6 +103,7 @@ class ResponseReadyOptInCardDeciderImplTest {
             duckChatFeatureRepository = repository,
             scheduleStore = scheduleStore,
             currentTimeProvider = clock,
+            pixels = pixels,
             dispatchers = coroutineRule.testDispatcherProvider,
             appCoroutineScope = coroutineRule.testScope,
         )
@@ -287,6 +294,7 @@ class ResponseReadyOptInCardDeciderImplTest {
 
         assertEquals(emptySet<String>(), cardTabs)
         assertEquals(OptInCardSchedule(), storedSchedule())
+        verify(pixels, never()).reportResponseReadyOptInCardShown()
     }
 
     @Test
@@ -326,35 +334,26 @@ class ResponseReadyOptInCardDeciderImplTest {
     fun `when the kill switch is off then nothing is shown or counted`() = assertNeverShows(setup = { setKillSwitch(on = false) })
 
     @Test
-    fun `when the kill switch was never set remotely then responses change nothing`() =
-        assertNeverShows(setup = { killSwitch.store(Toggle.State()) })
-
-    @Test
-    fun `when the kill switch is at its default then responses never write the schedule or show the card`() {
-        val defaultFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java)
+    fun `when the kill switch is at its default then the card shows`() {
+        // Wrapped only so enabled() emits on the test dispatcher; the value is the toggle's own default.
+        val defaultToggle = ObservableToggle(FakeFeatureToggleFactory.create(DuckChatFeature::class.java).responseReadyOptInCard())
+        val defaultFeature: DuckChatFeature = mock { on { responseReadyOptInCard() } doReturn defaultToggle }
         val ownTracker = FakeTracker()
-        val ownPreferences = InMemoryPreferencesDataStore()
-        val shownTabs = mutableListOf<Set<String>>()
-        val decider = startDecider(ownTracker, defaultFeature, OptInCardScheduleStore(ownPreferences)) { shownTabs += it }
+        var shownTabs = emptySet<String>()
+        startDecider(ownTracker, defaultFeature, OptInCardScheduleStore(InMemoryPreferencesDataStore())) { shownTabs = it }
 
-        repeat(20) { i ->
-            ownTracker.onScreenResponse.value = OnScreenResponse(
-                id = i.toLong(),
-                tabId = "t${i % 3}",
-                chatId = "c$i",
-                browserMode = BrowserMode.REGULAR,
-                isImageGeneration = i % 2 == 0,
-                canNotify = true,
-                done = false,
-            )
-            scheduler.runCurrent()
-            advance(LONG_RESPONSE)
-        }
-        decider.recordAllowed()
+        ownTracker.onScreenResponse.value = OnScreenResponse(
+            id = 0,
+            tabId = "t1",
+            chatId = "A",
+            browserMode = BrowserMode.REGULAR,
+            isImageGeneration = true,
+            canNotify = true,
+            done = false,
+        )
         scheduler.runCurrent()
 
-        assertEquals(0, ownPreferences.writes)
-        assertEquals(emptyList<Set<String>>(), shownTabs.filter { it.isNotEmpty() })
+        assertEquals(setOf("t1"), shownTabs)
     }
 
     @Test
@@ -447,6 +446,89 @@ class ResponseReadyOptInCardDeciderImplTest {
 
         assertEquals(emptySet<String>(), cardTabs)
         assertEquals(beforeAllow, storedSchedule())
+    }
+
+    @Test
+    fun `when the card is refused while a response is being evaluated then no tab gets the card back and shown doesn't fire`() {
+        longResponse(tabId = "t1")
+        val writeGate = CompletableDeferred<Unit>()
+        preferences.writeGate = writeGate
+        generating(tabId = "t2", tool = Tool.IMAGE_GENERATION)
+
+        testee.recordRefusal(RefusalReason.DONT_ALLOW)
+        scheduler.runCurrent()
+        preferences.writeGate = null
+        writeGate.complete(Unit)
+        scheduler.runCurrent()
+
+        assertEquals(emptySet<String>(), cardTabs)
+        verify(pixels, times(1)).reportResponseReadyOptInCardShown()
+        val refusedAt = START + scheduler.currentTime
+        assertEquals(OptInCardSchedule(shownCount = 4, cooldownStartedAt = refusedAt, longResponsesSinceCooldown = 0), storedSchedule())
+    }
+
+    @Test
+    fun `when Allow succeeds while a response is being evaluated then no tab gets the card back`() {
+        longResponse(tabId = "t1")
+        val writeGate = CompletableDeferred<Unit>()
+        preferences.writeGate = writeGate
+        generating(tabId = "t2", tool = Tool.IMAGE_GENERATION)
+
+        testee.recordAllowed()
+        scheduler.runCurrent()
+        preferences.writeGate = null
+        writeGate.complete(Unit)
+        scheduler.runCurrent()
+
+        assertEquals(emptySet<String>(), cardTabs)
+        verify(pixels, times(1)).reportResponseReadyOptInCardShown()
+    }
+
+    @Test
+    fun `when the card is refused just before an evaluation starts writing then the refusal waits for it and the card stays hidden`() {
+        longResponse(tabId = "t1")
+        generating(tabId = "t2")
+        val writeGate = CompletableDeferred<Unit>()
+        coroutineRule.testScope.launch {
+            delay(LONG_RESPONSE)
+            preferences.writeGate = writeGate
+            testee.recordRefusal(RefusalReason.DONT_ALLOW)
+        }
+        advance(LONG_RESPONSE)
+        preferences.writeGate = null
+        writeGate.complete(Unit)
+        scheduler.runCurrent()
+
+        assertEquals(emptySet<String>(), cardTabs)
+    }
+
+    // --- Shown pixel ---
+
+    @Test
+    fun `when the card shows in two tabs then the shown pixel fires once for each show`() {
+        longResponse(tabId = "t1")
+        longResponse(tabId = "t2")
+
+        verify(pixels, times(2)).reportResponseReadyOptInCardShown()
+    }
+
+    @Test
+    fun `when a qualifying response only counts or the user comes back to it then the shown pixel does not fire again`() {
+        val response = generating(tool = Tool.IMAGE_GENERATION)
+        onScreen(null)
+        onScreen(response)
+        longResponse(chatId = "B")
+
+        verify(pixels, times(1)).reportResponseReadyOptInCardShown()
+    }
+
+    @Test
+    fun `when the schedule doesn't allow a show then the shown pixel doesn't fire`() {
+        storeSchedule(OptInCardSchedule(shownCount = 4, cooldownStartedAt = START))
+
+        longResponse()
+
+        verify(pixels, never()).reportResponseReadyOptInCardShown()
     }
 
     // --- Visibility of tabs with the card ---
