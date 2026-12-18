@@ -46,6 +46,8 @@ import com.duckduckgo.duckchat.impl.models.ImageLimits
 import com.duckduckgo.duckchat.impl.models.ModelState
 import com.duckduckgo.duckchat.impl.models.Tool
 import com.duckduckgo.duckchat.impl.models.forTab
+import com.duckduckgo.duckchat.impl.nativeinput.EffectiveModel
+import com.duckduckgo.duckchat.impl.nativeinput.EffectiveModelProvider
 import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputError
 import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorScope
 import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorStore
@@ -71,6 +73,7 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPa
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.AvailableTools
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.fireToolSelected
+import com.duckduckgo.duckchat.impl.ui.nativeinput.views.modelFor
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -110,6 +113,7 @@ class AttachmentViewModel @Inject constructor(
     private val selectionJourney: DuckAiSelectionJourneyWideEvent,
     private val duckChatFeature: DuckChatFeature,
     availableTools: AvailableTools,
+    effectiveModelProvider: EffectiveModelProvider,
     private val errorStore: NativeInputErrorStore,
     private val pendingChatAttachmentsStore: PendingChatAttachmentsStore,
     private val imageAttachmentProcessor: ImageAttachmentProcessor,
@@ -212,9 +216,15 @@ class AttachmentViewModel @Inject constructor(
         ) { (images, pending), files, pageContext, selections, limitReached ->
             AttachmentLists(images, pending, files, pageContext, selections, limitReached)
         },
-        // Starts from the global selection so attachments work before a tab has published any state.
-        combine(modelManager.modelState, nativeInputStateProvider.state.onStart<NativeInputState?> { emit(null) }) { modelState, inputState ->
-            inputState?.let(modelState::forTab) ?: modelState
+        // Starts from the global selection so attachments work before a tab has published any state. An ongoing chat
+        // follows its own model, not the global one, once that model is known.
+        combine(
+            modelManager.modelState,
+            nativeInputStateProvider.state.onStart<NativeInputState?> { emit(null) },
+            effectiveModelProvider.effectiveModel.onStart { emit(EffectiveModel.Unresolved) },
+        ) { modelState, inputState, effective ->
+            val tabState = inputState?.let(modelState::forTab) ?: modelState
+            effective.modelFor(inputState?.chatId)?.let { tabState.copy(selectedModelId = it) } ?: tabState
         },
         combine(limitsHandler.conversationImagesSent, limitsHandler.conversationFilesUsed) { imgSent, filesUsed -> Pair(imgSent, filesUsed) },
         isDuckAiModeFlow,
