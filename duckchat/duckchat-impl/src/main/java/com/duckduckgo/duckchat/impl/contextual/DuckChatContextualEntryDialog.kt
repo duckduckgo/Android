@@ -282,8 +282,12 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
         binding.entryPromptQuickAction.setOnClickListener {
             if (viewModel.viewState.value.attachedContext == null) return@setOnClickListener
             if (binding.entryNativeInputCard.widget.attachmentsBlockSending()) return@setOnClickListener
+            val widget = binding.entryNativeInputCard.widget
             val prompt = composerPrompt(getString(summarizePromptResource()))
-            offerOnDeviceInstallThen { viewModel.onSummarizeSubmitted(prompt) }
+            offerOnDeviceInstallThen {
+                widget.clearAttachments()
+                viewModel.onSummarizeSubmitted(prompt)
+            }
         }
     }
 
@@ -320,9 +324,10 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
     }
 
     // Sent on the composer's model, effort and attachments, like a typed prompt, rather than the global selection.
+    // The caller clears the attachments when the prompt is actually sent, so they stay in the input if it isn't.
     private fun composerPrompt(text: String): NativeInputPrompt {
         val widget = binding.entryNativeInputCard.widget
-        val prompt = NativeInputPrompt(
+        return NativeInputPrompt(
             prompt = text,
             modelId = widget.getSelectedModelId(),
             reasoningEffort = widget.getResolvedReasoningEffort(),
@@ -331,8 +336,6 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
             filesJson = widget.getFileAttachmentsJson(),
             pastedJson = widget.getPastedTextsJson(),
         )
-        widget.clearAttachments()
-        return prompt
     }
 
     private fun configureWindowInsets() {
@@ -357,10 +360,15 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
 
     private fun configureSuggestions() {
         binding.entrySuggestionsView.onSuggestionSelected = { suggestion ->
+            val widget = binding.entryNativeInputCard.widget
             val prompt = composerPrompt(suggestion.prompt)
             if (suggestion.id in RealContextualSuggestedPromptsProvider.SUMMARIZE_SUGGESTION_IDS) {
-                offerOnDeviceInstallThen { viewModel.onSuggestionSubmitted(prompt) }
+                offerOnDeviceInstallThen {
+                    widget.clearAttachments()
+                    viewModel.onSuggestionSubmitted(prompt)
+                }
             } else {
+                widget.clearAttachments()
                 viewModel.onSuggestionSubmitted(prompt)
             }
         }
@@ -445,6 +453,7 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
                 return
             }
             val prompt = if (_binding != null) composerPrompt(query) else NativeInputPrompt(query, null, null, null, null, null)
+            _binding?.entryNativeInputCard?.widget?.clearAttachments()
             viewModel.onPromptSubmitted(prompt, voice = true)
         } else {
             startActivity(browserNav.openInNewTab(requireContext(), query))

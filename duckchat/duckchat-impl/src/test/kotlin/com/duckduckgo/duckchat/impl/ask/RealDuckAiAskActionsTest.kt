@@ -40,7 +40,9 @@ import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -336,7 +338,10 @@ class RealDuckAiAskActionsTest {
         givenContextualChatOn(textModel)
         val loaded = models.value
         models.value = ModelState(models = emptyList(), selectedModelId = null)
-        whenever(modelManager.fetchModels()).thenAnswer { models.value = loaded }
+        whenever(modelManager.fetchModels()).doSuspendableAnswer {
+            delay(500)
+            models.value = loaded
+        }
 
         assertEquals(AskAboutImageResult.OpenedNewChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
 
@@ -352,6 +357,7 @@ class RealDuckAiAskActionsTest {
 
         assertEquals(AskAboutImageResult.AttachedToContextualChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
 
+        assertEquals(1_000L, currentTime)
         val token = contextualPendingImages.take(TAB_ID)!!
         (pendingAttachments.take(token, BrowserMode.FIRE) as PendingChatAttachment.Image).model.cancel()
     }

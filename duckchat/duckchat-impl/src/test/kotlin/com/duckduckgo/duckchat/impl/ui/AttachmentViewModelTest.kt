@@ -1302,6 +1302,19 @@ class AttachmentViewModelTest {
     }
 
     @Test
+    fun whenNoModelTakesThePendingImageInARunningChatThenTheImageIsStillAttached() = runTest {
+        viewModel.addPendingAttachments(
+            INPUT_TAB,
+            pendingImageToken(CompletableDeferred(pendingImage), model = CompletableDeferred(value = null)),
+            startsNewChat = false,
+        )
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.attachmentState.value.images.size)
+        assertNull(viewModel.attachmentState.value.pendingImage)
+    }
+
+    @Test
     fun whenPendingImageModelIsTheSelectedOneThenTheModelIsLeftAlone() = runTest {
         modelStateFlow.value = ModelState(models = listOf(imageModel), selectedModelId = imageModel.id)
 
