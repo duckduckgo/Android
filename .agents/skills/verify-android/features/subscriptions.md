@@ -91,8 +91,34 @@ one and print a warning. Any name is accepted (the `.apk` files on the task are 
 The patch doesn't fit when it **doesn't apply**, the branch **edits a patched line**, or the branch **adds a URL on a
 rewritten host** (quack, subscriptions, controller.netp) in a module the patch edits (app, subscriptions,
 network-protection). Refresh prints `check by hand` for such a URL in another module, and for a URL added without
-`environment=staging` where the patch adds it. Anything it can't carry stops with `can't carry`: ask the
-subscriptions team. Never commit the made patch.
+`environment=staging` where the patch adds it. A step it can't carry stops with `can't carry`: see below. Never
+commit the made patch.
+
+#### When refresh can't carry a step
+
+Refresh never guesses: a step that no longer fits and isn't a host rewrite needs a person, because only they can tell
+"the code was deleted" from "the code was rewritten". Stop at `can't carry <file> hunk @@ -<line>` and ask the
+engineer before building. Show:
+
+- **The step:** the lines refresh printed, and what the step is for (a host swap, a Play SKU, switching off a debug
+  check).
+- **The code there now,** and the commit that changed it (`git log -L <line>,+20:<file> origin/develop`).
+- **Two or three options,** your recommendation first, each with the diff it would make:
+  - **Replace:** a new step that does the same job on the new code. Usually right when the code was rewritten.
+  - **Drop:** only when the code the step changed is gone and nothing does its job now.
+  - **Leave it to the subscriptions team:** build nothing; say so in the PR.
+
+Unattended, don't choose: put the question and options in the PR and stop. With the engineer's choice, write a
+resolve file in the scratchpad and run refresh again with `--resolve <file>`:
+
+```json
+{"steps": [{"file": "<file from the message>", "line": <line from the message>, "choice": "replace",
+            "diff": "<unified diff of that file, against the code as it is now>", "why": "<the engineer's reason>"}]}
+```
+
+`diff` is only for `replace`. Refresh applies the choice in place of the step, saves the file beside the patch as
+`.resolve.json`, and lists the choice in the PR note and `.source.json`. It refuses a resolve file with a step it
+didn't need. Remaking the patch later needs the same `--resolve` file.
 
 - **Stacked PR:** pass `--base <parent branch>` to refresh. If the parent needs a new patch too, publish it first.
   Once this branch is rebased onto develop, drop `--base`.
@@ -106,7 +132,8 @@ subscriptions team. Never commit the made patch.
   rename it. If its pin marks another file, publish unpins its comment.
 - **Publish refuses** a patch that can't have seen all of the merged PR (even one already published), wasn't made
   by refresh, came from a patch that is no longer pinned, or doesn't apply to `origin/develop`. It says why.
-- **Changing these scripts:** run `python3 -I .agents/skills/verify-android/tests/test_staging_patch.py` (or pytest).
+- **Changing these scripts:** run `python3 -I .agents/skills/verify-android/tests/test_staging_patch.py` and
+  `tests/test_patch_refresh.py` (or pytest).
 
 In CI, the patch is code anyone who can attach to that task controls: build it in a job with no secrets but the
 read token, and never ship the APK. CI emulators have no license-tester account, so CI covers the staging build
