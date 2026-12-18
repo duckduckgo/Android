@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  ~ Copyright (c) 2026 DuckDuckGo
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/listItemContainer"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/keyline_5"
+        android:layout_marginEnd="@dimen/keyline_5"
+        android:background="?attr/selectableItemBackground"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintWidth_max="@dimen/messageContentMaxWidth">
+
+        <ImageView
+            android:id="@+id/startImage"
+            android:layout_width="@dimen/brandWhatsNewListItemImageSize"
+            android:layout_height="@dimen/brandWhatsNewListItemImageSize"
+            android:importantForAccessibility="no"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            tools:src="@drawable/image_sweep_96" />
+
+        <ImageView
+            android:id="@+id/endImage"
+            android:layout_width="@dimen/brandWhatsNewListItemChevronWidth"
+            android:layout_height="@dimen/brandWhatsNewListItemChevronHeight"
+            android:layout_marginTop="@dimen/keyline_1"
+            android:importantForAccessibility="no"
+            android:scaleType="center"
+            android:src="@drawable/ic_chevron_small_right_24"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:tint="?attr/daxColorSecondaryIcon" />
+
+        <com.duckduckgo.common.ui.view.text.DaxTextView
+            android:id="@+id/title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/keyline_3"
+            android:layout_marginTop="@dimen/brandWhatsNewListItemTextTopPadding"
+            android:layout_marginEnd="@dimen/keyline_3"
+            app:layout_constraintEnd_toStartOf="@id/endImage"
+            app:layout_constraintStart_toEndOf="@id/startImage"
+            app:layout_constraintTop_toTopOf="parent"
+            app:textType="primary"
+            app:typography="h3"
+            tools:text="Sync Duck.ai Chats Across Devices" />
+
+        <com.duckduckgo.common.ui.view.text.DaxTextView
+            android:id="@+id/description"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/keyline_0"
+            app:layout_constraintEnd_toEndOf="@id/title"
+            app:layout_constraintStart_toStartOf="@id/title"
+            app:layout_constraintTop_toBottomOf="@id/title"
+            app:textType="secondary"
+            app:typography="body2"
+            tools:text="Sync your chats across desktop and mobile by visiting Duck.ai Settings > Sync &amp; Backup." />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <com.google.android.material.divider.MaterialDivider
+        android:id="@+id/divider"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/horizontalDividerHeight"
+        android:layout_marginTop="@dimen/keyline_4"
+        android:layout_marginBottom="@dimen/keyline_4"
+        android:importantForAccessibility="no"
+        app:dividerColor="?attr/daxColorRebrandSurfaceDecorationPrimary"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="@id/listItemContainer"
+        app:layout_constraintStart_toStartOf="@id/listItemContainer"
+        app:layout_constraintTop_toBottomOf="@id/listItemContainer" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>
