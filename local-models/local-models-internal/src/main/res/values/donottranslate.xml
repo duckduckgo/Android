@@ -4,7 +4,15 @@
     <string name="localModelsDevEngineOverride">Engine override</string>
     <string name="localModelsDevEngineAuto">Auto</string>
     <string name="localModelsDevEngineAiCore">AICore</string>
+    <string name="localModelsDevEngineLiteRt">LiteRT</string>
     <string name="localModelsDevEngineNone">None</string>
+    <string name="localModelsDevMinRamGb">LiteRT RAM floor</string>
+    <string name="localModelsDevMinRamGbAuto">Auto (remote config)</string>
+    <string name="localModelsDevMinRamGb4">4 GB</string>
+    <string name="localModelsDevMinRamGb6">6 GB</string>
+    <string name="localModelsDevMinRamGb8">8 GB</string>
+    <string name="localModelsDevMinRamGb12">12 GB</string>
+    <string name="localModelsDevForceLiteRtEligible">Skip LiteRT device checks</string>
     <string name="localModelsDevState">State</string>
     <string name="localModelsDevDownload">Download</string>
     <string name="localModelsDevRunTestSummary">Run test summary</string>
