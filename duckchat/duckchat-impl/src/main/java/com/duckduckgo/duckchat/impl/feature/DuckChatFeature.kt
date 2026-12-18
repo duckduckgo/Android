@@ -391,10 +391,10 @@ interface DuckChatFeature {
     fun askDuckAiLongPress(): Toggle
 
     /**
-     * @return `true` when on-device AI is offered: the AI Features setting and the install dialog on summarize.
+     * @return `true` when on-device AI is offered: the AI Features setting and the local model Duck.ai can ask to use.
      * Shares its name with the Windows and macOS flag.
-     * If the remote feature is not present defaults to `false`.
+     * If the remote feature is not present defaults to `true` for internal builds, `false` otherwise.
      */
-    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun localModels(): Toggle
 }

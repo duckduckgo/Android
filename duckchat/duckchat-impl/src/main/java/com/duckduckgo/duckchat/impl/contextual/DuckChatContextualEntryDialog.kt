@@ -42,8 +42,6 @@ import com.duckduckgo.app.tabs.BrowserNav
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoBottomSheetDialogFragment
-import com.duckduckgo.common.ui.view.button.ButtonType.GHOST_ALT
-import com.duckduckgo.common.ui.view.dialog.TextAlertDialogBuilder
 import com.duckduckgo.common.utils.FragmentViewModelFactory
 import com.duckduckgo.common.utils.extensions.hideKeyboard
 import com.duckduckgo.di.scopes.FragmentScope
@@ -51,7 +49,6 @@ import com.duckduckgo.duckchat.api.DuckChatEntryPoint
 import com.duckduckgo.duckchat.impl.DuckChatConstants.PDF_MIME_TYPE
 import com.duckduckgo.duckchat.impl.DuckChatInternal
 import com.duckduckgo.duckchat.impl.R
-import com.duckduckgo.duckchat.impl.contextual.suggestions.RealContextualSuggestedPromptsProvider
 import com.duckduckgo.duckchat.impl.databinding.DialogContextualDuckAiEntryBinding
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.ui.filechooser.FileChooserIntentBuilder
@@ -70,7 +67,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Named
 import com.google.android.material.R as MaterialR
@@ -128,8 +124,6 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
     // Set once when the dialog hands off to the sheet, so onDismiss knows the sheet now owns the
     // contextual input state and must not revert it. Read once on dismiss; the dialog is single-use.
     private var handedOffToSheet = false
-
-    private var isOnDeviceInstallPending = false
 
     // No running chat in the entry stage; the widget's chat-id-driven affordances stay collapsed.
     private val chatIdFlow = MutableStateFlow<String?>(null)
@@ -284,42 +278,8 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
             if (binding.entryNativeInputCard.widget.attachmentsBlockSending()) return@setOnClickListener
             val widget = binding.entryNativeInputCard.widget
             val prompt = composerPrompt(getString(summarizePromptResource()))
-            offerOnDeviceInstallThen {
-                widget.clearAttachments()
-                viewModel.onSummarizeSubmitted(prompt)
-            }
-        }
-    }
-
-    private fun offerOnDeviceInstallThen(submit: () -> Unit) {
-        if (isOnDeviceInstallPending) return
-        isOnDeviceInstallPending = true
-        viewLifecycleOwner.lifecycleScope.launch {
-            if (!viewModel.shouldOfferOnDeviceInstall()) {
-                isOnDeviceInstallPending = false
-                submit()
-                return@launch
-            }
-            TextAlertDialogBuilder(requireContext())
-                .setHeaderImageResource(R.drawable.duckai_ddg_feature_128)
-                .setTitle(R.string.duckAiOnDeviceAiInstallDialogTitle)
-                .setMessage(R.string.duckAiOnDeviceAiInstallDialogMessage)
-                .setPositiveButton(R.string.duckAiOnDeviceAiInstallDialogInstall)
-                .setNegativeButton(R.string.duckAiOnDeviceAiInstallDialogNoThanks, GHOST_ALT)
-                .addEventListener(
-                    object : TextAlertDialogBuilder.EventListener() {
-                        override fun onPositiveButtonClicked() {
-                            viewModel.onOnDeviceInstallAccepted()
-                        }
-
-                        // Fires after every outcome (Install, No Thanks, back, tap outside); each still sends the summary.
-                        override fun onDialogDismissed() {
-                            isOnDeviceInstallPending = false
-                            submit()
-                        }
-                    },
-                )
-                .show()
+            widget.clearAttachments()
+            viewModel.onSummarizeSubmitted(prompt)
         }
     }
 
@@ -362,15 +322,8 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
         binding.entrySuggestionsView.onSuggestionSelected = { suggestion ->
             val widget = binding.entryNativeInputCard.widget
             val prompt = composerPrompt(suggestion.prompt)
-            if (suggestion.id in RealContextualSuggestedPromptsProvider.SUMMARIZE_SUGGESTION_IDS) {
-                offerOnDeviceInstallThen {
-                    widget.clearAttachments()
-                    viewModel.onSuggestionSubmitted(prompt)
-                }
-            } else {
-                widget.clearAttachments()
-                viewModel.onSuggestionSubmitted(prompt)
-            }
+            widget.clearAttachments()
+            viewModel.onSuggestionSubmitted(prompt, suggestion.id)
         }
 
         binding.entrySuggestionsView.onContentChanged = { updateQuickActionVisibility() }

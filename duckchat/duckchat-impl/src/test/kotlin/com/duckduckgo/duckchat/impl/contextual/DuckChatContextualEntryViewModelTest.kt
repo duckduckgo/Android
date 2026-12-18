@@ -35,7 +35,6 @@ import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.pixel.InputOutcomeTracker
 import com.duckduckgo.duckchat.impl.pixel.PageContextErrorShown
-import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.RealTextSelectionPayloadBuilder
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.RealTextSelectionRepository
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPayloadBuilder
@@ -44,10 +43,7 @@ import com.duckduckgo.duckchat.impl.wideevents.DuckAiEntryWideEvent
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
-import com.duckduckgo.localmodels.api.LocalModels
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
 import org.json.JSONObject
@@ -84,8 +80,6 @@ class DuckChatContextualEntryViewModelTest {
     private val inputOutcomeTracker: InputOutcomeTracker = mock()
     private val entryWideEvent: DuckAiEntryWideEvent = mock()
     private val duckChatFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java)
-    private val dataStore: DuckChatDataStore = mock()
-    private val localModels: LocalModels = mock()
     private val textSelectionRepository = RealTextSelectionRepository(lazy { duckChatPixels }, selectionJourney)
     private val pdfPageContextResolver: PdfPageContextResolver = mock()
     private val errorStore = FakeNativeInputErrorStore()
@@ -111,9 +105,6 @@ class DuckChatContextualEntryViewModelTest {
             duckChatPixels,
             duckChatFeature,
         ),
-        dataStore,
-        localModels,
-        CoroutineScope(UnconfinedTestDispatcher()),
     )
 
     private val validContext = """{"title":"Example","url":"https://example.com","content":"some page content"}"""
@@ -258,7 +249,7 @@ class DuckChatContextualEntryViewModelTest {
         viewModel.onContextRemoved()
 
         viewModel.commands.test {
-            viewModel.onSuggestionSubmitted(samplePrompt)
+            viewModel.onSuggestionSubmitted(samplePrompt, "key-takeaways")
             assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
         }
 
@@ -272,7 +263,7 @@ class DuckChatContextualEntryViewModelTest {
         viewModel.start("tab-1")
 
         viewModel.commands.test {
-            viewModel.onSuggestionSubmitted(samplePrompt)
+            viewModel.onSuggestionSubmitted(samplePrompt, "key-takeaways")
             assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
         }
 
@@ -296,6 +287,83 @@ class DuckChatContextualEntryViewModelTest {
     }
 
     @Test
+    fun whenSummarizeSubmittedWithLocalModelsOnThenPromptCarriesSummarizeLocalTask() = runTest {
+        duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
+        viewModel.start("tab-1")
+
+        viewModel.commands.test {
+            viewModel.onSummarizeSubmitted(samplePrompt)
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertEquals("summarize", captor.firstValue.prompt.localTask)
+        assertEquals("summarize-page", captor.firstValue.prompt.suggestionId)
+    }
+
+    @Test
+    fun whenSummarizeSubmittedWithLocalModelsOffThenNoLocalTask() = runTest {
+        duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = false))
+        viewModel.start("tab-1")
+
+        viewModel.commands.test {
+            viewModel.onSummarizeSubmitted(samplePrompt)
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertNull(captor.firstValue.prompt.localTask)
+        assertNull(captor.firstValue.prompt.suggestionId)
+    }
+
+    @Test
+    fun whenSuggestionSubmittedWithLocalModelsOnThenPromptCarriesItsSuggestionIdAndNoLocalTask() = runTest {
+        duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
+        viewModel.start("tab-1")
+
+        viewModel.commands.test {
+            viewModel.onSuggestionSubmitted(samplePrompt, "key-takeaways")
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertEquals("key-takeaways", captor.firstValue.prompt.suggestionId)
+        assertNull(captor.firstValue.prompt.localTask)
+    }
+
+    @Test
+    fun whenSuggestionSubmittedWithLocalModelsOffThenNoSuggestionId() = runTest {
+        duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = false))
+        viewModel.start("tab-1")
+
+        viewModel.commands.test {
+            viewModel.onSuggestionSubmitted(samplePrompt, "key-takeaways")
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertNull(captor.firstValue.prompt.suggestionId)
+    }
+
+    @Test
+    fun whenPromptTypedThenNoLocalTask() = runTest {
+        viewModel.start("tab-1")
+
+        viewModel.commands.test {
+            viewModel.onPromptSubmitted(samplePrompt)
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertEquals(null, captor.firstValue.prompt.localTask)
+    }
+
+    @Test
     fun whenPromptTypedThenTermsConsentIsCarried() = runTest {
         viewModel.start("tab-1")
 
@@ -315,7 +383,7 @@ class DuckChatContextualEntryViewModelTest {
         viewModel.start("tab-1")
 
         viewModel.commands.test {
-            viewModel.onSuggestionSubmitted(samplePrompt.copy(imagesJson = images))
+            viewModel.onSuggestionSubmitted(samplePrompt.copy(imagesJson = images), "key-takeaways")
             assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
         }
 
@@ -347,7 +415,7 @@ class DuckChatContextualEntryViewModelTest {
         whenever(modelManager.getResolvedReasoningEffort()).thenReturn("low")
 
         viewModel.commands.test {
-            viewModel.onSuggestionSubmitted(samplePrompt)
+            viewModel.onSuggestionSubmitted(samplePrompt, "key-takeaways")
             assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
         }
 
@@ -375,7 +443,7 @@ class DuckChatContextualEntryViewModelTest {
         viewModel.start("tab-1")
 
         viewModel.commands.test {
-            viewModel.onSuggestionSubmitted(samplePrompt)
+            viewModel.onSuggestionSubmitted(samplePrompt, "key-takeaways")
             assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
         }
 
@@ -404,7 +472,7 @@ class DuckChatContextualEntryViewModelTest {
         whenever(modelManager.getResolvedReasoningEffort()).thenReturn("low")
 
         viewModel.commands.test {
-            viewModel.onSuggestionSubmitted(samplePrompt.copy(modelId = null, reasoningEffort = null))
+            viewModel.onSuggestionSubmitted(samplePrompt.copy(modelId = null, reasoningEffort = null), "key-takeaways")
             assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
         }
 
@@ -472,7 +540,7 @@ class DuckChatContextualEntryViewModelTest {
         givenResetOnWithTierDefaultSelected()
         viewModel.start("tab-1")
 
-        viewModel.onSuggestionSubmitted(NativeInputPrompt("hi", "other-model", null, null, null, null))
+        viewModel.onSuggestionSubmitted(NativeInputPrompt("hi", "other-model", null, null, null, null), "key-takeaways")
 
         verifyUnifiedPixel(modelId = "other-model", reasoningEffort = null, modelSource = ModelSource.PICKED)
     }
@@ -694,7 +762,7 @@ class DuckChatContextualEntryViewModelTest {
         viewModel.onPageContextReceived(validContext)
 
         viewModel.commands.test {
-            viewModel.onSuggestionSubmitted(samplePrompt.copy(imagesJson = sampleImages))
+            viewModel.onSuggestionSubmitted(samplePrompt.copy(imagesJson = sampleImages), "key-takeaways")
             assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
         }
 
@@ -710,7 +778,7 @@ class DuckChatContextualEntryViewModelTest {
         viewModel.onContextRemoved()
 
         viewModel.commands.test {
-            viewModel.onSuggestionSubmitted(samplePrompt.copy(imagesJson = sampleImages))
+            viewModel.onSuggestionSubmitted(samplePrompt.copy(imagesJson = sampleImages), "key-takeaways")
             assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
         }
 
@@ -726,7 +794,7 @@ class DuckChatContextualEntryViewModelTest {
         viewModel.onPageContextReceived(validContext)
 
         viewModel.commands.test {
-            viewModel.onSuggestionSubmitted(samplePrompt)
+            viewModel.onSuggestionSubmitted(samplePrompt, "key-takeaways")
             assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
         }
 
@@ -977,7 +1045,7 @@ class DuckChatContextualEntryViewModelTest {
     fun whenSuggestionSubmittedThenReportsSuggestedPromptOutcome() = runTest {
         viewModel.start("tab-1")
 
-        viewModel.onSuggestionSubmitted(samplePrompt)
+        viewModel.onSuggestionSubmitted(samplePrompt, "key-takeaways")
 
         verify(inputOutcomeTracker).suggestedPrompt()
     }
@@ -989,37 +1057,5 @@ class DuckChatContextualEntryViewModelTest {
         viewModel.onSummarizeSubmitted(samplePrompt)
 
         verify(inputOutcomeTracker).suggestedPrompt()
-    }
-
-    @Test
-    fun whenLocalModelsFlagDisabledThenOnDeviceInstallNotOffered() = runTest {
-        duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = false))
-        whenever(dataStore.isOnDeviceAiEnabled()).thenReturn(false)
-
-        assertFalse(viewModel.shouldOfferOnDeviceInstall())
-    }
-
-    @Test
-    fun whenLocalModelsFlagEnabledAndOnDeviceAiOffThenOnDeviceInstallOffered() = runTest {
-        duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
-        whenever(dataStore.isOnDeviceAiEnabled()).thenReturn(false)
-
-        assertTrue(viewModel.shouldOfferOnDeviceInstall())
-    }
-
-    @Test
-    fun whenLocalModelsFlagEnabledAndOnDeviceAiOnThenOnDeviceInstallNotOffered() = runTest {
-        duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
-        whenever(dataStore.isOnDeviceAiEnabled()).thenReturn(true)
-
-        assertFalse(viewModel.shouldOfferOnDeviceInstall())
-    }
-
-    @Test
-    fun whenOnDeviceInstallAcceptedThenOnDeviceAiSavedOnAndLocalModelSetUp() = runTest {
-        viewModel.onOnDeviceInstallAccepted()
-
-        verify(dataStore).setOnDeviceAiEnabled(true)
-        verify(localModels).setUp()
     }
 }

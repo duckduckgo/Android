@@ -409,6 +409,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.consumeAsFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -847,6 +848,7 @@ class BrowserTabViewModelTest {
             fakeCustomTabsFeature.handleTrustedCallersNonHttpLinks().setRawStoredState(State(enable = true))
 
             whenever(mockDuckChatJSHelper.enrichPageContextIfPossible(any(), any())).thenAnswer { it.getArgument<String>(1) }
+            whenever(mockDuckChatJSHelper.localModelEvents(any(), any())).thenReturn(emptyFlow())
             whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.NotApplicable)
             whenever(mockPdfDownloadTooltipDataStore.canShow()).thenReturn(false)
 
@@ -1200,6 +1202,30 @@ class BrowserTabViewModelTest {
 
         verify(mockPageContextJSHelper).cancelCollection("abc")
         verify(pdfPageContextRegistry).hide("abc")
+    }
+
+    @Test
+    fun whenClearedAfterLoadDataThenTheChatPageIsGone() {
+        testee.onCleared()
+
+        verify(mockDuckChatJSHelper).onChatPageGone("abc", contextual = false)
+    }
+
+    @Test
+    fun whenLocalModelEventArrivesForTheTabThenItIsSentToThePage() = runTest {
+        val event = SubscriptionEventData(
+            featureName = "aiChat",
+            subscriptionName = "submitAIChatLocalRunChunk",
+            params = JSONObject().put("requestId", "r1"),
+        )
+        whenever(mockDuckChatJSHelper.localModelEvents("abc", contextual = false)).thenReturn(flowOf(event))
+        resetChannels()
+        initialiseViewModel(loadData = true)
+
+        testee.subscriptionEventDataFlow.test {
+            assertEquals(event, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     private fun resetChannels() {
@@ -2205,7 +2231,7 @@ class BrowserTabViewModelTest {
     fun whenPageStartedThenTabsWaitingClientToolCallsAreCancelled() {
         testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
 
-        verify(mockDuckChatJSHelper).cancelPendingClientToolCalls("abc", contextual = false)
+        verify(mockDuckChatJSHelper).onChatPageGone("abc", contextual = false)
     }
 
     @Test

@@ -122,6 +122,7 @@ class DuckChatContextualWebViewViewModelTest {
         whenever(contextualFireButtonToggle.isEnabled()).thenReturn(false)
         whenever(chatHistoryRepository.observeChats()).thenReturn(recentChatsFlow)
         whenever(promoCampaignJSHelper.promoRecordEvents).thenReturn(promoRecordEvents)
+        whenever(duckChatJSHelper.localModelEvents(any(), any())).thenReturn(emptyFlow())
         whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(true)
         whenever(textSelectionRepository.selections(any())).thenReturn(MutableStateFlow(emptyList()))
         whenever(duckChatJSHelper.onNativeAction(NativeAction.NEW_CHAT)).thenReturn(
@@ -505,6 +506,58 @@ class DuckChatContextualWebViewViewModelTest {
 
             val event = expectMostRecentItem()
             assertEquals(pasted, event.params.getJSONObject("query").getJSONArray("textPasted"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `entry prompt with a local task carries localTask once web app is ready`() = runTest {
+        val prompt = NativeInputPrompt("Summarize this page.", "model-1", "high", null, null, null, localTask = "summarize")
+        whenever(contextualEntryPromptStore.consume("tab-1")).thenReturn(ContextualEntryPrompt("tab-1", prompt, null))
+        (duckChat as FakeDuckChat).nextUrl = "https://duckduckgo.com/?ia=chat"
+
+        testee.onSheetOpened("tab-1")
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+
+        testee.subscriptionEventDataFlow.test {
+            testee.onWebAppReady()
+
+            val query = awaitItem().params.getJSONObject("query")
+            assertEquals("summarize", query.getString("localTask"))
+            assertEquals(true, query.getBoolean("autoSubmit"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `entry prompt from a suggestion carries suggestionId once web app is ready`() = runTest {
+        val prompt = NativeInputPrompt("What are the key takeaways?", "model-1", "high", null, null, null, suggestionId = "key-takeaways")
+        whenever(contextualEntryPromptStore.consume("tab-1")).thenReturn(ContextualEntryPrompt("tab-1", prompt, null))
+        (duckChat as FakeDuckChat).nextUrl = "https://duckduckgo.com/?ia=chat"
+
+        testee.onSheetOpened("tab-1")
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+
+        testee.subscriptionEventDataFlow.test {
+            testee.onWebAppReady()
+
+            val query = awaitItem().params.getJSONObject("query")
+            assertEquals("key-takeaways", query.getString("suggestionId"))
+            assertFalse(query.has("localTask"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `onPromptSent sends no localTask`() = runTest {
+        testee.onSheetOpened("tab-1")
+
+        testee.subscriptionEventDataFlow.test {
+            testee.onPromptSent("hello")
+
+            val query = expectMostRecentItem().params.getJSONObject("query")
+            assertFalse(query.has("localTask"))
+            assertFalse(query.has("suggestionId"))
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -1039,6 +1092,21 @@ class DuckChatContextualWebViewViewModelTest {
             promoRecordEvents.emit(event)
 
             assertEquals(event, awaitItem())
+        }
+    }
+
+    @Test
+    fun `when a local model event arrives for the sheet's tab then it is sent to the web app`() = runTest {
+        val event = SubscriptionEventData(RealDuckChatJSHelper.DUCK_CHAT_FEATURE_NAME, "submitAIChatLocalRunChunk", JSONObject())
+        val sheetEvents = MutableSharedFlow<SubscriptionEventData>()
+        whenever(duckChatJSHelper.localModelEvents("tab-1", contextual = true)).thenReturn(sheetEvents)
+
+        testee.subscriptionEventDataFlow.test {
+            testee.onSheetOpened("tab-1")
+            coroutineRule.testScope.testScheduler.runCurrent()
+            sheetEvents.emit(event)
+
+            assertEquals(event, expectMostRecentItem())
         }
     }
 

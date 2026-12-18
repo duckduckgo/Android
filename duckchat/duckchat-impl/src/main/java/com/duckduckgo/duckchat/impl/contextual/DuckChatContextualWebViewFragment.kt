@@ -280,7 +280,7 @@ class DuckChatContextualWebViewFragment :
 
             it.webViewClient = webViewClient
             // A reload or a new page ends the chat that asked, so its waiting tool calls must not run.
-            webViewClient.onPageStartedListener = { cancelPendingClientToolCalls() }
+            webViewClient.onPageStartedListener = { onChatPageGone() }
             webViewClient
                 .onPageFinishedListener = { url ->
                 viewModel.onChatPageLoaded(url)
@@ -1040,15 +1040,15 @@ class DuckChatContextualWebViewFragment :
 
     override fun onDestroyView() {
         bottomSheetBehavior.removeBottomSheetCallback(bottomSheetCallback)
-        cancelPendingClientToolCalls()
+        onChatPageGone()
         super.onDestroyView()
         appCoroutineScope.launch(dispatcherProvider.io()) {
             cookieManager?.flush()
         }
     }
 
-    private fun cancelPendingClientToolCalls() {
-        duckChatJSHelper.cancelPendingClientToolCalls(viewModel.viewState.value.tabId, contextual = true)
+    private fun onChatPageGone() {
+        duckChatJSHelper.onChatPageGone(viewModel.viewState.value.tabId, contextual = true)
     }
 
     companion object {
