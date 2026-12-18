@@ -2,6 +2,7 @@
 """Finds the subscriptions staging patch on its Asana task and downloads it.
 
   staging_patch.py --out <dir> [--listing <attachments.json> --stories <stories.json>]
+  staging_patch.py publish <patch> <PR number or url>
 
 The listing is the task's attachments as Asana returns them ({"data": [{gid, name, created_at, download_url}]}),
 the stories its comments ([{type, is_pinned, created_at}], bare or under "data"). An agent passes what its Asana
@@ -10,11 +11,18 @@ connector fetched; without them this fetches both itself with ASANA_ACCESS_TOKEN
 this picks the .patch or .diff uploaded in the 5 minutes before the newest pinned comment, and falls back to the
 newest one, with a warning, when nothing pinned matches. Prints the patch path; a <patch>.source.json beside it
 names the attachment and how it was picked, for the build record.
+
+publish <patch> <PR> posts a patch made by patch_refresh.py on the task, once that one PR is merged into develop:
+it refuses a patch that wasn't made on that PR's code or from the patch pinned now, or that doesn't apply to
+origin/develop, prints the draft, asks for "yes" on stdin, uploads the file, pins a comment naming the PR's Asana
+task, and checks pick() now picks it.
 """
-import json, os, subprocess, sys, urllib.parse, urllib.request
+import hashlib, json, os, re, subprocess, sys, tempfile, urllib.error, urllib.parse, urllib.request, uuid
 from datetime import datetime, timedelta
 
 TASK = "1210448620621729"
+EXCLUDES = [":(exclude).claude", ":(exclude).agents", ":(exclude).codex"]
+TASK_URL = f"https://app.asana.com/1/137249556945/project/1200163258163052/task/{TASK}"
 API = "https://app.asana.com/api/1.0"
 
 
@@ -83,7 +91,212 @@ def pick(listing, stories):
     return newest, "newest (not pinned)"
 
 
+def merged_pr(ref):
+    """The one PR publish is for, merged into develop, and the Asana task its body names."""
+    p = subprocess.run(["gh", "pr", "view", ref, "--repo", "duckduckgo/Android", "--json",
+                        "number,url,state,mergedAt,baseRefName,body,mergeCommit,commits"], capture_output=True, text=True)
+    if p.returncode != 0:
+        die(f"gh pr view {ref} failed: {p.stderr.strip()}")
+    pr = json.loads(p.stdout)
+    if pr.get("state") != "MERGED" or pr.get("baseRefName") != "develop":
+        die(f"{pr['url']} is {pr.get('state', '?').lower()} into {pr.get('baseRefName')}, not merged into develop; "
+            "publish after it merges")
+    body = pr.get("body") or ""
+    task = re.search(r"^(?:Asana|Task/Issue URL):\s*(https://app\.asana\.com/\S+)", body, re.M | re.I) \
+        or re.search(r"https://app\.asana\.com/\S*/task/\d+\S*", body)
+    if not task:
+        die(f"{pr['url']} names no Asana task in its body, so there is nothing to name in the comment")
+    pr["task_url"] = (task[1] if task.lastindex else task[0]).split("?")[0]
+    return pr
+
+
+def made_on_pr(repo, source, pr):
+    """None when refresh compared code that holds all of the PR with code from before it, else why not.
+
+    Each line the merge added or removed must be changed the same way in refresh's diff; after the merge, only added
+    lines still in head count, since later PRs may have changed them. GitHub's commit list can't say: after a squash
+    merge a stacked PR lists its parent's commits too.
+    """
+    head, base = source.get("head") or "", source.get("base") or ""
+    merge = (pr.get("mergeCommit") or {}).get("oid")
+    if not (head and base and merge):
+        return "its .source.json or the PR doesn't say which code it compared"
+    if source.get("dirty") is not False:
+        return "it was made with uncommitted changes in the checkout (or by a refresh that didn't record them)"
+
+    def git(*args):
+        return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, errors="surrogateescape")
+    for commit in (head, base, merge):
+        if git("cat-file", "-e", f"{commit}^{{commit}}").returncode != 0:
+            return (f"commit {commit[:10]} isn't in this checkout (fetch it with git fetch origin develop "
+                    f"pull/{pr['number']}/head)")
+
+    def has(commit, ancestor):
+        rc = git("merge-base", "--is-ancestor", ancestor, commit).returncode
+        if rc not in (0, 1):
+            die(f"git merge-base --is-ancestor {ancestor[:10]} {commit[:10]} failed; nothing written")
+        return rc == 0
+    if base == head or not has(head, base):
+        return f"its base {base[:10]} isn't an earlier commit than {head[:10]}, so refresh compared unrelated code"
+    if has(base, merge):
+        return f"its base {base[:10]} already has the PR, so refresh couldn't see what the PR adds"
+
+    def changes(old, new):
+        out = git("-c", "core.quotePath=false", "diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames", old, new,
+                  "--", ".", *EXCLUDES)
+        if out.returncode != 0:
+            die(f"git diff {old[:10]} {new[:10]} failed: {out.stderr.strip()}; nothing written")
+        found, path, old_path, in_header = set(), None, None, False
+        for line in out.stdout.splitlines():
+            if line.startswith("diff --git "):
+                in_header = True
+            elif in_header and line.startswith("--- "):
+                old_path = line[6:].split("\t")[0] if line.startswith("--- a/") else None
+            elif in_header and line.startswith("+++ "):
+                path = line[6:].split("\t")[0] if line.startswith("+++ b/") else old_path
+            elif line.startswith("@@"):
+                in_header = False
+            elif not in_header and path and line[:1] in "+-":
+                found.add((path, line[0], line[1:]))
+        return found
+    missing = changes(f"{merge}^", merge) - changes(base, head)
+    if has(head, merge):
+        # Later PRs may have changed the PR's lines: only an added line still in head shows refresh missed it.
+        def lines_at_head(path, cache={}):
+            if path not in cache:
+                shown = git("show", f"{head}:{path}")
+                cache[path] = set(shown.stdout.splitlines()) if shown.returncode == 0 else set()
+            return cache[path]
+        missing = {(path, sign, text) for path, sign, text in missing if sign == "+" and text in lines_at_head(path)}
+    if not missing:
+        return None
+    path, sign, text = sorted(missing)[0]
+    commits = [c.get("oid") for c in pr.get("commits", [])]
+    why = (f"an earlier commit of the PR ({head[:10]})" if head in commits[:-1] else
+           f"{base[:10]}..{head[:10]}, which leaves out {len(missing)} line(s) the PR changed")
+    return f"it was made on {why}, for example in {path}: {sign}{text.strip()[:80]!r}"
+
+
+def post(path, body, content_type, tok):
+    req = urllib.request.Request(f"{API}/{path}", data=body, method="POST",
+                                 headers={"Authorization": f"Bearer {tok}", "Content-Type": content_type})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.load(r)["data"]
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"{e.code} {e.read().decode(errors='replace')[:500]}")
+    except Exception as e:
+        raise RuntimeError(str(e))
+
+
+def pinned_origin(source):
+    """The task attachment a made patch descends from, through any refresh of a refresh."""
+    seen = 0
+    while isinstance(source, dict) and seen < 20:
+        if source.get("attachment"):
+            return source["attachment"]
+        source, seen = source.get("from_source"), seen + 1
+    return None
+
+
+def repo_root():
+    return subprocess.run(["git", "-C", os.path.dirname(os.path.abspath(__file__)), "rev-parse", "--show-toplevel"],
+                          capture_output=True, text=True).stdout.strip()
+
+
+def remake(pr):
+    """How to make the patch again on develop: from the commit before the merge, or develop's changes hide the PR's."""
+    merge = ((pr.get("mergeCommit") or {}).get("oid") or "<the PR's merge commit>")[:12]
+    return (f"on develop: P=$(verify.sh staging-patch), then P=$(verify.sh staging-patch refresh \"$P\" --base {merge}^). "
+            "Without --base, develop already has the PR's changes and refresh can't see the URLs it added")
+
+
+def check_fits_develop(patch, source, pr):
+    """Another PR may publish first, or develop may move, between refresh and publish."""
+    made_from = pinned_origin(source)
+    if not made_from:
+        die(f"{os.path.basename(patch)} doesn't say which task attachment it came from: get the pinned patch with "
+            f"verify.sh staging-patch and make it again {remake(pr)}")
+    pinned, how = pick(fetch_listing(), fetch_stories())
+    if pinned.get("gid") != made_from:
+        die(f"{os.path.basename(patch)} was made from {source.get('from')} ({made_from}), but the task now uses "
+            f"{pinned.get('name')} ({pinned.get('gid')}, {how}): make it again from that patch {remake(pr)}")
+    repo = repo_root()
+    fetch = subprocess.run(["git", "-C", repo, "fetch", "-q", "origin", "develop"], capture_output=True, text=True)
+    if fetch.returncode != 0:
+        die(f"git fetch origin develop failed: {fetch.stderr.strip()}")
+    # A throwaway index holding origin/develop lets git apply check the patch without a checkout.
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(os.environ, GIT_INDEX_FILE=os.path.join(tmp, "index"))
+        for cmd in (["read-tree", "origin/develop"], ["apply", "--cached", "--check", "--whitespace=nowarn", os.path.abspath(patch)]):
+            p = subprocess.run(["git", "-C", repo, *cmd], capture_output=True, text=True, env=env)
+            if p.returncode != 0:
+                die(f"{os.path.basename(patch)} doesn't apply to origin/develop: {p.stderr.strip()}. Make it again "
+                    f"{remake(pr)}")
+
+
+def publish(args):
+    if len(args) != 2:
+        die("usage: staging_patch.py publish <patch> <PR number or url>")
+    patch, ref = args
+    if not os.path.isfile(patch):
+        die(f"no patch at {patch}")
+    pr = merged_pr(ref)
+    data = open(patch, "rb").read()
+    if b"com.duckduckgo.dev.android" not in data:
+        die(f"{patch} doesn't set applicationId com.duckduckgo.dev.android: not a subscriptions staging patch")
+    source = json.load(open(patch + ".source.json")) if os.path.isfile(patch + ".source.json") else {}
+    if not source.get("generated"):
+        die(f"{patch} wasn't made by verify.sh staging-patch refresh (no generated .source.json beside it); "
+            "only a made patch is published. If refresh said the pinned patch fits, there is nothing to publish")
+    check_fits_develop(patch, source, pr)
+    why = made_on_pr(repo_root(), source, pr)
+    if why:
+        die(f"{os.path.basename(patch)} doesn't cover all of {pr['url']}: {why}. Make it again {remake(pr)}")
+    name = os.path.basename(patch)
+    text = f"Updated patch after {pr['task_url']}"
+    print(f"""Draft for {TASK_URL}
+  file: {name}
+  size: {len(data)} bytes
+  sha256: {hashlib.sha256(data).hexdigest()}
+  merged PR: {pr['url']} ({pr.get('mergedAt')})
+  comment: {text}
+  the comment is pinned, so verify.sh staging-patch picks this file from now on""")
+    tok, tok_source = token()
+    print("Type yes to upload the patch and post the pinned comment: ", end="", flush=True)
+    if sys.stdin.readline().strip() != "yes":
+        die("nothing written")
+    pinned, how = pick(fetch_listing(), fetch_stories())
+    if pinned.get("gid") != pinned_origin(source):
+        die(f"while waiting for yes, the task started using {pinned.get('name')} ({pinned.get('gid')}, {how}): "
+            f"nothing written. Make it again from that patch {remake(pr)}")
+    boundary = f"verify-android-{uuid.uuid4().hex}"
+    safe = name.replace('"', "_").replace("\r", "_").replace("\n", "_")
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"parent\"\r\n\r\n{TASK}\r\n"
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{safe}\"\r\n"
+            f"Content-Type: text/plain\r\n\r\n").encode() + data + f"\r\n--{boundary}--\r\n".encode()
+    try:
+        att = post("attachments", body, f"multipart/form-data; boundary={boundary}", tok)
+    except RuntimeError as e:
+        die(f"uploading {name} with the {tok_source} token failed: {e}; nothing written")
+    try:
+        post(f"tasks/{TASK}/stories", json.dumps({"data": {"text": text, "is_pinned": True}}).encode(),
+             "application/json", tok)
+    except RuntimeError as e:
+        die(f"uploaded {name} as attachment {att['gid']} but posting the pinned comment failed: {e}. "
+            f"Pin a comment on {TASK_URL} by hand, or delete the attachment")
+    stories = fetch_stories()
+    picked, how = pick(fetch_listing(), stories)
+    if picked.get("gid") != att["gid"] or how != "pinned":
+        die(f"posted, but staging-patch now picks {picked.get('name')} ({picked.get('gid')}, {how}), not the upload "
+            f"{att['gid']}: check {TASK_URL}")
+    print(f"published {name} as attachment {att['gid']} with a pinned comment on {TASK_URL}")
+
+
 def main(args):
+    if args[:1] == ["publish"]:
+        publish(args[1:])
+        return
     usage = "usage: staging_patch.py --out <dir> [--listing <attachments.json> --stories <stories.json>]"
     out, listing, stories = None, None, None
     it = iter(args)
