@@ -31,6 +31,7 @@ enum class TranslationEntry(val pixelValue: String) {
     Banner("banner"),
     Menu("menu"),
     Retry("retry"),
+    Revisit("revisit"),
 }
 
 enum class Frequency { CountAndDaily, Daily, Standard, Unique }
@@ -158,11 +159,9 @@ class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
 
     fun settingsPackDeleteUndone(pair: LanguagePair) = fire(PageTranslationPixelNames.SETTINGS_PACK_DELETE_UNDONE, pair)
 
-    fun modelUpdateFailed(pair: LanguagePair, exception: Throwable?) = fire(
-        PageTranslationPixelNames.MODEL_UPDATE_FAILED,
-        pair,
-        exception = exception,
-    )
+    fun modelUpdateFailed(pair: LanguagePair, reason: PackTransferResult.Reason, exception: Throwable?) {
+        fire(PageTranslationPixelNames.MODEL_UPDATE_FAILED, pair, mapOf("reason" to reason.pixelValue), exception)
+    }
 
     private fun fire(
         event: PageTranslationPixelNames,

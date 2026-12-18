@@ -230,13 +230,13 @@ class AttachmentPrivacyFooterPluginTest {
     fun whenLearnMoreTappedThenHelpPageOpensInNewTabAndPixelFires() = runTest {
         val activity = Robolectric.buildActivity(Activity::class.java).create().get()
         activity.setTheme(com.duckduckgo.mobile.android.R.style.Theme_DuckDuckGo_Light)
-        whenever(browserNav.openInNewTab(any(), any(), anyOrNull())).thenReturn(Intent("open-in-new-tab"))
+        whenever(browserNav.openInNewTab(any(), any(), anyOrNull(), anyOrNull())).thenReturn(Intent("open-in-new-tab"))
         val footer = testee.createFooter(activity, hostContext, host)
         val message = footer.view.findViewById<TextView>(R.id.attachmentPrivacyFooterMessage).text as Spanned
 
         message.getSpans(0, message.length, ClickableSpan::class.java).single().onClick(footer.view)
 
-        verify(browserNav).openInNewTab(any(), eq("https://duckduckgo.com/duckduckgo-help-pages/duckai/ai-chat-privacy"), anyOrNull())
+        verify(browserNav).openInNewTab(any(), eq("https://duckduckgo.com/duckduckgo-help-pages/duckai/ai-chat-privacy"), anyOrNull(), anyOrNull())
         assertEquals("open-in-new-tab", shadowOf(activity).nextStartedActivity.action)
         verify(pixels).fireAttachmentPrivacyLearnMoreTapped(hasImages = true, surface = DuckChatPixelSurface.DUCK_AI)
     }

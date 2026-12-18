@@ -260,7 +260,7 @@ class OptionsViewModelTest {
     @Test
     fun whenReturningToATabWhoseToolTheNewModelDoesNotSupportThenVisibleToolsDropIt() = runTest {
         val duckAiChatStore: DuckAiChatStore = mock<DuckAiChatStore>().also {
-            whenever(it.getChatsFlow()).thenReturn(MutableStateFlow(emptyList()))
+            whenever(it.getChatModelsFlow()).thenReturn(MutableStateFlow(emptyMap()))
         }
         val provider = RealEffectiveModelProvider(modelManager, store, duckAiChatStore)
         val testee = OptionsViewModel(store, duckChatPixels, modelManager, provider, duckChatFeature, AvailableTools(store, modelManager, provider))
@@ -295,7 +295,7 @@ class OptionsViewModelTest {
     fun whenTabIsSwitchedThenTheClearDoesNotFireAgainstTheOtherTabsModel() = runTest {
         val chatA = DuckAiChat(chatId = "chat-A", title = "t", model = "with-web-search", lastEdit = "now", pinned = false)
         val duckAiChatStore: DuckAiChatStore = mock<DuckAiChatStore>().also {
-            whenever(it.getChatsFlow()).thenReturn(MutableStateFlow(listOf(chatA)))
+            whenever(it.getChatModelsFlow()).thenReturn(MutableStateFlow(mapOf(chatA.chatId to chatA.model)))
         }
         val provider = RealEffectiveModelProvider(modelManager, store, duckAiChatStore)
         val testee = OptionsViewModel(store, duckChatPixels, modelManager, provider, duckChatFeature, AvailableTools(store, modelManager, provider))

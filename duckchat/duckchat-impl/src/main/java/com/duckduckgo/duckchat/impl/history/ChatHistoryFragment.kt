@@ -44,10 +44,13 @@ import com.duckduckgo.dataclearing.api.fire.FireDialog
 import com.duckduckgo.dataclearing.api.fire.FireDialogProvider
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.downloads.api.DownloadsScreens
+import com.duckduckgo.duckchat.api.DuckChatHistoryParams
+import com.duckduckgo.duckchat.api.DuckChatHistorySource
 import com.duckduckgo.duckchat.impl.R
 import com.duckduckgo.duckchat.impl.databinding.FragmentChatHistoryBinding
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.navigation.api.GlobalActivityStarter
+import com.duckduckgo.navigation.api.getActivityParams
 import com.duckduckgo.settings.api.IncognitoKeyboard
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.flow.launchIn
@@ -95,8 +98,13 @@ class ChatHistoryFragment : DuckDuckGoFragment(R.layout.fragment_chat_history) {
         ViewModelProvider(this, viewModelFactory)[ChatHistoryViewModel::class.java]
     }
 
+    // The widget, tab switcher and deeplink open this list away from any tab, so a selected Duck.ai tab isn't one the user came from.
+    private val openedFromDuckAiTab: Boolean by lazy {
+        requireActivity().intent.getActivityParams(DuckChatHistoryParams::class.java)?.source in OPENED_FROM_DUCK_AI_TAB_SOURCES
+    }
+
     private val adapter = ChatHistoryAdapter(
-        onChatClicked = { item -> viewModel.onChatRowClicked(item.chatId) },
+        onChatClicked = { item -> viewModel.onChatRowClicked(item.chatId, openedFromDuckAiTab) },
         onChatFireClicked = { item -> viewModel.onDeleteSingleChat(item.chatId) },
         onChatMoreClicked = { item, anchor -> showRowPopup(item, anchor) },
         onChatLongClicked = { item -> viewModel.onChatRowLongClicked(item.chatId) },
@@ -183,7 +191,7 @@ class ChatHistoryFragment : DuckDuckGoFragment(R.layout.fragment_chat_history) {
             .launchIn(viewLifecycleOwner.lifecycleScope)
     }
 
-    private fun onNavigationEvent(event: ChatHistoryViewModel.NavigationEvent) {
+    private suspend fun onNavigationEvent(event: ChatHistoryViewModel.NavigationEvent) {
         when (event) {
             is ChatHistoryViewModel.NavigationEvent.OpenChat ->
                 startActivity(browserNav.openInNewTab(requireContext(), event.url, event.sourceTabId))
@@ -432,5 +440,11 @@ class ChatHistoryFragment : DuckDuckGoFragment(R.layout.fragment_chat_history) {
         private const val FIRE_DIALOG_TAG = "chat_history_fire_dialog"
 
         fun newInstance(): ChatHistoryFragment = ChatHistoryFragment()
+
+        private val OPENED_FROM_DUCK_AI_TAB_SOURCES = setOf(
+            DuckChatHistorySource.BROWSER_MENU,
+            DuckChatHistorySource.ADDRESS_BAR,
+            DuckChatHistorySource.SIDEBAR,
+        )
     }
 }

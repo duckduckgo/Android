@@ -380,7 +380,7 @@ cmd_build_staging() {
   while IFS= read -r -d '' rel; do mkdir -p "$tree/$(dirname "$rel")"; cp "$REPO/$rel" "$tree/$rel"; done \
     < <(git -C "$REPO" ls-files -z --others --exclude-standard -- . "${ex[@]}")
   git -C "$tree" apply --whitespace=nowarn "$patch" \
-    || die "the staging patch doesn't apply to $(git -C "$REPO" rev-parse --short HEAD); get the latest pinned patch from the Asana task, or ask the subscriptions team"
+    || die "the staging patch doesn't apply to $(git -C "$REPO" rev-parse --short HEAD); make one that fits with: P=\$(verify.sh staging-patch refresh \"$patch\")"
   grep -q "applicationId \"$STAGING_PKG\"" "$tree/app/build.gradle" \
     || die "the patch didn't set applicationId $STAGING_PKG; it isn't the subscriptions staging patch this tool expects"
   for e in ${extras[@]+"${extras[@]}"}; do git -C "$tree" apply --whitespace=nowarn "$e" || die "$(basename "$e") doesn't apply on top of the staging patch"; done
@@ -973,7 +973,7 @@ play_pay() {
     if [[ "$f" == *com.android.vending* ]]; then
       xy="$(cmd_windows 2>/dev/null | awk -F'\t' '$2=="Not now"{print $1}' | tail -1)"; [[ -n "$xy" ]] && a shell input tap $xy
     elif [[ "$f" == *"$(pkg)"* ]]; then
-      snap 2>/dev/null || true; PAYMSG="$(snap_text textAlertDialogMessage)"; [[ -n "$PAYMSG" ]] && break
+      snap 2>/dev/null || true; PAYMSG="$(snap_text textAlertDialogMessage || true)"; [[ -n "$PAYMSG" ]] && break
     fi
     sleep 1
   done
@@ -1077,7 +1077,16 @@ cmd_subs() {
 
 # The subscriptions staging patch from its Asana task: staging_patch.py picks the one of the pinned comment from the
 # agent's connector output (--listing, --stories) or, without it, lists the task with ASANA_ACCESS_TOKEN or the Keychain.
-cmd_staging_patch() { python3 -I "$HERE/staging_patch.py" --out "$VERIFY_ROOT/staging-patches" "$@"; }
+# refresh prints a patch that fits this branch (patch_refresh.py); publish posts one on the task after its PR merges;
+# remind adds an Asana subtask for that publish while the PR is open.
+cmd_staging_patch() {
+  case "${1:-}" in
+    refresh) shift; python3 -I "$HERE/patch_refresh.py" --repo "$REPO" --out "$VERIFY_ROOT/staging-patches" "$@" ;;
+    publish) shift; python3 -I "$HERE/staging_patch.py" publish "$@" ;;
+    remind) shift; python3 -I "$HERE/staging_patch.py" remind "$@" ;;
+    *) python3 -I "$HERE/staging_patch.py" --out "$VERIFY_ROOT/staging-patches" "$@" ;;
+  esac
+}
 
 # Records where a patch came from when staging_patch.py left a <patch>.source.json beside it.
 patch_source() { [[ -f "$1.source.json" ]] && cat "$1.source.json" || echo null; }
@@ -1120,6 +1129,9 @@ usage: verify.sh devices                      attached devices and AVDs on this 
        verify.sh boot [<avd>]                 start a user AVD, or the fallback when there are none
        verify.sh build [--base <ref>] [--staging <patch>] | install [--base] [--staging] | install --apk <path>
        verify.sh staging-patch [--listing <attachments.json> --stories <stories.json>]   download the pinned subscriptions staging patch
+       verify.sh staging-patch refresh <patch> [--base <ref>]   a staging patch that fits this branch (prints its path)
+       verify.sh staging-patch publish <patch> <PR>   after that PR merges into develop, post the patch on the staging task
+       verify.sh staging-patch remind <patch> <PR>   while that PR is open, add an Asana subtask to publish it after merge
        verify.sh subs state|buy [plus|pro]|upgrade|remove|restore   subscription state on the staging app (features/subscriptions.md)
        verify.sh doctor | cleanup
        verify.sh each <command>...            run a command on every selected device

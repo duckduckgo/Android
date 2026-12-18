@@ -29,17 +29,22 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.json.JSONException
 import org.json.JSONObject
 import javax.inject.Inject
 
 interface MaliciousSiteProtectionRCFeature {
     fun isFeatureEnabled(): Boolean
-    fun canUpdateDatasets(): Boolean
     fun scamProtectionEnabled(): Boolean
-    fun getHashPrefixUpdateFrequency(): Long
-    fun getFilterSetUpdateFrequency(): Long
     fun stripWWWPrefix(): Boolean
     fun isCachingEnabled(): Boolean
+    fun readUpdateSettings(): UpdateSettings?
+
+    data class UpdateSettings(
+        val scamProtection: Boolean,
+        val filterIntervalMinutes: Long,
+        val hashPrefixIntervalMinutes: Long,
+    )
 }
 
 @SingleIn(AppScope::class)
@@ -53,13 +58,9 @@ class RealMaliciousSiteProtectionRCFeature @Inject constructor(
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : MaliciousSiteProtectionRCFeature, PrivacyConfigCallbackPlugin {
     private var isFeatureEnabled = false
-    private var canUpdateDatasets = false
     private var scamProtection = false
     private var shouldStripWWWPrefix = false
     private var enableCaching = false
-
-    private var hashPrefixUpdateFrequency = 20L
-    private var filterSetUpdateFrequency = 720L
 
     init {
         if (isMainProcess) {
@@ -71,20 +72,29 @@ class RealMaliciousSiteProtectionRCFeature @Inject constructor(
         loadToMemory()
     }
 
-    override fun getFilterSetUpdateFrequency(): Long {
-        return filterSetUpdateFrequency
+    override fun readUpdateSettings(): MaliciousSiteProtectionRCFeature.UpdateSettings? {
+        // The configuration callback can run before the in-memory flags have been refreshed.
+        if (!isProtectionEnabled() || !maliciousSiteProtectionFeature.canUpdateDatasets().isEnabled()) return null
+        val settings = try {
+            maliciousSiteProtectionFeature.self().getSettings()?.let { JSONObject(it) } ?: JSONObject()
+        } catch (_: JSONException) {
+            JSONObject()
+        }
+        return MaliciousSiteProtectionRCFeature.UpdateSettings(
+            scamProtection = maliciousSiteProtectionFeature.scamProtection().isEnabled(),
+            filterIntervalMinutes = settings.optLong("filterSetUpdateFrequency", 720L),
+            hashPrefixIntervalMinutes = settings.optLong("hashPrefixUpdateFrequency", 20L),
+        )
     }
 
-    override fun getHashPrefixUpdateFrequency(): Long {
-        return hashPrefixUpdateFrequency
+    private fun isProtectionEnabled(): Boolean {
+        // MSP is disabled in F-Droid builds, as we can't download datasets
+        return maliciousSiteProtectionFeature.self().isEnabled() &&
+            maliciousSiteProtectionFeature.visibleAndOnByDefault().isEnabled() && appBuildConfig.flavor != FDROID
     }
 
     override fun isFeatureEnabled(): Boolean {
         return isFeatureEnabled
-    }
-
-    override fun canUpdateDatasets(): Boolean {
-        return canUpdateDatasets
     }
 
     override fun scamProtectionEnabled(): Boolean {
@@ -101,19 +111,10 @@ class RealMaliciousSiteProtectionRCFeature @Inject constructor(
 
     private fun loadToMemory() {
         appCoroutineScope.launch(dispatchers.io()) {
-            // MSP is disabled in F-Droid builds, as we can't download datasets
-            isFeatureEnabled = maliciousSiteProtectionFeature.self().isEnabled() &&
-                maliciousSiteProtectionFeature.visibleAndOnByDefault().isEnabled() && appBuildConfig.flavor != FDROID
+            isFeatureEnabled = isProtectionEnabled()
             scamProtection = isFeatureEnabled && maliciousSiteProtectionFeature.scamProtection().isEnabled()
-            canUpdateDatasets = maliciousSiteProtectionFeature.canUpdateDatasets().isEnabled()
             shouldStripWWWPrefix = maliciousSiteProtectionFeature.stripWWWPrefix().isEnabled()
             enableCaching = maliciousSiteProtectionFeature.enableCaching().isEnabled()
-            maliciousSiteProtectionFeature.self().getSettings()?.let {
-                JSONObject(it).let { settings ->
-                    hashPrefixUpdateFrequency = settings.getLong("hashPrefixUpdateFrequency")
-                    filterSetUpdateFrequency = settings.getLong("filterSetUpdateFrequency")
-                }
-            }
         }
     }
 }

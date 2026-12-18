@@ -348,6 +348,8 @@ class BrowserViewModel @Inject constructor(
         return emptyTabIds.firstOrNull { it == selectedTabId } ?: emptyTabIds.firstOrNull()
     }
 
+    suspend fun hasTab(tabId: String): Boolean = tabRepository.getTab(tabId) != null
+
     /**
      * An open New Tab Page the user didn't reach from another tab, so reusing it doesn't break a back-to-source path.
      * An about:blank popup also has a blank url but shows no New Tab Page, so it never counts.

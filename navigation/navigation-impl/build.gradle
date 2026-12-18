@@ -27,8 +27,6 @@ dependencies {
     implementation "com.squareup.logcat:logcat:_"
     implementation AndroidX.activity
     implementation AndroidX.appCompat
-
-    testImplementation project(':common-test')
     testImplementation "com.squareup.moshi:moshi-kotlin:_"
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"
     testImplementation AndroidX.appCompat

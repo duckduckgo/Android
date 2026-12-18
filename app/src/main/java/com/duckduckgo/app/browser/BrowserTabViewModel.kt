@@ -661,6 +661,7 @@ class BrowserTabViewModel @Inject constructor(
     NewTabPageModalPresenter {
     private var buildingSiteFactoryJob: Job? = null
     private var pendingVoiceSessionEndJob: Job? = null
+    private var openChatRequestsJob: Job? = null
     private var browserMenuHighlightJob: Job? = null
     private val browserMenuViewMode = MutableStateFlow(BrowserViewMode.Browser)
     private var lastAutoCompleteState: AutoCompleteViewState? = null
@@ -1079,6 +1080,7 @@ class BrowserTabViewModel @Inject constructor(
         site = siteLiveData.value
 
         observePendingVoiceSessionEnd(tabId)
+        observeOpenChatRequests(tabId)
         observeBrowserMenuHighlight(tabId)
 
         initialUrl?.let {
@@ -1128,6 +1130,17 @@ class BrowserTabViewModel @Inject constructor(
                     val event = duckChatJSHelper.onNativeAction(NativeAction.END_VOICE_SESSION)
                     _subscriptionEventDataChannel.send(event)
                 }
+        }
+    }
+
+    private fun observeOpenChatRequests(tabId: String) {
+        openChatRequestsJob?.cancel()
+        openChatRequestsJob = viewModelScope.launch {
+            duckChatJSHelper.handleOpenChatRequests(
+                tabId = tabId,
+                push = { _subscriptionEventDataChannel.send(it) },
+                loadUrl = { url -> command.value = NavigationCommand.Navigate(url, getUrlHeaders(url)) },
+            )
         }
     }
 
@@ -4377,6 +4390,7 @@ class BrowserTabViewModel @Inject constructor(
         appLink: AppLink,
         isForMainFrame: Boolean,
         hasGesture: Boolean,
+        sourceUrl: String?,
     ): Boolean {
         val appLinksEnabled = appSettingsPreferencesStore.appLinksEnabled
         val trustedCallerOverridesDisabledAppLinks = !appLinksEnabled &&
@@ -4389,6 +4403,7 @@ class BrowserTabViewModel @Inject constructor(
             appLinksEnabled,
             !appSettingsPreferencesStore.showAppLinksPrompt,
             trustedCallerOverridesDisabledAppLinks,
+            sourceUrl,
         ) { appLinkClicked(appLink, hasGesture) }
     }
 
@@ -4423,7 +4438,7 @@ class BrowserTabViewModel @Inject constructor(
                 consumePlainTabTrust()
                 // The handoff opens another app, leaving a stale tab behind; leave it, but only once
                 // the app has actually launched, so a failed launch doesn't strand the user on a closed tab.
-                command.value = OpenAppLink(appLink, leaveTabOnLaunch = leaveTabAfterTrustedHandoff())
+                command.value = OpenAppLink(appLink, leaveTabOnLaunch = true)
             }
             inCustomTab && appLinksHandler.isAlwaysTriggerDomain(appLink) -> command.value = OpenAppLink(appLink)
             appSettingsPreferencesStore.showAppLinksPrompt -> command.value = ShowAppLinkPrompt(appLink)
@@ -4441,9 +4456,6 @@ class BrowserTabViewModel @Inject constructor(
             (!overridingDisabledAppLinks || customTabsFeature.handleTrustedCallersWhenAppLinksDisabled().isEnabled())
         return if (enabled) customTab.clientPackage ?: customTab.referrerPackage else null
     }
-
-    private fun leaveTabAfterTrustedHandoff(): Boolean =
-        customTab == null || customTabsFeature.closeTabAfterTrustedCallerNavigation().isEnabled()
 
     // A plain tab trusts its launching app once; a custom tab keeps its caller for the whole session.
     private fun consumePlainTabTrust() {
@@ -4476,7 +4488,7 @@ class BrowserTabViewModel @Inject constructor(
             showConfirmation = appLinksEnabled && appSettingsPreferencesStore.showAppLinksPrompt,
             trustedCallerPackage = trustedCaller,
             trustedCallerOnly = !appLinksEnabled,
-            leaveTabOnTrustedCallerLaunch = trustedCaller != null && leaveTabAfterTrustedHandoff(),
+            leaveTabOnTrustedCallerLaunch = trustedCaller != null,
         )
     }
 

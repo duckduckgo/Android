@@ -77,11 +77,20 @@ interface DuckAiChatStore {
     /** Returns all chats currently in the native store. Skips entries with malformed JSON or missing chatId. */
     suspend fun getChats(): List<DuckAiChat>
 
+    /** True when the native store holds at least one chat. Cheaper than [getChats] since no chat JSON is read. */
+    suspend fun hasChats(): Boolean
+
     /** Returns the chat with [chatId], or `null` if it doesn't exist or its stored JSON is malformed. */
     suspend fun getChatById(chatId: String): DuckAiChat?
 
     /** Reactive equivalent of [getChats]. Re-emits on insert/update/delete via Room's Flow contract. */
     fun getChatsFlow(): Flow<List<DuckAiChat>>
+
+    /**
+     * [DuckAiChat.model] of every chat [getChatsFlow] would emit, keyed by chat ID, without parsing any chat. Prefer it
+     * over [getChatsFlow] when only models are needed.
+     */
+    fun getChatModelsFlow(): Flow<Map<String, String>>
 
     /**
      * Reactive equivalent of [getChatById]: parses only [chatId]'s row, so prefer it over [getChatsFlow] when one chat is
@@ -146,11 +155,17 @@ class RealDuckAiChatStore(
     override suspend fun getChats(): List<DuckAiChat> =
         withContext(dispatchers.io()) { chatsDao.getAll().mapNotNull { it.toDuckAiChat() } }
 
+    override suspend fun hasChats(): Boolean =
+        withContext(dispatchers.io()) { chatsDao.hasAny() }
+
     override suspend fun getChatById(chatId: String): DuckAiChat? =
         withContext(dispatchers.io()) { chatsDao.getById(chatId)?.toDuckAiChat() }
 
     override fun getChatsFlow(): Flow<List<DuckAiChat>> =
-        chatsDao.getAllAsFlow().map { entities -> entities.mapNotNull { it.toDuckAiChat() } }
+        chatsDao.getAllAsFlow().map { entities -> entities.mapNotNull { it.toDuckAiChat() } }.flowOn(dispatchers.io())
+
+    override fun getChatModelsFlow(): Flow<Map<String, String>> =
+        chatsDao.getChatModelsAsFlow().map { rows -> rows.associate { it.chatId to it.model } }.flowOn(dispatchers.io())
 
     override fun getChatFlow(chatId: String): Flow<DuckAiChat?> =
         chatsDao.getByIdAsFlow(chatId).map { it?.toDuckAiChat() }.flowOn(dispatchers.io())
@@ -203,7 +218,7 @@ class RealDuckAiChatStore(
             val updatedJson = runCatching {
                 JSONObject(entity.data).put("title", newTitle).toString()
             }.getOrNull() ?: return@withContext false
-            chatsDao.upsert(entity.copy(data = updatedJson))
+            chatsDao.upsert(DuckAiBridgeChatEntity.fromJson(chatId = entity.chatId, data = updatedJson))
             true
         }
 
@@ -218,7 +233,7 @@ class RealDuckAiChatStore(
             val updatedJson = runCatching {
                 JSONObject(entity.data).put("pinned", pinned).toString()
             }.getOrNull() ?: return@withContext
-            chatsDao.upsert(entity.copy(data = updatedJson))
+            chatsDao.upsert(DuckAiBridgeChatEntity.fromJson(chatId = entity.chatId, data = updatedJson))
         }
     }
 

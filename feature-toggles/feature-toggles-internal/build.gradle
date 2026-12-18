@@ -28,7 +28,6 @@ dependencies {
 	implementation project(':design-system')
 	implementation project(':di')
 	implementation project(":feature-toggles-api")
-	implementation project(":feature-toggles-impl")
 	implementation project(':internal-features-api')
 	implementation project(':navigation-api')
 	implementation "com.duckduckgo:android-quack:_"
@@ -39,7 +38,6 @@ dependencies {
 	implementation Google.android.material
 	implementation KotlinX.coroutines.android
 
-	testImplementation project(path: ':common-test')
 	testImplementation project(':feature-toggles-test')
 	testImplementation "org.mockito.kotlin:mockito-kotlin:_"
 	testImplementation CashApp.turbine

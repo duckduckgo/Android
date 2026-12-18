@@ -209,6 +209,7 @@ interface DuckChatPixels {
     fun reportRespondingServiceTimedOut()
     fun reportResponseReadyWaitTimedOut()
     fun reportResponseReadyNotificationPosted()
+    fun reportResponseReadyNotificationTapped()
 
     fun fireImageGenerationSelected(surface: DuckChatPixelSurface)
     fun fireImageGenerationDeselected(surface: DuckChatPixelSurface)
@@ -1028,6 +1029,13 @@ class RealDuckChatPixels @Inject constructor(
         )
     }
 
+    override fun reportResponseReadyNotificationTapped() {
+        fireCountAndDaily(
+            DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_NOTIFICATION_TAPPED_COUNT,
+            DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_NOTIFICATION_TAPPED_DAILY,
+        )
+    }
+
     override fun fireImageGenerationSelected(surface: DuckChatPixelSurface) = fireCountAndDaily(
         DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_IMAGE_GENERATION_SELECTED_COUNT,
         DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_IMAGE_GENERATION_SELECTED_DAILY,
@@ -1794,6 +1802,8 @@ enum class DuckChatPixelName(override val pixelName: String) : Pixel.PixelName {
     DUCK_CHAT_RESPONSE_READY_WAIT_TIMED_OUT("aichat_response-ready_wait_timed-out"),
     DUCK_CHAT_RESPONSE_READY_NOTIFICATION_POSTED_COUNT("aichat_response-ready_notification_posted_count"),
     DUCK_CHAT_RESPONSE_READY_NOTIFICATION_POSTED_DAILY("aichat_response-ready_notification_posted_daily"),
+    DUCK_CHAT_RESPONSE_READY_NOTIFICATION_TAPPED_COUNT("aichat_response-ready_notification_tapped_count"),
+    DUCK_CHAT_RESPONSE_READY_NOTIFICATION_TAPPED_DAILY("aichat_response-ready_notification_tapped_daily"),
     DUCK_CHAT_CONTEXTUAL_FIRE_BUTTON_TAPPED_FIRST("m_aichat_contextual_fire_button_tapped_first"),
     DUCK_CHAT_CONTEXTUAL_FIRE_BUTTON_TAPPED_DAILY("m_aichat_contextual_fire_button_tapped_daily"),
     DUCK_CHAT_CONTEXTUAL_FIRE_BUTTON_TAPPED_COUNT("m_aichat_contextual_fire_button_tapped_count"),

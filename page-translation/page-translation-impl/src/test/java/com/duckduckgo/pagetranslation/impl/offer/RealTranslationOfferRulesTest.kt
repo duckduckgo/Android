@@ -127,9 +127,21 @@ class RealTranslationOfferRulesTest {
     }
 
     @Test
-    fun whenPairExistsOnlyToASecondaryDeviceLanguageThenNone() = runTest {
+    fun whenPairExistsOnlyToASecondaryDeviceLanguageThenTranslatesIntoIt() = runTest {
         whenever(deviceLanguages.get()).thenReturn(listOf("de", "fr"))
-        assertEquals(TranslationOffer.None, decide(detection = Detection.Reliable("es"), availablePairs = setOf("es-fr")))
+        assertEquals(
+            TranslationOffer.Translate(LanguagePair("es", "fr"), withBanner = true),
+            decide(detection = Detection.Reliable("es"), availablePairs = setOf("es-fr")),
+        )
+    }
+
+    @Test
+    fun whenPairsExistToSeveralDeviceLanguagesThenTranslatesIntoTheMostPreferred() = runTest {
+        whenever(deviceLanguages.get()).thenReturn(listOf("ru", "fr", "en"))
+        assertEquals(
+            TranslationOffer.Translate(LanguagePair("es", "fr"), withBanner = true),
+            decide(detection = Detection.Reliable("es"), availablePairs = setOf("es-en", "es-fr")),
+        )
     }
 
     @Test
