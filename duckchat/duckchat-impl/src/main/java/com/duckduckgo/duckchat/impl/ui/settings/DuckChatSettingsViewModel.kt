@@ -182,7 +182,8 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
                 isDuckAiWebSettingsVisible = isDuckChatUserEnabled,
                 isOnDeviceAiVisible = isDuckChatUserEnabled && featureVisibility.isLocalModelsEnabled &&
                     featureVisibility.localModelState !is LocalModelState.Unsupported,
-                isOnDeviceAiEnabled = featureState.isOnDeviceAiEnabled,
+                // A failed setup shows the switch off, so turning it back on retries the download.
+                isOnDeviceAiEnabled = featureState.isOnDeviceAiEnabled && !featureVisibility.localModelState.isSetupFailed(),
                 onDeviceAiStatus = onDeviceAiStatus(featureVisibility.localModelState),
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ViewState())
@@ -256,9 +257,11 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
     @StringRes
     private fun onDeviceAiStatus(state: LocalModelState): Int? = when {
         state is LocalModelState.Downloading -> R.string.duckAiOnDeviceAiStatusDownloading
-        state is LocalModelState.NotSetUp && state.errorCode != null -> R.string.duckAiOnDeviceAiStatusFailed
+        state.isSetupFailed() -> R.string.duckAiOnDeviceAiStatusFailed
         else -> null
     }
+
+    private fun LocalModelState.isSetupFailed(): Boolean = this is LocalModelState.NotSetUp && errorCode != null
 
     // Settings can close right after the switch, which would cancel a viewModelScope write and skip setUp/remove.
     fun onOnDeviceAiToggled(checked: Boolean) {

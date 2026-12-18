@@ -144,7 +144,7 @@ interface DuckChatDataStore {
 
     suspend fun isOnDeviceAiEnabled(): Boolean
 
-    suspend fun onDeviceAiPromptShownCount(): Int
+    suspend fun onDeviceAiPromptDismissedCount(): Int
 
     suspend fun incrementOnDeviceAiPromptDismissed()
 
@@ -476,7 +476,7 @@ class SharedPreferencesDuckChatDataStore @Inject constructor(
     override suspend fun isOnDeviceAiEnabled(): Boolean =
         store.data.firstOrNull()?.let { it[DUCK_AI_ON_DEVICE_AI_ENABLED] } ?: false
 
-    override suspend fun onDeviceAiPromptShownCount(): Int =
+    override suspend fun onDeviceAiPromptDismissedCount(): Int =
         store.data.firstOrNull()?.let { it[DUCK_AI_ON_DEVICE_AI_PROMPT_DISMISSED_COUNT] } ?: 0
 
     override suspend fun incrementOnDeviceAiPromptDismissed() {

@@ -594,7 +594,7 @@ class SharedPreferencesDuckChatDataStoreTest {
 
     @Test
     fun `when on-device AI prompt never dismissed then shown count is zero`() = runTest {
-        assertEquals(0, testee.onDeviceAiPromptShownCount())
+        assertEquals(0, testee.onDeviceAiPromptDismissedCount())
     }
 
     @Test
@@ -602,6 +602,6 @@ class SharedPreferencesDuckChatDataStoreTest {
         testee.incrementOnDeviceAiPromptDismissed()
         testee.incrementOnDeviceAiPromptDismissed()
 
-        assertEquals(2, testee.onDeviceAiPromptShownCount())
+        assertEquals(2, testee.onDeviceAiPromptDismissedCount())
     }
 }

@@ -1685,6 +1685,22 @@ class DuckChatSettingsViewModelTest {
         }
 
     @Test
+    fun `view state - on-device AI switch shows off after a failed setup`() =
+        runTest {
+            @Suppress("DenyListedApi")
+            duckChatFeature.localModels().setRawStoredState(State(enable = true))
+            onDeviceAiEnabled.value = true
+            localModelState.value = LocalModelState.NotSetUp(errorCode = LocalModelError.NETWORK)
+            testee = createViewModel()
+
+            testee.viewState.test {
+                val state = expectMostRecentItem()
+                assertTrue(state.isOnDeviceAiVisible)
+                assertFalse(state.isOnDeviceAiEnabled)
+            }
+        }
+
+    @Test
     fun `on-device AI toggled on - writes the stored setting and sets up the local model`() =
         runTest {
             testee.onOnDeviceAiToggled(true)

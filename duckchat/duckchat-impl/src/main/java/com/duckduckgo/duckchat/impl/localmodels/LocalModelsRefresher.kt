@@ -22,12 +22,17 @@ import com.duckduckgo.app.lifecycle.MainProcessLifecycleObserver
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
+import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
+import com.duckduckgo.localmodels.api.LocalModelState
 import com.duckduckgo.localmodels.api.LocalModels
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
 
 @ContributesIntoSet(
     scope = AppScope::class,
@@ -36,13 +41,30 @@ import javax.inject.Inject
 class LocalModelsRefresher @Inject constructor(
     private val duckChatFeature: DuckChatFeature,
     private val localModels: LocalModels,
+    private val duckChatDataStore: DuckChatDataStore,
     private val dispatcherProvider: DispatcherProvider,
     @param:AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : MainProcessLifecycleObserver {
 
     override fun onStart(owner: LifecycleOwner) {
         appCoroutineScope.launch(dispatcherProvider.io()) {
-            if (duckChatFeature.localModels().isEnabled()) localModels.refresh()
+            if (!duckChatFeature.localModels().isEnabled()) return@launch
+            localModels.refresh()
+            resumeSetUpIfInterrupted()
         }
+    }
+
+    // A setup error is kept only in memory, so after a restart an enabled setting with no model would never retry.
+    // NotSetUp with an error means it failed in this process; the settings switch handles that retry.
+    private suspend fun resumeSetUpIfInterrupted() {
+        if (!duckChatDataStore.isOnDeviceAiEnabled()) return
+        val state = withTimeoutOrNull(ENGINE_SELECTION_TIMEOUT) {
+            localModels.state.first { it !is LocalModelState.Unsupported }
+        }
+        if (state is LocalModelState.NotSetUp && state.errorCode == null) localModels.setUp()
+    }
+
+    private companion object {
+        val ENGINE_SELECTION_TIMEOUT = 10.seconds
     }
 }
