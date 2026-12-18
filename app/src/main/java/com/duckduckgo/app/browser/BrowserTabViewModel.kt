@@ -841,6 +841,10 @@ class BrowserTabViewModel @Inject constructor(
     private var inputModeTarget: InputMode? = null
     private var webNavigationState: WebNavigationState? = null
     private var httpsUpgraded = false
+
+    @Volatile
+    private var cookieAnimationPage = 0
+    private var cookieAnimationRequested = false
     private var adBlockingAnimationClaimed = false
     private var pendingAdBlockingAnimation: PendingAdBlockingBadge? = null
     private var adBlockingAnimationJob: Job? = null
@@ -2383,6 +2387,9 @@ class BrowserTabViewModel @Inject constructor(
     // Released here, not in pageStarted: it is posted and can land after the next navigation became pending.
     override fun onMainFrameNavigationCommitted() {
         navigationState = navigationState.releasePendingNavigation()
+        cookieAnimationPage++
+        cookieAnimationRequested = false
+        command.value = Command.CancelAddressBarAnimations
     }
 
     override fun onNavigationFinishedWithoutCommit() {
@@ -6441,19 +6448,27 @@ class BrowserTabViewModel @Inject constructor(
     }
 
     fun onAutoConsentPopUpHandled(isCosmetic: Boolean) {
-        if (!currentBrowserViewState().maliciousSiteBlocked && site != null) {
-            if (isCosmetic) {
-                autoconsentPixelManager.fireDailyPixel(AutoConsentPixel.AUTOCONSENT_ANIMATION_SHOWN_COSMETIC_DAILY)
-            } else {
-                autoconsentPixelManager.fireDailyPixel(AutoConsentPixel.AUTOCONSENT_ANIMATION_SHOWN_DAILY)
+        val page = cookieAnimationPage
+        if (site == null || currentBrowserViewState().maliciousSiteBlocked) return
+
+        if (isCosmetic) {
+            autoconsentPixelManager.fireDailyPixel(AutoConsentPixel.AUTOCONSENT_ANIMATION_SHOWN_COSMETIC_DAILY)
+        } else {
+            autoconsentPixelManager.fireDailyPixel(AutoConsentPixel.AUTOCONSENT_ANIMATION_SHOWN_DAILY)
+        }
+
+        viewModelScope.launch {
+            if (page != cookieAnimationPage || site == null || currentBrowserViewState().maliciousSiteBlocked ||
+                adBlockingAnimationClaimed || cookieAnimationRequested
+            ) {
+                return@launch
             }
-            if (adBlockingAnimationClaimed) return // ad-blocking badge is exclusive: suppress the animation, but the pixel above still fires
-            viewModelScope.launch {
-                if (trackersCount().isNotEmpty()) {
-                    command.value = Command.EnqueueCookiesAnimation(isCosmetic)
-                } else {
-                    command.value = ShowAutoconsentAnimation(isCosmetic)
-                }
+            // Autoconsent can report multiple handled popups during one page load.
+            cookieAnimationRequested = true
+            if (currentLoadingViewState().trackersAnimationEnabled && trackersCount().isNotEmpty()) {
+                command.value = Command.EnqueueCookiesAnimation(isCosmetic)
+            } else {
+                command.value = ShowAutoconsentAnimation(isCosmetic)
             }
         }
     }

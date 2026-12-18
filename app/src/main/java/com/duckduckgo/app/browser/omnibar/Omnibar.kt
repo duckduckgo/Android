@@ -107,6 +107,8 @@ class Omnibar(
     interface TextListener {
         fun onTrackersCountFinished()
 
+        fun onAddressBarAnimationCanceledByUser()
+
         fun onAdBlockingAnimationSuppressed()
     }
 

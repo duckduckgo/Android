@@ -463,6 +463,8 @@ class OmnibarLayout @JvmOverloads constructor(
     override fun onDetachedFromWindow() {
         conflatedStateJob.cancel()
         conflatedCommandJob.cancel()
+        cancelAddressBarAnimations()
+        if (this::animatorHelper.isInitialized) animatorHelper.removeListener()
         findInPage.findInPageContainer.viewTreeObserver.removeOnGlobalLayoutListener(findInPageLayoutVisibilityChangeListener)
         super.onDetachedFromWindow()
     }
@@ -541,6 +543,9 @@ class OmnibarLayout @JvmOverloads constructor(
         }
         duckAiBack.setOnClickListener {
             omnibarItemPressedListener?.onDuckAiBackButtonPressed()
+        }
+        listOf(sceneRoot, cookieAnimation, adBlockingAnimation, addressBarTrackersBlockedAnimationShieldIcon).forEach { view ->
+            view.setOnClickListener { cancelAddressBarAnimationsOnTap() }
         }
     }
 
@@ -1019,7 +1024,7 @@ class OmnibarLayout @JvmOverloads constructor(
         isCosmetic: Boolean,
         enqueueAnimation: Boolean = false,
     ) {
-        if (this::animatorHelper.isInitialized) {
+        if (this::animatorHelper.isInitialized && viewModel.viewState.value.viewMode !is ViewMode.CustomTab) {
             animatorHelper.createCookiesAnimation(
                 context,
                 omnibarViews(),
@@ -1054,14 +1059,13 @@ class OmnibarLayout @JvmOverloads constructor(
 
     private fun cancelAddressBarAnimations() {
         if (this::animatorHelper.isInitialized) {
-            animatorHelper.cancelAnimations(omnibarViews())
+            animatorHelper.cancelAnimations()
         }
     }
 
-    private fun cancelCustomTabAnimations() {
-        if (this::animatorHelper.isInitialized) {
-            animatorHelper.cancelAnimations(customTabViews())
-        }
+    private fun cancelAddressBarAnimationsOnTap() {
+        cancelAddressBarAnimations()
+        omnibarTextListener?.onAddressBarAnimationCanceledByUser()
     }
 
     private fun cancelEasterEggLogoAnimation() {
@@ -1215,8 +1219,8 @@ class OmnibarLayout @JvmOverloads constructor(
                         omnibarItemPressedListener?.onCustomTabPrivacyDashboardPressed()
                     }
 
-                    customTabToolbar.setOnClickListener {
-                        cancelCustomTabAnimations()
+                    listOf(customTabToolbar, customTabSceneRoot, addressBarTrackersBlockedAnimationShieldIcon).forEach { view ->
+                        view.setOnClickListener { cancelAddressBarAnimationsOnTap() }
                     }
 
                     customTabToolbar.setOnLongClickListener {
@@ -1516,6 +1520,7 @@ class OmnibarLayout @JvmOverloads constructor(
             omnibarTextInputClickCatcher.setOnClickListener(null)
         } else if (omnibarNativeInputLaunchListener != null) {
             omnibarTextInputClickCatcher.setOnClickListener {
+                cancelAddressBarAnimationsOnTap()
                 viewModel.onTextInputClickCatcherClicked()
             }
         }
@@ -1538,6 +1543,7 @@ class OmnibarLayout @JvmOverloads constructor(
     override fun setNativeInputLaunchListener(listener: NativeInputLaunchListener) {
         omnibarNativeInputLaunchListener = listener
         omnibarTextInputClickCatcher.setOnClickListener {
+            cancelAddressBarAnimationsOnTap()
             viewModel.onTextInputClickCatcherClicked()
         }
     }
