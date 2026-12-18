@@ -29,6 +29,8 @@ import com.duckduckgo.adblocking.impl.AdBlockingPixelNames.AD_BLOCKING_SCRIPTLET
 import com.duckduckgo.adblocking.impl.ScriptletDownloader
 import com.duckduckgo.adblocking.impl.remoteconfig.AdBlockingExtensionSettings
 import com.duckduckgo.app.statistics.pixels.Pixel
+import com.duckduckgo.appbuildconfig.api.AppBuildConfig
+import com.duckduckgo.appbuildconfig.api.isInternalBuild
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -57,6 +59,7 @@ class RealScriptletUpdater @Inject constructor(
     private val downloader: ScriptletDownloader,
     private val validator: ScriptletSignatureValidator,
     private val pixel: Pixel,
+    private val appBuildConfig: AppBuildConfig,
 ) : ScriptletUpdater {
 
     override suspend fun update(settings: AdBlockingExtensionSettings): ScriptletUpdateResult {
@@ -87,7 +90,11 @@ class RealScriptletUpdater @Inject constructor(
                             }
                             is ScriptletValidationResult.Invalid -> {
                                 logcat(WARN) { "ScriptletUpdater: validation failed for $name: $validationResult" }
-                                throw ScriptletFailure.Validation(validationResult::class.simpleName ?: "Unknown")
+                                // Internal builds load unsigned scriptlets, so a branch config can be tested before release.
+                                if (!appBuildConfig.isInternalBuild()) {
+                                    throw ScriptletFailure.Validation(validationResult::class.simpleName ?: "Unknown")
+                                }
+                                name to bytes
                             }
                         }
                     }
