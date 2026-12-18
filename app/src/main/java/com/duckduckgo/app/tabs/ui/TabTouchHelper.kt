@@ -23,7 +23,6 @@ import android.graphics.Canvas
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import androidx.cardview.widget.CardView
-import androidx.core.animation.doOnEnd
 import androidx.core.math.MathUtils
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.ItemTouchHelper.ACTION_STATE_DRAG
@@ -37,7 +36,7 @@ class TabTouchHelper(
     private val numberGridColumns: Int,
     touchSlop: Int,
     private val onTabSwiped: (Int) -> Unit,
-    private val onTabMoved: (Int, Int) -> Unit,
+    private val onTabMoved: (Int, Int) -> Boolean,
     private val onTabDraggingStarted: () -> Unit,
     private val onTabLongPressed: (ViewHolder) -> Boolean,
     private val onTabDragged: () -> Unit,
@@ -51,6 +50,7 @@ class TabTouchHelper(
     var mode: Mode = Mode.Normal
 
     private val dragDetector = TabDragDetector(touchSlop)
+    private var isDragging = false
 
     // A long-press that opens the menu leaves the card as it is, so it only shrinks once it starts moving.
     private var isShrinkDeferred = false
@@ -82,9 +82,11 @@ class TabTouchHelper(
     override fun onMove(recyclerView: RecyclerView, viewHolder: ViewHolder, target: ViewHolder): Boolean {
         val from = viewHolder.bindingAdapterPosition
         val to = target.bindingAdapterPosition
-        onTabMoved(from, to)
-        return true
+        return onTabMoved(from, to)
     }
+
+    override fun canDropOver(recyclerView: RecyclerView, current: ViewHolder, target: ViewHolder): Boolean =
+        !target.isTabAnimatedTabViewHolder()
 
     /*
      * Triggered by drag & drop events
@@ -92,10 +94,14 @@ class TabTouchHelper(
     override fun onSelectedChanged(viewHolder: ViewHolder?, actionState: Int) {
         super.onSelectedChanged(viewHolder, actionState)
         if (actionState == ACTION_STATE_DRAG) {
+            isDragging = true
             onTabDraggingStarted()
             dragDetector.onLongPress()
             isShrinkDeferred = viewHolder?.let(onTabLongPressed) == true
             if (!isShrinkDeferred) shrink(viewHolder)
+        } else if (isDragging) {
+            isDragging = false
+            onTabDraggingFinished()
         }
     }
 
@@ -115,9 +121,6 @@ class TabTouchHelper(
         }
     }
 
-    /**
-     * Triggered by drag end
-     */
     override fun clearView(recyclerView: RecyclerView, viewHolder: ViewHolder) {
         super.clearView(recyclerView, viewHolder)
 
@@ -132,10 +135,6 @@ class TabTouchHelper(
                     getScaleXAnimator(it, SCALE_NORMAL),
                     getScaleYAnimator(it, SCALE_NORMAL),
                 )
-
-                doOnEnd { _ ->
-                    onTabDraggingFinished()
-                }
             }.start()
         }
     }

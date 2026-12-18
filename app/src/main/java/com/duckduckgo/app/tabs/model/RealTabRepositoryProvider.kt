@@ -33,11 +33,11 @@ import javax.inject.Inject
  */
 @SingleIn(AppScope::class)
 class RealTabRepositoryProvider @Inject constructor(
-    @RegularMode private val regularRepo: TabRepository,
-    @FireMode private val fireRepo: TabRepository,
+    @RegularMode private val regularRepo: TabDataRepository,
+    @FireMode private val fireRepo: TabDataRepository,
 ) : BrowserModeDataProvider<TabRepository> {
 
-    override fun forMode(mode: BrowserMode): TabRepository = when (mode) {
+    override fun forMode(mode: BrowserMode): TabDataRepository = when (mode) {
         BrowserMode.REGULAR -> regularRepo
         BrowserMode.FIRE -> fireRepo
     }
