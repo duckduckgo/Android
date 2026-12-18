@@ -248,7 +248,7 @@ def test_published_patch_must_still_cover_a_later_pr(asana, patch, origin):
         source.update(head=a1, base=d0)
         with open(patch + ".source.json", "w") as f:
             json.dump(source, f)
-        asana.attach("p.patch", open(patch, "rb").read(), T0 - timedelta(minutes=30), pin=True)
+        asana.attach("p-pr2.patch", open(patch, "rb").read(), T0 - timedelta(minutes=30), pin=True)
         made = sp.made_on_pr
         real = lambda repo, source, pr: made(r.path, source, pr)
         later = dict(PR, mergeCommit={"oid": m_b}, commits=[{"oid": b1}])
@@ -296,7 +296,7 @@ def test_rollback_names_what_builds_use_after_unpinning():
 @with_patch
 def test_rerun_pins_a_new_upload_over_an_older_copy_and_a_newer_unpinned_patch(asana, patch, origin):
     data = open(patch, "rb").read()
-    asana.attach("p.patch", data, T0)
+    asana.attach("p-pr2.patch", data, T0)
     other = asana.attach("q.patch", b"applicationId com.duckduckgo.dev.android other", T0 + timedelta(minutes=1))
     asana.now = T0 + timedelta(minutes=3)
     assert publish(asana, patch, PR) is None
@@ -315,7 +315,7 @@ def test_comment_that_landed_without_a_reply_is_not_uploaded_again(asana, patch,
 
 @with_patch
 def test_someone_pinning_this_file_during_the_wait_is_not_overwritten(asana, patch, origin):
-    asana.attach("p.patch", open(patch, "rb").read(), T0)
+    asana.attach("p-pr2.patch", open(patch, "rb").read(), T0)
     calls = {"n": 0}
 
     def fetch_stories():
@@ -323,7 +323,7 @@ def test_someone_pinning_this_file_during_the_wait_is_not_overwritten(asana, pat
         if calls["n"] == 3:  # the read after yes: someone pinned the earlier upload meanwhile
             asana.comment(T0 + timedelta(seconds=10))
         return [dict(s) for s in asana.stories]
-    assert "someone pinned p.patch" in publish(asana, patch, PR, stories=fetch_stories)
+    assert "someone pinned p-pr2.patch" in publish(asana, patch, PR, stories=fetch_stories)
     assert asana.writes == []
 
 
@@ -354,6 +354,23 @@ def test_uploaded_before_matches_name_and_bytes():
             pass
     finally:
         sp.urllib.request.urlopen = real
+
+
+def test_asana_read_failures_end_at_main():
+    def failing(*args, **kwargs):
+        raise sp.AsanaError("listing the task's subtasks failed")
+    saved, saved_err = sp.fetch_all, sys.stderr
+    sp.fetch_all, sys.stderr = failing, io.StringIO()
+    try:
+        sp.complete_subtasks({"task_gid": "1", "number": 1}, "token")  # reports and carries on
+        assert "complete it by hand" in sys.stderr.getvalue()
+        try:
+            sp.main(["--out", tempfile.gettempdir()])
+            assert False, "main must stop on an Asana read failure"
+        except SystemExit:
+            assert "listing the task's subtasks failed" in sys.stderr.getvalue()
+    finally:
+        sp.fetch_all, sys.stderr = saved, saved_err
 
 
 def test_pr_state():

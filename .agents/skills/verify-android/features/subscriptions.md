@@ -86,7 +86,7 @@ one and print a warning. Any name is accepted (the `.apk` files on the task are 
 |---|---|---|
 | Before every `build --staging` | `P=$($V staging-patch refresh "$P")` | Prints the pinned patch if it fits, else makes `subscriptions-staging-<today>.patch` plus a `.pr-note.md` to paste into the PR |
 | Once the PR is open, if refresh made a patch | `$V staging-patch remind "$P" <PR>` | Adds an Asana subtask under the PR's task, blocked by it, saying when and how to publish |
-| After the PR merges into develop | `$V staging-patch publish "$P" <PR>` | Uploads the patch to the staging task and pins it, then completes the subtask |
+| After the PR merges into develop | `$V staging-patch publish "$P" <PR>` | Uploads the patch to the staging task as `subscriptions-staging-<date>-pr<PR>.patch` and pins it, then completes the subtask |
 
 The patch doesn't fit when it **doesn't apply**, the branch **edits a patched line**, or the branch **adds a URL on a
 rewritten host** (quack, subscriptions, controller.netp) in a module the patch edits (app, subscriptions,

@@ -47,6 +47,10 @@ def token():
         "that name), or store a personal access token with: security add-generic-password -s asana-access-token -a \"$USER\" -w")
 
 
+class AsanaError(RuntimeError):
+    """An Asana read failed: main() reports it, so callers that can carry on catch it."""
+
+
 def fetch_all(path, params, what):
     tok, source = token()
     data, offset = [], None
@@ -60,7 +64,7 @@ def fetch_all(path, params, what):
             with urllib.request.urlopen(req, timeout=30) as r:
                 page = json.load(r)
         except Exception as e:
-            die(f"listing the task's {what} failed with the {source} token: {e}")
+            raise AsanaError(f"listing the task's {what} failed with the {source} token: {e}")
         data += page.get("data", [])
         offset = (page.get("next_page") or {}).get("offset")
         if not offset:
@@ -319,10 +323,6 @@ def complete_subtasks(pr, tok):
     except RuntimeError as e:
         print(f"staging-patch: completing the publish subtask failed ({e}); run publish again, or complete it by hand",
               file=sys.stderr)
-    except SystemExit:
-        # die() has already printed why listing the subtasks failed.
-        print("staging-patch: the publish subtask couldn't be listed; run publish again, or complete it by hand",
-              file=sys.stderr)
 
 
 def publish(args):
@@ -339,7 +339,9 @@ def publish(args):
     if not source.get("generated"):
         die(f"{patch} wasn't made by verify.sh staging-patch refresh (no generated .source.json beside it); "
             "only a made patch is published. If refresh said the pinned patch fits, there is nothing to publish")
-    name = os.path.basename(patch)
+    # The PR in the name keeps two PRs published on the same day apart.
+    base, ext = os.path.splitext(os.path.basename(patch))
+    name = f"{base}-pr{pr['number']}{ext}"
     listing = fetch_listing()
     pinned, how = pick(listing, fetch_stories())
     earlier = uploaded_before(listing, name, data, pinned.get("gid"))
@@ -411,7 +413,7 @@ def publish(args):
             try:
                 now, now_how = pick(fetch_listing(), fetch_stories())
                 undone += f": staging builds now use {now.get('name')} ({now.get('gid')}, {now_how})"
-            except SystemExit:
+            except AsanaError:
                 pass
         except (RuntimeError, KeyError) as e:
             undone = f"and unpinning the comment failed ({e}): unpin it by hand"
@@ -505,6 +507,13 @@ def block(sub_gid, pr, url, tok):
 
 
 def main(args):
+    try:
+        run(args)
+    except AsanaError as e:
+        die(str(e))
+
+
+def run(args):
     if args[:1] == ["publish"]:
         publish(args[1:])
         return
