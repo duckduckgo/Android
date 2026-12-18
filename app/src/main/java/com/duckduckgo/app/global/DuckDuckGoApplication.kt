@@ -20,6 +20,7 @@ import android.os.Build
 import android.os.Process
 import android.os.StrictMode
 import android.os.StrictMode.ThreadPolicy
+import android.os.strictmode.UnsafeIntentLaunchViolation
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.duckduckgo.app.browser.BuildConfig
 import com.duckduckgo.app.di.AppComponent
@@ -185,8 +186,9 @@ open class DuckDuckGoApplication : HasInjector, MultiProcessApplication() {
                         .detectUnsafeIntentLaunch()
                         .penaltyLog()
                         .penaltyListener(Runnable::run) { violation ->
-                            val launchedByAutofillFramework = violation.stackTrace.any { it.className.startsWith("android.view.autofill.") }
-                            if (!launchedByAutofillFramework) {
+                            val isAutofillAuthenticationLaunch = violation is UnsafeIntentLaunchViolation &&
+                                violation.stackTrace.any { it.className.startsWith("android.view.autofill.") }
+                            if (!isAutofillAuthenticationLaunch) {
                                 Process.killProcess(Process.myPid())
                                 exitProcess(10)
                             }
