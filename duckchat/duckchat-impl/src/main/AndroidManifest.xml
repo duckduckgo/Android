@@ -60,6 +60,15 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!--
+          It isn't noHistory, because a noHistory activity gets no result back from the permission prompt or the settings screen.
+          It runs in the app's own task, so opening the app again after the user leaves system settings with Home returns to the flow.
+        -->
+        <activity
+            android:name=".responseready.ResponseNotificationsPermissionActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AppCompat.Transparent.NoActionBar" />
+
+        <!--
           Adds "Ask Duck.ai" to the text selection menu (in this app and other apps).
         -->
         <activity

@@ -73,7 +73,7 @@ class DuckAiResponseReadyMonitorImplTest {
     private val syncCodes = ArrayDeque(listOf(404))
     private val foundChatIds = mutableListOf<String>()
     private val requestTimes = mutableListOf<Long>()
-    private var settings = ResponseReadyNotificationsSettings(pollInterval = 4.seconds, timeout = 180.seconds, errorSettle = 5.seconds)
+    private var settings = ResponseReadyNotificationsRemoteSettings(pollInterval = 4.seconds, timeout = 180.seconds, errorSettle = 5.seconds)
 
     private lateinit var testee: DuckAiResponseReadyMonitorImpl
 

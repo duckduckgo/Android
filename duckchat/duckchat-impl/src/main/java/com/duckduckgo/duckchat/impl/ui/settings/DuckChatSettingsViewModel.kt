@@ -33,6 +33,7 @@ import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelParameters
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.pixel.fireCountAndDaily
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings
 import com.duckduckgo.duckchat.impl.store.DefaultTogglePosition
 import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
 import com.duckduckgo.duckchat.impl.subscriptiononboarding.experiment.SubscriptionOnboardingExperimentMetrics
@@ -62,6 +63,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings.State as ResponseNotificationsState
 
 class DuckChatSettingsViewModel @AssistedInject constructor(
     @Assisted duckChatActivityParams: GlobalActivityStarter.ActivityParams,
@@ -75,6 +77,7 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
     private val serpSettingsDataProvider: SerpSettingsDataProvider,
     private val subscriptionOnboardingExperimentMetrics: SubscriptionOnboardingExperimentMetrics,
     private val browserToolsFeature: AiChatBrowserToolsFeature,
+    private val responseNotificationsUserSettings: ResponseReadyNotificationsUserSettings,
     private val duckChatDataStore: DuckChatDataStore,
     private val localModels: LocalModels,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
@@ -98,6 +101,7 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
         val hideAiGeneratedImages: HideAiGeneratedImages = HideAiGeneratedImages.OFF,
         val isUseWithoutAiActionEnabled: Boolean = true,
         val isDuckAiWebSettingsVisible: Boolean = false,
+        val responseNotifications: ResponseNotificationsState = ResponseNotificationsState.HIDDEN,
         val isOnDeviceAiVisible: Boolean = false,
         val isOnDeviceAiEnabled: Boolean = false,
     )
@@ -107,6 +111,7 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
         val isCosmeticInputScreenEnabled: Boolean?,
         val isInputScreenEnabled: Boolean,
         val isAutomaticContextEnabled: Boolean,
+        val responseNotifications: ResponseNotificationsState,
         val isOnDeviceAiEnabled: Boolean,
     )
 
@@ -122,14 +127,19 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
             duckChat.observeCosmeticInputScreenUserSettingEnabled(),
             duckChat.observeInputScreenUserSettingEnabled(),
             duckChat.observeAutomaticContextAttachmentUserSettingEnabled(),
-            duckChatDataStore.observeOnDeviceAiEnabled(),
-        ) { isDuckChatUserEnabled, cosmeticInputScreenEnabled, isInputScreenEnabled, isAutomaticPageContextEnabled, isOnDeviceAiEnabled ->
+            combine(
+                responseNotificationsUserSettings.state,
+                duckChatDataStore.observeOnDeviceAiEnabled(),
+                ::Pair,
+            ),
+        ) { isDuckChatUserEnabled, cosmeticInputScreenEnabled, isInputScreenEnabled, isAutomaticPageContextEnabled, notificationsAndOnDeviceAi ->
             FeatureState(
                 isDuckChatUserEnabled = isDuckChatUserEnabled,
                 isCosmeticInputScreenEnabled = cosmeticInputScreenEnabled,
                 isInputScreenEnabled = isInputScreenEnabled,
                 isAutomaticContextEnabled = isAutomaticPageContextEnabled,
-                isOnDeviceAiEnabled = isOnDeviceAiEnabled,
+                responseNotifications = notificationsAndOnDeviceAi.first,
+                isOnDeviceAiEnabled = notificationsAndOnDeviceAi.second,
             )
         }
 
@@ -176,6 +186,7 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
                 hideAiGeneratedImages = hideAiGeneratedImages,
                 isUseWithoutAiActionEnabled = !isAlreadyWithoutAi,
                 isDuckAiWebSettingsVisible = isDuckChatUserEnabled,
+                responseNotifications = featureState.responseNotifications,
                 isOnDeviceAiVisible = isDuckChatUserEnabled && featureVisibility.isLocalModelsEnabled,
                 isOnDeviceAiEnabled = featureState.isOnDeviceAiEnabled,
             )
@@ -210,6 +221,16 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
         ) : Command()
 
         data class OpenDuckAiWebSettings(val url: String) : Command()
+
+        /** The switch shows what the setting reports, which may differ from what the user tapped. */
+        data class ShowResponseNotificationsEnabled(val enabled: Boolean) : Command()
+    }
+
+    fun onResponseNotificationsToggled(checked: Boolean) {
+        viewModelScope.launch {
+            val enabled = if (checked) responseNotificationsUserSettings.tryEnable() else responseNotificationsUserSettings.disable().let { false }
+            commandChannel.send(Command.ShowResponseNotificationsEnabled(enabled))
+        }
     }
 
     fun onDuckChatUserEnabledToggled(checked: Boolean) {
@@ -357,6 +378,12 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
     fun onDuckAiWebSettingsClicked() {
         viewModelScope.launch {
             commandChannel.send(Command.OpenDuckAiWebSettings(duckChat.getDuckChatSettingsUrl()))
+        }
+    }
+
+    fun onResponseNotificationsRequiresHistoryClicked() {
+        viewModelScope.launch {
+            commandChannel.send(Command.OpenDuckAiWebSettings(duckChat.getDuckChatChatsSettingsUrl()))
         }
     }
 

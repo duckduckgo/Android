@@ -62,7 +62,7 @@ class DuckAiResponseReadyMonitorImpl @Inject constructor(
         tabId: String,
         chatId: String?,
         signals: ReceiveChannel<PageSignal>,
-        settings: ResponseReadyNotificationsSettings,
+        settings: ResponseReadyNotificationsRemoteSettings,
         onChatIdFound: suspend (String) -> Unit,
     ): WaitResult =
         try {
@@ -85,7 +85,7 @@ class DuckAiResponseReadyMonitorImpl @Inject constructor(
         tabId: String,
         knownChatId: String?,
         signals: ReceiveChannel<PageSignal>,
-        settings: ResponseReadyNotificationsSettings,
+        settings: ResponseReadyNotificationsRemoteSettings,
         onChatIdFound: suspend (String) -> Unit,
     ): Boolean = coroutineScope {
         // Waits for the first lookup, so earlier signals are not judged before the tab is known. Null while closed or marked deletable.

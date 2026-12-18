@@ -39,9 +39,11 @@ import javax.inject.Inject
 class SetAIChatHistoryEnabledHandler @Inject constructor(
     private val duckChatFeatureRepository: DuckChatFeatureRepository,
     private val duckAiHostProvider: DuckAiHostProvider,
-    private val dispatchers: DispatcherProvider,
+    dispatchers: DispatcherProvider,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ContentScopeJsMessageHandlersPlugin {
+    private val serialIo = dispatchers.io().limitedParallelism(1)
+
     override fun getJsMessageHandler(): JsMessageHandler =
         object : JsMessageHandler {
             override fun process(
@@ -64,7 +66,7 @@ class SetAIChatHistoryEnabledHandler @Inject constructor(
 
                 logcat { "DuckChat-Sync: ${jsMessage.method} processing with enabled=$enabled" }
 
-                appCoroutineScope.launch(dispatchers.io()) {
+                appCoroutineScope.launch(serialIo) {
                     duckChatFeatureRepository.setAIChatHistoryEnabled(enabled)
                 }
             }

@@ -29,6 +29,7 @@ import com.duckduckgo.duckchat.impl.metric.nativeinput.discovery.InputScreenDisc
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelParameters
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings
 import com.duckduckgo.duckchat.impl.store.DefaultTogglePosition
 import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
 import com.duckduckgo.duckchat.impl.subscriptiononboarding.experiment.SubscriptionOnboardingExperimentMetrics
@@ -62,6 +63,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings.State as ResponseNotificationsState
 
 class DuckChatSettingsViewModelTest {
     @get:Rule
@@ -79,6 +81,7 @@ class DuckChatSettingsViewModelTest {
     private val serpSettingsDataProvider: SerpSettingsDataProvider = mock()
     private val subscriptionOnboardingExperimentMetrics: SubscriptionOnboardingExperimentMetrics = mock()
     private val browserToolsFeature = FakeFeatureToggleFactory.create(AiChatBrowserToolsFeature::class.java)
+    private val responseNotificationsUserSettings = FakeResponseNotificationsUserSettings()
     private val onDeviceAiEnabled = MutableStateFlow(false)
     private val mockLocalModels: LocalModels = mock()
     private val mockDataStore: DuckChatDataStore = mock { on { observeOnDeviceAiEnabled() } doReturn onDeviceAiEnabled }
@@ -109,6 +112,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -195,6 +199,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -222,6 +227,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -249,6 +255,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -276,6 +283,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -303,6 +311,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -330,6 +339,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -358,6 +368,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -387,6 +398,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -457,6 +469,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -560,6 +573,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -587,6 +601,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -612,6 +627,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -640,6 +656,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -668,6 +685,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -741,6 +759,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -810,6 +829,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -872,6 +892,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -949,6 +970,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -1002,6 +1024,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -1033,6 +1056,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -1064,6 +1088,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -1095,6 +1120,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -1122,6 +1148,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -1148,6 +1175,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -1170,6 +1198,20 @@ class DuckChatSettingsViewModelTest {
                 val command = awaitItem()
                 assertTrue(command is OpenDuckAiWebSettings)
                 assertEquals(expectedUrl, (command as OpenDuckAiWebSettings).url)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `when onResponseNotificationsRequiresHistoryClicked then OpenDuckAiWebSettings command sent with chats settings url`() =
+        runTest {
+            val expectedUrl = "https://duck.ai?settings=open&section=chats"
+            whenever(duckChat.getDuckChatChatsSettingsUrl()).thenReturn(expectedUrl)
+
+            testee.onResponseNotificationsRequiresHistoryClicked()
+
+            testee.commands.test {
+                assertEquals(OpenDuckAiWebSettings(expectedUrl), awaitItem())
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -1212,6 +1254,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -1238,6 +1281,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -1267,6 +1311,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -1296,6 +1341,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -1324,6 +1370,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -1352,6 +1399,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -1380,6 +1428,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -1408,6 +1457,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -1436,6 +1486,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -1462,6 +1513,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -1555,6 +1607,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -1585,6 +1638,7 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
                 appCoroutineScope = coroutineRule.testScope,
@@ -1601,6 +1655,45 @@ class DuckChatSettingsViewModelTest {
                     cancelAndIgnoreRemainingEvents()
                 }
             }
+        }
+
+    // --- Response notifications ---
+
+    @Test
+    fun `when the setting is on then the view state shows it on`() =
+        runTest {
+            responseNotificationsUserSettings.state.value = ResponseNotificationsState.ON
+
+            testee.viewState.test {
+                assertEquals(ResponseNotificationsState.ON, expectMostRecentItem().responseNotifications)
+            }
+        }
+
+    @Test
+    fun `when the setting changes then the view state follows`() =
+        runTest {
+            responseNotificationsUserSettings.state.value = ResponseNotificationsState.HIDDEN
+
+            testee.viewState.test {
+                assertEquals(ResponseNotificationsState.HIDDEN, expectMostRecentItem().responseNotifications)
+
+                responseNotificationsUserSettings.state.value = ResponseNotificationsState.NEEDS_CHAT_HISTORY
+
+                assertEquals(ResponseNotificationsState.NEEDS_CHAT_HISTORY, expectMostRecentItem().responseNotifications)
+            }
+        }
+
+    @Test
+    fun `when response notifications toggled then the switch shows what the setting reports`() =
+        runTest {
+            responseNotificationsUserSettings.tryEnableResult = false
+
+            testee.commands.test {
+                testee.onResponseNotificationsToggled(true)
+
+                assertEquals(DuckChatSettingsViewModel.Command.ShowResponseNotificationsEnabled(false), awaitItem())
+            }
+            assertEquals(1, responseNotificationsUserSettings.tryEnableCalls)
         }
 
     @Test
@@ -1675,8 +1768,25 @@ class DuckChatSettingsViewModelTest {
         serpSettingsDataProvider = serpSettingsDataProvider,
         subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
         browserToolsFeature = browserToolsFeature,
+        responseNotificationsUserSettings = responseNotificationsUserSettings,
         duckChatDataStore = mockDataStore,
         localModels = mockLocalModels,
         appCoroutineScope = coroutineRule.testScope,
     )
+
+    private class FakeResponseNotificationsUserSettings : ResponseReadyNotificationsUserSettings {
+        var tryEnableResult = true
+        var tryEnableCalls = 0
+        override val state = MutableStateFlow(ResponseNotificationsState.OFF)
+
+        override suspend fun tryEnable(): Boolean {
+            tryEnableCalls++
+            state.value = if (tryEnableResult) ResponseNotificationsState.ON else ResponseNotificationsState.OFF
+            return tryEnableResult
+        }
+
+        override suspend fun disable() {
+            state.value = ResponseNotificationsState.OFF
+        }
+    }
 }

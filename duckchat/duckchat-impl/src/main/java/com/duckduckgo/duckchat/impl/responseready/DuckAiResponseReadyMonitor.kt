@@ -33,7 +33,7 @@ interface DuckAiResponseReadyMonitor {
         tabId: String,
         chatId: String?,
         signals: ReceiveChannel<PageSignal>,
-        settings: ResponseReadyNotificationsSettings,
+        settings: ResponseReadyNotificationsRemoteSettings,
         onChatIdFound: suspend (String) -> Unit,
     ): WaitResult
 }
