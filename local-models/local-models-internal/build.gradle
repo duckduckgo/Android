@@ -28,10 +28,26 @@ android {
 
 dependencies {
     implementation project(':codegen-annotations')
+    implementation project(':common-utils')
+    implementation project(':data-store-api')
+    implementation project(':design-system')
     implementation project(':di')
+    implementation project(':internal-features-api')
     implementation project(':local-models-api')
     implementation project(':local-models-impl')
-    implementation KotlinX.coroutines.core
+    implementation "com.google.mlkit:genai-prompt:_"
+    implementation "com.squareup.logcat:logcat:_"
+    implementation AndroidX.appCompat
+    implementation AndroidX.core.ktx
+    implementation AndroidX.lifecycle.runtime.ktx
+    implementation Google.android.material
+    implementation KotlinX.coroutines.android
+
+    testImplementation project(':common-test')
+    testImplementation(KotlinX.coroutines.test) {
+        exclude group: "org.jetbrains.kotlinx", module: "kotlinx-coroutines-debug"
+    }
+    testImplementation Testing.junit4
 
     ksp project(':codegen-ksp')
 }

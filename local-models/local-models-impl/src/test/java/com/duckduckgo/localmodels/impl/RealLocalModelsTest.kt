@@ -44,6 +44,7 @@ class RealLocalModelsTest {
 
     private val aiCore = FakeLocalModelEngine("aicore")
     private val liteRt = FakeLocalModelEngine("litert")
+    private val engineOverride = FakeLocalModelEngineOverride()
 
     @Test
     fun whenNoEnginesThenStateIsUnsupported() = runTest(UnconfinedTestDispatcher()) {
@@ -188,12 +189,69 @@ class RealLocalModelsTest {
         secondJob.cancel()
     }
 
+    @Test
+    fun whenAiCoreForcedWhileUnsupportedThenStateIsUnsupported() = runTest(UnconfinedTestDispatcher()) {
+        liteRt.state.value = ready
+        engineOverride.forcedId.value = "aicore"
+        val testee = testee(backgroundScope, aiCore, liteRt)
+
+        testee.setUp()
+
+        assertEquals(LocalModelState.Unsupported, testee.state.value)
+        assertEquals(0, liteRt.setUpCalls)
+    }
+
+    @Test
+    fun whenLiteRtForcedThenItIsSelectedOverAiCore() = runTest(UnconfinedTestDispatcher()) {
+        aiCore.state.value = ready
+        liteRt.state.value = LocalModelState.NotSetUp()
+        engineOverride.forcedId.value = "litert"
+        val testee = testee(backgroundScope, aiCore, liteRt)
+
+        testee.setUp()
+
+        assertEquals(LocalModelState.NotSetUp(), testee.state.value)
+        assertEquals(0, aiCore.setUpCalls)
+        assertEquals(1, liteRt.setUpCalls)
+    }
+
+    @Test
+    fun whenNoneForcedThenStateIsUnsupportedAndRunFails() = runTest(UnconfinedTestDispatcher()) {
+        aiCore.state.value = ready
+        engineOverride.forcedId.value = LocalModelEngineOverride.NONE_ID
+        val testee = testee(backgroundScope, aiCore, liteRt)
+
+        assertEquals(LocalModelState.Unsupported, testee.state.value)
+        assertEquals(listOf(LocalModelRunEvent.Failed(LocalModelError.MODEL_UNAVAILABLE)), testee.run(request).toList())
+        assertEquals(0, aiCore.runsStarted)
+    }
+
+    @Test
+    fun whenOverrideClearedThenDefaultSelectionIsRestored() = runTest(UnconfinedTestDispatcher()) {
+        aiCore.state.value = ready
+        engineOverride.forcedId.value = LocalModelEngineOverride.NONE_ID
+        val testee = testee(backgroundScope, aiCore, liteRt)
+
+        engineOverride.forcedId.value = null
+
+        assertEquals(ready, testee.state.value)
+    }
+
     private fun testee(scope: CoroutineScope, vararg engines: LocalModelEngine) = RealLocalModels(
         engines = object : PluginPoint<LocalModelEngine> {
             override fun getPlugins(): Collection<LocalModelEngine> = engines.toList()
         },
+        engineOverrides = object : PluginPoint<LocalModelEngineOverride> {
+            override fun getPlugins(): Collection<LocalModelEngineOverride> = listOf(engineOverride)
+        },
         appCoroutineScope = scope,
     )
+
+    private class FakeLocalModelEngineOverride : LocalModelEngineOverride {
+        val forcedId = MutableStateFlow<String?>(null)
+
+        override fun forcedEngineId(): Flow<String?> = forcedId
+    }
 
     private class FakeLocalModelEngine(override val id: String) : LocalModelEngine {
         override val state = MutableStateFlow<LocalModelState>(LocalModelState.Unsupported)
