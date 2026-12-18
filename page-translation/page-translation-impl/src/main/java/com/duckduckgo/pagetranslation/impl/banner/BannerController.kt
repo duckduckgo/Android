@@ -84,7 +84,7 @@ class BannerController(
             tabTranslation.bannerOffer.collectLatest { offer ->
                 if (offer != null) {
                     reduce(BannerEvent.OfferChanged(null))
-                    delay(offerDelayMillis.milliseconds - offer.loadedAt.elapsedNow())
+                    delay(offerDelayMillis.milliseconds)
                     if (!tabTranslation.isCurrentBannerOffer(offer)) return@collectLatest
                 }
                 reduce(BannerEvent.OfferChanged(offer))

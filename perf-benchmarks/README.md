@@ -52,3 +52,17 @@ python3 pageload_benchmark.py --trace some.perfetto-trace --scenario cpm
 `--trace` mode requires `--scenario` and cannot be combined with
 `--report-pixel` (only `--results-dir` validates all six scenarios
 atomically, so it's the only mode allowed to send pixels).
+
+## Reprocess a nightly GitHub Actions artifact
+
+Extract the `pageload-benchmark-<run number>` artifact and run this command from `perf-benchmarks`.
+
+```bash
+python3 pageload_benchmark.py --results-dir /path/to/extracted/pageload-artifacts --skip-request-invariants
+```
+
+The artifact excludes raw device logs. You can recompute timings, but you need the
+full Firebase Test Lab results to verify which requests reached the fixture server.
+The nightly job checks those requests before reporting pixels.
+
+If the benchmark step fails, check the job summary or `pageload-failure.md` in the artifact.

@@ -394,6 +394,62 @@ class DuckDuckGoAppLinksHandlerTest {
     }
 
     @Test
+    fun whenNoGestureAndTrustedCallerAndNavigationStaysOnSourceSiteThenReturnFalseAndDoNotLaunch() {
+        val appIntent = Intent().setPackage("wsj.reader_sp")
+        assertFalse(
+            testee.handleAppLink(
+                isForMainFrame = true,
+                appLink = AppLink(uriString = "https://www.wsj.com/arts-culture/books/review-a1b2c3", appIntent = appIntent),
+                hasGesture = false,
+                clientPackage = "wsj.reader_sp",
+                launchAppLink = mockCallback,
+                shouldHaltWebNavigation = true,
+                appLinksEnabled = true,
+                sourceUrl = "https://wsj.com/client/mobile?payload=abc",
+            ),
+        )
+        verifyNoInteractions(mockCallback)
+    }
+
+    @Test
+    fun whenNoGestureAndTrustedCallerOverridesDisabledAppLinksAndNavigationStaysOnSourceSiteThenReturnFalseAndDoNotLaunch() {
+        val appIntent = Intent().setPackage("wsj.reader_sp")
+        assertFalse(
+            testee.handleAppLink(
+                isForMainFrame = true,
+                appLink = AppLink(uriString = "https://www.wsj.com/arts-culture/books/review-a1b2c3", appIntent = appIntent),
+                hasGesture = false,
+                clientPackage = "wsj.reader_sp",
+                launchAppLink = mockCallback,
+                shouldHaltWebNavigation = true,
+                appLinksEnabled = false,
+                trustedCallerOverridesDisabledAppLinks = true,
+                sourceUrl = "https://www.wsj.com/client/mobile?payload=abc",
+            ),
+        )
+        verifyNoInteractions(mockCallback)
+    }
+
+    @Test
+    fun whenNoGestureAndTrustedCallerAndNavigationLeavesSourceSiteThenLaunchAppLink() {
+        testee.previousUrl = "https://login.idp.test/authorize?client_id=app"
+        val appIntent = Intent().setPackage("com.example.app")
+        assertTrue(
+            testee.handleAppLink(
+                isForMainFrame = true,
+                appLink = AppLink(uriString = "https://app.example.com/oauth/callback?code=1", appIntent = appIntent),
+                hasGesture = false,
+                clientPackage = "com.example.app",
+                launchAppLink = mockCallback,
+                shouldHaltWebNavigation = true,
+                appLinksEnabled = true,
+                sourceUrl = "https://login.idp.test/authorize?client_id=app",
+            ),
+        )
+        verify(mockCallback).invoke()
+    }
+
+    @Test
     fun whenNoGestureButTrustedCallerViaIntentPackageThenLaunchAppLink() {
         testee.isAUserQuery = false
         testee.previousUrl = "foo.com"

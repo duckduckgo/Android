@@ -611,6 +611,9 @@
         <item name="enableEdgeToEdge">true</item>
         <item name="android:enforceNavigationBarContrast" tools:targetApi="q">false</item>
         <item name="bottomSheetStyle">@style/Widget.DuckDuckGo.FireDialogStyle</item>
+        <!-- The parent is a dark AppCompat dialog theme, whose white highlight doesn't show on a light sheet. -->
+        <item name="colorControlHighlight">?attr/daxColorRipple</item>
+        <item name="android:colorControlHighlight">?attr/daxColorRipple</item>
     </style>
 
     <style name="Widget.DuckDuckGo.FireDialogStyle" parent="@style/Widget.Design.BottomSheet.Modal">

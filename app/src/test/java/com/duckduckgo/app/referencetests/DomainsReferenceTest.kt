@@ -38,12 +38,12 @@ import com.duckduckgo.app.privacy.db.UserAllowListRepository
 import com.duckduckgo.app.surrogates.ResourceSurrogateLoader
 import com.duckduckgo.app.surrogates.ResourceSurrogatesImpl
 import com.duckduckgo.app.surrogates.store.ResourceSurrogateDataStore
+import com.duckduckgo.app.trackerdetection.CachedTdsEntityLookup
 import com.duckduckgo.app.trackerdetection.Client
 import com.duckduckgo.app.trackerdetection.CloakedCnameDetectorImpl
 import com.duckduckgo.app.trackerdetection.EntityLookup
 import com.duckduckgo.app.trackerdetection.RealUrlToTypeMapper
 import com.duckduckgo.app.trackerdetection.TdsClient
-import com.duckduckgo.app.trackerdetection.TdsEntityLookup
 import com.duckduckgo.app.trackerdetection.TrackerDetectorClientProvider
 import com.duckduckgo.app.trackerdetection.TrackerDetectorImpl
 import com.duckduckgo.app.trackerdetection.WebTrackersBlockedHistory
@@ -262,7 +262,8 @@ class DomainsReferenceTest(private val testCase: TestCase) {
         tdsDomainEntityDao = db.tdsDomainEntityDao()
         tdsCnameEntityDao = db.tdsCnameEntityDao()
 
-        entityLookup = TdsEntityLookup(tdsEntityDao, tdsDomainEntityDao)
+        val cachedEntityLookup = CachedTdsEntityLookup(db)
+        entityLookup = cachedEntityLookup
         val trackerDetectorImpl = TrackerDetectorImpl(
             entityLookup,
             mockUserAllowListRepository,
@@ -285,6 +286,7 @@ class DomainsReferenceTest(private val testCase: TestCase) {
         tdsEntityDao.insertAll(entities)
         tdsDomainEntityDao.insertAll(domainEntities)
         tdsCnameEntityDao.insertAll(cnameEntities)
+        cachedEntityLookup.refresh()
         trackerDetectorClientProvider.addClient(client)
     }
 

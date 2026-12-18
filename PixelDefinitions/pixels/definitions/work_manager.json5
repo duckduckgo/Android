@@ -1,0 +1,119 @@
+{
+    "m_work_manager_job_limit_exceeded": {
+        "description": "Fired when WorkManager fails to schedule work because the app already holds the maximum number of JobScheduler jobs. Reports the first cleanup attempt per process.",
+        "owners": ["GerardPaligot"],
+        "triggers": ["exception"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "orphaned_jobs",
+                "description": "Bucketed number of cancellation calls that returned without throwing for missing or finished work or earlier generations of enqueued work. Android does not confirm removal.",
+                "type": "string",
+                "enum": ["none", "1_to_50", "51_to_80", "over_80"]
+            },
+            {
+                "key": "scan",
+                "description": "The scan completed, some work lookups or cancellation attempts failed, or the initial job list or WorkManager was unavailable.",
+                "type": "string",
+                "enum": ["ok", "partial", "pending_jobs_unavailable"]
+            },
+            {
+                "key": "process_name",
+                "description": "Name of the process that hit the limit.",
+                "type": "string",
+                "enum": ["main", ":vpn", ":pir", ":autofill", ":fire", "UNKNOWN", "ERROR"]
+            }
+        ]
+    },
+    "m_work_manager_orphaned_jobs_by_worker": {
+        "description": "Fired once per worker and reason when the first cleanup attempt per process cancels orphaned JobScheduler jobs after WorkManager hits the job limit. Never fired when nothing was cancelled.",
+        "owners": ["GerardPaligot"],
+        "triggers": ["exception"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "worker",
+                "description": "Worker that owned the cancelled jobs. 'other' is a worker not in the closed list, 'unknown' is work no longer in WorkManager's database.",
+                "type": "string",
+                "enum": [
+                    "ad_click_daily_reporting",
+                    "ad_click_data_removal",
+                    "app_configuration",
+                    "app_tracker_list_update",
+                    "broken_site_report_cleanup",
+                    "clear_data_notification",
+                    "clear_data_notification_legacy",
+                    "completed_wide_events",
+                    "cpu_monitor",
+                    "data_clearing",
+                    "default_browser_changed_survey",
+                    "delete_media_capture",
+                    "delete_media_capture_duck_chat",
+                    "device_shield_daily_notification",
+                    "device_shield_status_reporting",
+                    "device_shield_weekly_notification",
+                    "enqueued_pixel",
+                    "file_download",
+                    "fingerprint_protection_seed",
+                    "first_party_cookies_modifier",
+                    "history_deletion",
+                    "http_error_daily_reporting",
+                    "language_pack_download",
+                    "language_pack_file",
+                    "language_pack_update",
+                    "malicious_site_filters_update",
+                    "malicious_site_hash_prefixes_update",
+                    "models_manifest",
+                    "netp_status_reporting",
+                    "netp_subscription_check",
+                    "offline_pixel",
+                    "paywall_not_seen",
+                    "pir_background_scan_stats",
+                    "pir_custom_stats",
+                    "pir_email_confirmation",
+                    "pir_scheduled_scan",
+                    "privacy_config_download",
+                    "privacy_notification",
+                    "remote_messaging_config_download",
+                    "schedulable_error_notification",
+                    "scriptlet_download",
+                    "segment_skip_dataset",
+                    "subscription_expiration_reminder",
+                    "subscriptions_check",
+                    "survey_available_notification",
+                    "sync_background",
+                    "sync_daily_reporting",
+                    "token_refresh",
+                    "trackers_db_cleaner",
+                    "vpn_feature_remover",
+                    "vpn_heartbeat_monitor",
+                    "vpn_reminder_notification",
+                    "vpn_reminder_notification_subscriptions",
+                    "youtube_shortcut_notification",
+                    "other",
+                    "unknown"
+                ]
+            },
+            {
+                "key": "reason",
+                "description": "Why the jobs were orphaned: an earlier generation of enqueued work, finished work, or work missing from WorkManager's database.",
+                "type": "string",
+                "enum": ["superseded_generation", "finished_work", "missing_work"]
+            },
+            {
+                "key": "jobs_in_group",
+                "description": "Bucketed number of cancellation calls that returned without throwing for this worker and reason. Android does not confirm removal.",
+                "type": "string",
+                "enum": ["1", "2_to_5", "6_to_20", "over_20"]
+            },
+            {
+                "key": "process_name",
+                "description": "Name of the process that hit the limit.",
+                "type": "string",
+                "enum": ["main", ":vpn", ":pir", ":autofill", ":fire", "UNKNOWN", "ERROR"]
+            }
+        ]
+    }
+}

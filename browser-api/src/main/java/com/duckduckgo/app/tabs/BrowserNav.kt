@@ -30,7 +30,7 @@ interface BrowserNav {
      * @param context used to build the Intent.
      * @param url the URL to open in the new tab.
      * @param sourceTabId When provided, the new tab is anchored to `sourceTabId`, so closing the new tab returns to that tab instead of leaving an orphan tab.
-     * Ignored if it belongs to requested [mode].
+     * Ignored if it isn't a tab in the mode the new tab opens in.
      * @param mode the mode to open the tab in, switching to it first. Null keeps the current mode. If [mode] is unavailable, no tab opens.
      */
     fun openInNewTab(context: Context, url: String, sourceTabId: String? = null, mode: BrowserMode? = null): Intent

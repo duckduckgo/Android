@@ -28,11 +28,12 @@
         android:focusable="true"
         android:gravity="center_vertical"
         android:layout_gravity="center_horizontal"
+        android:minHeight="56dp"
         android:orientation="horizontal"
         android:paddingStart="@dimen/keyline_3"
-        android:paddingTop="@dimen/keyline_2"
+        android:paddingTop="@dimen/keyline_1"
         android:paddingEnd="@dimen/keyline_2"
-        android:paddingBottom="@dimen/keyline_2">
+        android:paddingBottom="@dimen/keyline_1">
 
         <ImageView
             android:layout_width="32dp"
@@ -52,6 +53,8 @@
                 android:id="@+id/translationBannerTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="@string/pageTranslationPromptTitle"
                 app:typography="h4" />
 
@@ -59,6 +62,8 @@
                 android:id="@+id/translationBannerLanguages"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
                 app:textType="secondary"
                 app:typography="caption" />
         </LinearLayout>
@@ -85,6 +90,7 @@
                 android:max="100"
                 android:visibility="gone"
                 app:indicatorColor="?attr/daxColorAccentBlue"
+                app:indicatorInset="0dp"
                 app:indicatorSize="24dp"
                 app:trackColor="?attr/daxColorLines"
                 app:trackThickness="3dp" />

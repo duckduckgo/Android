@@ -42,7 +42,6 @@ dependencies {
     implementation AndroidX.core.ktx
     implementation Google.android.material
 
-    testImplementation project(':common-test')
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"
     testImplementation AndroidX.test.ext.junit
     testImplementation Testing.junit4

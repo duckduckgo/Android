@@ -40,6 +40,7 @@ interface AppLinksHandler {
         appLinksEnabled: Boolean,
         shouldHaltWebNavigation: Boolean,
         trustedCallerOverridesDisabledAppLinks: Boolean = false,
+        sourceUrl: String? = null,
         launchAppLink: () -> Unit,
     ): Boolean
 
@@ -102,18 +103,20 @@ class DuckDuckGoAppLinksHandler @Inject constructor(
         appLinksEnabled: Boolean,
         shouldHaltWebNavigation: Boolean,
         trustedCallerOverridesDisabledAppLinks: Boolean,
+        sourceUrl: String?,
         launchAppLink: () -> Unit,
     ): Boolean {
         if (!isForMainFrame) {
             return false
         }
 
-        val isTrustedCaller = isTrustedCaller(appLink, clientPackage)
         if (!appLinksEnabled && !trustedCallerOverridesDisabledAppLinks) {
             return false
         }
 
         val urlString = appLink.uriString
+        val staysOnSourceSite = sourceUrl != null && isSameOrSubdomain(sourceUrl, urlString)
+        val isTrustedCaller = isTrustedCaller(appLink, clientPackage) && !staysOnSourceSite
         val isAlwaysTriggerDomain = isAlwaysTriggerDomain(appLink)
 
         // HTTP navigations shouldn't launch apps unless started with a user gesture. That is unless

@@ -34,6 +34,6 @@ android {
 }
 
 dependencies {
-    implementation project(':navigation-api')
+    api project(':navigation-api')
     implementation AndroidX.activity
 }

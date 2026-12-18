@@ -53,14 +53,6 @@ interface AndroidBrowserConfigFeature {
     fun screenLock(): Toggle
 
     /**
-     * Routes entity lookups through the in-memory cached path
-     * (CachedTdsEntityLookup). When disabled, the legacy DB-walking
-     * TdsEntityLookup is used. Default INTERNAL during rollout.
-     */
-    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
-    fun cachedEntityLookup(): Toggle
-
-    /**
      * Zeroes IME insets before they reach the browser WebView, so the WebView does not additionally
      * shrink its visual viewport for a keyboard the browser layout already resizes for.
      */

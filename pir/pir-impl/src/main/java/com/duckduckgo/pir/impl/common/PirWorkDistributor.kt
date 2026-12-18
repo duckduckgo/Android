@@ -19,7 +19,6 @@ package com.duckduckgo.pir.impl.common
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.pir.impl.PirRemoteFeatures
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStep
-import com.duckduckgo.pir.impl.common.PirJobConstants.OPT_OUT_FILL_FORM_PUSH_DELAY_MS
 import com.duckduckgo.pir.impl.models.ProfileQuery
 import com.duckduckgo.pir.impl.scripts.models.BrokerAction.Click
 import com.duckduckgo.pir.impl.scripts.models.BrokerAction.Expectation
@@ -95,7 +94,7 @@ class RealPirWorkDistributor @Inject constructor(
         work: List<Pair<ProfileQuery, BrokerStep>>,
         onStepCompleted: suspend () -> Unit,
     ) {
-        val queue = ConcurrentLinkedQueue(work.orderedForDispatch(gatedActionDelayProvider.getGatedActionDelayMs()))
+        val queue = ConcurrentLinkedQueue(work.orderedForDispatch(pushDelays()))
 
         val workers = minOf(runners.size, work.size)
         logcat { "PIR-DISTRIBUTOR: Distributing ${work.size} steps across $workers runners" }
@@ -124,7 +123,7 @@ class RealPirWorkDistributor @Inject constructor(
         onRendererGone: suspend (didCrash: Boolean) -> Unit,
     ) {
         val runnerPool = runners.toList()
-        val queue = ConcurrentLinkedDeque(work.orderedForDispatch(gatedActionDelayProvider.getGatedActionDelayMs()))
+        val queue = ConcurrentLinkedDeque(work.orderedForDispatch(pushDelays()))
         val completedSteps = AtomicInteger(0)
         var completedStepsAtLastRendererDeath: Int? = null
         var recoveries = 0
@@ -212,11 +211,16 @@ class RealPirWorkDistributor @Inject constructor(
      * with same actions in parallel can cause resource starvation issues with anti-bot challenges, which in turn causes timeouts,
      * so the scan reports no matches for sites that do hold records.
      */
-    private fun List<Pair<ProfileQuery, BrokerStep>>.orderedForDispatch(gatedActionDelayMs: Long): List<Pair<ProfileQuery, BrokerStep>> {
+    private suspend fun pushDelays() = PushDelays(
+        gatedActionMs = gatedActionDelayProvider.getGatedActionDelayMs(),
+        optOutFillFormMs = gatedActionDelayProvider.getOptOutFillFormDelayMs(),
+    )
+
+    private fun List<Pair<ProfileQuery, BrokerStep>>.orderedForDispatch(pushDelays: PushDelays): List<Pair<ProfileQuery, BrokerStep>> {
         val perParentBroker = groupBy { (_, brokerStep) -> brokerStep.parentBroker() }
             .values
-            .map { steps -> steps.sortedByDescending { (_, brokerStep) -> brokerStep.estimatedCostMs(gatedActionDelayMs) } }
-            .sortedByDescending { steps -> steps.first().second.estimatedCostMs(gatedActionDelayMs) }
+            .map { steps -> steps.sortedByDescending { (_, brokerStep) -> brokerStep.estimatedCostMs(pushDelays) } }
+            .sortedByDescending { steps -> steps.first().second.estimatedCostMs(pushDelays) }
 
         val deepest = perParentBroker.maxOfOrNull { it.size } ?: 0
         return (0 until deepest).flatMap { index ->
@@ -226,11 +230,13 @@ class RealPirWorkDistributor @Inject constructor(
 
     private fun BrokerStep.parentBroker(): String = broker.parent ?: broker.url
 
-    private fun BrokerStep.estimatedCostMs(gatedActionDelayMs: Long): Long =
-        step.actions.count { it is Click || it is Expectation } * gatedActionDelayMs +
-            step.actions.count { it is FillForm } * OPT_OUT_FILL_FORM_PUSH_DELAY_MS +
+    private fun BrokerStep.estimatedCostMs(pushDelays: PushDelays): Long =
+        step.actions.count { it is Click || it is Expectation } * pushDelays.gatedActionMs +
+            step.actions.count { it is FillForm } * pushDelays.optOutFillFormMs +
             step.actions.count { it is SolveCaptcha } * CAPTCHA_SOLVE_COST_MS +
             step.actions.size * ACTION_BASE_COST_MS
+
+    private data class PushDelays(val gatedActionMs: Long, val optOutFillFormMs: Long)
 
     companion object {
         private const val ACTION_BASE_COST_MS = 1_000L
