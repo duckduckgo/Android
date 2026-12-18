@@ -7,12 +7,18 @@ import com.duckduckgo.autofill.api.AutofillFeature
 import com.duckduckgo.autofill.api.domain.app.LoginCredentials
 import com.duckduckgo.autofill.fakeAutofillStore
 import com.duckduckgo.autofill.fakeStorage
+import com.duckduckgo.autofill.impl.deviceauth.FakeAutofillAuthenticators
+import com.duckduckgo.autofill.impl.deviceauth.PASSWORDS_ACCESS_REQUEST
 import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames.AUTOFILL_SERVICE_SUGGESTION_CONFIRMED
 import com.duckduckgo.autofill.impl.securestorage.SecureStorage
 import com.duckduckgo.autofill.sync.CredentialsFixtures.toLoginCredentials
 import com.duckduckgo.autofill.sync.CredentialsFixtures.toWebsiteLoginCredentials
 import com.duckduckgo.autofill.sync.CredentialsFixtures.twitterCredentials
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.FailureReason
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Response
+import com.duckduckgo.deviceauth.test.FakeDeviceAuthenticator
+import com.duckduckgo.deviceauth.test.FakeDeviceAuthenticator.Call
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
@@ -21,7 +27,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.mock
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.whenever
 
 @RunWith(AndroidJUnit4::class)
 class AutofillProviderChooseViewModelTest {
@@ -29,7 +34,7 @@ class AutofillProviderChooseViewModelTest {
     @get:Rule
     var coroutineRule = CoroutineTestRule()
 
-    private val autofillProviderDeviceAuth: AutofillProviderDeviceAuth = mock()
+    private val autofillAuthenticators = FakeAutofillAuthenticators()
 
     private val secureStorage: SecureStorage = fakeStorage()
 
@@ -37,62 +42,70 @@ class AutofillProviderChooseViewModelTest {
 
     val autofillFeature = FakeFeatureToggleFactory.create(AutofillFeature::class.java)
 
-    private val testee = AutofillProviderChooseViewModel(
-        autofillProviderDeviceAuth = autofillProviderDeviceAuth,
-        dispatchers = coroutineRule.testDispatcherProvider,
-        autofillStore = fakeAutofillStore(
-            secureStorage = secureStorage,
-            autofillPrefsStore = mock(),
-            dispatcherProvider = coroutineRule.testDispatcherProvider,
-            coroutineScope = coroutineRule.testScope,
-            autofillFeature = autofillFeature,
-        ),
-        appCoroutineScope = coroutineRule.testScope,
-        pixel = pixel,
-    )
+    private val testee by lazy {
+        AutofillProviderChooseViewModel(
+            autofillAuthenticators = autofillAuthenticators,
+            dispatchers = coroutineRule.testDispatcherProvider,
+            autofillStore = fakeAutofillStore(
+                secureStorage = secureStorage,
+                autofillPrefsStore = mock(),
+                dispatcherProvider = coroutineRule.testDispatcherProvider,
+                coroutineScope = coroutineRule.testScope,
+                autofillFeature = autofillFeature,
+            ),
+            appCoroutineScope = coroutineRule.testScope,
+            pixel = pixel,
+        )
+    }
+
+    private val providerAuthenticator: FakeDeviceAuthenticator get() = testee.providerAuthenticator as FakeDeviceAuthenticator
 
     @Test
-    fun whenAuthenticationRequiredThenEmitCommandRequestAuthentication() = runTest {
-        whenever(autofillProviderDeviceAuth.isAuthRequired()).thenReturn(true)
+    fun whenUserVerifiesThenAuthenticatesWithProviderAuthenticatorAndEmitsAuthenticated() = runTest {
         testee.commands().test {
-            val awaitItem = awaitItem()
-            assertEquals(AutofillProviderChooseViewModel.Command.RequestAuthentication, awaitItem)
+            assertEquals(AutofillProviderChooseViewModel.Command.Authenticated, awaitItem())
+        }
+        assertEquals(listOf(Call(PASSWORDS_ACCESS_REQUEST, required = false)), providerAuthenticator.calls)
+    }
+
+    @Test
+    fun whenVerificationReusedThenEmitAuthenticated() = runTest {
+        providerAuthenticator.response = Response.Allowed.VerificationReused
+        testee.commands().test {
+            assertEquals(AutofillProviderChooseViewModel.Command.Authenticated, awaitItem())
         }
     }
 
     @Test
-    fun whenAuthenticationNotRequiredthenEmitCommandContinueWithoutAuthentication() = runTest {
-        whenever(autofillProviderDeviceAuth.isAuthRequired()).thenReturn(false)
+    fun whenUserCancelsAuthenticationThenEmitAuthenticationCanceled() = runTest {
+        providerAuthenticator.response = Response.Canceled.ByUser
         testee.commands().test {
-            val awaitItem = awaitItem()
-            assertEquals(AutofillProviderChooseViewModel.Command.ContinueWithoutAuthentication, awaitItem)
+            assertEquals(AutofillProviderChooseViewModel.Command.AuthenticationCanceled, awaitItem())
         }
     }
 
     @Test
-    fun whenUserAuthenticatedSuccessfullyThenRecordAuthorization() = runTest {
-        testee.onUserAuthenticatedSuccessfully()
-        verify(autofillProviderDeviceAuth).recordSuccessfulAuthorization()
+    fun whenAuthenticationFailsThenEmitAuthenticationFailed() = runTest {
+        providerAuthenticator.response = Response.Failed(FailureReason.Lockout, "error")
+        testee.commands().test {
+            assertEquals(AutofillProviderChooseViewModel.Command.AuthenticationFailed, awaitItem())
+        }
     }
 
     @Test
-    fun whenUserAuthenticatedSuccessfullyThenEmitContinueWithoutAuthentication() = runTest {
-        whenever(autofillProviderDeviceAuth.isAuthRequired()).thenReturn(true)
+    fun whenUserHasNoScreenLockThenEmitAuthenticationFailed() = runTest {
+        providerAuthenticator.response = Response.NotEnrolled
         testee.commands().test {
-            awaitItem() // requires auth
-            testee.onUserAuthenticatedSuccessfully()
-            val awaitItem = awaitItem()
-            assertEquals(AutofillProviderChooseViewModel.Command.ContinueWithoutAuthentication, awaitItem)
+            assertEquals(AutofillProviderChooseViewModel.Command.AuthenticationFailed, awaitItem())
         }
     }
 
     @Test
     fun whenContinueAfterAuthenticationThenEmitAutofillLogin() = runTest {
         givenLocalCredentials(twitterCredentials)
-        whenever(autofillProviderDeviceAuth.isAuthRequired()).thenReturn(true)
 
         testee.commands().test {
-            awaitItem() // requires auth
+            awaitItem()
             testee.continueAfterAuthentication(twitterCredentials.id!!)
             val awaitItem = awaitItem()
             assertEquals(AutofillProviderChooseViewModel.Command.AutofillLogin(twitterCredentials), awaitItem)
@@ -102,10 +115,9 @@ class AutofillProviderChooseViewModelTest {
     @Test
     fun whenContinueAfterAuthenticationThenUpdateLastUsedTimestamp() = runTest {
         givenLocalCredentials(twitterCredentials)
-        whenever(autofillProviderDeviceAuth.isAuthRequired()).thenReturn(true)
 
         testee.commands().test {
-            awaitItem() // requires auth
+            awaitItem()
             testee.continueAfterAuthentication(twitterCredentials.id!!)
             awaitItem()
             val updatedCredential = secureStorage.getWebsiteLoginDetailsWithCredentials(twitterCredentials.id!!)!!.toLoginCredentials()
@@ -116,10 +128,9 @@ class AutofillProviderChooseViewModelTest {
     @Test
     fun whenContinueAfterAuthenticationThenFireAutofillServiceSuggestionConfirmedPixel() = runTest {
         givenLocalCredentials(twitterCredentials)
-        whenever(autofillProviderDeviceAuth.isAuthRequired()).thenReturn(true)
 
         testee.commands().test {
-            awaitItem() // requires auth
+            awaitItem()
             testee.continueAfterAuthentication(twitterCredentials.id!!)
             awaitItem()
             verify(pixel).fire(AUTOFILL_SERVICE_SUGGESTION_CONFIRMED)

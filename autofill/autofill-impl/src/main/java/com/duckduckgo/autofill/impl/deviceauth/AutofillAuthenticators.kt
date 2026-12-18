@@ -35,6 +35,8 @@ interface AutofillAuthenticators {
     fun newPasswordsAuthenticator(ownerScope: CoroutineScope): DeviceAuthenticator
 
     fun newInAppAutofillAuthenticator(ownerScope: CoroutineScope): DeviceAuthenticator
+
+    fun newProviderAuthenticator(ownerScope: CoroutineScope): DeviceAuthenticator
 }
 
 @ContributesBinding(AppScope::class)
@@ -49,6 +51,9 @@ class RealAutofillAuthenticators @Inject constructor(
 
     override fun newInAppAutofillAuthenticator(ownerScope: CoroutineScope): DeviceAuthenticator =
         ReportingAuthenticator(deviceSecurity.newAuthenticator(IN_APP_AUTOFILL_AUTH_SCOPE, ownerScope))
+
+    override fun newProviderAuthenticator(ownerScope: CoroutineScope): DeviceAuthenticator =
+        ReportingAuthenticator(deviceSecurity.newAuthenticator(EXTERNAL_AUTOFILL_AUTH_SCOPE, ownerScope))
 
     private fun reportMissingHardware(response: Response) {
         if (response is Response.Failed && response.reason == FailureReason.HwNotPresent) {

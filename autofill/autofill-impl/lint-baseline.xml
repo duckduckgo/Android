@@ -475,17 +475,6 @@
     </issue>
 
     <issue
-        id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1="                onResult(Error(String.format(&quot;(%d) %s&quot;, errorCode, errString)))"
-        errorLine2="                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/duckduckgo/autofill/impl/deviceauth/AuthLauncher.kt"
-            line="108"
-            column="32"/>
-    </issue>
-
-    <issue
         id="UnusedAttribute"
         message="Attribute `supportsInlineSuggestions` is only used in API level 30 and higher (current min is 26)"
         errorLine1="    android:supportsInlineSuggestions=&quot;true&quot;>"
@@ -1521,28 +1510,6 @@
 
     <issue
         id="DenyListedApi"
-        message="No one remembers what these constants map to. Use the API level integer value directly since it&apos;s self-defining."
-        errorLine1="        return if (appBuildConfig.sdkInt != Build.VERSION_CODES.Q &amp;&amp; appBuildConfig.sdkInt != Build.VERSION_CODES.P) {"
-        errorLine2="                                            ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/duckduckgo/autofill/impl/deviceauth/AuthLauncher.kt"
-            line="147"
-            column="45"/>
-    </issue>
-
-    <issue
-        id="DenyListedApi"
-        message="No one remembers what these constants map to. Use the API level integer value directly since it&apos;s self-defining."
-        errorLine1="        return if (appBuildConfig.sdkInt != Build.VERSION_CODES.Q &amp;&amp; appBuildConfig.sdkInt != Build.VERSION_CODES.P) {"
-        errorLine2="                                                                                              ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/duckduckgo/autofill/impl/deviceauth/AuthLauncher.kt"
-            line="147"
-            column="95"/>
-    </issue>
-
-    <issue
-        id="DenyListedApi"
         message="If you find yourself using this API in production, you&apos;re doing something wrong!!"
         errorLine1="        remoteFeature.self().setRawStoredState(State(enable = true))"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
@@ -2056,28 +2023,6 @@
             file="src/test/java/com/duckduckgo/autofill/sync/persister/CrendentialsDedupStrategyTest.kt"
             line="222"
             column="28"/>
-    </issue>
-
-    <issue
-        id="DenyListedApi"
-        message="No one remembers what these constants map to. Use the API level integer value directly since it&apos;s self-defining."
-        errorLine1="        return if (appBuildConfig.sdkInt != Build.VERSION_CODES.Q &amp;&amp; appBuildConfig.sdkInt != Build.VERSION_CODES.P) {"
-        errorLine2="                                            ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/duckduckgo/autofill/impl/deviceauth/DeviceAuthenticator.kt"
-            line="93"
-            column="45"/>
-    </issue>
-
-    <issue
-        id="DenyListedApi"
-        message="No one remembers what these constants map to. Use the API level integer value directly since it&apos;s self-defining."
-        errorLine1="        return if (appBuildConfig.sdkInt != Build.VERSION_CODES.Q &amp;&amp; appBuildConfig.sdkInt != Build.VERSION_CODES.P) {"
-        errorLine2="                                                                                              ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/duckduckgo/autofill/impl/deviceauth/DeviceAuthenticator.kt"
-            line="93"
-            column="95"/>
     </issue>
 
     <issue
