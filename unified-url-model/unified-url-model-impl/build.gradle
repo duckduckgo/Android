@@ -30,11 +30,12 @@ dependencies {
     implementation project(':privacy-config-api')
     implementation project(':unified-url-model-api')
     implementation AndroidX.core.ktx
-    implementation Square.okHttp3.okHttp
 
+    testImplementation project(':common-test')
     testImplementation "androidx.test:runner:_"
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"
     testImplementation AndroidX.test.ext.junit
+    testImplementation Square.moshi
     testImplementation Testing.junit4
     testImplementation Testing.robolectric
 

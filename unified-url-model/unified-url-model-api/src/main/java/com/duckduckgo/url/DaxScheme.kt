@@ -16,24 +16,9 @@
 
 package com.duckduckgo.url
 
-/**
- * Closed set of URL schemes the app reasons about. Replaces the naked scheme String and the
- * scattered `scheme == UrlScheme.http` checks. [OTHER] absorbs everything we don't special-case
- * (`file://`, `about:`, `mailto:`, a missing scheme, …) so the set stays small.
- */
-enum class DaxScheme(val value: String) {
-    HTTP("http"),
-    HTTPS("https"),
-    DUCK("duck"),
-    OTHER(""),
-    ;
-
-    companion object {
-        fun fromValue(scheme: String?): DaxScheme = when (scheme?.lowercase()) {
-            HTTP.value -> HTTP
-            HTTPS.value -> HTTPS
-            DUCK.value -> DUCK
-            else -> OTHER
-        }
-    }
+/** A URL's scheme. [Other] covers everything but HTTP and HTTPS, including no scheme. */
+sealed interface DaxScheme {
+    data object Http : DaxScheme
+    data object Https : DaxScheme
+    data object Other : DaxScheme
 }

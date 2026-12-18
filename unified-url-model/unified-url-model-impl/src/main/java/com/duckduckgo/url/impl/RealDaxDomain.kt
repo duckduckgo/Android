@@ -16,65 +16,31 @@
 
 package com.duckduckgo.url.impl
 
-import com.duckduckgo.common.utils.LOCALHOST
-import com.duckduckgo.common.utils.extensions.isIpv4Literal
-import com.duckduckgo.common.utils.extensions.toTldPlusOne
 import com.duckduckgo.url.DaxDomain
-import com.duckduckgo.url.DaxDomainType
+import java.security.MessageDigest
 
 /**
- * When [memoize] is true the eTLD+1 (a public-suffix lookup) is cached; when false it is recomputed per call.
- * [value] is an already-normalized (www-stripped `baseHost`) host: instances only come from the provider, so
- * the invariant holds.
- *
- * `equals`/`hashCode` use [value] only, so a memoizing and a recomputing domain for the same host are equal
- * and either is a usable cache key.
+ * The single [DaxDomain] implementation. [host] is an already-normalized host (see [RealDaxUrl.domain]);
+ * callers only obtain one through the provider, so the invariant holds.
  */
 internal class RealDaxDomain(
-    internal val value: String,
-    internal val memoize: Boolean,
+    internal val host: String,
 ) : DaxDomain {
 
-    private val tldPlusOne: DaxDomain? by held(memoize) {
-        registrableDomain?.let { RealDaxDomain(it, memoize) }
-    }
-
-    // Exception lists are long-lived and every check compares the child against each entry, so with
-    // memoization on this is built once per domain rather than once per comparison.
-    private val dottedValue: String by held(memoize) { ".$value" }
-
-    override fun toTldPlusOne(): DaxDomain? = tldPlusOne
+    override fun hash(): String =
+        MessageDigest.getInstance("SHA-256").digest(host.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 
     override fun sameOrSubdomain(child: DaxDomain): Boolean {
         // Every DaxDomain is produced by DaxUrlProvider (no public constructor), so it is always a
         // RealDaxDomain — the cast is intentional. Do not "soften" it to equals/toString: this is a
         // protection matcher, where a silent wrong match is worse than a loud failure on a foreign impl.
-        val childValue = (child as RealDaxDomain).value
-        return value == childValue || childValue.endsWith(dottedValue)
+        val childHost = (child as RealDaxDomain).host
+        return host == childHost || childHost.endsWith(".$host")
     }
 
-    override fun toTldPlusOneOrSelf(): DaxDomain = toTldPlusOne() ?: this
+    override fun equals(other: Any?): Boolean = other is RealDaxDomain && other.host == host
 
-    override fun equals(other: Any?): Boolean = other is RealDaxDomain && other.value == value
+    override fun hashCode(): Int = host.hashCode()
 
-    override fun hashCode(): Int = value.hashCode()
-
-    override fun toString(): String = value
-
-    override val type: DaxDomainType
-        get() = when {
-            value.isIpv4Literal() -> DaxDomainType.IP
-            value == LOCALHOST -> DaxDomainType.LOCALHOST
-            registrableDomain != null -> DaxDomainType.REGISTRABLE_DOMAIN
-            else -> DaxDomainType.OTHER
-        }
-
-    /**
-     * The registrable domain (eTLD+1) of [value], or null when there is none (IPs, `localhost`, a
-     * bare public suffix). Same IP-guard-then-lookup logic as [String.toTldPlusOneOrSelf], so
-     * behavior can't drift; a raw `PublicSuffixDatabase` lookup alone mishandles IPv4 literals
-     * (`127.0.0.1` → `0.1`). [toTldPlusOne] builds from this and only differs in whether it caches.
-     */
-    private val registrableDomain: String?
-        get() = if (value.isIpv4Literal()) null else value.toTldPlusOne()
+    override fun toString(): String = "DaxDomain(host=$host)"
 }
