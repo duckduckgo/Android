@@ -502,7 +502,7 @@ class BrowserTabViewModelTest {
 
     private val mockOmnibarConverter: OmnibarEntryConverter = mock()
 
-    private val mockTabRepository: TabRepository = mock()
+    private val mockTabRepository: TabRepository = mock(extraInterfaces = arrayOf(TabAtomicOperations::class))
 
     private val mockTabAtomicOperations: TabAtomicOperations = mock()
 
@@ -1854,25 +1854,15 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenInvalidatedGlobalLayoutAndNonEmptyInputThenOpenInNewTab() {
-        givenOneActiveTabSelected()
-        givenInvalidatedGlobalLayout()
-        testee.onUserSubmittedQuery("foo")
-        assertCommandIssued<Command.OpenInNewTab> {
-            assertNull(sourceTabId)
-        }
-    }
-
-    @Test
-    fun whenInvalidatedGlobalLayoutAndNonEmptyInputThenCloseCurrentTab() {
+    fun whenInvalidatedGlobalLayoutAndNonEmptyInputThenReplaceTabInPlace() = runTest {
         givenOneActiveTabSelected()
         givenInvalidatedGlobalLayout()
 
         testee.onUserSubmittedQuery("foo")
 
-        runTest {
-            verify(mockTabRepository).deleteTabAndSelectSource(selectedTabLiveData.value!!.tabId)
-        }
+        verify(mockTabRepository as TabAtomicOperations).replaceTabWithNewTab("TAB_ID", "foo")
+        verify(mockTabRepository, never()).deleteTabAndSelectSource(any())
+        assertCommandNotIssued<Command.OpenInNewTab>()
     }
 
     @Test
@@ -4607,27 +4597,29 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenRefreshRequestedWithInvalidatedGlobalLayoutThenOpenCurrentUrlInNewTab() {
+    fun whenRefreshRequestedWithInvalidatedGlobalLayoutThenReplaceTabInPlaceWithCurrentUrl() = runTest {
         givenOneActiveTabSelected()
+        givenInvalidatedGlobalLayout()
+
+        testee.onRefreshRequested(triggeredByUser = true)
+
+        verify(mockTabRepository as TabAtomicOperations).replaceTabWithNewTab("TAB_ID", "https://example.com")
+        verify(mockTabRepository, never()).deleteTabAndSelectSource(any())
+        assertCommandNotIssued<Command.OpenInNewTab>()
+    }
+
+    @Test
+    fun whenRefreshRequestedWithInvalidatedGlobalLayoutInCustomTabThenOpenCurrentUrlInNewTab() = runTest {
+        givenOneActiveTabSelected()
+        testee.setIsCustomTab(isCustomTab = true, clientPackage = null, referrerPackage = null)
         givenInvalidatedGlobalLayout()
 
         testee.onRefreshRequested(triggeredByUser = true)
 
         assertCommandIssued<Command.OpenInNewTab> {
-            assertNull(sourceTabId)
+            assertEquals("https://example.com", query)
         }
-    }
-
-    @Test
-    fun whenRefreshRequestedWithInvalidatedGlobalLayoutThenCloseCurrentTab() {
-        givenOneActiveTabSelected()
-        givenInvalidatedGlobalLayout()
-
-        testee.onRefreshRequested(triggeredByUser = true)
-
-        runTest {
-            verify(mockTabRepository).deleteTabAndSelectSource(selectedTabLiveData.value!!.tabId)
-        }
+        verify(mockTabRepository as TabAtomicOperations, never()).replaceTabWithNewTab(any(), anyOrNull())
     }
 
     @Test
@@ -5302,7 +5294,7 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenUserClicksOnErrorActionThenOpenCurrentUrlInNewTab() {
+    fun whenUserClicksOnErrorActionThenCurrentTabIsReplacedInPlaceWithCurrentUrl() = runTest {
         givenOneActiveTabSelected()
         testee.recoverFromRenderProcessGone()
         verify(mockCommandObserver, atLeastOnce()).onChanged(commandCaptor.capture())
@@ -5310,24 +5302,9 @@ class BrowserTabViewModelTest {
 
         showErrorWithAction.action()
 
-        assertCommandIssued<Command.OpenInNewTab> {
-            assertEquals("https://example.com", query)
-            assertNull(sourceTabId)
-        }
-    }
-
-    @Test
-    fun whenUserClicksOnErrorActionThenOpenCurrentTabIsClosed() {
-        givenOneActiveTabSelected()
-        testee.recoverFromRenderProcessGone()
-        verify(mockCommandObserver, atLeastOnce()).onChanged(commandCaptor.capture())
-        val showErrorWithAction = commandCaptor.lastValue as Command.ShowErrorWithAction
-
-        showErrorWithAction.action()
-
-        runTest {
-            verify(mockTabRepository).deleteTabAndSelectSource(selectedTabLiveData.value!!.tabId)
-        }
+        verify(mockTabRepository as TabAtomicOperations).replaceTabWithNewTab("TAB_ID", "https://example.com")
+        verify(mockTabRepository, never()).deleteTabAndSelectSource(any())
+        assertCommandNotIssued<Command.OpenInNewTab>()
     }
 
     @Test
