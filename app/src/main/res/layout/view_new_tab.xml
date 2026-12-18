@@ -44,9 +44,9 @@
 
         <com.airbnb.lottie.LottieAnimationView
             android:id="@+id/ddgLogo"
-            android:layout_width="180dp"
-            android:layout_height="180dp"
-            android:layout_marginTop="@dimen/homeTabDdgLogoTopMargin"
+            android:layout_width="112dp"
+            android:layout_height="112dp"
+            android:layout_marginTop="@dimen/keyline_6"
             android:alpha="0"
             android:contentDescription="@string/duckDuckGoLogoDescription"
             android:visibility="gone"
