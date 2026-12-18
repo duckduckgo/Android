@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes a subscriptions staging patch that fits this branch, when the pinned one doesn't.
 
-  patch_refresh.py --repo <repo> --out <dir> <patch> [--base <ref>]
+  patch_refresh.py --repo <repo> --out <dir> <patch> [--base <ref>] [--resolve <file.json>]
 
 Three rules say the pinned patch doesn't fit: it doesn't apply to the working tree, the branch removes a line
 the patch removes too, or the branch adds a URL on a host the patch points at staging, in a module the patch edits.
@@ -12,7 +12,8 @@ Otherwise it applies the patch in Python, carries a failing hunk only when all i
 every remaining URL on a rewritten host at staging (in the patched files and on the branch's added lines in the
 modules the patch edits), and writes <out>/subscriptions-staging-<today>.patch with a .source.json and a
 .pr-note.md beside it: a Description line for whoever merges and Steps to test for reviewers, to paste into the PR.
-Anything unclear stops and writes nothing.
+Anything unclear stops and writes nothing. A step it can't carry stops with `can't carry`; the engineer's choice
+for it, in a --resolve file, replaces or drops that step, and is recorded in the .source.json and the PR note.
 No network: it reads the repo and runs git.
 """
 import datetime, difflib, json, os, re, subprocess, sys, tempfile
@@ -252,9 +253,41 @@ def carry(path, lines, hunk, hosts):
     return f"{path} @@ -{hunk.old_start}: " + ", ".join(f"{v} {k}" for k, v in done.items() if v)
 
 
-def make(repo, patch, hosts, added):
-    """(original, patched) contents by path, carried hunks and sweep rewrites."""
+def read_resolve(path):
+    """{(file, line): step} from a --resolve file: the engineer's choice for each step refresh couldn't carry."""
+    try:
+        steps = json.load(open(path))["steps"]
+        out = {}
+        for st in steps:
+            if st["choice"] not in ("replace", "drop") or not str(st.get("why", "")).strip():
+                raise ValueError(f"step {st.get('file')}:{st.get('line')} needs choice replace or drop, and why")
+            if st["choice"] == "replace":
+                st["fix"] = [fp for fp in parse(st["diff"]) if fp.hunks]
+                if not st["fix"] or any(fp.path != st["file"] for fp in st["fix"]):
+                    raise ValueError(f"step {st['file']}:{st['line']}: diff must edit {st['file']} only")
+            out[(st["file"], int(st["line"]))] = st
+        return out
+    except (OSError, KeyError, TypeError, ValueError) as e:
+        die(f"can't read --resolve {path}: {e}")
+
+
+def resolve_step(path, lines, hunk, step):
+    """Applies the engineer's choice in place of a step refresh couldn't carry."""
+    if step["choice"] == "replace":
+        for fix in step["fix"][0].hunks:
+            old = [x.text for x in fix.lines if x.tag != "+"]
+            at = find_block(lines, old, fix.old_start - 1)
+            if at is None:
+                raise Stop((path, hunk, f"the --resolve diff doesn't apply at @@ -{fix.old_start}"))
+            lines[at:at + len(old)] = [x.text for x in fix.lines if x.tag != "-"]
+    done = {"replace": "replaced", "drop": "dropped"}[step["choice"]]
+    return f"{path} @@ -{hunk.old_start}: {done} by hand: {step['why'].strip()}"
+
+
+def make(repo, patch, hosts, added, resolve=None):
+    """(original, patched) contents by path, carried hunks, steps resolved by hand and sweep rewrites."""
     original, patched, carried, rewrites, mods = {}, {}, [], [], modules(patch)
+    resolve, resolved = dict(resolve or {}), []
     for fp in patch:
         if fp.creates or fp.deletes:
             raise Stop((fp.path, fp.hunks[0], "the patch creates or deletes this file; refresh handles edits only"))
@@ -269,7 +302,9 @@ def make(repo, patch, hosts, added):
             old = [x.text for x in h.lines if x.tag != "+"]
             new = [x.text for x in h.lines if x.tag != "-"]
             at = find_block(lines, old, h.old_start - 1 + delta)
-            if at is None:
+            if at is None and (fp.path, h.old_start) in resolve:
+                resolved.append(resolve_step(fp.path, lines, h, resolve.pop((fp.path, h.old_start))))
+            elif at is None:
                 carried.append(carry(fp.path, lines, h, hosts))
             else:
                 lines[at:at + len(old)] = new
@@ -293,7 +328,10 @@ def make(repo, patch, hosts, added):
         original[path] = split_lines(read_text(os.path.join(repo, path)))
         patched[path] = list(original[path])
         sweep(path, [n for n, _ in lines])
-    return original, patched, carried, rewrites
+    if resolve:
+        die("--resolve has steps refresh didn't need: " + ", ".join(f"{f}:{n}" for f, n in resolve) +
+            ". Use the file and line from the can't carry message")
+    return original, patched, carried, resolved, rewrites
 
 
 def range_of(start, length):
@@ -319,7 +357,7 @@ def render(original, patched, order, title):
     return "".join(out)
 
 
-def pr_note(findings, warnings):
+def pr_note(findings, warnings, resolved=()):
     v = ".agents/skills/verify-android/verify.sh"
     fired = [f"{f.rule}, `{short(f.detail)}`" for f in findings[:3]] + \
         ([f"and {len(findings) - 3} more"] if len(findings) > 3 else [])
@@ -332,6 +370,9 @@ def pr_note(findings, warnings):
              "that PR needs a new patch too, publish it first and make this one from the newly pinned patch. Once this "
              "branch is rebased onto develop, drop `--base`. When the PR is open, the author runs "
              f"`{v} staging-patch remind \"$P\" <this PR>` once, for an Asana subtask that says when to publish."]
+    if resolved:
+        lines += ["", "Steps the engineer decided (refresh couldn't carry them; remaking the patch needs the same "
+                  "`--resolve` file, saved beside it):"] + [f"- `{short(r)}`" for r in resolved]
     if warnings:
         lines += ["", "Check by hand:"] + [f"- {w.rule}: `{short(w.detail)}`" for w in warnings]
     lines += ["", "### Steps to test this PR", "", "_Staging build_",
@@ -343,11 +384,11 @@ def pr_note(findings, warnings):
 
 
 def main(args):
-    usage = "usage: patch_refresh.py --repo <repo> --out <dir> <patch> [--base <ref>]"
+    usage = "usage: patch_refresh.py --repo <repo> --out <dir> <patch> [--base <ref>] [--resolve <file.json>]"
     opts, patch_path = {}, None
     it = iter(args)
     for a in it:
-        if a in ("--repo", "--out", "--base"):
+        if a in ("--repo", "--out", "--base", "--resolve"):
             opts[a] = next(it, None) or die(usage)
         elif a.startswith("-") or patch_path:
             die(usage)
@@ -372,6 +413,7 @@ def main(args):
     if not patch:
         die(f"{patch_path} has no file changes")
     hosts = host_map(patch)
+    resolve = read_resolve(opts["--resolve"]) if opts.get("--resolve") else {}
     removed, added = branch_changes(repo, base_sha)
     findings, warnings = detect(repo, patch_abs, patch, hosts, removed, added)
     for f in findings:
@@ -384,13 +426,16 @@ def main(args):
         return
 
     try:
-        original, patched, carried, rewrites = make(repo, patch, hosts, added)
+        original, patched, carried, resolved, rewrites = make(repo, patch, hosts, added, resolve)
     except Stop as e:
         path, hunk, reason = e.args[0]
         print(f"staging-patch: can't carry {path} hunk @@ -{hunk.old_start}: {reason}", file=sys.stderr)
         for line in hunk.lines:
             if line.tag != " ":
                 print(f"  {line.tag}{line.text.rstrip()}", file=sys.stderr)
+        print(f"staging-patch: ask the engineer how to handle this step, then run refresh again with --resolve "
+              f"(file {path}, line {hunk.old_start}): see When refresh can't carry a step in subscriptions.md",
+              file=sys.stderr)
         sys.exit(1)
     for r in rewrites:
         print(f"staging-patch: rewrote {r}", file=sys.stderr)
@@ -418,14 +463,18 @@ def main(args):
         "dirty": dirty,
         "base": base_sha,
         "carried": carried,
+        "resolved": resolved,
         "rewrites": rewrites,
     }
     os.chmod(tmp, 0o644)
     os.replace(tmp, target)
     with open(target + ".source.json", "w") as f:
         json.dump(source, f, indent=2)
+    if resolve_path := opts.get("--resolve"):
+        with open(resolve_path) as src, open(target + ".resolve.json", "w") as dst:
+            dst.write(src.read())
     with open(target + ".pr-note.md", "w") as f:
-        f.write(pr_note(findings, warnings))
+        f.write(pr_note(findings, warnings, resolved))
     print(f"staging-patch: for the PR description and Steps to test, paste {target}.pr-note.md", file=sys.stderr)
     print(target)
 
