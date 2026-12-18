@@ -36,7 +36,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.lifecycle.withResumed
 import com.duckduckgo.app.browser.favicon.FaviconManager
 import com.duckduckgo.autofill.api.AutofillImportLaunchSource
 import com.duckduckgo.autofill.api.AutofillImportLaunchSource.BookmarksImportPromo
@@ -78,7 +77,7 @@ import com.duckduckgo.di.scopes.FragmentScope
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
-import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -133,27 +132,30 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
 
     private lateinit var importLauncher: ActivityResultLauncher<ImportPasswordsRequest>
 
-    private var pendingImportResult: CompletableDeferred<ImportPasswordsResult>? = null
-
     override fun getTheme(): Int = R.style.AutofillBottomSheetDialogThemeEdgeToEdge
 
     override fun onAttach(context: Context) {
         AndroidSupportInjection.inject(this)
         super.onAttach(context)
         tripHost = activity as? SuppressesAuthDuringTrips
-        importLauncher = registerForActivityResult(importPasswords.importContract()) { result ->
-            pendingImportResult?.complete(result)
-        }
+        importLauncher = registerForActivityResult(importPasswords.importContract(), ::finishImport)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         if (savedInstanceState != null) {
-            // If being created after a configuration change, dismiss the dialog as the WebView will be re-created too
-            reportImportFinished(findCorrectFragmentManager())
-            dismiss()
+            ignoreCancellationEvents = savedInstanceState.getBoolean(KEY_IGNORE_CANCELLATION_EVENTS)
+            if (!viewModel.hasStarted) {
+                reportImportFinished(findCorrectFragmentManager())
+                dismiss()
+            }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_IGNORE_CANCELLATION_EVENTS, ignoreCancellationEvents)
     }
 
     override fun onCreateView(
@@ -226,13 +228,13 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        if (savedInstanceState != null) return
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 viewModel.commands().collect { processCommand(it) }
             }
         }
+        if (savedInstanceState != null) return
 
         val launchSource = getLaunchSource()
         viewModel.determineInitialUi(launchSource, canShowPreImportDialog(launchSource))
@@ -260,6 +262,7 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
 
     override fun onDismiss(dialog: DialogInterface) {
         super.onDismiss(dialog)
+        if (activity?.isChangingConfigurations == true) return
         logcat { "Dismissing ImportFromGooglePasswordsDialog, successful import? $successImport" }
         setResult(successImport)
     }
@@ -415,19 +418,20 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
             ignoreCancellationEvents = true
         }
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            val importResult = CompletableDeferred<ImportPasswordsResult>()
-            pendingImportResult = importResult
-            reportImport(findCorrectFragmentManager()) { runImport(importResult) }
+        reportImportStarted(findCorrectFragmentManager())
+        lifecycleScope.launch {
+            try {
+                importPasswords.launchImport(ImportPasswordsParams(launchSource = getLaunchSource()), importLauncher)
+            } catch (e: CancellationException) {
+                finishImport(ImportPasswordsResult.UserCancelled)
+                throw e
+            }
         }
     }
 
-    private suspend fun runImport(importResult: CompletableDeferred<ImportPasswordsResult>) {
-        importPasswords.launchImport(ImportPasswordsParams(launchSource = getLaunchSource()), importLauncher)
-        val result = importResult.await()
-        viewLifecycleOwner.lifecycle.withResumed {
-            viewModel.onImportFinished(result, canShowPreImportDialog(getLaunchSource()))
-        }
+    private fun finishImport(result: ImportPasswordsResult) {
+        viewModel.onImportFinished(result, canShowPreImportDialog(getLaunchSource()))
+        reportImportFinished(findCorrectFragmentManager())
     }
 
     private fun setResult(successImport: Boolean) {
@@ -473,6 +477,7 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
         private const val KEY_LAUNCH_SOURCE = "launchSource"
         private const val IMPORT_STARTED_RESULT_KEY = "ImportFromGooglePasswordsDialog/ImportStarted"
         private const val IMPORT_FINISHED_RESULT_KEY = "ImportFromGooglePasswordsDialog/ImportFinished"
+        private const val KEY_IGNORE_CANCELLATION_EVENTS = "ignoreCancellationEvents"
 
         internal fun listenForImports(
             fragmentManager: FragmentManager,
@@ -485,12 +490,16 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
         }
 
         internal suspend fun reportImport(fragmentManager: FragmentManager?, import: suspend () -> Unit) {
-            fragmentManager?.setFragmentResult(IMPORT_STARTED_RESULT_KEY, Bundle())
+            reportImportStarted(fragmentManager)
             try {
                 import()
             } finally {
                 reportImportFinished(fragmentManager)
             }
+        }
+
+        private fun reportImportStarted(fragmentManager: FragmentManager?) {
+            fragmentManager?.setFragmentResult(IMPORT_STARTED_RESULT_KEY, Bundle())
         }
 
         internal fun reportImportFinished(fragmentManager: FragmentManager?) {
