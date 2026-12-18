@@ -1247,6 +1247,8 @@ class DuckChatContextualWebViewViewModelTest {
 
         override suspend fun setInputScreenUserSetting(enabled: Boolean) = Unit
         override suspend fun isInputScreenEverEnabled(): Boolean = false
+
+        override suspend fun isAskDuckAiSuggestionHighlightEnabled(): Boolean = false
         override suspend fun setCosmeticInputScreenUserSetting(enabled: Boolean) = Unit
         override fun observeInputScreenUserSettingEnabled(): Flow<Boolean> = emptyFlow()
         override fun observeCosmeticInputScreenUserSettingEnabled(): Flow<Boolean?> = emptyFlow()

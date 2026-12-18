@@ -82,6 +82,8 @@ class FakeDuckChat(
 
     override suspend fun isInputScreenEverEnabled(): Boolean = false
 
+    override suspend fun isAskDuckAiSuggestionHighlightEnabled(): Boolean = false
+
     override suspend fun setCosmeticInputScreenUserSetting(enabled: Boolean) {
         cosmeticInputScreenUserSettingEnabled.value = enabled
     }

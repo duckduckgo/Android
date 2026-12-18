@@ -2138,4 +2138,16 @@ class RealDuckChatTest {
         testee.onPrivacyConfigDownloaded()
         coroutineRule.testScope.advanceUntilIdle()
     }
+
+    @Test
+    fun whenAskDuckAiSuggestionHighlightNotConfiguredThenItIsDisabled() = runTest {
+        assertFalse(testee.isAskDuckAiSuggestionHighlightEnabled())
+    }
+
+    @Test
+    fun whenAskDuckAiSuggestionHighlightEnabledRemotelyThenItIsEnabled() = runTest {
+        duckChatFeature.askDuckAiSuggestionHighlight().setRawStoredState(State(enable = true))
+
+        assertTrue(testee.isAskDuckAiSuggestionHighlightEnabled())
+    }
 }

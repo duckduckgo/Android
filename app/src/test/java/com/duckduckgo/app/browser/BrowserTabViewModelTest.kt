@@ -349,7 +349,6 @@ import com.duckduckgo.duckchat.api.PromoRecordObserver
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.impl.contextual.PageContextJSHelper
 import com.duckduckgo.duckchat.impl.contextual.RealPageContextJSHelper.Companion.PAGE_CONTEXT_FEATURE_NAME
-import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.helper.DuckChatJSHelper
 import com.duckduckgo.duckchat.impl.helper.NativeAction
 import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper.Companion.DUCK_CHAT_FEATURE_NAME
@@ -787,7 +786,6 @@ class BrowserTabViewModelTest {
     private var fakeFaviconFetchingFixFeature = FakeFeatureToggleFactory.create(FaviconFetchingFixFeature::class.java)
     private var fakeProgressBarUpgradeFeature = FakeFeatureToggleFactory.create(ProgressBarUpgradeFeature::class.java)
     private val fakeAutocompleteHistoryDeleteFeature = FakeFeatureToggleFactory.create(AutocompleteHistoryDeleteFeature::class.java)
-    private val fakeDuckChatFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java)
     private val fakeAutocompleteSpeedFeature = FakeFeatureToggleFactory.create(AutocompleteSpeedFeature::class.java)
     private var suggestQueryTiming: SuggestQueryTiming? = null
     private val fakeCurrentTimeProvider = object : CurrentTimeProvider {
@@ -1151,7 +1149,6 @@ class BrowserTabViewModelTest {
                 downloadsRepository = mockDownloadsRepository,
                 onboardingStore = mockOnboardingStore,
                 autocompleteHistoryDeleteFeature = fakeAutocompleteHistoryDeleteFeature,
-                duckChatFeature = fakeDuckChatFeature,
                 customAiOnboardingStore = mockCustomAiOnboardingStore,
                 onboardingInputScreenLaunchTarget = mockOnboardingInputScreenLaunchTarget,
                 browserMode = browserMode,
@@ -11723,13 +11720,8 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenAskDuckAiSuggestionHighlightNotConfiguredThenItIsDisabled() = runTest {
-        assertFalse(testee.isAskDuckAiSuggestionHighlightEnabled())
-    }
-
-    @Test
-    fun whenAskDuckAiSuggestionHighlightEnabledRemotelyThenItIsEnabled() = runTest {
-        fakeDuckChatFeature.askDuckAiSuggestionHighlight().setRawStoredState(State(enable = true))
+    fun whenDuckChatReportsSuggestionHighlightEnabledThenItIsEnabled() = runTest {
+        whenever(mockDuckChat.isAskDuckAiSuggestionHighlightEnabled()).thenReturn(true)
 
         assertTrue(testee.isAskDuckAiSuggestionHighlightEnabled())
     }
