@@ -18,7 +18,6 @@ package com.duckduckgo.sync.impl.auditlog
 
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
-import com.duckduckgo.sync.impl.AccountInfoKeyUnavailableReason
 import com.duckduckgo.sync.impl.AuditLogEntry
 import com.duckduckgo.sync.impl.SyncApi
 import com.duckduckgo.sync.impl.auditlog.AuditLogCheckResult.FailureReason
@@ -91,6 +90,7 @@ class RealAuditLogChecker @Inject constructor(
     private val pendingLoginsUpdater: PendingLoginsUpdater,
     private val auditLogPixels: AuditLogPixels,
     private val dispatchers: DispatcherProvider,
+    private val appForegroundMonitor: AppForegroundMonitor,
 ) : AuditLogChecker {
 
     private val checkRunning = AtomicBoolean(false)
@@ -101,16 +101,17 @@ class RealAuditLogChecker @Inject constructor(
             logcat { "Sync-AuditLog: check already running, skipped" }
             return AuditLogCheckResult.AlreadyRunning
         }
+        val origin = AuditLogFetchOrigin.Check(startedInBackground = !appForegroundMonitor.isInForeground())
         return try {
-            withContext(dispatchers.io()) { checkCatchingErrors() }
+            withContext(dispatchers.io()) { checkCatchingErrors(origin) }
         } finally {
             checkRunning.set(false)
         }
     }
 
-    private suspend fun checkCatchingErrors(): AuditLogCheckResult {
+    private suspend fun checkCatchingErrors(origin: AuditLogFetchOrigin): AuditLogCheckResult {
         val result = try {
-            checkSignedInAccount()
+            checkSignedInAccount(origin)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -122,7 +123,7 @@ class RealAuditLogChecker @Inject constructor(
     }
 
     /** Checks the flag and the account, then runs init if there is no stored cursor, or a normal check if there is. */
-    private suspend fun checkSignedInAccount(): AuditLogCheckResult {
+    private suspend fun checkSignedInAccount(origin: AuditLogFetchOrigin): AuditLogCheckResult {
         if (!loginAuditLogFeature.isNotificationEnabled()) return AuditLogCheckResult.Disabled
 
         val token = syncStore.token
@@ -130,13 +131,15 @@ class RealAuditLogChecker @Inject constructor(
         if (!syncStore.isSignedIn() || token.isNullOrEmpty() || deviceId.isNullOrEmpty()) return AuditLogCheckResult.NotSignedIn
 
         val startState = stateStore.read()
-        val cursor = startState.cursor ?: return initialise(token, deviceId)
-        return checkAfter(token, deviceId, cursor, startState.pendingLogins)
+        val cursor = startState.cursor ?: return initialise(token, deviceId, origin)
+        return checkAfter(token, deviceId, cursor, startState.pendingLogins, origin)
     }
 
     /** Gets the newest cursor (one entry) and stores it, so only entries after now are checked. Adds no logins. */
-    private suspend fun initialise(token: String, deviceId: String): AuditLogCheckResult {
-        val after = when (val result = syncApi.getAuditLogLatest(token, limit = 1).also(auditLogPixels::fireFetchErrorIfFailed)) {
+    private suspend fun initialise(token: String, deviceId: String, origin: AuditLogFetchOrigin): AuditLogCheckResult {
+        val result = syncApi.getAuditLogLatest(token, limit = 1)
+        auditLogPixels.fireFetchErrorIfFailed(result, origin)
+        val after = when (result) {
             is AuditLogResult.Success -> result.page.after ?: return AuditLogCheckResult.Failed(FailureReason.SERVER)
             else -> return result.toFailure()
         }
@@ -145,10 +148,15 @@ class RealAuditLogChecker @Inject constructor(
     }
 
     /** Clears the rejected cursor, then runs init again at once. */
-    private suspend fun restartAfterInvalidCursor(token: String, deviceId: String, cursor: String): AuditLogCheckResult {
+    private suspend fun restartAfterInvalidCursor(
+        token: String,
+        deviceId: String,
+        cursor: String,
+        origin: AuditLogFetchOrigin,
+    ): AuditLogCheckResult {
         logcat(WARN) { "Sync-AuditLog: cursor rejected, starting again" }
         val cleared = updateIfUnchanged(deviceId, expectedCursor = cursor) { it.copy(cursor = null) }
-        return if (cleared) initialise(token, deviceId) else AuditLogCheckResult.Discarded
+        return if (cleared) initialise(token, deviceId, origin) else AuditLogCheckResult.Discarded
     }
 
     /** Fetches every page after [cursor], decodes the entries, and stores the new logins, late names and next cursor. */
@@ -157,10 +165,11 @@ class RealAuditLogChecker @Inject constructor(
         deviceId: String,
         cursor: String,
         pendingLogins: List<PendingLogin>,
+        origin: AuditLogFetchOrigin,
     ): AuditLogCheckResult {
-        val fetched = when (val result = fetchPagesAfter(token, cursor)) {
+        val fetched = when (val result = fetchPagesAfter(token, cursor, origin)) {
             is FetchResult.Fetched -> result
-            is FetchResult.CursorRejected -> return restartAfterInvalidCursor(token, deviceId, cursor)
+            is FetchResult.CursorRejected -> return restartAfterInvalidCursor(token, deviceId, cursor, origin)
             is FetchResult.Failed -> return result.failure
         }
 
@@ -169,7 +178,10 @@ class RealAuditLogChecker @Inject constructor(
         }
 
         val decodeResult = entryDecoder.decode(fetched.newestFirst)
-        if (decodeResult.keyUnavailableReason in TEMPORARY_KEY_FAILURES) {
+        auditLogPixels.fireKeyFetchErrorIfFailed(decodeResult, origin)
+        // A failed key fetch is temporary, so keep the cursor. Other key failures will not fix themselves,
+        // so move on rather than fetching the same pages on every sync.
+        if (decodeResult.keyFetchFailure != null) {
             logcat(WARN) { "Sync-AuditLog: account_info key unavailable (${decodeResult.keyUnavailableReason}), keeping cursor" }
             return AuditLogCheckResult.Failed(FailureReason.KEY_UNAVAILABLE)
         }
@@ -180,11 +192,13 @@ class RealAuditLogChecker @Inject constructor(
     }
 
     /** Follows the `after` cursor until a page is empty or [MAX_PAGES_PER_CHECK] is reached. Returns the entries newest first. */
-    private fun fetchPagesAfter(token: String, cursor: String): FetchResult {
+    private fun fetchPagesAfter(token: String, cursor: String, origin: AuditLogFetchOrigin): FetchResult {
         val pages = mutableListOf<List<AuditLogEntry>>()
         var nextCursor = cursor
         while (pages.size < MAX_PAGES_PER_CHECK) {
-            val page = when (val result = syncApi.getAuditLogAfter(token, nextCursor).also(auditLogPixels::fireFetchErrorIfFailed)) {
+            val result = syncApi.getAuditLogAfter(token, nextCursor)
+            auditLogPixels.fireFetchErrorIfFailed(result, origin)
+            val page = when (result) {
                 is AuditLogResult.Success -> result.page
                 is AuditLogResult.InvalidCursor -> return FetchResult.CursorRejected
                 else -> return FetchResult.Failed(result.toFailure())
@@ -247,7 +261,7 @@ class RealAuditLogChecker @Inject constructor(
         when (this) {
             is AuditLogResult.RateLimited -> FailureReason.RATE_LIMITED
             is AuditLogResult.AuthError -> FailureReason.AUTH
-            is AuditLogResult.NetworkError -> FailureReason.NETWORK
+            is AuditLogResult.RequestFailed -> if (reason == AuditLogNoStatusReason.UNEXPECTED) FailureReason.SERVER else FailureReason.NETWORK
             is AuditLogResult.ServerError, is AuditLogResult.InvalidCursor, is AuditLogResult.Success -> FailureReason.SERVER
         },
     )
@@ -266,8 +280,5 @@ class RealAuditLogChecker @Inject constructor(
          * Entries past the cap come on the next check, from the cursor stored here.
          */
         const val MAX_PAGES_PER_CHECK = 10
-
-        /** Other reasons will not fix themselves, so the checker moves on rather than fetching the same pages on every sync. */
-        val TEMPORARY_KEY_FAILURES = setOf(AccountInfoKeyUnavailableReason.KEYS_FETCH_FAILED, AccountInfoKeyUnavailableReason.RATE_LIMITED)
     }
 }
