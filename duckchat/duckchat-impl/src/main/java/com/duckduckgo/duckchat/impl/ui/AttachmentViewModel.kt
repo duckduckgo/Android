@@ -153,6 +153,15 @@ class AttachmentViewModel @Inject constructor(
 
         /** A loading image blocks sending. */
         val isImageLoading: Boolean get() = pendingImage != null
+
+        /** True when the send button is disabled: an image is still loading, the prompt is too long, or an attachment is over a limit. */
+        val blocksSending: Boolean get() = isImageLoading || promptLength?.isOverLimit == true || hasAttachments && (
+            imageLimitError != null ||
+                fileLimitError != null ||
+                fileSizeError != null ||
+                filePageCountError != null ||
+                fileTotalSizeError != null
+            )
         val acceptedMimeTypes: List<String> get() {
             val types = mutableListOf<String>()
             if (supportedFileTypes.isNotEmpty()) types.addAll(supportedFileTypes)
@@ -516,27 +525,30 @@ class AttachmentViewModel @Inject constructor(
 
     /**
      * Attaches what the app stored under [token] for this chat. The source and model checks in [addAttachments] guard
-     * files that other apps hand over, so they are not applied to it.
+     * files that other apps hand over, so they are not applied to it. When [startsNewChat], the new chat moves to the attachment's
+     * model; a running chat keeps its own.
      */
-    fun addPendingAttachments(tabId: String, token: String) {
+    fun addPendingAttachments(tabId: String, token: String, startsNewChat: Boolean = true) {
         when (val attachment = pendingChatAttachmentsStore.take(token, browserMode)) {
-            is PendingChatAttachment.Image -> loadPendingImage(tabId, attachment)
+            is PendingChatAttachment.Image -> loadPendingImage(tabId, attachment, startsNewChat)
             null -> Unit
         }
     }
 
-    // The input owns the download from here: the input going away, or the user removing the image, cancels it. The pill shows, and blocks sending, from the start
-    // so a prompt cannot go out before the image; with no model that takes images it goes and the chat stays without the image.
-    private fun loadPendingImage(tabId: String, attachment: PendingChatAttachment.Image) {
+    // Sending is blocked until the image arrives. A new chat switches to a model that supports images, and drops the image if there
+    // is none. A running chat keeps its model and always takes the image.
+    private fun loadPendingImage(tabId: String, attachment: PendingChatAttachment.Image, startsNewChat: Boolean) {
         pendingImageJob += viewModelScope.launch {
             imageAttachmentFailures.clear(tabId)
             pendingImage.value = PendingImageAttachment(id = UUID.randomUUID().toString())
-            val model = attachment.model.await()
-            if (model == null) {
-                pendingImage.value = null
-                return@launch
+            if (startsNewChat) {
+                val model = attachment.model.await()
+                if (model == null) {
+                    pendingImage.value = null
+                    return@launch
+                }
+                startNewChatOn(tabId, model)
             }
-            startNewChatOn(tabId, model)
             val image = try {
                 attachment.image.await()
             } catch (e: CancellationException) {

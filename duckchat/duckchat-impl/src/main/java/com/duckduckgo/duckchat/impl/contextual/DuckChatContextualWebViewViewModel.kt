@@ -170,6 +170,9 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
     private var pageRequested = false
     private var pageRequestTimeout: Job? = null
 
+    // When the user asks about an image, the page isn't attached automatically until the prompt is sent, the same as for a text selection.
+    private var hasAttachedImage = false
+
     sealed class Command {
         data class LoadUrl(val url: String) : Command()
         data class OpenFullscreenMode(val url: String) : Command()
@@ -437,6 +440,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         selectionsJson: JSONArray? = null,
         pastedJson: JSONArray? = null,
     ) {
+        hasAttachedImage = false
         val attachedContext = pageContextState.attachedPage.takeIf { _viewState.value.showContext }
         selectionsJson?.length()?.takeIf { it > 0 }?.let { duckChatPixels.reportContextualPromptSubmittedWithSelections(it) }
         submitPrompt(
@@ -844,6 +848,10 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         textSelectionRepository.consume(tabId)
     }
 
+    fun onImageAttached() {
+        hasAttachedImage = true
+    }
+
     fun onPageContextReceived(
         tabId: String,
         pageContext: String,
@@ -866,7 +874,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
 
             val showContext = when {
                 !json.optBoolean("attachable", true) -> false
-                allowsAutomaticContextAttachment -> !remainsUserRemoved && !hasTextSelections
+                allowsAutomaticContextAttachment -> !remainsUserRemoved && !hasTextSelections && !hasAttachedImage
                 dropStaleAttachment -> false
                 else -> current.showContext
             }
@@ -997,6 +1005,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
     // native action so the web app resets too.
     private fun resetToNewChat() {
         conversationGeneration.incrementAndGet()
+        hasAttachedImage = false
         viewModelScope.launch(dispatchers.io()) {
             val currentTabId = _viewState.value.tabId
             if (currentTabId.isBlank()) return@launch

@@ -109,6 +109,9 @@ class DuckChatContextualEntryViewModel @Inject constructor(
 
     private var requestedAttach: Job? = null
 
+    // When the user asks about an image, the page isn't attached automatically, the same as for a text selection.
+    private var hasAttachedImage: Boolean = false
+
     fun start(tabId: String, askedAboutPage: Boolean = false) {
         val firstStart = this.tabId.isEmpty()
         this.tabId = tabId
@@ -128,12 +131,17 @@ class DuckChatContextualEntryViewModel @Inject constructor(
             }
             return
         }
+        val requested = requestedAttach != null
         stopAwaitingRequestedPage()
         latestValidPageContext = serializedPageContext
         _viewState.update { it.copy(latestPageContext = serializedPageContext) }
         // The dialog is only shown from "Ask about page", so attach regardless of the auto-attach feature
-        // flag — unless the user explicitly removed the context this session.
-        if (!userRemovedContext && !hasTextSelections()) attach(serializedPageContext)
+        // flag — unless the user explicitly removed the context this session. If the user asked for the page, it's always attached.
+        if (requested || (!userRemovedContext && !hasTextSelections() && !hasAttachedImage)) attach(serializedPageContext)
+    }
+
+    fun onImageAttached() {
+        hasAttachedImage = true
     }
 
     /** The composer's "attach page context" affordance (shown when nothing is attached). */
@@ -178,9 +186,9 @@ class DuckChatContextualEntryViewModel @Inject constructor(
         duckChatPixels.reportContextualPageContextRemovedNative()
     }
 
-    /** A suggested prompt was picked; suggestions are page-specific, so attach the context before submit. */
+    /** A suggested prompt was picked. Page suggestions are about the page, so attach it first, unless the prompt has an image. */
     fun onSuggestionSubmitted(prompt: NativeInputPrompt) {
-        if (_viewState.value.attachedContext == null && !hasTextSelections()) latestValidPageContext?.let { attach(it) }
+        if (_viewState.value.attachedContext == null && !hasTextSelections() && !prompt.hasImages()) latestValidPageContext?.let { attach(it) }
         fireUnifiedInputPromptSubmitted(prompt)
         inputOutcomeTracker.suggestedPrompt()
         submit(prompt, carriesTermsConsent = false)
@@ -224,8 +232,8 @@ class DuckChatContextualEntryViewModel @Inject constructor(
             selectedTool = "none",
             modelId = sentModelId,
             reasoningEffort = sentReasoningEffort,
-            hasImageAttachment = false,
-            hasFileAttachment = false,
+            hasImageAttachment = prompt.hasImages(),
+            hasFileAttachment = (prompt.filesJson?.length() ?: 0) > 0,
             hasPastedText = (prompt.pastedJson?.length() ?: 0) > 0,
             hasText = true,
             surface = DuckChatPixelSurface.CONTEXTUAL_CHAT,
@@ -292,3 +300,5 @@ class DuckChatContextualEntryViewModel @Inject constructor(
         entryWideEvent.onContextualSheetClosed(tabId)
     }
 }
+
+private fun NativeInputPrompt.hasImages(): Boolean = (imagesJson?.length() ?: 0) > 0

@@ -332,6 +332,7 @@ import com.duckduckgo.downloads.api.FileDownloader.PendingFileDownload
 import com.duckduckgo.downloads.api.NewDownloadState
 import com.duckduckgo.downloads.api.model.DownloadItem
 import com.duckduckgo.downloads.store.DownloadStatus
+import com.duckduckgo.duckchat.api.AskAboutImageResult
 import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckAiEntryCallback
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
@@ -4950,19 +4951,31 @@ class BrowserTabViewModelTest {
 
     @Test
     fun whenOnLongPressRequiredActionWithAskDuckAiAboutImageThenImageIsAskedAboutAndNoSnackbarShown() = runTest {
-        whenever(mockDuckAiAskActions.askAboutImage(any(), any())).thenReturn(true)
+        whenever(mockDuckAiAskActions.askAboutImage(any(), any(), any())).thenReturn(AskAboutImageResult.OpenedNewChat)
         val target = LongPressTarget(url = "https://example.com", type = WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)
 
         val handled = testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/image.png"))
 
         assertTrue(handled)
-        verify(mockDuckAiAskActions).askAboutImage("https://example.com/image.png", false)
+        verify(mockDuckAiAskActions).askAboutImage("https://example.com/image.png", false, "abc")
+        assertCommandNotIssued<Command.ShowSnackbar>()
+        assertCommandNotIssued<Command.LaunchDuckAIContextualSheet>()
+    }
+
+    @Test
+    fun whenOnLongPressRequiredActionWithAskDuckAiAboutImageAndImageWaitsForTheContextualChatThenTheSheetIsShown() = runTest {
+        whenever(mockDuckAiAskActions.askAboutImage(any(), any(), any())).thenReturn(AskAboutImageResult.AttachedToContextualChat)
+        val target = LongPressTarget(url = "https://example.com", type = WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)
+
+        testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/image.png"))
+
+        assertCommandIssued<Command.LaunchDuckAIContextualSheet>()
         assertCommandNotIssued<Command.ShowSnackbar>()
     }
 
     @Test
     fun whenOnLongPressRequiredActionWithAskDuckAiAboutImageAndImageNotAttachedThenSnackbarShown() = runTest {
-        whenever(mockDuckAiAskActions.askAboutImage(any(), any())).thenReturn(false)
+        whenever(mockDuckAiAskActions.askAboutImage(any(), any(), any())).thenReturn(AskAboutImageResult.NotAsked)
         val target = LongPressTarget(url = "https://example.com", type = WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)
 
         testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/image.png"))
@@ -4975,14 +4988,14 @@ class BrowserTabViewModelTest {
     @Test
     fun whenOnLongPressRequiredActionWithAskDuckAiAboutImageTwiceThenFirstAskIsCancelled() = runTest {
         var firstAskCancelled = false
-        whenever(mockDuckAiAskActions.askAboutImage("https://example.com/first.png", false)).doSuspendableAnswer {
+        whenever(mockDuckAiAskActions.askAboutImage("https://example.com/first.png", false, "abc")).doSuspendableAnswer {
             try {
                 awaitCancellation()
             } finally {
                 firstAskCancelled = true
             }
         }
-        whenever(mockDuckAiAskActions.askAboutImage("https://example.com/second.png", false)).thenReturn(true)
+        whenever(mockDuckAiAskActions.askAboutImage("https://example.com/second.png", false, "abc")).thenReturn(AskAboutImageResult.OpenedNewChat)
         val target = LongPressTarget(url = "https://example.com", type = WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)
 
         testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/first.png"))
@@ -4990,7 +5003,7 @@ class BrowserTabViewModelTest {
         testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/second.png"))
 
         assertTrue(firstAskCancelled)
-        verify(mockDuckAiAskActions).askAboutImage("https://example.com/second.png", false)
+        verify(mockDuckAiAskActions).askAboutImage("https://example.com/second.png", false, "abc")
         assertCommandNotIssued<Command.ShowSnackbar>()
     }
 

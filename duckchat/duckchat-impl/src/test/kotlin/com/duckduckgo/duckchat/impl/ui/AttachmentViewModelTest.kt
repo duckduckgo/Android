@@ -1197,6 +1197,7 @@ class AttachmentViewModelTest {
         val loading = viewModel.attachmentState.value
         assertNotNull(loading.pendingImage)
         assertTrue(loading.isImageLoading)
+        assertTrue(loading.blocksSending)
         assertTrue(loading.hasStandaloneAttachments)
         assertTrue(loading.images.isEmpty())
 
@@ -1206,7 +1207,22 @@ class AttachmentViewModelTest {
         val loaded = viewModel.attachmentState.value
         assertNull(loaded.pendingImage)
         assertFalse(loaded.isImageLoading)
+        assertFalse(loaded.blocksSending)
         assertEquals(listOf(pendingImage), loaded.images)
+    }
+
+    @Test
+    fun whenAttachmentsAreOverALimitThenTheyBlockSending() {
+        assertTrue(AttachmentViewModel.AttachmentState(images = listOf(pendingImage), imageLimitError = "limit").blocksSending)
+        assertTrue(AttachmentViewModel.AttachmentState(images = listOf(pendingImage), fileSizeError = "size").blocksSending)
+        assertFalse(AttachmentViewModel.AttachmentState(imageLimitError = "limit").blocksSending)
+        assertFalse(AttachmentViewModel.AttachmentState(images = listOf(pendingImage)).blocksSending)
+    }
+
+    @Test
+    fun whenPromptIsOverTheLengthLimitThenItBlocksSending() {
+        assertTrue(AttachmentViewModel.AttachmentState(promptLength = PromptLength(count = 16_001, limit = 16_000)).blocksSending)
+        assertFalse(AttachmentViewModel.AttachmentState(promptLength = PromptLength(count = 16_000, limit = 16_000)).blocksSending)
     }
 
     @Test
@@ -1286,6 +1302,19 @@ class AttachmentViewModelTest {
     }
 
     @Test
+    fun whenNoModelTakesThePendingImageInARunningChatThenTheImageIsStillAttached() = runTest {
+        viewModel.addPendingAttachments(
+            INPUT_TAB,
+            pendingImageToken(CompletableDeferred(pendingImage), model = CompletableDeferred(value = null)),
+            startsNewChat = false,
+        )
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.attachmentState.value.images.size)
+        assertNull(viewModel.attachmentState.value.pendingImage)
+    }
+
+    @Test
     fun whenPendingImageModelIsTheSelectedOneThenTheModelIsLeftAlone() = runTest {
         modelStateFlow.value = ModelState(models = listOf(imageModel), selectedModelId = imageModel.id)
 
@@ -1319,6 +1348,19 @@ class AttachmentViewModelTest {
 
         assertNull(nativeInputStateStore.stateForTab(INPUT_TAB).value.newChatModelId)
         verify(modelManager).selectModel(imageModel)
+    }
+
+    @Test
+    fun whenPendingImageIsAddedToARunningChatThenTheModelIsLeftAlone() = runTest {
+        resetModelForNewChats.setRawStoredState(Toggle.State(enable = false))
+        modelStateFlow.value = ModelState(models = listOf(aModel(id = "text"), imageModel), selectedModelId = "text")
+
+        viewModel.addPendingAttachments(INPUT_TAB, pendingImageToken(CompletableDeferred(pendingImage)), startsNewChat = false)
+        advanceUntilIdle()
+
+        assertNull(nativeInputStateStore.stateForTab(INPUT_TAB).value.newChatModelId)
+        verify(modelManager, never()).selectModel(any())
+        assertEquals(1, viewModel.attachmentState.value.images.size)
     }
 
     @Test

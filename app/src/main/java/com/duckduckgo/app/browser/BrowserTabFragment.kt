@@ -3404,6 +3404,7 @@ class BrowserTabFragment :
                     }
                 }
             }
+            is Command.LaunchDuckAIContextualSheet -> launchContextualDuckAi()
             is Command.StartAddressBarTrackersAnimation -> {
                 omnibar.startTrackersAnimation(it.trackerEntities)
             }

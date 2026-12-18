@@ -195,6 +195,9 @@ interface NativeInputWidget {
     fun getImageAttachmentsJson(): JSONArray?
     fun getFileAttachmentsJson(): JSONArray?
     fun clearAttachments()
+
+    /** True when the send button is disabled; see [AttachmentViewModel.AttachmentState.blocksSending]. */
+    fun attachmentsBlockSending(): Boolean
     fun setPageContext(title: String, url: String, mimeType: String = "")
     fun clearPageContext()
     fun getPageContext(): PageContextAttachment?
@@ -1528,6 +1531,8 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
     override fun getImageAttachmentsJson(): JSONArray? = attachmentViewModel?.getImageAttachmentsJson()
 
+    override fun attachmentsBlockSending(): Boolean = attachmentViewModel?.attachmentState?.value?.blocksSending == true
+
     override fun getFileAttachmentsJson(): JSONArray? = attachmentViewModel?.getFileAttachmentsJson()
 
     override fun setPageContext(title: String, url: String, mimeType: String) {
@@ -1648,6 +1653,14 @@ class NativeInputModeWidget @JvmOverloads constructor(
             attachmentViewModel?.bindTextSelections(tabId)
             publishGatingSnapshot()
             selectChatTab()
+        }
+    }
+
+    /** Adds the image saved under [token] once the contextual input is set up. */
+    fun addPendingImage(token: String, startsNewChat: Boolean) {
+        doOnAttach {
+            val tabId = activeTabId ?: return@doOnAttach
+            attachmentViewModel?.addPendingAttachments(tabId, token, startsNewChat)
         }
     }
 
