@@ -33,7 +33,7 @@ $V devices   # attached devices (model, internal app installed or not) and the A
 
 1. **One device attached:** use it. Commands pick it up automatically.
 2. **Several attached:** ask the user which one or ones to verify on, listing each serial with its model, then `$V use <serial> [<serial>...]`. With more than one, run per-device commands through `$V each <command>` or `$V on <serial> <command>`; evidence is split per device.
-3. **None attached:** ask the user which of their AVDs to start (the list from `devices`), then `$V boot <avd>`. Their AVD boots with a window and without saving over its snapshot.
+3. **None attached:** ask the user which of their AVDs to start (the list from `devices`), then `$V boot <avd>`. Their AVD boots with a window and without saving over its snapshot. If it has a lock-screen PIN, `boot`, `launch` and `reset` enter `0000` (or `VERIFY_EMULATOR_PIN`). When that fails they stop and tell you to ask the user to unlock it. Swipes don't open a PIN lock.
 4. **None attached and no AVDs at all:** `$V boot` with no argument creates and starts the fallback AVD `ddg_verify_api34` (API 34, Play Store, 8 GB). Its first boot wipes it and waits 240 s for Google Play services to settle (about 4.5 minutes, once); later boots take about 15 s.
 
 Never reach for `ddg_verify_api34` while the user has devices or AVDs of their own, and never start an
@@ -82,9 +82,11 @@ report and `pr-summary` name it "external APK". It must be an internal debug bui
 `build` works the way Android PR #10551 does. It records the source the APK came from
 (the committed tree plus every uncommitted change, outside the agent tooling folders `.claude`, `.agents`
 and `.codex`, so editing this skill does not make a build stale) and the APK's sha256, and keeps the APK
-in `build/verify/builds/` under its hash. It passes the app's own `-Pautofill-disable-auth-requirement`
-and `-Psync-disable-auth-requirement` (`app/build.gradle`), so Passwords and Sync open without the
-device's screen lock. `install` uses `adb install -r -d` and keeps the app's data.
+in `build/verify/builds/` under its hash. `build` also reads `autofill.js` out of the APK, stops if it isn't
+`node_modules/@duckduckgo/autofill/dist/autofill.js`, and records its sha256 and source (the pinned release, or a
+local autofill copied in and its commit), which `doctor` prints ([features/autofill.md](features/autofill.md)).
+It passes the app's own `-Pautofill-disable-auth-requirement` and `-Psync-disable-auth-requirement`
+(`app/build.gradle`), so Passwords and Sync open without the device's screen lock. `install` uses `adb install -r -d` and keeps the app's data.
 
 A first install on a clean device opens on onboarding. On an emulator this run booted, `$V reset` clears
 the data, grants the notification permission (so its prompt doesn't cover onboarding) and taps the internal
