@@ -94,7 +94,7 @@ class SyncServiceRemoteTest {
     private val syncService: SyncService = mock()
     private val syncStore: SyncStore = mock()
     private val setKeysIfAbsentCall: SetKeysIfAbsentCall = mock()
-    private val syncRemote = SyncServiceRemote(syncService, syncStore, setKeysIfAbsentCall)
+    private val syncRemote = SyncServiceRemote(syncService, syncStore, setKeysIfAbsentCall, mock())
 
     @Test
     fun whenCreateAccountSucceedsThenReturnAccountCreatedSuccess() {

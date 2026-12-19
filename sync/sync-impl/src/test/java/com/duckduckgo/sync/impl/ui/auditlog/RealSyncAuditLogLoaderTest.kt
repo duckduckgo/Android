@@ -31,6 +31,9 @@ import com.duckduckgo.sync.impl.auditlog.AuditLogEntryType
 import com.duckduckgo.sync.impl.auditlog.AuditLogEntryType.DEVICE_INFO_ADDED
 import com.duckduckgo.sync.impl.auditlog.AuditLogEntryType.LOGIN
 import com.duckduckgo.sync.impl.auditlog.AuditLogEntryType.LOGOUT
+import com.duckduckgo.sync.impl.auditlog.AuditLogFetchOrigin
+import com.duckduckgo.sync.impl.auditlog.AuditLogKeyFetchFailure
+import com.duckduckgo.sync.impl.auditlog.AuditLogNoStatusReason
 import com.duckduckgo.sync.impl.auditlog.AuditLogPixels
 import com.duckduckgo.sync.impl.auditlog.AuditLogResult
 import com.duckduckgo.sync.impl.auditlog.DecodedAuditLogEntry
@@ -56,6 +59,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import java.time.Duration
 import java.time.Instant
 
 class RealSyncAuditLogLoaderTest {
@@ -110,13 +114,29 @@ class RealSyncAuditLogLoaderTest {
     }
 
     @Test
-    fun whenNoConnectionThenFetchErrorPixelFiredWithoutStatusCode() = runTest {
+    fun whenNoConnectionThenFetchErrorPixelFiredWithScreenOrigin() = runTest {
         givenToken()
-        whenever(syncApi.getAuditLogLatest(TOKEN)).thenReturn(AuditLogResult.NetworkError)
+        whenever(syncApi.getAuditLogLatest(TOKEN)).thenReturn(AuditLogResult.RequestFailed(AuditLogNoStatusReason.DNS, Duration.ofSeconds(1)))
 
         testee.loadLatest()
 
-        verify(auditLogPixels).fireFetchError(null)
+        verify(auditLogPixels).fireFetchErrorWithoutStatus(AuditLogNoStatusReason.DNS, Duration.ofSeconds(1), AuditLogFetchOrigin.Screen)
+    }
+
+    @Test
+    fun whenKeyFetchGetsNoStatusThenFetchErrorPixelFiredWithScreenOrigin() = runTest {
+        givenToken()
+        val page = givenDecodedPage(
+            emptyList(),
+            before = null,
+            keyUnavailableReason = AccountInfoKeyUnavailableReason.KEYS_FETCH_FAILED,
+            keyFetchFailure = AuditLogKeyFetchFailure(statusCode = null, elapsed = Duration.ofSeconds(2)),
+        )
+        whenever(syncApi.getAuditLogLatest(TOKEN)).thenReturn(AuditLogResult.Success(page))
+
+        testee.loadLatest()
+
+        verify(auditLogPixels).fireFetchErrorWithoutStatus(AuditLogNoStatusReason.KEYS_FETCH, Duration.ofSeconds(2), AuditLogFetchOrigin.Screen)
     }
 
     @Test
@@ -338,9 +358,10 @@ class RealSyncAuditLogLoaderTest {
         decoded: List<DecodedAuditLogEntry>,
         before: String?,
         keyUnavailableReason: AccountInfoKeyUnavailableReason?,
+        keyFetchFailure: AuditLogKeyFetchFailure? = null,
     ): AuditLogPage {
         val rawEntries = decoded.map { AuditLogEntry(id = it.id, rawVersion = "1", payload = "jwe-${it.id}") }
-        whenever(decoder.decode(rawEntries)).thenReturn(AuditLogDecodeResult(decoded, keyUnavailableReason))
+        whenever(decoder.decode(rawEntries)).thenReturn(AuditLogDecodeResult(decoded, keyUnavailableReason, keyFetchFailure))
         return AuditLogPage(rawEntries, after = "a", before = before)
     }
 

@@ -45,13 +45,14 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
-import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.clearInvocations
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import java.time.Duration
 import java.time.Instant
 
 class RealAuditLogCheckerTest {
@@ -67,6 +68,7 @@ class RealAuditLogCheckerTest {
     private val deviceInfoDecryptor = FakeDeviceInfoDecryptor()
     private val stateStore = RealAuditLogCheckStateStore(syncStore, coroutineTestRule.testDispatcherProvider)
     private val auditLogPixels: AuditLogPixels = mock()
+    private val foregroundMonitor = FakeAppForegroundMonitor()
 
     private val testee = RealAuditLogChecker(
         syncStore = syncStore,
@@ -82,6 +84,7 @@ class RealAuditLogCheckerTest {
         ),
         auditLogPixels = auditLogPixels,
         dispatchers = coroutineTestRule.testDispatcherProvider,
+        appForegroundMonitor = foregroundMonitor,
     )
 
     @Before
@@ -241,7 +244,7 @@ class RealAuditLogCheckerTest {
     fun whenCursorIsInvalidAndInitFailsThenCursorIsCleared() = runTest {
         givenState(cursor = "bad", pending("e1", OTHER_DEVICE, "Laptop", 1))
         whenever(syncApi.getAuditLogAfter(TOKEN, "bad")).thenReturn(AuditLogResult.InvalidCursor)
-        whenever(syncApi.getAuditLogLatest(TOKEN, 1)).thenReturn(AuditLogResult.NetworkError)
+        whenever(syncApi.getAuditLogLatest(TOKEN, 1)).thenReturn(NO_STATUS)
 
         val result = testee.check()
 
@@ -254,7 +257,8 @@ class RealAuditLogCheckerTest {
         val failures = mapOf(
             AuditLogResult.RateLimited(418) to FailureReason.RATE_LIMITED,
             AuditLogResult.ServerError(500) to FailureReason.SERVER,
-            AuditLogResult.NetworkError to FailureReason.NETWORK,
+            NO_STATUS to FailureReason.NETWORK,
+            AuditLogResult.RequestFailed(AuditLogNoStatusReason.UNEXPECTED, Duration.ZERO) to FailureReason.SERVER,
             AuditLogResult.AuthError(401) to FailureReason.AUTH,
         )
         failures.forEach { (apiResult, reason) ->
@@ -271,9 +275,7 @@ class RealAuditLogCheckerTest {
         val failures = mapOf(
             AuditLogResult.RateLimited(418) to 418,
             AuditLogResult.ServerError(500) to 500,
-            AuditLogResult.ServerError(null) to null,
             AuditLogResult.AuthError(401) to 401,
-            AuditLogResult.NetworkError to null,
         )
         failures.forEach { (apiResult, statusCode) ->
             givenCursor("c1")
@@ -284,6 +286,67 @@ class RealAuditLogCheckerTest {
             verify(auditLogPixels).fireFetchError(statusCode)
             clearInvocations(auditLogPixels)
         }
+    }
+
+    @Test
+    fun whenCheckStartedInBackgroundGetsNoStatusThenPixelSaysPollInBackground() = runTest {
+        foregroundMonitor.inForeground = false
+        givenCursor("c1")
+        whenever(syncApi.getAuditLogAfter(TOKEN, "c1")).thenReturn(NO_STATUS)
+
+        testee.check()
+
+        verify(auditLogPixels).fireFetchErrorWithoutStatus(
+            AuditLogNoStatusReason.TIMEOUT,
+            Duration.ofSeconds(10),
+            AuditLogFetchOrigin.Check(startedInBackground = true),
+        )
+    }
+
+    @Test
+    fun whenCheckStartedInForegroundGetsNoStatusThenPixelSaysPollInForeground() = runTest {
+        foregroundMonitor.inForeground = true
+        whenever(syncApi.getAuditLogLatest(TOKEN, 1)).thenReturn(NO_STATUS)
+
+        testee.check()
+
+        verify(auditLogPixels).fireFetchErrorWithoutStatus(
+            AuditLogNoStatusReason.TIMEOUT,
+            Duration.ofSeconds(10),
+            AuditLogFetchOrigin.Check(startedInBackground = false),
+        )
+    }
+
+    @Test
+    fun whenAppMovesToForegroundDuringCheckThenPixelKeepsStartState() = runTest {
+        foregroundMonitor.inForeground = false
+        givenCursor("c1")
+        whenever(syncApi.getAuditLogAfter(TOKEN, "c1")).thenAnswer {
+            foregroundMonitor.inForeground = true
+            NO_STATUS
+        }
+
+        testee.check()
+
+        verify(auditLogPixels).fireFetchErrorWithoutStatus(any(), any(), eq(AuditLogFetchOrigin.Check(startedInBackground = true)))
+    }
+
+    @Test
+    fun whenKeyFetchFailsThenPixelFiredWithCheckOrigin() = runTest {
+        foregroundMonitor.inForeground = false
+        givenCursor("c1")
+        decoder.keyUnavailableReason = AccountInfoKeyUnavailableReason.KEYS_FETCH_FAILED
+        decoder.keyFetchFailure = AuditLogKeyFetchFailure(statusCode = null, elapsed = Duration.ofSeconds(70))
+        whenever(syncApi.getAuditLogAfter(TOKEN, "c1")).thenReturn(page(after = "c2", login("e1", OTHER_DEVICE)))
+        whenever(syncApi.getAuditLogAfter(TOKEN, "c2")).thenReturn(page(after = "c2"))
+
+        testee.check()
+
+        verify(auditLogPixels).fireFetchErrorWithoutStatus(
+            AuditLogNoStatusReason.KEYS_FETCH,
+            Duration.ofSeconds(70),
+            AuditLogFetchOrigin.Check(startedInBackground = true),
+        )
     }
 
     @Test
@@ -314,7 +377,8 @@ class RealAuditLogCheckerTest {
 
         testee.check()
 
-        verify(auditLogPixels, never()).fireFetchError(anyOrNull())
+        verify(auditLogPixels, never()).fireFetchError(any())
+        verify(auditLogPixels, never()).fireFetchErrorWithoutStatus(any(), any(), any())
     }
 
     @Test
@@ -334,6 +398,7 @@ class RealAuditLogCheckerTest {
         listOf(AccountInfoKeyUnavailableReason.KEYS_FETCH_FAILED, AccountInfoKeyUnavailableReason.RATE_LIMITED).forEach { reason ->
             givenCursor("c1")
             decoder.keyUnavailableReason = reason
+            decoder.keyFetchFailure = AuditLogKeyFetchFailure(statusCode = null, elapsed = Duration.ZERO)
             whenever(syncApi.getAuditLogAfter(TOKEN, "c1")).thenReturn(page(after = "c2", login("e1", OTHER_DEVICE)))
             whenever(syncApi.getAuditLogAfter(TOKEN, "c2")).thenReturn(page(after = "c2"))
 
@@ -512,9 +577,15 @@ class RealAuditLogCheckerTest {
 
     private fun pending(id: String, deviceId: String, name: String, at: Long) = PendingLogin(id, deviceId, name, Instant.ofEpochSecond(at))
 
+    private class FakeAppForegroundMonitor : AppForegroundMonitor {
+        var inForeground = false
+        override fun isInForeground(): Boolean = inForeground
+    }
+
     private class FakeDecoder : AuditLogEntryDecoder {
         private val byId = mutableMapOf<String, DecodedAuditLogEntry>()
         var keyUnavailableReason: AccountInfoKeyUnavailableReason? = null
+        var keyFetchFailure: AuditLogKeyFetchFailure? = null
 
         fun register(entry: DecodedAuditLogEntry) {
             byId[entry.id] = entry
@@ -523,7 +594,7 @@ class RealAuditLogCheckerTest {
         override suspend fun decode(entries: List<AuditLogEntry>): AuditLogDecodeResult {
             val reason = keyUnavailableReason
             val decoded = entries.map { if (reason != null) Skipped(it.id, AuditLogEntrySkipReason.KEY_NOT_FOUND) else byId.getValue(it.id) }
-            return AuditLogDecodeResult(decoded, reason)
+            return AuditLogDecodeResult(decoded, reason, keyFetchFailure)
         }
     }
 
@@ -577,5 +648,6 @@ class RealAuditLogCheckerTest {
         const val OWN_DEVICE = "own-device"
         const val OTHER_DEVICE = "other-device"
         const val THIRD_DEVICE = "third-device"
+        val NO_STATUS = AuditLogResult.RequestFailed(AuditLogNoStatusReason.TIMEOUT, Duration.ofSeconds(10))
     }
 }

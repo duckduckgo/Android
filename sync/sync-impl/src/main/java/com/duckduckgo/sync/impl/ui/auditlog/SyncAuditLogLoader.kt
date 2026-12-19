@@ -25,11 +25,13 @@ import com.duckduckgo.sync.impl.auditlog.AuditLogEntryDecoder
 import com.duckduckgo.sync.impl.auditlog.AuditLogEntryType.DEVICE_INFO_ADDED
 import com.duckduckgo.sync.impl.auditlog.AuditLogEntryType.LOGIN
 import com.duckduckgo.sync.impl.auditlog.AuditLogEntryType.LOGOUT
+import com.duckduckgo.sync.impl.auditlog.AuditLogFetchOrigin
 import com.duckduckgo.sync.impl.auditlog.AuditLogPixels
 import com.duckduckgo.sync.impl.auditlog.AuditLogResult
 import com.duckduckgo.sync.impl.auditlog.DecodedAuditLogEntry
 import com.duckduckgo.sync.impl.auditlog.DecodedAuditLogEntry.Decoded
 import com.duckduckgo.sync.impl.auditlog.fireFetchErrorIfFailed
+import com.duckduckgo.sync.impl.auditlog.fireKeyFetchErrorIfFailed
 import com.duckduckgo.sync.store.SyncStore
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.ensureActive
@@ -137,12 +139,13 @@ class RealSyncAuditLogLoader @Inject constructor(
         repeat(MAX_PAGES_PER_LOAD) {
             val result = cursor?.let { syncApi.getAuditLogBefore(token, it, limit) } ?: syncApi.getAuditLogLatest(token, limit)
             if (result !is AuditLogResult.Success) {
-                auditLogPixels.fireFetchErrorIfFailed(result)
+                auditLogPixels.fireFetchErrorIfFailed(result, AuditLogFetchOrigin.Screen)
                 logcat(WARN) { "Sync-AuditLog: device activity load failed: ${result::class.simpleName}" }
                 return SyncAuditLogLoadResult.Failed
             }
 
             val decodeResult = entryDecoder.decode(result.page.entries)
+            auditLogPixels.fireKeyFetchErrorIfFailed(decodeResult, AuditLogFetchOrigin.Screen)
             // Without the key every entry is skipped, and an empty list would wrongly tell the user there was no activity.
             decodeResult.keyUnavailableReason?.let { reason ->
                 logcat(WARN) { "Sync-AuditLog: device activity key unavailable: $reason" }
