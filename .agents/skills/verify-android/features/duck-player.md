@@ -10,7 +10,7 @@ a `duck://player/<id>` address and offers **Watch on YouTube** to return to the 
 Flags and settings:
 
 - `duck-player-availability` — `duckPlayer` and `enableDuckPlayer` must both be on. When either is off, watch links stay on YouTube and a direct player address falls back to YouTube.
-- `duck-player-settings-placement` — The entry is **Settings > Duck Player** with `standaloneSettings` on or when Ad Blocking settings are hidden. Otherwise it is **Settings > Ad Blocking > Looking for Duck Player?**.
+- `duck-player-settings-placement` — The standalone entry is **Settings > Duck Player** with `standaloneSettings` on or when Ad Blocking settings are hidden. In Ad Blocking, the standalone layout shows **Looking for Duck Player?**, and the nested layout shows a **Duck Player** row.
 - `duck-player-default-mode` — With no saved mode the fallback is **Ask Every Time**. A new install with `adBlockingExtension` enabled stores **Never** if no mode has been saved.
 - `duck-player-settings` — **Save** persists **Always**, **Ask Every Time**, or **Never**. **Cancel** keeps the saved choice.
 - `duck-player-new-tab` — With `openInNewTab` enabled, **Open Duck Player in a new tab** starts on. Switching it off opens the player in the source tab on supported navigation paths. The switch is disabled in **Never**.
@@ -32,9 +32,9 @@ Navigation and playback:
 
 ## How to get to it (user POV)
 
-- **Settings:** Browser menu → **Settings** → **Duck Player** under Other, or **Settings** → **Ad Blocking** →
-  **Looking for Duck Player?**, depending on placement. The player's **Open Settings** button opens the same
-  screen. The internal build's settings deeplink is `duck://settings.player`.
+- **Settings:** Browser menu → **Settings** → **Duck Player** under Other when standalone, or **Settings** →
+  **Ad Blocking** → **Duck Player** or **Looking for Duck Player?**, depending on placement. The player's **Open
+  Settings** button opens the same screen. The internal build's settings deeplink is `duck://settings.player`.
 - **YouTube:** Enter a `youtube.com/watch?v=<id>` or `m.youtube.com/watch?v=<id>` address, follow a watch link
   from another page or app, or pick a video from a channel on mobile YouTube.
 - **DuckDuckGo search:** Search for a YouTube video and select it from the **Videos** tab, the video carousel on
