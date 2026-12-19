@@ -16,10 +16,9 @@
 
 package com.duckduckgo.sync.impl.auth
 
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Denial
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Denial.Reason
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.FailureReason
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.FailureReason
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Response
+import com.duckduckgo.sync.impl.auth.Denial.Reason
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.google.testing.junit.testparameterinjector.TestParameterValuesProvider
@@ -40,40 +39,68 @@ class ResponseDenialTest {
 
     @Test
     fun `when user dismisses verification then denial is canceled by the user`() {
-        assertEquals(Denial(Reason.Canceled, "user_canceled"), Response.Cancelled.VerificationDismissed.denial)
+        assertEquals(Denial(Reason.Canceled, "user_canceled"), Response.Canceled.ByUser.denial)
     }
 
     @Test
-    fun `when user closes enrollment then denial is unavailable with no screen lock`() {
-        assertEquals(Denial(Reason.Unavailable, "no_screen_lock"), Response.Cancelled.EnrollmentClosed.denial)
+    fun `when device locks during verification then denial is canceled by the system`() {
+        assertEquals(Denial(Reason.Canceled, "system_canceled"), Response.Canceled.ByLifecycle.denial)
+    }
+
+    @Test
+    fun `when device has no screen lock then denial is unavailable with no screen lock`() {
+        assertEquals(Denial(Reason.Unavailable, "no_screen_lock"), Response.NotEnrolled.denial)
+    }
+
+    @Test
+    fun `failure reasons keep their telemetry values`() {
+        val expected = mapOf(
+            FailureReason.NegativeButton to "negative_button",
+            FailureReason.SystemCanceled to "system_canceled",
+            FailureReason.Lockout to "lockout",
+            FailureReason.LockoutPermanent to "lockout_permanent",
+            FailureReason.NoBiometrics to "no_biometrics",
+            FailureReason.NoDeviceCredential to "no_device_credential",
+            FailureReason.HwUnavailable to "hw_unavailable",
+            FailureReason.HwNotPresent to "hw_not_present",
+            FailureReason.UnableToProcess to "unable_to_process",
+            FailureReason.Timeout to "timeout",
+            FailureReason.NoSpace to "no_space",
+            FailureReason.Vendor to "vendor",
+            FailureReason.SecurityUpdateRequired to "security_update_required",
+            FailureReason.Other to "other",
+        )
+
+        assertEquals(expected, FailureReason.entries.associateWith { it.value })
     }
 
     @Test
     fun `when verification fails with a cancel error then denial is canceled`(
         @TestParameter(valuesProvider = CancelingFailureReasonsProvider::class) failureReason: FailureReason,
     ) {
-        assertEquals(Denial(Reason.Canceled, failureReason.value), Response.Failed(failureReason, "reason").denial)
+        assertEquals(Denial(Reason.Canceled, failureReason.value), Response.Failed(failureReason, "error").denial)
     }
 
     @Test
     fun `when verification fails with a lockout or missing credential then denial is unavailable`(
         @TestParameter(valuesProvider = UnavailableFailureReasonsProvider::class) failureReason: FailureReason,
     ) {
-        assertEquals(Denial(Reason.Unavailable, failureReason.value), Response.Failed(failureReason, "reason").denial)
+        assertEquals(Denial(Reason.Unavailable, failureReason.value), Response.Failed(failureReason, "error").denial)
     }
 
     @Test
     fun `when verification fails with any other error then denial is error`(
         @TestParameter(valuesProvider = ErrorFailureReasonsProvider::class) failureReason: FailureReason,
     ) {
-        assertEquals(Denial(Reason.Error, failureReason.value), Response.Failed(failureReason, "reason").denial)
+        assertEquals(Denial(Reason.Error, failureReason.value), Response.Failed(failureReason, "error").denial)
     }
 
     private class AllowedResponsesProvider : TestParameterValuesProvider() {
         override fun provideValues(context: Context) = listOf(
-            Response.Allowed.UserAuthenticated,
-            Response.Allowed.WithinGracePeriod,
+            Response.Allowed.UserVerified,
+            Response.Allowed.VerificationReused,
             Response.Allowed.NotRequiredForBuild,
+            Response.Allowed.AuthenticationSuppressed,
         )
     }
 

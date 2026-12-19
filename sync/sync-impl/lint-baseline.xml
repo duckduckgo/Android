@@ -89,16 +89,6 @@
             column="23"/>
     </issue>
 
-    <issue
-        id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1="                onResult(Error(String.format(&quot;(%d) %s&quot;, errorCode, errString)))"
-        errorLine2="                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/duckduckgo/sync/impl/auth/AuthLauncher.kt"
-            line="83"
-            column="32"/>
-    </issue>
 
     <issue
         id="DuplicateIncludedIds"
@@ -122,71 +112,11 @@
             message="Defined here, included via layout/activity_sync.xml => layout/view_sync_disabled.xml defines @+id/syncSetupOtherPlatforms"/>
     </issue>
 
-    <issue
-        id="DenyListedApi"
-        message="No one remembers what these constants map to. Use the API level integer value directly since it&apos;s self-defining."
-        errorLine1="        return if (appBuildConfig.sdkInt != Build.VERSION_CODES.Q &amp;&amp; appBuildConfig.sdkInt != Build.VERSION_CODES.P) {"
-        errorLine2="                                            ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/duckduckgo/sync/impl/auth/AuthLauncher.kt"
-            line="106"
-            column="45"/>
-    </issue>
 
-    <issue
-        id="DenyListedApi"
-        message="No one remembers what these constants map to. Use the API level integer value directly since it&apos;s self-defining."
-        errorLine1="        return if (appBuildConfig.sdkInt != Build.VERSION_CODES.Q &amp;&amp; appBuildConfig.sdkInt != Build.VERSION_CODES.P) {"
-        errorLine2="                                                                                              ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/duckduckgo/sync/impl/auth/AuthLauncher.kt"
-            line="106"
-            column="95"/>
-    </issue>
 
-    <issue
-        id="DenyListedApi"
-        message="No one remembers what these constants map to. Use the API level integer value directly since it&apos;s self-defining."
-        errorLine1="        return if (appBuildConfig.sdkInt != Build.VERSION_CODES.Q &amp;&amp; appBuildConfig.sdkInt != Build.VERSION_CODES.P) {"
-        errorLine2="                                            ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/duckduckgo/sync/impl/auth/DeviceAuthenticator.kt"
-            line="94"
-            column="45"/>
-    </issue>
 
-    <issue
-        id="DenyListedApi"
-        message="No one remembers what these constants map to. Use the API level integer value directly since it&apos;s self-defining."
-        errorLine1="        return if (appBuildConfig.sdkInt != Build.VERSION_CODES.Q &amp;&amp; appBuildConfig.sdkInt != Build.VERSION_CODES.P) {"
-        errorLine2="                                                                                              ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/duckduckgo/sync/impl/auth/DeviceAuthenticator.kt"
-            line="94"
-            column="95"/>
-    </issue>
 
-    <issue
-        id="DenyListedApi"
-        message="No one remembers what these constants map to. Use the API level integer value directly since it&apos;s self-defining."
-        errorLine1="            appBuildConfig.sdkInt >= Build.VERSION_CODES.R -> {"
-        errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/duckduckgo/sync/impl/auth/DeviceAuthenticator.kt"
-            line="127"
-            column="38"/>
-    </issue>
 
-    <issue
-        id="DenyListedApi"
-        message="No one remembers what these constants map to. Use the API level integer value directly since it&apos;s self-defining."
-        errorLine1="            appBuildConfig.sdkInt >= Build.VERSION_CODES.P -> {"
-        errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/duckduckgo/sync/impl/auth/DeviceAuthenticator.kt"
-            line="131"
-            column="38"/>
-    </issue>
 
     <issue
         id="DenyListedApi"

@@ -25,6 +25,8 @@ import androidx.lifecycle.viewModelScope
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator
+import com.duckduckgo.deviceauth.api.DeviceSecurity
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.persistentstorage.api.PersistentStorage
@@ -48,9 +50,8 @@ import com.duckduckgo.sync.impl.SyncAuthCode
 import com.duckduckgo.sync.impl.SyncCodeDispatcher
 import com.duckduckgo.sync.impl.SyncDeviceIds
 import com.duckduckgo.sync.impl.SyncFeature
-import com.duckduckgo.sync.impl.auth.AuthPrompt
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator
-import com.duckduckgo.sync.impl.auth.DeviceAuthorizationGracePeriod
+import com.duckduckgo.sync.impl.auth.SyncAuthRequest
+import com.duckduckgo.sync.impl.auth.SyncAuthScope
 import com.duckduckgo.sync.impl.autorestore.SyncAutoRestoreManager
 import com.duckduckgo.sync.impl.autorestore.SyncRecoveryPersistentStorageKey
 import com.duckduckgo.sync.impl.exchange.v2.ExchangeV2CodeParseResult
@@ -72,7 +73,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -105,8 +105,7 @@ constructor(
     private val syncDeviceIds: SyncDeviceIds,
     private val exchangeV2QrCode: ExchangeV2QrCode,
     private val syncCodeDispatcher: SyncCodeDispatcher,
-    private val deviceAuthenticator: DeviceAuthenticator,
-    private val gracePeriod: DeviceAuthorizationGracePeriod,
+    deviceSecurity: DeviceSecurity,
     private val promotionDataStore: InternalSyncPromotionDataStore,
     private val promotionAppInstall: InternalSyncPromotionAppInstall,
     private val v1ConnectCode: V1ConnectCode,
@@ -117,7 +116,7 @@ constructor(
     private val viewState = MutableStateFlow(ViewState())
     fun viewState(): Flow<ViewState> = viewState.onStart { getConnectedDevices() }
     fun commands(): Flow<Command> = command.receiveAsFlow()
-    val authPrompts: StateFlow<AuthPrompt?> = deviceAuthenticator.currentPrompt
+    val authenticator: DeviceAuthenticator = deviceSecurity.newAuthenticator(SyncAuthScope, viewModelScope)
     private var authJob: Job? = null
     private val authLog = mutableListOf<String>()
 
@@ -189,19 +188,25 @@ constructor(
         observeTestSyncWarningState()
     }
 
-    fun onAuthenticateClicked() {
+    fun onAuthenticateClicked() = runAuthentication("Authenticating…") { onEvent ->
+        authenticator.authenticate(SyncAuthRequest, onEvent)
+    }
+
+    fun onRequireAuthenticationClicked() = runAuthentication("Requiring authentication…") { onEvent ->
+        authenticator.requireAuthentication(SyncAuthRequest, onEvent)
+    }
+
+    private fun runAuthentication(
+        label: String,
+        authenticate: suspend (onEvent: (DeviceAuthenticator.Event) -> Unit) -> DeviceAuthenticator.Response,
+    ) {
         if (authJob?.isActive == true) return
         authLog.clear()
         authJob = viewModelScope.launch {
-            appendAuthLog("Authenticating…")
-            val response = deviceAuthenticator.authenticate(DeviceAuthenticator.Request()) { event -> appendAuthLog("Event: $event") }
+            appendAuthLog(label)
+            val response = authenticate { event -> appendAuthLog("Event: $event") }
             appendAuthLog("Response: $response")
         }
-    }
-
-    fun onInvalidateGracePeriodClicked() {
-        gracePeriod.invalidate()
-        appendAuthLog("Grace period invalidated")
     }
 
     private fun appendAuthLog(line: String) {

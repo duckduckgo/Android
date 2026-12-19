@@ -18,10 +18,11 @@ package com.duckduckgo.sync.impl.ui.setup
 
 import app.cash.turbine.test
 import com.duckduckgo.common.test.CoroutineTestRule
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Event
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.FailureReason
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
-import com.duckduckgo.sync.impl.auth.FakeSyncDeviceAuthenticator
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Event
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.FailureReason
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Response
+import com.duckduckgo.sync.impl.auth.FakeSyncAuthenticator
+import com.duckduckgo.sync.impl.auth.FakeSyncAuthenticators
 import com.duckduckgo.sync.impl.autorestore.RestorePayload
 import com.duckduckgo.sync.impl.autorestore.SyncAutoRestoreManager
 import com.duckduckgo.sync.impl.pixels.SyncPixels
@@ -54,18 +55,21 @@ class PreviousSessionReadyViewModelTest {
     )
 
     private val syncAutoRestoreManager = mock<SyncAutoRestoreManager>()
-    private val deviceAuthenticator = FakeSyncDeviceAuthenticator()
+    private val syncAuthenticator = FakeSyncAuthenticator()
+    private val syncAuthenticators = FakeSyncAuthenticators(syncAuthenticator)
     private val syncPixels = mock<SyncPixels>()
     private val syncSetupWideEvent = mock<SyncSetupWideEvent>()
 
-    private val testee = PreviousSessionReadyViewModel(
-        "sync_backup",
-        syncAutoRestoreManager,
-        deviceAuthenticator,
-        syncPixels,
-        syncSetupWideEvent,
-        coroutineTestRule.testDispatcherProvider,
-    )
+    private val testee by lazy {
+        PreviousSessionReadyViewModel(
+            "sync_backup",
+            syncAutoRestoreManager,
+            syncAuthenticators,
+            syncPixels,
+            syncSetupWideEvent,
+            coroutineTestRule.testDispatcherProvider,
+        )
+    }
 
     @Test
     fun `when the screen is shown then the ready shown pixel is fired with the source`() = runTest {
@@ -155,7 +159,7 @@ class PreviousSessionReadyViewModelTest {
             testee.onResumeClicked()
             skipItems(2)
 
-            assertEquals(1, deviceAuthenticator.requests.size)
+            assertEquals(1, syncAuthenticator.requests.size)
 
             cancel()
         }
@@ -167,7 +171,7 @@ class PreviousSessionReadyViewModelTest {
             testee.onContinueSetupClicked()
             skipItems(2)
 
-            assertEquals(1, deviceAuthenticator.requests.size)
+            assertEquals(1, syncAuthenticator.requests.size)
 
             cancel()
         }
@@ -179,7 +183,7 @@ class PreviousSessionReadyViewModelTest {
             testee.onContinueSetupClicked()
             skipItems(2)
 
-            assertEquals(listOf(AuthenticationSource.SESSION_RESTORE), deviceAuthenticator.sources)
+            assertEquals(listOf(AuthenticationSource.SESSION_RESTORE), syncAuthenticator.sources)
 
             cancel()
         }
@@ -187,7 +191,7 @@ class PreviousSessionReadyViewModelTest {
 
     @Test
     fun `when the user dismisses verification on resume then the restore does not start`() = runTest {
-        deviceAuthenticator.response = Response.Cancelled.VerificationDismissed
+        syncAuthenticator.response = Response.Canceled.ByUser
 
         testee.commands.test {
             testee.onResumeClicked()
@@ -201,8 +205,35 @@ class PreviousSessionReadyViewModelTest {
     }
 
     @Test
+    fun `when the device locks during verification on resume then the restore does not start`() = runTest {
+        syncAuthenticator.response = Response.Canceled.ByLifecycle
+
+        testee.commands.test {
+            testee.onResumeClicked()
+            expectNoEvents()
+
+            cancel()
+        }
+
+        verify(syncSetupWideEvent, never()).onSyncRestoreStarted()
+        verify(syncSetupWideEvent, never()).onUnifiedSetupModeSelected(any())
+    }
+
+    @Test
+    fun `when the device locks during verification on continue setup then the setup does not continue`() = runTest {
+        syncAuthenticator.response = Response.Canceled.ByLifecycle
+
+        testee.commands.test {
+            testee.onContinueSetupClicked()
+            expectNoEvents()
+
+            cancel()
+        }
+    }
+
+    @Test
     fun `when the user dismisses verification on continue setup then the setup does not continue`() = runTest {
-        deviceAuthenticator.response = Response.Cancelled.VerificationDismissed
+        syncAuthenticator.response = Response.Canceled.ByUser
 
         testee.commands.test {
             testee.onContinueSetupClicked()
@@ -214,7 +245,7 @@ class PreviousSessionReadyViewModelTest {
 
     @Test
     fun `when the user closes enrollment on continue setup then the setup does not continue`() = runTest {
-        deviceAuthenticator.response = Response.Cancelled.EnrollmentClosed
+        syncAuthenticator.response = Response.NotEnrolled
 
         testee.commands.test {
             testee.onContinueSetupClicked()
@@ -226,7 +257,7 @@ class PreviousSessionReadyViewModelTest {
 
     @Test
     fun `when authentication fails on continue setup then an error is shown`() = runTest {
-        deviceAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "reason")
+        syncAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "error")
 
         testee.commands.test {
             testee.onContinueSetupClicked()
@@ -238,17 +269,17 @@ class PreviousSessionReadyViewModelTest {
 
     @Test
     fun `when authentication is pending then another tap is ignored`() = runTest {
-        deviceAuthenticator.suspendResponse()
+        syncAuthenticator.suspendResponse()
 
         testee.onContinueSetupClicked()
         testee.onResumeClicked()
 
-        assertEquals(1, deviceAuthenticator.requests.size)
+        assertEquals(1, syncAuthenticator.requests.size)
     }
 
     @Test
     fun `when the user authenticates then the user auth success event is tracked`() = runTest {
-        deviceAuthenticator.response = Response.Allowed.UserAuthenticated
+        syncAuthenticator.response = Response.Allowed.UserVerified
 
         testee.commands.test {
             testee.onContinueSetupClicked()
@@ -262,7 +293,7 @@ class PreviousSessionReadyViewModelTest {
 
     @Test
     fun `when the user is within the grace period then the user auth success event is tracked`() = runTest {
-        deviceAuthenticator.response = Response.Allowed.WithinGracePeriod
+        syncAuthenticator.response = Response.Allowed.VerificationReused
 
         testee.commands.test {
             testee.onContinueSetupClicked()
@@ -276,7 +307,7 @@ class PreviousSessionReadyViewModelTest {
 
     @Test
     fun `when the user dismisses verification then no auth outcome event is tracked`() = runTest {
-        deviceAuthenticator.response = Response.Cancelled.VerificationDismissed
+        syncAuthenticator.response = Response.Canceled.ByUser
 
         testee.onContinueSetupClicked()
 
@@ -285,7 +316,7 @@ class PreviousSessionReadyViewModelTest {
 
     @Test
     fun `when authentication fails then no auth outcome event is tracked`() = runTest {
-        deviceAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "reason")
+        syncAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "error")
 
         testee.commands.test {
             testee.onContinueSetupClicked()
@@ -299,8 +330,8 @@ class PreviousSessionReadyViewModelTest {
 
     @Test
     fun `when the device has no screen lock then the device auth not enrolled event is tracked`() = runTest {
-        deviceAuthenticator.events = listOf(Event.EnrollmentNeeded, Event.EnrollmentShown)
-        deviceAuthenticator.response = Response.Cancelled.EnrollmentClosed
+        syncAuthenticator.events = listOf(Event.EnrollmentNeeded, Event.EnrollmentShown)
+        syncAuthenticator.response = Response.NotEnrolled
 
         testee.onContinueSetupClicked()
 
@@ -309,8 +340,8 @@ class PreviousSessionReadyViewModelTest {
 
     @Test
     fun `when the enroll dialog is shown then the setup flow is not aborted`() = runTest {
-        deviceAuthenticator.events = listOf(Event.EnrollmentNeeded, Event.EnrollmentShown)
-        deviceAuthenticator.response = Response.Cancelled.EnrollmentClosed
+        syncAuthenticator.events = listOf(Event.EnrollmentNeeded, Event.EnrollmentShown)
+        syncAuthenticator.response = Response.NotEnrolled
 
         testee.onContinueSetupClicked()
     }

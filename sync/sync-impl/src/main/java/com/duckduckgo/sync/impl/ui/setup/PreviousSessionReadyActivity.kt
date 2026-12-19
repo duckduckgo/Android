@@ -32,7 +32,6 @@ import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.sync.impl.R
-import com.duckduckgo.sync.impl.auth.AuthPromptRenderer
 import com.duckduckgo.sync.impl.databinding.ActivityPreviousSessionReadyBinding
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
 import com.duckduckgo.sync.impl.ui.setup.PreviousSessionReadyViewModel.Command
@@ -58,9 +57,6 @@ class PreviousSessionReadyActivity : DuckDuckGoActivity() {
     @Inject
     lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
 
-    @Inject
-    lateinit var authPromptRenderer: AuthPromptRenderer
-
     private val syncEntryPoint
         get() = requireNotNull(IntentCompat.getSerializableExtra(intent, ORIGINAL_FLOW_EXTRA_KEY, SyncEntryPoint::class.java)) {
             "Missing intent extra: '$ORIGINAL_FLOW_EXTRA_KEY'"
@@ -83,7 +79,7 @@ class PreviousSessionReadyActivity : DuckDuckGoActivity() {
         configureBackNavigation()
 
         observeViewModel()
-        authPromptRenderer.bind(viewModel.authPrompts)
+        viewModel.syncAuthenticator.showPromptsIn(this)
 
         if (savedInstanceState == null) {
             viewModel.onScreenShown()

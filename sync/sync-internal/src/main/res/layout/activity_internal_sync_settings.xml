@@ -842,11 +842,11 @@
             android:text="Authenticate" />
 
         <com.duckduckgo.common.ui.view.button.DaxButtonPrimary
-            android:id="@+id/invalidateGracePeriodButton"
+            android:id="@+id/requireAuthenticationButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_margin="10dp"
-            android:text="Invalidate Grace Period" />
+            android:text="Require Authentication" />
 
         <com.duckduckgo.common.ui.view.text.DaxTextView
             android:id="@+id/authenticateResultTextView"
