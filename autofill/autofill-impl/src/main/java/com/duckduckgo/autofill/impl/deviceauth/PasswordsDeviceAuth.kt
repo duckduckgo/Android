@@ -24,9 +24,11 @@ import com.duckduckgo.deviceauth.api.DeviceAuthenticator.VerifyText
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.minutes
 
 internal val PASSWORDS_AUTH_SCOPE = AuthScope("passwords")
 internal val IN_APP_AUTOFILL_AUTH_SCOPE = AuthScope("in-app-autofill")
+internal val EXTERNAL_AUTOFILL_AUTH_SCOPE = AuthScope("external-autofill")
 
 val PASSWORDS_ACCESS_REQUEST = Request(VerifyText(title = R.string.biometric_prompt_title, message = R.string.autofill_auth_text_for_access))
 
@@ -42,4 +44,14 @@ class PasswordsAuthScopeConfigurationPlugin @Inject constructor() : AuthScopeCon
 @ContributesIntoSet(AppScope::class)
 class InAppAutofillAuthScopeConfigurationPlugin @Inject constructor() : AuthScopeConfigurationPlugin {
     override val configuration = AuthScope.Configuration(IN_APP_AUTOFILL_AUTH_SCOPE)
+}
+
+@ContributesIntoSet(AppScope::class)
+class ExternalAutofillAuthScopeConfigurationPlugin @Inject constructor() : AuthScopeConfigurationPlugin {
+    override val configuration = AuthScope.Configuration(
+        scope = EXTERNAL_AUTOFILL_AUTH_SCOPE,
+        maxAge = 3.minutes,
+        maxAgeAfterBackground = 3.minutes,
+        maxAgeAfterRestart = 3.minutes,
+    )
 }

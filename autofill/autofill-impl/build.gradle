@@ -24,10 +24,6 @@ plugins {
 
 apply from: "$rootProject.projectDir/gradle/android-library.gradle"
 
-ext {
-    autofillDisableAuthRequirementBuildFlag = "autofill-disable-auth-requirement"
-}
-
 dependencies {
     implementation project(path: ':app-build-config-api')
     implementation project(path: ':autofill-api')
@@ -119,16 +115,6 @@ android {
         }
     }
     namespace 'com.duckduckgo.autofill.impl'
-    buildFeatures {
-        buildConfig = true
-    }
-    defaultConfig {
-        if (project.hasProperty("$autofillDisableAuthRequirementBuildFlag")) {
-            buildConfigField "boolean", "AUTH_REQUIRED", "false"
-        } else {
-            buildConfigField "boolean", "AUTH_REQUIRED", "true"
-        }
-    }
     sourceSets {
         test.assets.srcDirs += files("$projectDir/schemas")
     }
@@ -138,7 +124,7 @@ android {
 }
 
 tasks.register('installForAutofillTesting', Exec) {
-    commandLine "$rootDir/gradlew", ':app:installInternalRelease', "-Pforce-default-variant", "-P$autofillDisableAuthRequirementBuildFlag", "-Pdevice-auth-disable-auth-requirement"
+    commandLine "$rootDir/gradlew", ':app:installInternalRelease', "-Pforce-default-variant", "-Pdevice-auth-disable-auth-requirement"
 }
 
 tasks.register('autofillTestLocal', Exec) {

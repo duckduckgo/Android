@@ -40,6 +40,9 @@ class FakeAutofillAuthenticators : AutofillAuthenticators {
     override fun newInAppAutofillAuthenticator(ownerScope: CoroutineScope): FakeDeviceAuthenticator =
         newAuthenticator(IN_APP_AUTOFILL_AUTH_SCOPE, ownerScope)
 
+    override fun newProviderAuthenticator(ownerScope: CoroutineScope): FakeDeviceAuthenticator =
+        newAuthenticator(EXTERNAL_AUTOFILL_AUTH_SCOPE, ownerScope)
+
     private fun newAuthenticator(scope: AuthScope, ownerScope: CoroutineScope): FakeDeviceAuthenticator =
         deviceSecurity.newAuthenticator(scope, ownerScope).also {
             it.response = response
