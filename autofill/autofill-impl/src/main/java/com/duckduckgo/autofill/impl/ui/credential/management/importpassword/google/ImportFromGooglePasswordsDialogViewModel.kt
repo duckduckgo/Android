@@ -66,7 +66,12 @@ class ImportFromGooglePasswordsDialogViewModel @Inject constructor(
     private val timeProvider: TimeProvider,
 ) : ViewModel() {
 
+    /** Whether [determineInitialUi] ran, so a restored dialog has a flow to show. */
+    var hasStarted = false
+        private set
+
     fun determineInitialUi(launchSource: AutofillImportLaunchSource, canShowPreImportDialog: Boolean) {
+        hasStarted = true
         viewModelScope.launch {
             val isPictogramsEnabled = withContext(dispatchers.io()) { appBrandDesignUpdateToggles.pictograms().isEnabled() }
             _viewState.update { it.copy(isPictogramsEnabled = isPictogramsEnabled) }

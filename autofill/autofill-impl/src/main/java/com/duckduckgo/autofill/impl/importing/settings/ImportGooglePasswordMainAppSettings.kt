@@ -63,7 +63,7 @@ class ImportGooglePasswordMainAppSettings @Inject constructor(
 
             setPrimaryText(activity.getString(R.string.passwords_import_promo_in_settings_title))
             setOnClickListener {
-                onLaunchImportFlow(activity, this)
+                onLaunchImportFlow(activity)
             }
 
             configureOverflowMenu()
@@ -71,6 +71,7 @@ class ImportGooglePasswordMainAppSettings @Inject constructor(
             gone()
         }.also {
             it.showIfPermitted()
+            listenForImportResult(activity, it)
         }
     }
 
@@ -82,9 +83,7 @@ class ImportGooglePasswordMainAppSettings @Inject constructor(
         }
     }
 
-    private fun onLaunchImportFlow(activity: AppCompatActivity, rootView: View) {
-        listenForImportResult(activity, rootView)
-
+    private fun onLaunchImportFlow(activity: AppCompatActivity) {
         val dialog = ImportFromGooglePasswordsDialog.instance(importSource = MainAppSettings, tabId = DIALOG_TAG)
         dialog.show(activity.supportFragmentManager, DIALOG_TAG)
 
