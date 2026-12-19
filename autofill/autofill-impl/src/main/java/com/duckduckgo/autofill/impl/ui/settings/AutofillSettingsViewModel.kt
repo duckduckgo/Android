@@ -23,7 +23,6 @@ import com.duckduckgo.autofill.api.AutofillFeature
 import com.duckduckgo.autofill.api.AutofillImportLaunchSource
 import com.duckduckgo.autofill.api.AutofillScreenLaunchSource
 import com.duckduckgo.autofill.impl.asString
-import com.duckduckgo.autofill.impl.deviceauth.DeviceAuthenticator
 import com.duckduckgo.autofill.impl.importing.capability.PasswordImportAvailability
 import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames.AUTOFILL_ENABLE_AUTOFILL_TOGGLE_MANUALLY_DISABLED
 import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames.AUTOFILL_ENABLE_AUTOFILL_TOGGLE_MANUALLY_ENABLED
@@ -42,6 +41,7 @@ import com.duckduckgo.autofill.impl.ui.settings.AutofillSettingsViewModel.Comman
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.extensions.toBinaryString
+import com.duckduckgo.deviceauth.api.DeviceSecurity
 import com.duckduckgo.di.scopes.ActivityScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -62,7 +62,7 @@ class AutofillSettingsViewModel @Inject constructor(
     private val neverSavedSiteRepository: NeverSavedSiteRepository,
     private val autofillFeature: AutofillFeature,
     private val passwordImportAvailability: PasswordImportAvailability,
-    private val deviceAuthenticator: DeviceAuthenticator,
+    private val deviceSecurity: DeviceSecurity,
 ) : ViewModel() {
 
     data class ViewState(
@@ -94,7 +94,7 @@ class AutofillSettingsViewModel @Inject constructor(
     private val viewState: Flow<ViewState> = _viewState.onStart {
         _viewState.value = ViewState(
             autofillUnsupported = autofillStore.autofillAvailable().not(),
-            autofillDisabled = deviceAuthenticator.isAuthenticationRequiredForAutofill() && !deviceAuthenticator.hasValidDeviceAuthentication(),
+            autofillDisabled = deviceSecurity.isAuthenticationRequired() && !deviceSecurity.isScreenLockSet(),
             autofillEnabled = autofillStore.autofillEnabled,
         )
         onViewStateFlowStart()
@@ -154,7 +154,7 @@ class AutofillSettingsViewModel @Inject constructor(
         viewModelScope.launch(dispatchers.io()) {
             _viewState.value = _viewState.value.copy(
                 autofillUnsupported = autofillStore.autofillAvailable().not(),
-                autofillDisabled = deviceAuthenticator.isAuthenticationRequiredForAutofill() && !deviceAuthenticator.hasValidDeviceAuthentication(),
+                autofillDisabled = deviceSecurity.isAuthenticationRequired() && !deviceSecurity.isScreenLockSet(),
             )
         }
     }

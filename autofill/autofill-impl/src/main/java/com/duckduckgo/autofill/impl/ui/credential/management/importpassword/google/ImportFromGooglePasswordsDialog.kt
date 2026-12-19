@@ -30,6 +30,7 @@ import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.flowWithLifecycle
@@ -99,9 +100,6 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
     lateinit var importPasswords: ImportPasswords
 
     @Inject
-    lateinit var externalImportAuthSuppressor: ExternalImportAuthSuppressor
-
-    @Inject
     lateinit var viewModelFactory: FragmentViewModelFactory
 
     private val viewModel by bindViewModel<ImportFromGooglePasswordsDialogViewModel>()
@@ -121,6 +119,10 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
     private val promoCallback = object : PasswordsImportScreenPromotionPlugin.Callback {
         override fun dismissHost() {
             dismiss()
+        }
+
+        override suspend fun withSuppressedAuth(block: suspend () -> Unit) {
+            reportImport(findCorrectFragmentManager(), block)
         }
     }
 
@@ -143,6 +145,7 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
 
         if (savedInstanceState != null) {
             // If being created after a configuration change, dismiss the dialog as the WebView will be re-created too
+            reportImportFinished(findCorrectFragmentManager())
             dismiss()
         }
     }
@@ -409,18 +412,13 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             val importResult = CompletableDeferred<ImportPasswordsResult>()
             pendingImportResult = importResult
-            if (usesCredentialExchange) {
-                externalImportAuthSuppressor.suppressAuthPromptWhileRunning { runImport(importResult) }
-            } else {
-                runImport(importResult)
-            }
+            reportImport(findCorrectFragmentManager()) { runImport(importResult) }
         }
     }
 
     private suspend fun runImport(importResult: CompletableDeferred<ImportPasswordsResult>) {
         importPasswords.launchImport(ImportPasswordsParams(launchSource = getLaunchSource()), importLauncher)
         val result = importResult.await()
-        // the result can arrive before the host restarts; staying in the block until resumed keeps the suppression available to its onStart
         viewLifecycleOwner.lifecycle.withResumed {
             viewModel.onImportFinished(result, canShowPreImportDialog(getLaunchSource()))
         }
@@ -467,6 +465,31 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
     companion object {
 
         private const val KEY_LAUNCH_SOURCE = "launchSource"
+        private const val IMPORT_STARTED_RESULT_KEY = "ImportFromGooglePasswordsDialog/ImportStarted"
+        private const val IMPORT_FINISHED_RESULT_KEY = "ImportFromGooglePasswordsDialog/ImportFinished"
+
+        internal fun listenForImports(
+            fragmentManager: FragmentManager,
+            owner: LifecycleOwner,
+            onImportStarted: () -> Unit,
+            onImportFinished: () -> Unit,
+        ) {
+            fragmentManager.setFragmentResultListener(IMPORT_STARTED_RESULT_KEY, owner) { _, _ -> onImportStarted() }
+            fragmentManager.setFragmentResultListener(IMPORT_FINISHED_RESULT_KEY, owner) { _, _ -> onImportFinished() }
+        }
+
+        internal suspend fun reportImport(fragmentManager: FragmentManager?, import: suspend () -> Unit) {
+            fragmentManager?.setFragmentResult(IMPORT_STARTED_RESULT_KEY, Bundle())
+            try {
+                import()
+            } finally {
+                reportImportFinished(fragmentManager)
+            }
+        }
+
+        internal fun reportImportFinished(fragmentManager: FragmentManager?) {
+            fragmentManager?.setFragmentResult(IMPORT_FINISHED_RESULT_KEY, Bundle())
+        }
 
         fun instance(importSource: AutofillImportLaunchSource, tabId: String? = null, originalUrl: String? = null): ImportFromGooglePasswordsDialog {
             val fragment = ImportFromGooglePasswordsDialog()

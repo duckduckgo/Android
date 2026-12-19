@@ -43,6 +43,7 @@ dependencies {
     implementation project(':data-store-api')
     implementation project(path: ':design-system')
     implementation project(path: ':desktop-app-promotion-api')
+    implementation project(':device-auth-api')
     implementation project(path: ':di')
     implementation project(':experiments-api')
     implementation project(path: ':feature-toggles-api')
@@ -86,11 +87,13 @@ dependencies {
     testImplementation project(path: ':autofill-test')
     testImplementation project(':common-test')
     testImplementation project(path: ':common-test')
+    testImplementation project(':device-auth-test')
     testImplementation project(':feature-toggles-test')
     testImplementation "androidx.test:runner:_"
     testImplementation "org.jetbrains.kotlin:kotlin-reflect:_"
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"
     testImplementation AndroidX.core
+    testImplementation AndroidX.lifecycle.runtime.testing
     testImplementation AndroidX.test.ext.junit
     testImplementation CashApp.turbine
     testImplementation (KotlinX.coroutines.test) {
@@ -135,7 +138,7 @@ android {
 }
 
 tasks.register('installForAutofillTesting', Exec) {
-    commandLine "$rootDir/gradlew", ':app:installInternalRelease', "-Pforce-default-variant", "-P$autofillDisableAuthRequirementBuildFlag"
+    commandLine "$rootDir/gradlew", ':app:installInternalRelease', "-Pforce-default-variant", "-P$autofillDisableAuthRequirementBuildFlag", "-Pdevice-auth-disable-auth-requirement"
 }
 
 tasks.register('autofillTestLocal', Exec) {

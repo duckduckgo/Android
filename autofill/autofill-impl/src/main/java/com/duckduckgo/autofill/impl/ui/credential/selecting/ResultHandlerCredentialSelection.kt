@@ -22,6 +22,10 @@ import android.os.Bundle
 import android.os.Parcelable
 import android.webkit.WebView
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
@@ -29,15 +33,22 @@ import com.duckduckgo.autofill.api.AutofillEventListener
 import com.duckduckgo.autofill.api.AutofillFragmentResultsPlugin
 import com.duckduckgo.autofill.api.CredentialAutofillPickerDialog
 import com.duckduckgo.autofill.api.domain.app.LoginCredentials
-import com.duckduckgo.autofill.impl.deviceauth.DeviceAuthenticator
+import com.duckduckgo.autofill.impl.deviceauth.AutofillAuthenticators
+import com.duckduckgo.autofill.impl.deviceauth.PASSWORDS_ACCESS_REQUEST
 import com.duckduckgo.autofill.impl.engagement.DataAutofilledListener
 import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames
 import com.duckduckgo.autofill.impl.store.InternalAutofillStore
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.plugins.PluginPoint
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Response
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
+import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority.VERBOSE
@@ -45,16 +56,19 @@ import logcat.LogPriority.WARN
 import logcat.logcat
 import javax.inject.Inject
 
+@SingleIn(AppScope::class)
 @ContributesIntoSet(AppScope::class)
 class ResultHandlerCredentialSelection @Inject constructor(
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
     private val dispatchers: DispatcherProvider,
     private val pixel: Pixel,
-    private val deviceAuthenticator: DeviceAuthenticator,
+    private val autofillAuthenticators: AutofillAuthenticators,
     private val appBuildConfig: AppBuildConfig,
     private val autofillStore: InternalAutofillStore,
     private val autofilledListeners: PluginPoint<DataAutofilledListener>,
 ) : AutofillFragmentResultsPlugin {
+
+    private val tabAuthenticators = mutableMapOf<LifecycleOwner, DeviceAuthenticator>()
 
     override suspend fun processResult(
         result: Bundle,
@@ -98,30 +112,57 @@ class ResultHandlerCredentialSelection @Inject constructor(
         pixel.fire(AutofillPixelNames.AUTOFILL_AUTHENTICATION_TO_AUTOFILL_SHOWN)
 
         withContext(dispatchers.main()) {
-            deviceAuthenticator.authenticate(
-                browserTabFragment,
-            ) {
-                when (it) {
-                    DeviceAuthenticator.AuthResult.Success -> {
-                        logcat(VERBOSE) { "Autofill: user selected credential to use, and successfully authenticated" }
-                        pixel.fire(AutofillPixelNames.AUTOFILL_AUTHENTICATION_TO_AUTOFILL_AUTH_SUCCESSFUL)
-                        notifyAutofilledListeners()
-                        autofillCallback.onShareCredentialsForAutofill(originalUrl, selectedCredentials)
-                    }
+            val response = authenticateInTab(browserTabFragment)
+            if (response == null) {
+                logcat(WARN) { "Autofill: user selected credential to use, but the tab closed before authenticating" }
+                pixel.fire(AutofillPixelNames.AUTOFILL_AUTHENTICATION_TO_AUTOFILL_AUTH_FAILURE)
+                autofillCallback.onNoCredentialsChosenForAutofill(originalUrl)
+                return@withContext
+            }
 
-                    DeviceAuthenticator.AuthResult.UserCancelled -> {
-                        logcat { "Autofill: user selected credential to use, but cancelled without authenticating" }
-                        pixel.fire(AutofillPixelNames.AUTOFILL_AUTHENTICATION_TO_AUTOFILL_AUTH_CANCELLED)
-                        autofillCallback.onNoCredentialsChosenForAutofill(originalUrl)
-                    }
+            when (response) {
+                is Response.Allowed -> {
+                    logcat(VERBOSE) { "Autofill: user selected credential to use, and successfully authenticated" }
+                    pixel.fire(AutofillPixelNames.AUTOFILL_AUTHENTICATION_TO_AUTOFILL_AUTH_SUCCESSFUL)
+                    notifyAutofilledListeners()
+                    autofillCallback.onShareCredentialsForAutofill(originalUrl, selectedCredentials)
+                }
 
-                    is DeviceAuthenticator.AuthResult.Error -> {
-                        logcat(WARN) { "Autofill: user selected credential to use, but there was an error when authenticating: ${it.reason}" }
-                        pixel.fire(AutofillPixelNames.AUTOFILL_AUTHENTICATION_TO_AUTOFILL_AUTH_FAILURE)
-                        autofillCallback.onNoCredentialsChosenForAutofill(originalUrl)
-                    }
+                Response.Canceled.ByUser -> {
+                    logcat { "Autofill: user selected credential to use, but cancelled without authenticating" }
+                    pixel.fire(AutofillPixelNames.AUTOFILL_AUTHENTICATION_TO_AUTOFILL_AUTH_CANCELLED)
+                    autofillCallback.onNoCredentialsChosenForAutofill(originalUrl)
+                }
+
+                else -> {
+                    val reason = if (response is Response.Failed) response.message else response.toString()
+                    logcat(WARN) { "Autofill: user selected credential to use, but there was an error when authenticating: $reason" }
+                    pixel.fire(AutofillPixelNames.AUTOFILL_AUTHENTICATION_TO_AUTOFILL_AUTH_FAILURE)
+                    autofillCallback.onNoCredentialsChosenForAutofill(originalUrl)
                 }
             }
+        }
+    }
+
+    private suspend fun authenticateInTab(browserTabFragment: Fragment): Response? {
+        val authenticator = authenticatorFor(browserTabFragment) ?: return null
+        return try {
+            authenticator.authenticate(PASSWORDS_ACCESS_REQUEST)
+        } catch (e: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            null
+        }
+    }
+
+    private fun authenticatorFor(browserTabFragment: Fragment): DeviceAuthenticator? {
+        val view = browserTabFragment.viewLifecycleOwnerLiveData.value ?: return null
+        if (view.lifecycle.currentState == Lifecycle.State.DESTROYED) return null
+        val activity = browserTabFragment.activity ?: return null
+        return tabAuthenticators.getOrPut(view) {
+            view.lifecycle.addObserver(
+                LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_DESTROY) tabAuthenticators.remove(view) },
+            )
+            autofillAuthenticators.newInAppAutofillAuthenticator(view.lifecycleScope).also { it.showPromptsIn(activity, view) }
         }
     }
 

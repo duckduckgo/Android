@@ -61,6 +61,13 @@ interface PasswordsImportScreenPromotionPlugin {
          * The host closes the import screen when this is called.
          */
         fun dismissHost()
+
+        /**
+         * Runs [block], in which the card takes the user to another screen and waits for them to come back. The host may
+         * keep the screens beneath it from asking the user to authenticate again while [block] runs and when the user
+         * returns.
+         */
+        suspend fun withSuppressedAuth(block: suspend () -> Unit)
     }
 
     companion object {

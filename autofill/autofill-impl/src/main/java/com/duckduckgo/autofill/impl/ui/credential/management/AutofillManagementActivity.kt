@@ -33,16 +33,12 @@ import com.duckduckgo.autofill.api.domain.app.LoginCredentials
 import com.duckduckgo.autofill.api.promotion.PasswordsScreenPromotionPlugin
 import com.duckduckgo.autofill.impl.R
 import com.duckduckgo.autofill.impl.databinding.ActivityAutofillSettingsLegacyBinding
-import com.duckduckgo.autofill.impl.deviceauth.DeviceAuthenticator
-import com.duckduckgo.autofill.impl.deviceauth.DeviceAuthenticator.AuthResult.Error
-import com.duckduckgo.autofill.impl.deviceauth.DeviceAuthenticator.AuthResult.Success
-import com.duckduckgo.autofill.impl.deviceauth.DeviceAuthenticator.AuthResult.UserCancelled
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.ExitCredentialMode
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.ExitDisabledMode
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.ExitListMode
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.ExitLockedMode
+import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.FinishWithoutAuthentication
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.InitialiseViewAfterUnlock
-import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.LaunchDeviceAuth
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.OfferUserUndoDeletion
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.OfferUserUndoMassDeletion
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.ShowCredentialMode
@@ -58,7 +54,7 @@ import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsMa
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.CredentialMode.ListMode
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.CredentialMode.Locked
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.CredentialMode.Viewing
-import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.google.ExternalImportAuthSuppressor
+import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.google.ImportFromGooglePasswordsDialog
 import com.duckduckgo.autofill.impl.ui.credential.management.viewing.AutofillManagementCredentialsMode
 import com.duckduckgo.autofill.impl.ui.credential.management.viewing.AutofillManagementDeviceUnsupportedMode
 import com.duckduckgo.autofill.impl.ui.credential.management.viewing.AutofillManagementDisabledMode
@@ -75,6 +71,7 @@ import com.duckduckgo.common.ui.view.show
 import com.duckduckgo.common.ui.view.showKeyboard
 import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
+import com.duckduckgo.deviceauth.api.DeviceSecurity
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.navigation.api.getActivityParams
 import com.duckduckgo.settings.api.IncognitoKeyboard
@@ -94,10 +91,7 @@ class AutofillManagementActivity : DuckDuckGoActivity(), PasswordsScreenPromotio
     private val viewModel: AutofillPasswordsManagementViewModel by bindViewModel()
 
     @Inject
-    lateinit var deviceAuthenticator: DeviceAuthenticator
-
-    @Inject
-    lateinit var externalImportAuthSuppressor: ExternalImportAuthSuppressor
+    lateinit var deviceSecurity: DeviceSecurity
 
     @Inject
     lateinit var pixel: Pixel
@@ -114,13 +108,20 @@ class AutofillManagementActivity : DuckDuckGoActivity(), PasswordsScreenPromotio
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        if (deviceAuthenticator.isAuthenticationRequiredForAutofill()) {
+        if (deviceSecurity.isAuthenticationRequired()) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
 
         enableTransparentEdgeToEdge()
 
         setContentView(binding.root)
+        viewModel.passwordsAuthenticator.showPromptsIn(this)
+        ImportFromGooglePasswordsDialog.listenForImports(
+            fragmentManager = supportFragmentManager,
+            owner = this,
+            onImportStarted = viewModel::onImportStarted,
+            onImportFinished = viewModel::onImportFinished,
+        )
         setupToolbar(binding.toolbar)
         binding.searchBar.bindIncognitoKeyboard { incognitoKeyboard.shouldRequestIncognitoKeyboard(browserMode) }
 
@@ -160,10 +161,16 @@ class AutofillManagementActivity : DuckDuckGoActivity(), PasswordsScreenPromotio
 
     override fun onStart() {
         super.onStart()
-        val suppressAuthPrompt = externalImportAuthSuppressor.consumeSuppression()
         lifecycleScope.launch {
             viewModel.onViewStarted()
-            viewModel.launchDeviceAuth(suppressAuthPrompt)
+            viewModel.launchDeviceAuth()
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (!isChangingConfigurations) {
+            viewModel.onScreenPaused()
         }
     }
 
@@ -180,30 +187,6 @@ class AutofillManagementActivity : DuckDuckGoActivity(), PasswordsScreenPromotio
             is ViewMode.ListModeWithSuggestions -> viewModel.onInitialiseListMode()
             is ViewMode.CredentialMode -> viewModel.onViewCredentials(mode.loginCredentials)
         }
-    }
-
-    private fun launchDeviceAuth() {
-        viewModel.lock()
-
-        deviceAuthenticator.authenticate(this) {
-            when (it) {
-                Success -> onAuthenticationSuccessful()
-                UserCancelled -> onAuthenticationCancelled()
-                is Error -> onAuthenticationError()
-            }
-        }
-    }
-
-    private fun onAuthenticationSuccessful() {
-        viewModel.unlock()
-    }
-
-    private fun onAuthenticationCancelled() {
-        finish()
-    }
-
-    private fun onAuthenticationError() {
-        finish()
     }
 
     private fun observeViewModel() {
@@ -228,7 +211,7 @@ class AutofillManagementActivity : DuckDuckGoActivity(), PasswordsScreenPromotio
             is ShowDisabledMode -> showDisabledMode()
             is ShowDeviceUnsupportedMode -> showDeviceUnsupportedMode()
             is ShowLockedMode -> showLockMode()
-            is LaunchDeviceAuth -> launchDeviceAuth()
+            is FinishWithoutAuthentication -> finish()
             is InitialiseViewAfterUnlock -> setupInitialState()
             is ExitCredentialMode -> exitCredentialMode()
             is ExitLockedMode -> exitLockedMode()

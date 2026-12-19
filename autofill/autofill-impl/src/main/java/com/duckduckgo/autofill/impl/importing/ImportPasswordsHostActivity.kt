@@ -26,7 +26,6 @@ import androidx.lifecycle.lifecycleScope
 import com.duckduckgo.autofill.api.AutofillImportLaunchSource
 import com.duckduckgo.autofill.api.AutofillImportLaunchSource.Unknown
 import com.duckduckgo.autofill.api.AutofillScreens.AutofillImportPasswordsScreen
-import com.duckduckgo.autofill.impl.deviceauth.AutofillAuthorizationGracePeriod
 import com.duckduckgo.autofill.impl.importing.ImportPasswordsHostViewModel.Command
 import com.duckduckgo.autofill.impl.importing.gpm.webflow.ImportGooglePasswordResult
 import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
@@ -52,9 +51,6 @@ class ImportPasswordsHostActivity : DuckDuckGoActivity() {
 
     @Inject
     lateinit var globalActivityStarter: GlobalActivityStarter
-
-    @Inject
-    lateinit var authorizationGracePeriod: AutofillAuthorizationGracePeriod
 
     private val viewModel: ImportPasswordsHostViewModel by bindViewModel()
 
@@ -87,16 +83,7 @@ class ImportPasswordsHostActivity : DuckDuckGoActivity() {
         }
     }
 
-    override fun onDestroy() {
-        if (isFinishing) {
-            authorizationGracePeriod.removeRequestForExtendedGracePeriod()
-        }
-        super.onDestroy()
-    }
-
     private fun startWebFlow() {
-        // leaving the passwords screen for the web flow would otherwise make it ask for device auth again on return
-        authorizationGracePeriod.requestExtendedGracePeriod()
         globalActivityStarter.startForResult(this, AutofillImportPasswordsScreen(launchSource), webFlow)
     }
 
