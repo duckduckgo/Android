@@ -106,10 +106,10 @@ class SyncPasswordsSetUpPromotionView @JvmOverloads constructor(
     }
 
     private fun launchSyncSetup() {
-        globalActivityStarter.start(
-            context,
-            SyncActivityStartSyncFlow(source = "promotion_passwords"),
-        )
+        val callback = context as? Callback
+        context.openSyncAndAwaitReturn(globalActivityStarter, SyncActivityStartSyncFlow(source = "promotion_passwords")) { trip ->
+            callback?.withSuppressedAuth(trip) ?: trip()
+        }
     }
 }
 

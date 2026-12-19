@@ -121,9 +121,10 @@ import java.util.UUID
 import javax.inject.Inject
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.contract
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
-private val MAX_IMPORT_AUTH_SUPPRESSION = 3.minutes
+internal val MAX_AUTH_SUPPRESSION = 3.minutes
 
 @ContributesViewModel(ActivityScope::class)
 class AutofillPasswordsManagementViewModel @Inject constructor(
@@ -180,6 +181,10 @@ class AutofillPasswordsManagementViewModel @Inject constructor(
     private var unlockJob: Job? = null
 
     private var importSuppression: Suppression? = null
+
+    private var promotionSuppression: Suppression? = null
+
+    private var promotionReturned = false
 
     private var importFinished = false
 
@@ -341,6 +346,15 @@ class AutofillPasswordsManagementViewModel @Inject constructor(
     }
 
     suspend fun launchDeviceAuth() {
+        try {
+            checkDeviceAuth()
+        } finally {
+            // An unlock in progress ends the suppression once its check is done; otherwise this was the check.
+            if (unlockJob?.isActive != true) endPromotionSuppression()
+        }
+    }
+
+    private suspend fun checkDeviceAuth() {
         if (!autofillStore.autofillAvailable()) {
             logcat(VERBOSE) { "Can't access secure storage so can't offer autofill functionality" }
             deviceUnsupported()
@@ -367,7 +381,11 @@ class AutofillPasswordsManagementViewModel @Inject constructor(
         if (unlockJob?.isActive == true) return
         lock()
         unlockJob = viewModelScope.launch {
-            val response = passwordsAuthenticator.authenticate(PASSWORDS_ACCESS_REQUEST)
+            val response = try {
+                passwordsAuthenticator.authenticate(PASSWORDS_ACCESS_REQUEST)
+            } finally {
+                endPromotionSuppression()
+            }
             if (response is Response.Allowed) {
                 unlock()
             } else {
@@ -377,9 +395,33 @@ class AutofillPasswordsManagementViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Runs [block], in which the user is taken from this screen to another one. The check when they come back is
+     * suppressed, unless the device locks, a prompt ends without a verification, or [maxDuration] passes in the meantime.
+     */
+    suspend fun withSuppressedAuth(maxDuration: Duration, block: suspend () -> Unit, isChangingConfigurations: () -> Boolean) {
+        endPromotionSuppression()
+        promotionSuppression = passwordsAuthenticator.suppressAuthentication(maxDuration)
+        try {
+            block()
+        } catch (e: Throwable) {
+            // A configuration change recreates the screen but keeps this ViewModel, so the recreated screen's check ends it.
+            if (!isChangingConfigurations()) endPromotionSuppression()
+            throw e
+        }
+        // The check when the user is back ends it; if the screen never stopped, there is no such check.
+        promotionReturned = promotionSuppression != null
+    }
+
+    private fun endPromotionSuppression() {
+        promotionSuppression?.end()
+        promotionSuppression = null
+        promotionReturned = false
+    }
+
     fun onImportStarted() {
         importSuppression?.end()
-        importSuppression = passwordsAuthenticator.suppressAuthentication(MAX_IMPORT_AUTH_SUPPRESSION)
+        importSuppression = passwordsAuthenticator.suppressAuthentication(MAX_AUTH_SUPPRESSION)
         importFinished = false
     }
 
@@ -388,6 +430,7 @@ class AutofillPasswordsManagementViewModel @Inject constructor(
     }
 
     fun onScreenPaused() {
+        if (promotionReturned) endPromotionSuppression()
         if (!importFinished) return
         importSuppression?.end()
         importSuppression = null

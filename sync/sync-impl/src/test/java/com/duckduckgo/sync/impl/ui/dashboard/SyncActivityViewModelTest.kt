@@ -75,6 +75,7 @@ import com.duckduckgo.sync.impl.autorestore.SyncAutoRestoreManager
 import com.duckduckgo.sync.impl.exchange.ExchangeProtocolVersion
 import com.duckduckgo.sync.impl.exchange.v2.AdvertisedExchangeV2Version
 import com.duckduckgo.sync.impl.pixels.SyncPixels
+import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationSource
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupFailureReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupMode
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
@@ -1232,6 +1233,30 @@ class SyncActivityViewModelTest {
     }
 
     @Test
+    fun whenDeleteServerDataConfirmedThenRequiresNewVerification() = runViewModelTest {
+        whenever(syncAccountRepository.deleteAccount()).thenReturn(Result.Success(true))
+
+        testee.onDeleteServerDataConfirmed()
+
+        assertEquals(listOf(true), syncAuthenticator.requiresNewVerification)
+        assertEquals(listOf(AuthenticationSource.SETTINGS_SYNCED), syncAuthenticator.sources)
+    }
+
+    @Test
+    fun whenDeleteServerDataConfirmedAndVerificationCanceledThenAccountNotDeleted() = runViewModelTest {
+        givenAuthenticatedUser()
+        syncAuthenticator.response = Response.Canceled.ByUser
+
+        testee.onDeleteServerDataConfirmed()
+
+        verify(syncAccountRepository, never()).deleteAccount()
+        testee.viewState().test {
+            assertTrue(expectMostRecentItem().showAccount)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun whenDeleteServerDataCancelledThenDeviceSyncViewStateIsEnabled() = runViewModelTest {
         givenAuthenticatedUser()
 
@@ -2211,6 +2236,40 @@ class SyncActivityViewModelTest {
             awaitItem().assertCommandType(Command.AskSetupSyncDeepLink::class)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun whenUserAgreesToV1DeepLinkThenAlwaysPromptsForANewVerification() = runViewModelTest {
+        val url = SyncBarcodeUrl(webSafeB64EncodedCode = "code")
+
+        testee.commands().test {
+            testee.onUserAgreedToDeepLinkIntoSync(url, "deep_link")
+            awaitItem().assertCommandType(Command.DeepLinkIntoSetup::class)
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertEquals(listOf(AuthenticationSource.DEEP_LINK), syncAuthenticator.sources)
+        assertEquals(listOf(true), syncAuthenticator.requiresNewVerification)
+    }
+
+    @Test
+    fun whenProcessSetupDeepLinkWithV2UrlThenAlwaysPromptsForANewVerification() = runViewModelTest {
+        val url = SyncBarcodeUrl(
+            webSafeB64EncodedCode = "code",
+            protocolVersion = SyncBarcodeUrl.ProtocolVersion.V2,
+        ).asUrl()
+
+        testee.processSetupDeepLink(url)
+
+        assertEquals(listOf(AuthenticationSource.DEEP_LINK), syncAuthenticator.sources)
+        assertEquals(listOf(true), syncAuthenticator.requiresNewVerification)
+    }
+
+    @Test
+    fun whenSyncWithAnotherDeviceFromSettingsThenReusesARecentVerification() = runViewModelTest {
+        testee.onSyncWithAnotherDevice()
+
+        assertEquals(listOf(false), syncAuthenticator.requiresNewVerification)
     }
 
     @Test

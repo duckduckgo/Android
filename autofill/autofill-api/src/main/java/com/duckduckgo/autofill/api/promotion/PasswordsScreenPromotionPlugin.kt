@@ -38,6 +38,12 @@ interface PasswordsScreenPromotionPlugin {
      */
     interface Callback {
         fun onPromotionDismissed()
+
+        /**
+         * Runs [block], in which the promotion takes the user to another screen and waits for them to come back. The host
+         * may keep itself from asking the user to authenticate again while [block] runs and when the user returns.
+         */
+        suspend fun withSuppressedAuth(block: suspend () -> Unit)
     }
 
     companion object {
