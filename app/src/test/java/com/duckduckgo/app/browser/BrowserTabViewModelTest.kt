@@ -11746,6 +11746,13 @@ class BrowserTabViewModelTest {
     }
 
     @Test
+    fun whenDuckChatReportsSuggestionHighlightEnabledThenItIsEnabled() = runTest {
+        whenever(mockDuckChat.isAskDuckAiSuggestionHighlightEnabled()).thenReturn(true)
+
+        assertTrue(testee.isAskDuckAiSuggestionHighlightEnabled())
+    }
+
+    @Test
     fun whenDeleteButtonDisabledAndUserDeletesHistorySuggestionThenDialogShownButNoDeleteButtonPixelFired() {
         fakeAutocompleteHistoryDeleteFeature.self().setRawStoredState(State(enable = false))
         val suggestion = AutoCompleteHistorySuggestion(phrase = "phrase", title = "title", url = "url", isAllowedInTopHits = false)

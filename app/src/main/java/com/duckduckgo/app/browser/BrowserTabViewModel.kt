@@ -1527,6 +1527,8 @@ class BrowserTabViewModel @Inject constructor(
     suspend fun isAutocompleteHistoryDeleteButtonEnabled(): Boolean =
         withContext(dispatchers.io()) { autocompleteHistoryDeleteFeature.self().isEnabled() }
 
+    suspend fun isAskDuckAiSuggestionHighlightEnabled(): Boolean = duckChat.isAskDuckAiSuggestionHighlightEnabled()
+
     fun onUserRequestedToDeleteAutocompleteItem(suggestion: AutoCompleteSuggestion) {
         when (suggestion) {
             is AutoCompleteHistorySuggestion, is AutoCompleteHistorySearchSuggestion -> {

@@ -63,11 +63,13 @@ class BrowserAutoCompleteSuggestionsAdapter(
             Type.DEFAULT_TYPE to DefaultSuggestionViewHolderFactory(omnibarType),
             Type.SWITCH_TO_TAB_TYPE to SwitchToTabSuggestionViewHolderFactory(),
             Type.DIVIDER_TYPE to DividerViewHolderFactory(),
-            Type.DUCK_AI_PROMPT_TYPE to DuckAIPromptSuggestionViewHolderFactory(),
+            Type.DUCK_AI_PROMPT_TYPE to DuckAIPromptSuggestionViewHolderFactory(::duckAiPromptRowStyle) { listAppearance },
             Type.DEVICE_APP to DeviceAppSuggestionViewHolderFactory(),
         )
 
     private var phrase = ""
+    private var isAskDuckAiHighlightEnabled = false
+    private var listAppearance = 0
     private var items: List<AutoCompleteItem> = emptyList()
 
     override fun onCreateViewHolder(
@@ -132,6 +134,10 @@ class BrowserAutoCompleteSuggestionsAdapter(
         }
     }
 
+    override fun onViewRecycled(holder: AutoCompleteViewHolder) {
+        (holder as? AutoCompleteViewHolder.DuckAIPromptViewHolder)?.onRecycled()
+    }
+
     override fun getItemCount(): Int {
         if (items.isEmpty() && phrase.isNotBlank()) {
             return 1 // Empty ViewHolder
@@ -148,6 +154,23 @@ class BrowserAutoCompleteSuggestionsAdapter(
     }
 
     @UiThread
+    fun setAskDuckAiHighlightEnabled(enabled: Boolean) {
+        if (isAskDuckAiHighlightEnabled != enabled) {
+            isAskDuckAiHighlightEnabled = enabled
+            notifyDataSetChanged()
+        }
+    }
+
+    /**
+     * Call when the list becomes visible after being hidden, so rows show their final style instead of animating
+     * from what the previous appearance showed.
+     */
+    @UiThread
+    fun onListShown() {
+        listAppearance++
+    }
+
+    @UiThread
     fun updateData(
         newPhrase: String,
         newSuggestions: List<AutoCompleteSuggestion>,
@@ -157,6 +180,13 @@ class BrowserAutoCompleteSuggestionsAdapter(
         items = createItemsWithDividers(newSuggestions)
         notifyDataSetChanged()
     }
+
+    private fun duckAiPromptRowStyle(): DuckAiPromptRowStyle =
+        when {
+            !isAskDuckAiHighlightEnabled -> DuckAiPromptRowStyle.QUERY_FIRST
+            items.count { it is AutoCompleteItem.Suggestion } < MIN_SUGGESTIONS_FOR_ONE_COLOUR_LOGO -> DuckAiPromptRowStyle.ASK_FIRST_FULL_COLOUR_LOGO
+            else -> DuckAiPromptRowStyle.ASK_FIRST
+        }
 
     private fun getSuggestions() =
         items
@@ -179,6 +209,10 @@ class BrowserAutoCompleteSuggestionsAdapter(
         (current.isSearchItem != next.isSearchItem) ||
             (current is AutoCompleteSuggestion.AutoCompleteDeviceAppSuggestion) != (next is AutoCompleteSuggestion.AutoCompleteDeviceAppSuggestion)
         )
+
+    private companion object {
+        const val MIN_SUGGESTIONS_FOR_ONE_COLOUR_LOGO = 5
+    }
 
     object Type {
         const val EMPTY_TYPE = 1

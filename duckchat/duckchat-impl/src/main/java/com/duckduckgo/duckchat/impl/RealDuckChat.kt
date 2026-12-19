@@ -562,6 +562,9 @@ class RealDuckChat @Inject constructor(
 
     override suspend fun isInputScreenEverEnabled(): Boolean = duckChatFeatureRepository.isInputScreenEverEnabled()
 
+    override suspend fun isAskDuckAiSuggestionHighlightEnabled(): Boolean =
+        withContext(dispatchers.io()) { duckChatFeature.askDuckAiSuggestionHighlight().isEnabled() }
+
     override suspend fun setCosmeticInputScreenUserSetting(enabled: Boolean) {
         duckChatFeatureRepository.setCosmeticInputScreenUserSetting(enabled)
     }
