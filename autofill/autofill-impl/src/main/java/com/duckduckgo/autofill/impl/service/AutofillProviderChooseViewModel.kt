@@ -41,6 +41,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
@@ -63,13 +64,32 @@ class AutofillProviderChooseViewModel @Inject constructor(
 
     private var authenticationJob: Job? = null
 
-    fun commands(): Flow<Command> = command.receiveAsFlow().onStart { authenticate() }
+    private var isAuthenticated = false
+
+    private var isAuthenticatedDelivered = false
+
+    fun commands(): Flow<Command> = command.receiveAsFlow()
+        .onEach { if (it == Authenticated) isAuthenticatedDelivered = true }
+        .onStart {
+            when {
+                !isAuthenticated -> authenticate()
+                isAuthenticatedDelivered -> command.send(Authenticated)
+            }
+        }
+
+    fun onScreenStopped() {
+        isAuthenticated = false
+        isAuthenticatedDelivered = false
+    }
 
     private fun authenticate() {
         if (authenticationJob?.isActive == true) return
         authenticationJob = viewModelScope.launch {
             val result = when (providerAuthenticator.authenticate(PASSWORDS_ACCESS_REQUEST)) {
-                is Response.Allowed -> Authenticated
+                is Response.Allowed -> {
+                    isAuthenticated = true
+                    Authenticated
+                }
                 Response.Canceled.ByUser -> AuthenticationCanceled
                 else -> AuthenticationFailed
             }

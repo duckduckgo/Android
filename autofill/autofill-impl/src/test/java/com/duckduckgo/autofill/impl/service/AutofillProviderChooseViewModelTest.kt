@@ -20,6 +20,7 @@ import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Response
 import com.duckduckgo.deviceauth.test.FakeDeviceAuthenticator
 import com.duckduckgo.deviceauth.test.FakeDeviceAuthenticator.Call
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Rule
@@ -66,6 +67,57 @@ class AutofillProviderChooseViewModelTest {
             assertEquals(AutofillProviderChooseViewModel.Command.Authenticated, awaitItem())
         }
         assertEquals(listOf(Call(PASSWORDS_ACCESS_REQUEST, required = false)), providerAuthenticator.calls)
+    }
+
+    @Test
+    fun whenRecreatedScreenCollectsCommandsAfterAuthenticationThenEmitAuthenticatedWithoutAuthenticatingAgain() = runTest {
+        testee.commands().test {
+            assertEquals(AutofillProviderChooseViewModel.Command.Authenticated, awaitItem())
+        }
+        testee.commands().test {
+            assertEquals(AutofillProviderChooseViewModel.Command.Authenticated, awaitItem())
+        }
+        assertEquals(listOf(Call(PASSWORDS_ACCESS_REQUEST, required = false)), providerAuthenticator.calls)
+    }
+
+    @Test
+    fun whenAuthenticationFinishesWhileNoScreenCollectsThenRecreatedScreenGetsAuthenticatedOnce() = runTest {
+        providerAuthenticator.holdResponse()
+        testee.commands().test {
+            expectNoEvents()
+        }
+        providerAuthenticator.releaseResponse()
+        runCurrent()
+
+        testee.commands().test {
+            assertEquals(AutofillProviderChooseViewModel.Command.Authenticated, awaitItem())
+            expectNoEvents()
+        }
+        assertEquals(listOf(Call(PASSWORDS_ACCESS_REQUEST, required = false)), providerAuthenticator.calls)
+    }
+
+    @Test
+    fun whenScreenStoppedAfterAuthenticationThenNextCollectionAuthenticatesAgain() = runTest {
+        testee.commands().test {
+            assertEquals(AutofillProviderChooseViewModel.Command.Authenticated, awaitItem())
+        }
+        testee.onScreenStopped()
+        testee.commands().test {
+            assertEquals(AutofillProviderChooseViewModel.Command.Authenticated, awaitItem())
+        }
+        assertEquals(2, providerAuthenticator.calls.size)
+    }
+
+    @Test
+    fun whenRecreatedScreenCollectsCommandsAfterCancellationThenAuthenticatesAgain() = runTest {
+        providerAuthenticator.response = Response.Canceled.ByUser
+        testee.commands().test {
+            assertEquals(AutofillProviderChooseViewModel.Command.AuthenticationCanceled, awaitItem())
+        }
+        testee.commands().test {
+            assertEquals(AutofillProviderChooseViewModel.Command.AuthenticationCanceled, awaitItem())
+        }
+        assertEquals(2, providerAuthenticator.calls.size)
     }
 
     @Test
