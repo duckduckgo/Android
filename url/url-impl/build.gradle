@@ -23,9 +23,11 @@ plugins {
 apply from: "$rootProject.projectDir/gradle/android-library.gradle"
 
 dependencies {
+    implementation project(':app-build-config-api')
     implementation project(':codegen-annotations')
     implementation project(':common-utils')
     implementation project(':di')
+    implementation project(':experiments-api')
     implementation project(':feature-toggles-api')
     implementation project(':privacy-config-api')
     implementation project(':url-api')
