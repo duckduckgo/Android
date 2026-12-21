@@ -458,8 +458,9 @@ def write_run(attempt, m):
     (attempt / "index.html").write_text(ev.index_html(m, run_details(m)))
 
 
-def prove(path, attempt):
-    """Runs one proof into its attempt folder; returns its manifest, whose "exit" is 0 PASS, 1 FAIL or 2 ERROR."""
+def prove(path, attempt, draft=True):
+    """Runs one proof into its attempt folder; returns its manifest, whose "exit" is 0 PASS, 1 FAIL or 2 ERROR.
+    draft=False skips the feature map draft: compare drafts only from the after run, which shows the changed behaviour."""
     name = Path(path).stem
     attempt = Path(attempt)
     devices = STATE / "devices"
@@ -512,7 +513,7 @@ def prove(path, attempt):
     checks = android.checks if android else []
     feature = getattr(proof, "FEATURE", None) if proof else None
     # A run that never reached the proof (doctor failed) says nothing about its feature.
-    problem = feature_problem(feature, drafted=bool(folder)) if proof else None
+    problem = feature_problem(feature, drafted=bool(folder) and draft) if proof else None
     verdict = "ERROR" if error else "PASS" if checks and all(c["ok"] for c in checks) else "FAIL"
     kept = lambda names: [f"{device_dir}/{n}" for n in names if folder and (folder / n).is_file()]
     m = {"verdict": verdict, "error": error,
@@ -531,7 +532,7 @@ def prove(path, attempt):
          "finished": datetime.datetime.now().isoformat(timespec="seconds"),
          "exit": {"PASS": 0, "FAIL": 1}.get(verdict, 2)}
     ev.draw_run(attempt, m)
-    if problem and problem.startswith("no feature map") and folder:
+    if problem and problem.startswith("no feature map") and folder and draft:
         (attempt / DRAFT).write_text(draft_feature_map(attempt, m))
         m["feature_map_draft"] = DRAFT
     write_run(attempt, m)
@@ -576,7 +577,7 @@ def compare(path, root, staging=False):
             return 2
         print(f"== {side}: {installed.stdout.strip()}", flush=True)
         (folder / side).mkdir()
-        runs[side] = prove(path, folder / side)
+        runs[side] = prove(path, folder / side, draft=side == "after")
     before, after = runs["before"], runs["after"]
 
     rows = check_rows(before, after)
@@ -1015,6 +1016,8 @@ def selftest_feature_map(folder):
     unmapped = feature_problem("verify-selftest-unmapped", True) or ""
     if not unmapped.startswith("no feature map: features/verify-selftest-unmapped.md") or DRAFT not in unmapped:
         problems.append(f"an unmapped feature isn't flagged with its draft: {unmapped!r}")
+    if DRAFT in (feature_problem("verify-selftest-unmapped", False) or DRAFT):
+        problems.append("compare's before run points at a draft it doesn't write")
     attempt = folder / "unmapped"
     (attempt / "dev").mkdir(parents=True)
     (attempt / "dev" / "ui.log").write_text("\n".join([

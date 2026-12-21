@@ -122,6 +122,7 @@ the app goes into the recipe.
 When `features/<FEATURE>.md` doesn't exist, the run lists "no feature map" under Problems in `report.md` and
 `pr-summary`, and leaves `feature-map-draft.md` in the attempt folder: the README's shape with the run's claim,
 checks, screens, `verify.sh` commands, notes and unverified items filled in and every other line marked TODO.
+A `compare` drafts it only in `after/`, since the before run shows the old behaviour or stops at the bug.
 Ask the user before creating the map: tell them the feature has none and point at the draft. Only on a yes,
 replace the TODOs from what the run's video and screenshots show, save it as `features/<FEATURE>.md` with the
 README row at its end, and offer it as a follow-up PR on its own branch, apart from the change's PR.
