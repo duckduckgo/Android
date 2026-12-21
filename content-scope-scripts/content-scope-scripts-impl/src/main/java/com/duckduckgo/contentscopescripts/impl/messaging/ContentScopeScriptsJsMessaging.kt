@@ -244,7 +244,10 @@ class ContentScopeScriptsJsMessaging @Inject constructor(
                 Thread.currentThread().interrupt()
                 false
             }
-        if (!admitted && lane.stuck.compareAndSet(false, true)) reportDrop(lane)
+        if (!admitted && lane.stuck.compareAndSet(false, true)) {
+            if (lane.queue.isEmpty()) lane.stuck.set(false)
+            reportDrop(lane)
+        }
         return admitted
     }
 
