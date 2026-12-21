@@ -118,6 +118,7 @@ class DuckDuckGoAppLinksHandler @Inject constructor(
         val staysOnSourceSite = sourceUrl != null && isSameOrSubdomain(sourceUrl, urlString)
         val isTrustedCaller = isTrustedCaller(appLink, clientPackage) && !staysOnSourceSite
         val isAlwaysTriggerDomain = isAlwaysTriggerDomain(appLink)
+        val isTrustedCaller = isTrustedCaller(appLink, clientPackage)
 
         // HTTP navigations shouldn't launch apps unless started with a user gesture. That is unless
         // the "trusted-caller" carve-out applies - if an app opens a Custom Tab, App Links that
@@ -130,11 +131,11 @@ class DuckDuckGoAppLinksHandler @Inject constructor(
 
         previousUrl?.let {
             if (isSameOrSubdomain(it, urlString)) {
-                if (isAUserQuery || !hasTriggeredForDomain || isAlwaysTriggerDomain) {
+                if (isAUserQuery || !hasTriggeredForDomain || isAlwaysTriggerDomain || isTrustedCaller) {
                     previousUrl = urlString
                     launchAppLink()
                     hasTriggeredForDomain = true
-                    if (isAlwaysTriggerDomain) return true
+                    if (isAlwaysTriggerDomain || isTrustedCaller) return true
                 }
                 return false
             }
@@ -143,7 +144,7 @@ class DuckDuckGoAppLinksHandler @Inject constructor(
         previousUrl = urlString
         launchAppLink()
         hasTriggeredForDomain = true
-        return shouldHaltWebNavigation
+        return if (isTrustedCaller) true else shouldHaltWebNavigation
     }
 
     private fun isSameOrSubdomain(
