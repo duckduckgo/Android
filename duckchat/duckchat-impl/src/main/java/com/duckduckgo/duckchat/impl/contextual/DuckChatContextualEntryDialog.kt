@@ -185,7 +185,11 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
         tabId = requireNotNull(requireArguments().getString(ARG_TAB_ID)) {
             "DuckChatContextualEntryDialog requires $ARG_TAB_ID argument"
         }
-        viewModel.start(tabId, askedAboutPage = requireArguments().getBoolean(ARG_ASK_ABOUT_PAGE))
+        viewModel.start(
+            tabId,
+            askedAboutPage = requireArguments().getBoolean(ARG_ASK_ABOUT_PAGE),
+            mainPageLoading = sharedContextualViewModel.mainPageLoading,
+        )
         registerFileChooserResult()
         configureBehavior()
         configureWindowInsets()

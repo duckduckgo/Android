@@ -23,6 +23,14 @@ import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.pixel.PageContextErrorShown
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
@@ -36,27 +44,130 @@ import org.robolectric.RuntimeEnvironment
 class PageContextAttachErrorsTest {
 
     private val duckChatPixels: DuckChatPixels = mock()
+    private val errorStore = FakeNativeInputErrorStore()
     private val duckChatFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java).apply {
         nativeInputErrorFooter().setRawStoredState(Toggle.State(enable = true))
     }
     private val attachErrors = PageContextAttachErrors(
         RuntimeEnvironment.getApplication(),
-        FakeNativeInputErrorStore(),
+        errorStore,
         duckChatPixels,
         duckChatFeature,
     )
+    private val unreadable = "This page can't be read. Try adding it again."
 
     @Test
-    fun whenTimedOutThenCantReadPageTimeoutPixelFiresOnce() {
-        attachErrors.showTimedOut("tab-1")
+    fun whenLoadedPageNeverArrivesThenErrorAndPixelAfterTimeout() = runTest {
+        launch { attachErrors.awaitRequestedPage("tab-1", flowOf(false)) }
 
+        advanceTimeBy(4_999)
+        assertNull(errorStore.shownMessage("tab-1"))
+        verify(duckChatPixels, never()).reportContextualPageContextErrorShown(any())
+        advanceTimeBy(2)
+
+        assertEquals(unreadable, errorStore.shownMessage("tab-1"))
         verify(duckChatPixels, times(1)).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_TIMEOUT)
+    }
+
+    @Test
+    fun whenPageStillLoadingThenPixelAtTimeoutButErrorOnlyAfterPageStaysLoaded() = runTest {
+        val loading = MutableStateFlow(true)
+        launch { attachErrors.awaitRequestedPage("tab-1", loading) }
+
+        advanceTimeBy(8_000)
+        verify(duckChatPixels, times(1)).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_TIMEOUT)
+        assertNull(errorStore.shownMessage("tab-1"))
+
+        loading.value = false
+        advanceTimeBy(4_999)
+        assertNull(errorStore.shownMessage("tab-1"))
+        advanceTimeBy(2)
+
+        assertEquals(unreadable, errorStore.shownMessage("tab-1"))
+        verify(duckChatPixels, times(1)).reportContextualPageContextErrorShown(any())
+    }
+
+    @Test
+    fun whenPageStartsLoadingAgainThenErrorWaitRestarts() = runTest {
+        val loading = MutableStateFlow(false)
+        launch { attachErrors.awaitRequestedPage("tab-1", loading) }
+
+        advanceTimeBy(3_000)
+        loading.value = true
+        runCurrent()
+        loading.value = false
+        advanceTimeBy(4_000)
+        assertNull(errorStore.shownMessage("tab-1"))
+        advanceTimeBy(1_001)
+
+        assertEquals(unreadable, errorStore.shownMessage("tab-1"))
+    }
+
+    @Test
+    fun whenPageAttachedAfterTimeoutThenLateAttachedPixelFiresOnce() = runTest {
+        val wait = launch { attachErrors.awaitRequestedPage("tab-1", MutableStateFlow(true)) }
+        advanceTimeBy(5_001)
+
+        wait.cancel()
+        attachErrors.onPageAttached("tab-1")
+        attachErrors.onPageAttached("tab-1")
+
+        verify(duckChatPixels, times(1)).reportContextualPageContextLateAttached()
+        assertNull(errorStore.shownMessage("tab-1"))
+    }
+
+    @Test
+    fun whenPageAttachedBeforeTimeoutThenNoLateAttachedPixel() = runTest {
+        val wait = launch { attachErrors.awaitRequestedPage("tab-1", flowOf(false)) }
+        advanceTimeBy(4_000)
+
+        wait.cancel()
+        attachErrors.onPageAttached("tab-1")
+        advanceTimeBy(10_000)
+
+        verify(duckChatPixels, never()).reportContextualPageContextLateAttached()
+        verify(duckChatPixels, never()).reportContextualPageContextErrorShown(any())
+    }
+
+    @Test
+    fun whenRequestAbandonedAfterTimeoutThenLaterAttachIsNotLate() = runTest {
+        val wait = launch { attachErrors.awaitRequestedPage("tab-1", flowOf(false)) }
+        advanceTimeBy(5_001)
+
+        wait.cancel()
+        attachErrors.onRequestAbandoned("tab-1")
+        attachErrors.onPageAttached("tab-1")
+
+        verify(duckChatPixels, never()).reportContextualPageContextLateAttached()
+    }
+
+    @Test
+    fun whenErrorFooterDisabledThenNoPixels() = runTest {
+        duckChatFeature.nativeInputErrorFooter().setRawStoredState(Toggle.State(enable = false))
+        val wait = launch { attachErrors.awaitRequestedPage("tab-1", flowOf(false)) }
+        advanceTimeBy(5_001)
+
+        wait.cancel()
+        attachErrors.onPageAttached("tab-1")
+
+        verify(duckChatPixels, never()).reportContextualPageContextErrorShown(any())
+        verify(duckChatPixels, never()).reportContextualPageContextLateAttached()
+    }
+
+    @Test
+    fun whenNoTabThenNothingShown() = runTest {
+        launch { attachErrors.awaitRequestedPage("", flowOf(false)) }
+        advanceTimeBy(10_000)
+
+        verify(duckChatPixels, never()).reportContextualPageContextErrorShown(any())
+        assertNull(errorStore.shownMessage(""))
     }
 
     @Test
     fun whenPageCantBeAttachedThenCantReadPageErrorPixelFires() {
         attachErrors.showFor("tab-1", availability = null)
 
+        assertEquals(unreadable, errorStore.shownMessage("tab-1"))
         verify(duckChatPixels).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_ERROR)
     }
 
@@ -69,32 +180,9 @@ class PageContextAttachErrorsTest {
 
     @Test
     fun whenErrorShownTwiceThenPixelFiresTwice() {
-        attachErrors.showTimedOut("tab-1")
-        attachErrors.showTimedOut("tab-1")
+        attachErrors.showFor("tab-1", availability = null)
+        attachErrors.showFor("tab-1", availability = null)
 
-        verify(duckChatPixels, times(2)).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_TIMEOUT)
-    }
-
-    @Test
-    fun whenErrorClearedThenNoPixel() {
-        attachErrors.clear("tab-1")
-
-        verify(duckChatPixels, never()).reportContextualPageContextErrorShown(any())
-    }
-
-    @Test
-    fun whenNoTabThenNoPixel() {
-        attachErrors.showTimedOut("")
-
-        verify(duckChatPixels, never()).reportContextualPageContextErrorShown(any())
-    }
-
-    @Test
-    fun whenErrorFooterDisabledThenNoPixel() {
-        duckChatFeature.nativeInputErrorFooter().setRawStoredState(Toggle.State(enable = false))
-
-        attachErrors.showTimedOut("tab-1")
-
-        verify(duckChatPixels, never()).reportContextualPageContextErrorShown(any())
+        verify(duckChatPixels, times(2)).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_ERROR)
     }
 }

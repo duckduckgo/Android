@@ -152,6 +152,8 @@ interface DuckChatPixels {
     fun reportContextualPageContextRemovedNative()
     fun reportContextualPageContextRemovedFrontend()
     fun reportContextualPageContextAutoAttached()
+    fun reportContextualEntryPageContextAttached()
+    fun reportContextualPageContextLateAttached()
     fun reportContextualSelectionAttached()
     fun reportContextualSelectionLimitReached()
     fun reportContextualSelectionRemoved()
@@ -693,6 +695,20 @@ class RealDuckChatPixels @Inject constructor(
         appCoroutineScope.launch(dispatcherProvider.io()) {
             pixel.fire(DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_AUTO_ATTACHED_COUNT)
             pixel.fire(DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_AUTO_ATTACHED_DAILY, type = Pixel.PixelType.Daily())
+        }
+    }
+
+    override fun reportContextualEntryPageContextAttached() {
+        appCoroutineScope.launch(dispatcherProvider.io()) {
+            pixel.fire(DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_ENTRY_PAGE_CONTEXT_ATTACHED_COUNT)
+            pixel.fire(DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_ENTRY_PAGE_CONTEXT_ATTACHED_DAILY, type = Pixel.PixelType.Daily())
+        }
+    }
+
+    override fun reportContextualPageContextLateAttached() {
+        appCoroutineScope.launch(dispatcherProvider.io()) {
+            pixel.fire(DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_LATE_ATTACHED_COUNT)
+            pixel.fire(DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_LATE_ATTACHED_DAILY, type = Pixel.PixelType.Daily())
         }
     }
 
@@ -1755,6 +1771,10 @@ enum class DuckChatPixelName(override val pixelName: String) : Pixel.PixelName {
     DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_INVALID_NO_CONTENT_DAILY("m_aichat_contextual_page_context_invalid_no_content_d"),
     DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_AUTO_ATTACHED_COUNT("m_aichat_contextual_page_context_auto_attached_count"),
     DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_AUTO_ATTACHED_DAILY("m_aichat_contextual_page_context_auto_attached_daily"),
+    DUCK_CHAT_CONTEXTUAL_ENTRY_PAGE_CONTEXT_ATTACHED_COUNT("m_aichat_contextual_entry_page_context_attached_count"),
+    DUCK_CHAT_CONTEXTUAL_ENTRY_PAGE_CONTEXT_ATTACHED_DAILY("m_aichat_contextual_entry_page_context_attached_daily"),
+    DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_LATE_ATTACHED_COUNT("m_aichat_contextual_page_context_late_attached_count"),
+    DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_LATE_ATTACHED_DAILY("m_aichat_contextual_page_context_late_attached_daily"),
     DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_MANUALLY_ATTACHED_NATIVE_COUNT("m_aichat_contextual_page_context_manually_attached_native_count"),
     DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_MANUALLY_ATTACHED_NATIVE_DAILY("m_aichat_contextual_page_context_manually_attached_native_daily"),
     DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_MANUALLY_ATTACHED_FRONTEND_COUNT("m_aichat_contextual_page_context_manually_attached_frontend_count"),
