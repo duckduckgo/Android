@@ -360,6 +360,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
     }
 
     private suspend fun loadFreshChat(tabId: String) {
+        limitsHandler.reset(ChatStateStore.contextualKey(tabId))
         val chatUrl = duckChat.getDuckChatUrl("", false, sidebar = true)
         withContext(dispatchers.main()) {
             setSheetUrl(chatUrl)
@@ -398,6 +399,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         entry.serializedPageContext?.let { currentPageContext = it }
         pendingEntrySelections = entry.selectionsJson
         pendingEntryCarriesTermsConsent = entry.carriesTermsConsent
+        limitsHandler.reset(ChatStateStore.contextualKey(tabId))
         val handedOffWithoutContext = entry.serializedPageContext == null
         val chatUrl = duckChat.getDuckChatUrl("", false, sidebar = true)
         withContext(dispatchers.main()) {

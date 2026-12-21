@@ -385,5 +385,18 @@ class RealNativeInputStateStoreTest {
         assertEquals(used, limitsHandler.usageFor("tab-b").value)
     }
 
+    @Test
+    fun whenClearAllThenAttachmentUsageForEveryTabIsReset() {
+        val used = AIChatAttachmentUsage(imagesUsed = 5)
+        val boundUsage = limitsHandler.usageFor("tab-a")
+        limitsHandler.setUsage("tab-a", used)
+        limitsHandler.setUsage(ChatStateStore.contextualKey("tab-b"), used)
+
+        testee.clearAll()
+
+        assertEquals(AIChatAttachmentUsage(), boundUsage.value)
+        assertEquals(AIChatAttachmentUsage(), limitsHandler.usageFor(ChatStateStore.contextualKey("tab-b")).value)
+    }
+
     private fun tabEntity(tabId: String): TabEntity = TabEntity(tabId = tabId, position = 0)
 }

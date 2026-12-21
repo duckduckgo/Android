@@ -20,9 +20,12 @@ import android.view.View
 import com.duckduckgo.app.browser.DuckDuckGoUrlDetector
 import com.duckduckgo.app.tabs.BrowserNav
 import com.duckduckgo.duckchat.impl.DuckChatInternal
+import com.duckduckgo.duckchat.impl.models.AIChatAttachmentUsage
+import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelPageType
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.store.DuckChatContextualDataStore
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.RealLimitsHandler
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.RealTextSelectionRepository
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import kotlinx.coroutines.test.runTest
@@ -49,6 +52,7 @@ class RealDuckChatContextualTest {
     private val globalActivityStarter: GlobalActivityStarter = mock()
     private val textSelectionRepository = RealTextSelectionRepository(lazy { duckChatPixels }, mock())
     private val pendingImages = RealContextualPendingImages()
+    private val limitsHandler = RealLimitsHandler()
     private val anchor: View = mock()
 
     private val testee = RealDuckChatContextual(
@@ -61,6 +65,7 @@ class RealDuckChatContextualTest {
         globalActivityStarter,
         textSelectionRepository,
         pendingImages,
+        limitsHandler,
     )
 
     @Before
@@ -212,6 +217,34 @@ class RealDuckChatContextualTest {
         // Session expired: the menu path is taken instead of opening the chat directly.
         assertEquals(0, askAboutPageCount)
         verify(duckChatPixels, never()).reportContextualAddressBarMenuSkipped(any())
+    }
+
+    @Test
+    fun whenSheetSessionExpiredThenOldChatAttachmentUsageNoLongerCounts() = runTest {
+        whenever(duckChatInternal.isContextualMenuAllChatsEnabled()).thenReturn(false)
+        whenever(contextualDataStore.getTabChatUrl("tabId")).thenReturn("https://duckduckgo.com/?chatId=123")
+        whenever(contextualDataStore.getTabClosedTimestamp("tabId")).thenReturn(0L)
+        whenever(sessionTimeoutProvider.sessionTimeoutMillis()).thenReturn(1_000L)
+        whenever(timeProvider.currentTimeMillis()).thenReturn(5_000L)
+        val used = AIChatAttachmentUsage(imagesUsed = 5)
+        limitsHandler.setUsage("tabId", used)
+        limitsHandler.setUsage(ChatStateStore.contextualKey("tabId"), used)
+
+        testee.launch("tabId", sourceUrl = null, anchor = anchor) {}
+
+        assertEquals(AIChatAttachmentUsage(), limitsHandler.usageFor(ChatStateStore.contextualKey("tabId")).value)
+        assertEquals(used, limitsHandler.usageFor("tabId").value)
+    }
+
+    @Test
+    fun whenChatInProgressThenItsAttachmentUsageKeepsCounting() = runTest {
+        givenChatInProgress()
+        val used = AIChatAttachmentUsage(imagesUsed = 5)
+        limitsHandler.setUsage(ChatStateStore.contextualKey("tabId"), used)
+
+        testee.launch("tabId", sourceUrl = null, anchor = anchor) {}
+
+        assertEquals(used, limitsHandler.usageFor(ChatStateStore.contextualKey("tabId")).value)
     }
 
     private suspend fun givenChatInProgress() {

@@ -448,6 +448,35 @@ class DuckChatContextualWebViewViewModelTest {
     }
 
     @Test
+    fun `onSheetOpened after the session timed out stops counting the old chat's attachments`() = runTest {
+        contextualDataStore.persistTabChatUrl("tab-1", "https://duckduckgo.com/?ia=chat&chatID=abc", BrowserMode.REGULAR)
+        contextualDataStore.persistTabClosedTimestamp("tab-1", 0L, BrowserMode.REGULAR)
+        sessionTimeoutProvider.timeoutMs = 1_000L
+        timeProvider.nowMs = 5_000L
+        limitsHandler.setUsage(ChatStateStore.contextualKey("tab-1"), AIChatAttachmentUsage(imagesUsed = 5))
+
+        testee.onSheetOpened("tab-1")
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(0, limitsHandler.usageFor(ChatStateStore.contextualKey("tab-1")).value.imagesUsed)
+    }
+
+    @Test
+    fun `entry prompt on sheet reopen stops counting the old chat's attachments`() = runTest {
+        (duckChat as FakeDuckChat).nextUrl = "https://duckduckgo.com/?ia=chat"
+        testee.onSheetOpened("tab-1")
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+        limitsHandler.setUsage(ChatStateStore.contextualKey("tab-1"), AIChatAttachmentUsage(imagesUsed = 5))
+        val prompt = NativeInputPrompt("hello", "model-1", "high", null, null, null)
+        whenever(contextualEntryPromptStore.consume("tab-1")).thenReturn(ContextualEntryPrompt("tab-1", prompt, null))
+
+        testee.onSheetReopened()
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(0, limitsHandler.usageFor(ChatStateStore.contextualKey("tab-1")).value.imagesUsed)
+    }
+
+    @Test
     fun `onSheetOpened with no prior session does not expire the selection journey`() = runTest {
         testee.onSheetOpened("tab-1")
         coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
