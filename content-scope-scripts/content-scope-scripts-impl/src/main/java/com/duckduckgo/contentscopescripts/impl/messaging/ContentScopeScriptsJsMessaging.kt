@@ -314,7 +314,11 @@ class ContentScopeScriptsJsMessaging @Inject constructor(
                 try {
                     while (true) {
                         ensureActive()
-                        val queued = lane.queue.poll() ?: break
+                        val queued = lane.queue.poll()
+                        if (queued == null) {
+                            lane.stuck.set(false)
+                            break
+                        }
                         lane.handlingSinceMillis = currentTimeProvider.elapsedRealtime()
                         try {
                             handle(queued)
@@ -329,10 +333,7 @@ class ContentScopeScriptsJsMessaging @Inject constructor(
                 } finally {
                     lane.consumerActive.set(false)
                 }
-                if (lane.queue.isEmpty()) {
-                    lane.stuck.set(false)
-                    return@launch
-                }
+                if (lane.queue.isEmpty()) return@launch
                 if (!lane.consumerActive.compareAndSet(false, true)) return@launch
             }
         }
