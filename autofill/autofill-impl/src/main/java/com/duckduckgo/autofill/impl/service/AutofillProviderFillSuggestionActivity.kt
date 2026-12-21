@@ -72,6 +72,13 @@ class AutofillProviderFillSuggestionActivity : DuckDuckGoActivity() {
         observeViewModel()
     }
 
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) {
+            viewModel.onScreenStopped()
+        }
+    }
+
     private fun observeViewModel() {
         viewModel.providerAuthenticator.showPromptsIn(this)
         viewModel.commands()

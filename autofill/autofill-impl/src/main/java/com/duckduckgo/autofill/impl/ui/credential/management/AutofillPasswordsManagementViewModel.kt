@@ -180,6 +180,8 @@ class AutofillPasswordsManagementViewModel @Inject constructor(
 
     private var unlockJob: Job? = null
 
+    private var isUnlocked = false
+
     private var importSuppression: Suppression? = null
 
     private var promotionSuppression: Suppression? = null
@@ -355,6 +357,8 @@ class AutofillPasswordsManagementViewModel @Inject constructor(
     }
 
     private suspend fun checkDeviceAuth() {
+        if (isUnlocked) return
+
         if (!autofillStore.autofillAvailable()) {
             logcat(VERBOSE) { "Can't access secure storage so can't offer autofill functionality" }
             deviceUnsupported()
@@ -439,6 +443,7 @@ class AutofillPasswordsManagementViewModel @Inject constructor(
 
     fun lock() {
         logcat(VERBOSE) { "Locking autofill settings" }
+        isUnlocked = false
         trackCurrentModeBeforeLocking()
         addCommand(ShowLockedMode)
         _viewState.update { it.copy(credentialMode = Locked) }
@@ -446,6 +451,7 @@ class AutofillPasswordsManagementViewModel @Inject constructor(
 
     fun unlock() {
         logcat(VERBOSE) { "Unlocking autofill settings" }
+        isUnlocked = true
         addCommand(ExitDisabledMode)
         addCommand(ExitLockedMode)
 

@@ -177,7 +177,7 @@ class AutofillManagementActivity : DuckDuckGoActivity(), PasswordsScreenPromotio
 
     override fun onStop() {
         super.onStop()
-        if (!isFinishing) {
+        if (!isFinishing && !isChangingConfigurations) {
             viewModel.lock()
         }
     }
