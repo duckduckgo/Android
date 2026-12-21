@@ -167,6 +167,7 @@ class DownloadsDaoTest {
             contentLength = 100L,
             createdAt = "2022-02-21T10:56:22",
             filePath = "/",
+            fromRegularMode = true,
         )
 
     private fun otherItem() =
@@ -178,5 +179,6 @@ class DownloadsDaoTest {
             contentLength = 120L,
             createdAt = "2022-02-21T10:56:22",
             filePath = "/",
+            fromRegularMode = true,
         )
 }

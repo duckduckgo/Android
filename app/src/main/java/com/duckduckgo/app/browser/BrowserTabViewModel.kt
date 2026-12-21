@@ -4852,6 +4852,7 @@ class BrowserTabViewModel @Inject constructor(
                         contentLength = contentLength,
                         createdAt = DatabaseDateFormatter.timestamp(),
                         filePath = savedFilePath,
+                        fromRegularMode = browserMode == BrowserMode.REGULAR,
                     ),
                 )
                 newDownloadState.onDownloadComplete()

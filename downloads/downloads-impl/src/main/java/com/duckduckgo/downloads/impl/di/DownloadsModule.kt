@@ -19,6 +19,7 @@ package com.duckduckgo.downloads.impl.di
 import com.duckduckgo.data.store.api.DatabaseProvider
 import com.duckduckgo.data.store.api.RoomDatabaseConfig
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.downloads.store.ALL_MIGRATIONS
 import com.duckduckgo.downloads.store.DownloadsDatabase
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -37,6 +38,7 @@ class DownloadsModule {
             "downloads.db",
             config = RoomDatabaseConfig(
                 fallbackToDestructiveMigration = true,
+                migrations = ALL_MIGRATIONS,
             ),
         )
     }
