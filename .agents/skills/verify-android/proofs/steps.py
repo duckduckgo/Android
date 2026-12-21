@@ -8,6 +8,23 @@ import layout
 from prove import Error, verify
 
 
+def bounds(android, selector, index=1):
+    """[left, top, right, bottom] of the index-th match of a layout selector (id:, text:, desc: ...), or None when it
+    isn't on screen. `android layout` gives most elements a centre only and leaves out list containers such as
+    RecyclerViews, so a check on position or overlap reads uiautomator's dump instead."""
+    for attempt in range(3):
+        try:
+            xml = android._adb("exec-out", "uiautomator", "dump", "/dev/tty")
+        except Error:
+            xml = ""
+        nodes = [dict(re.findall(r'([\w-]+)="([^"]*)"', n)) for n in re.findall(r"<node [^>]*>", xml)]
+        if nodes:
+            found = [n for n in nodes if layout.matches(n, selector)]
+            return layout.point(found[index - 1]["bounds"]) if len(found) >= index else None
+        time.sleep(2)
+    raise Error("uiautomator dump failed three times (another UI-automation client on the device kills it)")
+
+
 def dismiss_cookie_prompt(android):
     """Declines "Tired of cookie pop-ups?" when it is up; returns whether it was.
 

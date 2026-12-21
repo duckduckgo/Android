@@ -325,6 +325,7 @@ did not boot. Run `$V cleanup` after a failed run too, before retrying.
 - `doctor` fails on a device set to another language. Switching the user's phone to English changes their settings, so ask first.
 - `doctor` fails as stale after any change to app source, committed or not. Changes inside `.claude`, `.agents` and `.codex` don't count. Run `$V build` and `$V install`.
 - `android layout` can come back empty during an animation or on some WebView screens; the helpers retry once and then stop with an error. Take a shot, or use `$V android screen capture --annotate` and `$V android screen resolve` to find the element by its label.
+- `android layout` gives most elements a centre only (bounds only on some containers) and leaves out list containers such as RecyclerViews (`autoCompleteSuggestionsList`). A proof that checks position or overlap ("the list starts below the hatch") calls `bounds(android, selector)` from `proofs/steps.py`, which reads uiautomator's dump and returns `[left, top, right, bottom]` or None.
 - A page hides its toolbar once it scrolls, so `id:browserMenu` and `id:tabsMenu` vanish from the layout; `$V scroll down` brings them back.
 - `$V key back` on the New Tab Page leaves the app: `$V where` then prints `-` and every tap misses. `$V launch` brings it back.
 - Debug builds have a second launcher entry (LeakCanary's "Leaks"). `$V launch` opens the browser's own one by name; tapping the wrong icon or `adb shell monkey` can land in LeakCanary (`$V where` prints `LeakLauncherActivity`).
