@@ -33,6 +33,7 @@ import com.duckduckgo.navigation.api.getActivityParams
 import com.duckduckgo.remote.messaging.impl.R
 import com.duckduckgo.remote.messaging.impl.databinding.ActivityModalSurfaceBinding
 import com.duckduckgo.remote.messaging.impl.modal.ModalSurfaceViewModel.Command
+import com.duckduckgo.remote.messaging.impl.modal.brand.BrandCardsListRemoteMessageView
 import com.duckduckgo.remote.messaging.impl.modal.cardslist.CardsListRemoteMessageView
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -40,7 +41,10 @@ import javax.inject.Inject
 
 @InjectWith(ActivityScope::class)
 @ContributeToActivityStarter(ModalSurfaceActivityFromMessageId::class)
-class ModalSurfaceActivity : DuckDuckGoActivity(), CardsListRemoteMessageView.CardsListRemoteMessageListener {
+class ModalSurfaceActivity :
+    DuckDuckGoActivity(),
+    CardsListRemoteMessageView.CardsListRemoteMessageListener,
+    BrandCardsListRemoteMessageView.BrandCardsListRemoteMessageListener {
 
     private val viewModel: ModalSurfaceViewModel by bindViewModel()
     private val binding: ActivityModalSurfaceBinding by viewBinding()
@@ -48,13 +52,26 @@ class ModalSurfaceActivity : DuckDuckGoActivity(), CardsListRemoteMessageView.Ca
     @Inject
     lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
 
+    @Inject
+    lateinit var modalSurfaceViewSelector: ModalSurfaceViewSelector
+
+    // Only one of these is ever inflated: an attached view, even a gone one, initialises the shared
+    // CardsListRemoteMessageViewModel and fires its shown pixels.
+    private var legacyView: CardsListRemoteMessageView? = null
+    private var brandView: BrandCardsListRemoteMessageView? = null
+
     private var launchedFromSettings: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableTransparentEdgeToEdge()
         setContentView(binding.root)
-        binding.cardsListRemoteMessageView.applyEdgeToEdgeInsets(edgeToEdgeHandler)
+        when (modalSurfaceViewSelector.select()) {
+            ModalSurfaceView.Legacy -> legacyView = (binding.legacyCardsListStub.inflate() as CardsListRemoteMessageView)
+                .also { it.applyEdgeToEdgeInsets(edgeToEdgeHandler) }
+            ModalSurfaceView.Brand -> brandView = (binding.brandCardsListStub.inflate() as BrandCardsListRemoteMessageView)
+                .also { it.applyEdgeToEdgeInsets(edgeToEdgeHandler) }
+        }
 
         launchedFromSettings = intent.getActivityParams(ModalSurfaceActivityFromMessageId::class.java)?.launchedFromSettings ?: false
 
@@ -91,9 +108,16 @@ class ModalSurfaceActivity : DuckDuckGoActivity(), CardsListRemoteMessageView.Ca
         if (viewState == null) return
 
         if (viewState.showCardsListView) {
-            binding.cardsListRemoteMessageView.messageId = viewState.messageId
-            binding.cardsListRemoteMessageView.listener = this
-            binding.cardsListRemoteMessageView.show()
+            legacyView?.let {
+                it.messageId = viewState.messageId
+                it.listener = this
+                it.show()
+            }
+            brandView?.let {
+                it.messageId = viewState.messageId
+                it.listener = this
+                it.show()
+            }
         }
     }
 
