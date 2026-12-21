@@ -127,12 +127,21 @@ class NativeInputLayoutCoordinator(
         return offset
     }
 
+    private var isChatSuggestionsShown: Boolean = false
+
     fun setChatSuggestionsShown(shown: Boolean) {
+        if (isChatSuggestionsShown == shown) return
+        isChatSuggestionsShown = shown
+        reapplyAutocompleteOffset?.invoke()
     }
 
     fun configureAutocompleteLayout(widgetView: View, isBottom: Boolean) {
         val autoCompleteList = rootView.findViewById<View?>(R.id.autoCompleteSuggestionsList) ?: return
         val focusedView = rootView.findViewById<View?>(R.id.focusedView)
+        val returnHatch = rootView.findViewById<View?>(R.id.newTabReturnHatchView)
+        // A hatch going GONE skips its own layout pass, so its parent is what reports the change.
+        val returnHatchParent = returnHatch?.parent as? View
+        val baseTopMargin = (autoCompleteList.layoutParams as? MarginLayoutParams)?.topMargin ?: 0
 
         // In duck.ai mode the legacy AppBar stays visible; float overlays over it so AppBar
         // behavior/elevation doesn't push or cover them. Restored when the widget is removed.
@@ -166,7 +175,28 @@ class NativeInputLayoutCoordinator(
             }
         }
 
+        fun applyTopMargin(extra: Int) {
+            val params = autoCompleteList.layoutParams as? MarginLayoutParams ?: return
+            if (params.topMargin != baseTopMargin + extra) {
+                params.topMargin = baseTopMargin + extra
+                autoCompleteList.layoutParams = params
+            }
+        }
+
+        // The list is opaque, so padding can't reveal the return hatch beneath it; the recent chats list starts below it instead,
+        // with a gap matching the card's top margin so its shadow isn't cut off.
+        fun hatchClearance(): Int {
+            val hatch = returnHatch?.takeIf { isChatSuggestionsShown && it.isShown && it.height > 0 } ?: return 0
+            val listParent = autoCompleteList.parent as? View ?: return 0
+            val hatchGap = rootView.resources.getDimensionPixelSize(com.duckduckgo.mobile.android.R.dimen.keyline_4)
+            val hatchLocation = IntArray(2).also { hatch.getLocationInWindow(it) }
+            val parentLocation = IntArray(2).also { listParent.getLocationInWindow(it) }
+            val currentExtra = ((autoCompleteList.layoutParams as? MarginLayoutParams)?.topMargin ?: baseTopMargin) - baseTopMargin
+            return maxOf(0, hatchLocation[1] + hatch.height + hatchGap - parentLocation[1] - (autoCompleteList.top - currentExtra))
+        }
+
         fun applyForWidgetPosition() {
+            applyTopMargin(hatchClearance())
             // Top mode uses the widget's on-screen bottom (layout bottom + translationY): the nav bar hide
             // rides the widget up via translationY (a render transform, not a layout change), so .bottom
             // alone would offset for the old nav-bar-shown position and leave a gap the size of the nav bar.
@@ -185,11 +215,13 @@ class NativeInputLayoutCoordinator(
             widgetView.addOnLayoutChangeListener(layoutListener)
             autoCompleteList.addOnLayoutChangeListener(layoutListener)
             focusedView?.addOnLayoutChangeListener(layoutListener)
+            returnHatchParent?.addOnLayoutChangeListener(layoutListener)
         }
         fun removeListeners() {
             widgetView.removeOnLayoutChangeListener(layoutListener)
             autoCompleteList.removeOnLayoutChangeListener(layoutListener)
             focusedView?.removeOnLayoutChangeListener(layoutListener)
+            returnHatchParent?.removeOnLayoutChangeListener(layoutListener)
         }
         addListeners()
         val attachListener = object : View.OnAttachStateChangeListener {
@@ -211,6 +243,7 @@ class NativeInputLayoutCoordinator(
         clearAutocompleteLayoutResources = {
             removeListeners()
             applyPadding(deltaTop = 0, deltaBottom = 0)
+            applyTopMargin(0)
             reapplyAutocompleteOffset = null
             restoreFloats.forEach { it() }
             widgetView.removeOnAttachStateChangeListener(attachListener)
