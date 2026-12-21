@@ -36,7 +36,6 @@ import com.duckduckgo.browser.ui.databinding.ViewNewTabHatchBinding
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.menu.PopupMenu
-import com.duckduckgo.common.ui.store.AppBrandDesignUpdateToggles
 import com.duckduckgo.common.ui.view.gone
 import com.duckduckgo.common.ui.view.listitem.TwoLineListItem
 import com.duckduckgo.common.ui.view.show
@@ -83,9 +82,6 @@ class NewTabReturnHatchView @JvmOverloads constructor(
 
     @Inject
     lateinit var globalActivityStarter: GlobalActivityStarter
-
-    @Inject
-    lateinit var appBrandDesignUpdateToggles: AppBrandDesignUpdateToggles
 
     private val binding: ViewNewTabHatchBinding by viewBinding()
 
@@ -166,7 +162,7 @@ class NewTabReturnHatchView @JvmOverloads constructor(
                 BrowserMode.REGULAR -> {
                     binding.returnHatchSiteTitle.text = state.titleOrPlaceholder()
                     if (state.isDuckChat) {
-                        if (appBrandDesignUpdateToggles.daxLogo().isEnabled()) {
+                        if (state.showFullColourDuckAiIcon) {
                             binding.returnHatchFavicon.setImageResource(CommonR.drawable.ic_duck_ai_color_24)
                         } else {
                             binding.returnHatchFavicon.setImageResource(CommonR.drawable.duckduckgo_duckai_96)
