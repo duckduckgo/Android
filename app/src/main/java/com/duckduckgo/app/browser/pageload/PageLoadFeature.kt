@@ -41,6 +41,7 @@ interface PageLoadFeature {
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun connectionRefusedErrorPage(): Toggle
 
+    /** When off, each tracker and HTTP-resource report publishes the site and shield immediately. */
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun batchRequestSiteUpdates(): Toggle
 }
