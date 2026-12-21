@@ -1,4 +1,5 @@
 """Common paths from features/README.md, shared by the proofs. Each raises Error when it can't get there."""
+import html
 import json
 import re
 import time
@@ -12,12 +13,14 @@ def bounds(android, selector, index=1):
     """[left, top, right, bottom] of the index-th match of a layout selector (id:, text:, desc: ...), or None when it
     isn't on screen. `android layout` gives most elements a centre only and leaves out list containers such as
     RecyclerViews, so a check on position or overlap reads uiautomator's dump instead."""
+    if selector.partition(":")[0] not in ("id", "text", "text~", "desc", "desc~"):
+        raise Error(f"unknown selector {selector!r}; use id:, text:, text~:, desc: or desc~:")
     for attempt in range(3):
         try:
             xml = android._adb("exec-out", "uiautomator", "dump", "/dev/tty")
         except Error:
             xml = ""
-        nodes = [dict(re.findall(r'([\w-]+)="([^"]*)"', n)) for n in re.findall(r"<node [^>]*>", xml)]
+        nodes = [{k: html.unescape(v) for k, v in re.findall(r'([\w-]+)="([^"]*)"', n)} for n in re.findall(r"<node [^>]*>", xml)]
         if nodes:
             found = [n for n in nodes if layout.matches(n, selector)]
             return layout.point(found[index - 1]["bounds"]) if len(found) >= index else None
