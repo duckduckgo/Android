@@ -19,6 +19,7 @@ package com.duckduckgo.contentscopescripts.impl.messaging
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.annotation.MainThread
+import androidx.annotation.VisibleForTesting
 import androidx.core.net.toUri
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.statistics.pixels.Pixel
@@ -55,7 +56,7 @@ import logcat.logcat
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit.SECONDS
+import java.util.concurrent.TimeUnit.MILLISECONDS
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Named
@@ -63,7 +64,7 @@ import javax.inject.Named
 // Per feature lane. Backstop against unbounded growth, not a tuning parameter: observed depth on real pages is 0-1.
 internal const val MAX_QUEUED_MESSAGES = 512
 
-internal const val LANE_ADMISSION_TIMEOUT_SECONDS = 1L
+internal const val LANE_ADMISSION_TIMEOUT_MILLIS = 1_000L
 
 @ContributesBinding(ActivityScope::class)
 @Named("ContentScopeScripts")
@@ -78,6 +79,9 @@ class ContentScopeScriptsJsMessaging @Inject constructor(
     private val currentTimeProvider: CurrentTimeProvider,
 ) : JsMessaging {
     private val moshi = Moshi.Builder().add(JSONObjectAdapter()).build()
+
+    @VisibleForTesting
+    internal var laneAdmissionTimeoutMillis = LANE_ADMISSION_TIMEOUT_MILLIS
 
     /**
      * The WebView and callback a message must be routed against, published as one object so a reader gets a consistent
@@ -223,8 +227,7 @@ class ContentScopeScriptsJsMessaging @Inject constructor(
         val lane = laneFor(jsMessage)
         if (!admit(lane, QueuedMessage(registration, jsMessage))) {
             logcat(WARN) { "Inbound queue full, dropping ${jsMessage.featureName}.${jsMessage.method}" }
-            // The C-S-S transport ignores this return value, so a dropped request is not rejected: it hangs until the
-            // page's own timeout, if it has one.
+            // The JavaScript transport rejects the pending request on the bridge return, without posting a main-thread reply.
             return if (jsMessage.id == null) NO_IMMEDIATE_ERROR else QUEUE_FULL_ERROR_CODE
         }
         ensureQueueConsumerRunning(lane)
@@ -239,7 +242,7 @@ class ContentScopeScriptsJsMessaging @Inject constructor(
         if (lane.stuck.get()) return false
         val admitted =
             try {
-                lane.queue.offer(message, LANE_ADMISSION_TIMEOUT_SECONDS, SECONDS)
+                lane.queue.offer(message, laneAdmissionTimeoutMillis, MILLISECONDS)
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
                 false

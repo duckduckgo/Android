@@ -76,6 +76,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit.SECONDS
 import java.util.concurrent.atomic.AtomicInteger
 
+private const val TEST_ADMISSION_TIMEOUT_MILLIS = 400L
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class ContentScopeScriptsJsMessagingTest {
@@ -130,7 +132,7 @@ class ContentScopeScriptsJsMessagingTest {
             pixel,
             coroutineRule.testScope,
             timeProvider,
-        )
+        ).apply { laneAdmissionTimeoutMillis = TEST_ADMISSION_TIMEOUT_MILLIS }
 
     @Test
     fun `when process and message can be handled then execute callback`() =
@@ -1012,12 +1014,12 @@ class ContentScopeScriptsJsMessagingTest {
             repeat(MAX_QUEUED_MESSAGES) { messaging.process(subscriptionsMessage(), messaging.secret) }
 
             pool.execute {
-                Thread.sleep(200)
+                Thread.sleep(TEST_ADMISSION_TIMEOUT_MILLIS / 4)
                 release.countDown()
             }
             val waited = measureMillis { assertEquals(0, bridgeOf(messaging).process(subscriptionsMessage(), messaging.secret)) }
 
-            assertTrue("waited $waited ms", waited in 150 until LANE_ADMISSION_TIMEOUT_SECONDS * 1_000)
+            assertTrue("waited $waited ms", waited in TEST_ADMISSION_TIMEOUT_MILLIS / 8 until TEST_ADMISSION_TIMEOUT_MILLIS)
             assertTrue(handled.await(5, SECONDS))
             verify(pixel, never()).fire(eq(INBOUND_QUEUE_FULL), any(), any(), any())
         }
@@ -1035,8 +1037,11 @@ class ContentScopeScriptsJsMessagingTest {
             val stuckDrop = measureMillis { assertEquals(0, bridge.process(notification, messaging.secret)) }
             val stuckRequestDrop = measureMillis { assertEquals(-32000, bridge.process(webEventMessage("again"), messaging.secret)) }
 
-            assertTrue("first drop waited $firstDrop ms", firstDrop >= LANE_ADMISSION_TIMEOUT_SECONDS * 1_000)
-            assertTrue("stuck drops waited $stuckDrop and $stuckRequestDrop ms", stuckDrop < 500 && stuckRequestDrop < 500)
+            assertTrue("first drop waited $firstDrop ms", firstDrop >= TEST_ADMISSION_TIMEOUT_MILLIS)
+            assertTrue(
+                "stuck drops waited $stuckDrop and $stuckRequestDrop ms",
+                stuckDrop < TEST_ADMISSION_TIMEOUT_MILLIS / 2 && stuckRequestDrop < TEST_ADMISSION_TIMEOUT_MILLIS / 2,
+            )
             verify(pixel, times(1)).fire(eq(INBOUND_QUEUE_FULL), any(), any(), eq(Daily()))
             verify(jsMessageHelper, never()).sendJsResponse(any(), any(), any(), any())
             advanceUntilIdle()
@@ -1062,7 +1067,7 @@ class ContentScopeScriptsJsMessagingTest {
 
             advanceUntilIdle()
 
-            assertTrue("waited $waited ms", waited in 0 until 500)
+            assertTrue("waited $waited ms", waited in 0 until TEST_ADMISSION_TIMEOUT_MILLIS / 2)
             assertEquals(MAX_QUEUED_MESSAGES + 1, handled)
         }
 
@@ -1077,7 +1082,7 @@ class ContentScopeScriptsJsMessagingTest {
 
             val waited = measureMillis { messaging.process(webEventMessage("overflow"), messaging.secret) }
 
-            assertTrue("waited $waited ms", waited >= LANE_ADMISSION_TIMEOUT_SECONDS * 1_000)
+            assertTrue("waited $waited ms", waited >= TEST_ADMISSION_TIMEOUT_MILLIS)
         }
 
     @Test
@@ -1090,7 +1095,7 @@ class ContentScopeScriptsJsMessagingTest {
 
             val waited = measureMillis { messaging.process(webShareMessage("overflow"), messaging.secret) }
 
-            assertTrue("waited $waited ms", waited >= LANE_ADMISSION_TIMEOUT_SECONDS * 1_000)
+            assertTrue("waited $waited ms", waited >= TEST_ADMISSION_TIMEOUT_MILLIS)
         }
 
     private fun bridgeOf(messaging: ContentScopeScriptsJsMessaging): ContentScopeScriptsJsMessaging.JavascriptBridge {
@@ -1168,7 +1173,7 @@ class ContentScopeScriptsJsMessagingTest {
             pixel,
             scope,
             timeProvider,
-        )
+        ).apply { laneAdmissionTimeoutMillis = TEST_ADMISSION_TIMEOUT_MILLIS }
     }
 
     // Real threads, unlike the test dispatchers above, so that lanes run in parallel and a blocking handler holds a thread.
@@ -1205,7 +1210,7 @@ class ContentScopeScriptsJsMessagingTest {
             pixel,
             CoroutineScope(SupervisorJob() + dispatcher),
             timeProvider,
-        )
+        ).apply { laneAdmissionTimeoutMillis = TEST_ADMISSION_TIMEOUT_MILLIS }
     }
 
     private class FakeTimeProvider : CurrentTimeProvider {
