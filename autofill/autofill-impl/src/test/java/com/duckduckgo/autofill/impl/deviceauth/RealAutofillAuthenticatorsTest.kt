@@ -77,6 +77,41 @@ class RealAutofillAuthenticatorsTest {
     }
 
     @Test
+    fun whenProviderAuthenticatorCreatedThenItAuthenticatesInTheExternalAutofillScope() = runTest {
+        testee.newProviderAuthenticator(backgroundScope)
+
+        assertEquals(AuthScope("external-autofill"), deviceSecurity.authenticators.single().authScope)
+    }
+
+    @Test
+    fun whenExternalAutofillConfigurationReadThenVerificationReusedFor3MinutesEvenAfterBackgroundOrRestart() {
+        assertEquals(
+            AuthScope.Configuration(
+                AuthScope("external-autofill"),
+                maxAge = 3.minutes,
+                maxAgeAfterBackground = 3.minutes,
+                maxAgeAfterRestart = 3.minutes,
+            ),
+            ExternalAutofillAuthScopeConfigurationPlugin().configuration,
+        )
+    }
+
+    @Test
+    fun whenProviderAuthenticateFailsBecauseHardwareIsMissingThenHardwareUnavailablePixelSent() = runTest {
+        val authenticator = testee.newProviderAuthenticator(backgroundScope)
+        deviceSecurity.authenticators.single().response = Response.Failed(FailureReason.HwNotPresent, "error")
+
+        authenticator.authenticate(PASSWORDS_ACCESS_REQUEST)
+
+        verify(pixel).fire(
+            AUTOFILL_DEVICE_AUTH_ERROR_HARDWARE_UNAVAILABLE,
+            mapOf("manufacturer" to "Acme", "model" to "Phone 1"),
+            emptyMap(),
+            PixelType.Unique(),
+        )
+    }
+
+    @Test
     fun whenAuthenticateFailsBecauseHardwareIsMissingThenHardwareUnavailablePixelSentAsUnique() = runTest {
         val authenticator = newPasswordsAuthenticator()
         val missingHardware = Response.Failed(FailureReason.HwNotPresent, "error")

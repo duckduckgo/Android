@@ -26,15 +26,12 @@ import androidx.lifecycle.lifecycleScope
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.autofill.api.domain.app.LoginCredentials
 import com.duckduckgo.autofill.impl.databinding.ActivityCustomAutofillProviderBinding
-import com.duckduckgo.autofill.impl.deviceauth.DeviceAuthenticator
-import com.duckduckgo.autofill.impl.deviceauth.DeviceAuthenticator.AuthResult.Error
-import com.duckduckgo.autofill.impl.deviceauth.DeviceAuthenticator.AuthResult.Success
-import com.duckduckgo.autofill.impl.deviceauth.DeviceAuthenticator.AuthResult.UserCancelled
 import com.duckduckgo.autofill.impl.service.AutofillProviderChooseViewModel.Command
+import com.duckduckgo.autofill.impl.service.AutofillProviderChooseViewModel.Command.Authenticated
+import com.duckduckgo.autofill.impl.service.AutofillProviderChooseViewModel.Command.AuthenticationCanceled
+import com.duckduckgo.autofill.impl.service.AutofillProviderChooseViewModel.Command.AuthenticationFailed
 import com.duckduckgo.autofill.impl.service.AutofillProviderChooseViewModel.Command.AutofillLogin
-import com.duckduckgo.autofill.impl.service.AutofillProviderChooseViewModel.Command.ContinueWithoutAuthentication
 import com.duckduckgo.autofill.impl.service.AutofillProviderChooseViewModel.Command.ForceFinish
-import com.duckduckgo.autofill.impl.service.AutofillProviderChooseViewModel.Command.RequestAuthentication
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
 import com.duckduckgo.common.ui.viewbinding.viewBinding
@@ -50,9 +47,6 @@ class AutofillProviderFillSuggestionActivity : DuckDuckGoActivity() {
 
     val binding: ActivityCustomAutofillProviderBinding by viewBinding()
     private val viewModel: AutofillProviderChooseViewModel by bindViewModel()
-
-    @Inject
-    lateinit var deviceAuthenticator: DeviceAuthenticator
 
     @Inject
     lateinit var appBuildConfig: AppBuildConfig
@@ -79,6 +73,7 @@ class AutofillProviderFillSuggestionActivity : DuckDuckGoActivity() {
     }
 
     private fun observeViewModel() {
+        viewModel.providerAuthenticator.showPromptsIn(this)
         viewModel.commands()
             .flowWithLifecycle(lifecycle, Lifecycle.State.STARTED)
             .onEach { processCommand(it) }
@@ -87,27 +82,10 @@ class AutofillProviderFillSuggestionActivity : DuckDuckGoActivity() {
 
     private fun processCommand(command: Command) {
         when (command) {
-            is RequestAuthentication -> {
-                logcat(INFO) { "DDGAutofillService auth IS REQUIRED!" }
-                deviceAuthenticator.authenticate(this) {
-                    when (it) {
-                        Success -> {
-                            viewModel.onUserAuthenticatedSuccessfully()
-                        }
+            AuthenticationCanceled, AuthenticationFailed -> finish()
 
-                        UserCancelled -> {
-                            finish()
-                        }
-
-                        is Error -> {
-                            finish()
-                        }
-                    }
-                }
-            }
-
-            ContinueWithoutAuthentication -> {
-                logcat(INFO) { "DDGAutofillService ContinueWithoutAuthentication credentialId: $credentialId" }
+            Authenticated -> {
+                logcat(INFO) { "DDGAutofillService Authenticated credentialId: $credentialId" }
                 credentialId?.let { nonNullId ->
                     viewModel.continueAfterAuthentication(nonNullId)
                 } ?: run {

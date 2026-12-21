@@ -21,17 +21,23 @@ import androidx.lifecycle.viewModelScope
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.autofill.api.domain.app.LoginCredentials
+import com.duckduckgo.autofill.impl.deviceauth.AutofillAuthenticators
+import com.duckduckgo.autofill.impl.deviceauth.PASSWORDS_ACCESS_REQUEST
 import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames.AUTOFILL_SERVICE_SUGGESTION_CONFIRMED
 import com.duckduckgo.autofill.impl.securestorage.WebsiteLoginDetailsWithCredentials
+import com.duckduckgo.autofill.impl.service.AutofillProviderChooseViewModel.Command.Authenticated
+import com.duckduckgo.autofill.impl.service.AutofillProviderChooseViewModel.Command.AuthenticationCanceled
+import com.duckduckgo.autofill.impl.service.AutofillProviderChooseViewModel.Command.AuthenticationFailed
 import com.duckduckgo.autofill.impl.service.AutofillProviderChooseViewModel.Command.AutofillLogin
-import com.duckduckgo.autofill.impl.service.AutofillProviderChooseViewModel.Command.ContinueWithoutAuthentication
 import com.duckduckgo.autofill.impl.service.AutofillProviderChooseViewModel.Command.ForceFinish
-import com.duckduckgo.autofill.impl.service.AutofillProviderChooseViewModel.Command.RequestAuthentication
 import com.duckduckgo.autofill.impl.store.InternalAutofillStore
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Response
 import com.duckduckgo.di.scopes.ActivityScope
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -44,7 +50,7 @@ import javax.inject.Inject
 
 @ContributesViewModel(ActivityScope::class)
 class AutofillProviderChooseViewModel @Inject constructor(
-    private val autofillProviderDeviceAuth: AutofillProviderDeviceAuth,
+    autofillAuthenticators: AutofillAuthenticators,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
     private val dispatchers: DispatcherProvider,
     private val autofillStore: InternalAutofillStore,
@@ -53,26 +59,30 @@ class AutofillProviderChooseViewModel @Inject constructor(
 
     private val command = Channel<Command>(1, BufferOverflow.DROP_OLDEST)
 
-    fun commands(): Flow<Command> = command.receiveAsFlow().onStart {
-        if (autofillProviderDeviceAuth.isAuthRequired()) {
-            command.send(RequestAuthentication)
-        } else {
-            command.send(ContinueWithoutAuthentication)
+    val providerAuthenticator: DeviceAuthenticator = autofillAuthenticators.newProviderAuthenticator(viewModelScope)
+
+    private var authenticationJob: Job? = null
+
+    fun commands(): Flow<Command> = command.receiveAsFlow().onStart { authenticate() }
+
+    private fun authenticate() {
+        if (authenticationJob?.isActive == true) return
+        authenticationJob = viewModelScope.launch {
+            val result = when (providerAuthenticator.authenticate(PASSWORDS_ACCESS_REQUEST)) {
+                is Response.Allowed -> Authenticated
+                Response.Canceled.ByUser -> AuthenticationCanceled
+                else -> AuthenticationFailed
+            }
+            command.send(result)
         }
     }
 
     sealed class Command {
-        data object RequestAuthentication : Command()
-        data object ContinueWithoutAuthentication : Command()
+        data object Authenticated : Command()
+        data object AuthenticationCanceled : Command()
+        data object AuthenticationFailed : Command()
         data class AutofillLogin(val credentials: LoginCredentials) : Command()
         data object ForceFinish : Command()
-    }
-
-    fun onUserAuthenticatedSuccessfully() {
-        viewModelScope.launch(dispatchers.io()) {
-            autofillProviderDeviceAuth.recordSuccessfulAuthorization()
-            command.send(ContinueWithoutAuthentication)
-        }
     }
 
     fun continueAfterAuthentication(credentialId: Long) {
