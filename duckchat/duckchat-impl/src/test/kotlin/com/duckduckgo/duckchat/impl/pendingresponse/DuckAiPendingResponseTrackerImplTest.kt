@@ -23,6 +23,7 @@ import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.dataclearing.api.plugin.ClearableData
+import com.duckduckgo.dataclearing.api.settings.DataClearingSettings
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.models.Tool
@@ -77,6 +78,10 @@ class DuckAiPendingResponseTrackerImplTest {
     private val duckChatFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java)
     private val fireTabRepository: TabRepository = mock()
     private val voiceSessionStateManager: VoiceSessionStateManager = mock()
+    private val automaticallyCleared = MutableStateFlow<Set<ClearableData>>(emptySet())
+    private val dataClearingSettings = object : DataClearingSettings {
+        override fun automaticallyCleared() = this@DuckAiPendingResponseTrackerImplTest.automaticallyCleared
+    }
     private val pixels: DuckChatPixels = mock()
 
     private val log = mutableListOf<String>()
@@ -100,6 +105,7 @@ class DuckAiPendingResponseTrackerImplTest {
             duckChatFeature = lazy { duckChatFeature },
             fireTabRepository = lazy { fireTabRepository },
             voiceSessionStateManager = voiceSessionStateManager,
+            dataClearingSettings = dataClearingSettings,
             userSettings = userSettings,
             readyMonitor = readyMonitor,
             notifier = notifier,
@@ -682,6 +688,47 @@ class DuckAiPendingResponseTrackerImplTest {
     @Test
     fun `when voice session active then left response is not awaited`() = assertNotTrackedWhen {
         whenever(voiceSessionStateManager.isVoiceSessionActive("t1")).thenReturn(true)
+    }
+
+    @Test
+    fun `when automatic clearing includes chats then left response is not awaited`() = assertNotTrackedWhen {
+        automaticallyCleared.value = setOf(ClearableData.DuckChats.AllForMode(BrowserMode.REGULAR))
+    }
+
+    @Test
+    fun `when automatic clearing includes chats then the response cannot notify`() {
+        automaticallyCleared.value = setOf(ClearableData.DuckChats.AllForMode(BrowserMode.REGULAR))
+        promptInChat()
+
+        assertEquals(false, onScreen?.canNotify)
+    }
+
+    @Test
+    fun `when automatic clearing leaves chats then left response is awaited`() {
+        automaticallyCleared.value = setOf(
+            ClearableData.Tabs.AllForMode(BrowserMode.REGULAR),
+            ClearableData.BrowserData.AllForMode(BrowserMode.REGULAR),
+        )
+        log.clear()
+        promptInChat()
+        status("loading")
+        switchToOtherSite()
+
+        assertEquals(listOf("cancel A", "await t1 A"), effects)
+    }
+
+    @Test
+    fun `when automatic clearing of chats turns off then the next left response is awaited`() {
+        automaticallyCleared.value = setOf(ClearableData.DuckChats.AllForMode(BrowserMode.REGULAR))
+        promptInChat()
+        status("ready")
+        automaticallyCleared.value = emptySet()
+        log.clear()
+        promptInChat()
+        status("loading")
+        switchToOtherSite()
+
+        assertEquals(listOf("cancel A", "await t1 A"), effects)
     }
 
     // --- Notification setting ---

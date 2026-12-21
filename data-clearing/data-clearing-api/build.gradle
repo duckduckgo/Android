@@ -27,4 +27,5 @@ android {
 dependencies {
     api project(':browser-mode-api')
     implementation AndroidX.fragment.ktx
+    implementation KotlinX.coroutines.core
 }

@@ -26,6 +26,7 @@ import com.duckduckgo.common.utils.AppUrl.ParamKey.QUERY
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.dataclearing.api.plugin.ClearableData
 import com.duckduckgo.dataclearing.api.plugin.DataClearingPlugin
+import com.duckduckgo.dataclearing.api.settings.DataClearingSettings
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.toChatIdOrNull
@@ -61,6 +62,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -83,6 +85,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
     private val duckChatFeature: Lazy<DuckChatFeature>,
     @param:FireMode private val fireTabRepository: Lazy<TabRepository>,
     private val voiceSessionStateManager: VoiceSessionStateManager,
+    private val dataClearingSettings: DataClearingSettings,
     private val userSettings: ResponseReadyNotificationsUserSettings,
     private val readyMonitor: DuckAiResponseReadyMonitor,
     private val notifier: DuckAiResponseReadyNotifier,
@@ -275,7 +278,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         if (fireTabRepository.value.getTab(tabId) != null) BrowserMode.FIRE else BrowserMode.REGULAR
 
     /** A null [isImageGeneration] means the caller doesn't know the selected tool, so a matched response keeps its own. */
-    private fun startResponse(tabId: String, browserMode: BrowserMode, isImageGeneration: Boolean?): TrackedPendingResponse {
+    private suspend fun startResponse(tabId: String, browserMode: BrowserMode, isImageGeneration: Boolean?): TrackedPendingResponse {
         // An address-bar prompt is reported on each page load and again when the page picks it up. This deduplicates them.
         responses.firstOrNull {
             it.tabId == tabId && !it.done && !it.chatSwitchedAway && it.awaitingFirstProgressStatus
@@ -341,7 +344,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
     private fun TrackedPendingResponse.isRestartedOnScreen(status: PendingResponseStatus): Boolean =
         onScreen && done && status is PendingResponseStatus.StartStream && !status.isReconnection
 
-    private fun startPageInitiatedResponse(
+    private suspend fun startPageInitiatedResponse(
         tabId: String,
         status: PendingResponseStatus,
         browserMode: BrowserMode,
@@ -451,9 +454,11 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
     // Reads the current setting, not the change action, so a wait that finishes before the change action is handled doesn't notify.
     private fun notifies(response: TrackedPendingResponse): Boolean = response.canNotify && userSettings.state.value == State.ON
 
-    private fun canNotify(tabId: String, browserMode: BrowserMode): Boolean {
+    // Automatic clearing of chats means the user expects no trace of a chat once they leave, so it is treated like Fire mode.
+    private suspend fun canNotify(tabId: String, browserMode: BrowserMode): Boolean {
         return browserMode == BrowserMode.REGULAR &&
-            !voiceSessionStateManager.isVoiceSessionActive(tabId)
+            !voiceSessionStateManager.isVoiceSessionActive(tabId) &&
+            dataClearingSettings.automaticallyCleared().first().none { it is ClearableData.DuckChats }
     }
 
     private sealed class Action {
