@@ -352,7 +352,7 @@ def draft_feature_map(attempt, m):
     return "\n".join([
         f"# {title}", "",
         f"<!-- Drafted by prove.py from one run of {m['proof']['name']}. Replace each TODO from what the run's video,",
-        f"     screenshots and ui.log show, then save as features/{feature}.md with the README row at the end. -->", "",
+        f"     screenshots and ui.log show. Ask the user before saving it as features/{feature}.md with the README row. -->", "",
         f"TODO: one paragraph of user-visible behaviour. The proof claimed: {claim or 'nothing (no docstring)'}", "",
         "## Sub-features", "",
         "TODO: short ids, one line each, naming the observable result. The run checked:", "",
@@ -539,7 +539,7 @@ def prove(path, attempt):
     drawn = ", ".join(Path(p).name for p in m["images"].values())
     print(f"VERDICT {verdict}  checks {passed}/{len(checks)}" + (f"\nERROR {error}" if error else "")
           + (f"\ndrew {drawn}" if drawn else "") + "".join(f"\nPROBLEM {p}" for p in m["problems"])
-          + (f"\ndrafted {attempt / DRAFT}" if m.get("feature_map_draft") else "")
+          + (f"\ndrafted {attempt / DRAFT} (ask the user before saving it to features/)" if m.get("feature_map_draft") else "")
           + f"\nevidence {attempt}  (report.md, index.html)")
     return m
 
@@ -1032,7 +1032,7 @@ def selftest_feature_map(folder):
     h2 = re.findall(r"^## (.+)$", draft, re.M)
     if h2 != ["Sub-features", "How to get to it (user POV)", "Driving it with verify.sh", "Gotchas"]:
         problems.append(f"draft H2s aren't the README's: {h2}")
-    for must in ("# Verify selftest unmapped\n", "The proof claimed: Add Bookmark saves the page.", "- `saved` (FAIL)",
+    for must in ("# Verify selftest unmapped\n", "Ask the user before saving it as features/verify-selftest-unmapped.md", "The proof claimed: Add Bookmark saves the page.", "- `saved` (FAIL)",
                  "`BrowserActivity`, `BookmarksActivity`.", "$V tap id:browserMenu\n$V wait 'text:Add Bookmark' 5\n$V tap 'text:Add Bookmark'\n",
                  "$V assert visible id:bookmarkSnackbar   # exit 15", "- the cookie prompt showed",
                  "- Not verified by the run: the snackbar (gone too fast)",

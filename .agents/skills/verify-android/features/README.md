@@ -125,7 +125,7 @@ per-app switches, the dev settings, and blocking a tracker in another app throug
 2. Drive each one on an emulator this run booted, collecting selectors from `$V ui` and `$V text` (and
    `$V web eval` in pages). Selectors copied from code or Maestro flows without being seen in `android layout`
    don't count.
-3. Write `<feature>.md` (a proof run on the unmapped feature leaves `feature-map-draft.md` to start from), add a row to the Features table above, remove the area from "Without a recipe yet", and
+3. Write `<feature>.md` (a proof run on the unmapped feature leaves `feature-map-draft.md` to start from; an agent asks the user before turning it into a map), add a row to the Features table above, remove the area from "Without a recipe yet", and
    add a Common path if the feature has a new starting point.
 4. Prove the map once by driving every sub-feature with a throwaway proof in `../proofs/`, and hand
    the evidence to the person who asked, as SKILL.md, Publishing it in a PR says. The proof isn't committed (see Proofs).
