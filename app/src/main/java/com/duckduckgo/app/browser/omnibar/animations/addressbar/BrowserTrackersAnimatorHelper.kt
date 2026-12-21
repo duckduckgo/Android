@@ -87,14 +87,8 @@ interface BrowserTrackersAnimatorHelper {
         text: Int,
     )
 
-    /**
-     * Cancel a running animation.
-     *
-     * @param omnibarViews are the views that should become visible after canceling the running animation.
-     */
-    fun cancelAnimations(
-        omnibarViews: List<View>,
-    )
+    /** Cancel any running or queued address bar animation and restore its views. */
+    fun cancelAnimations()
 
     /**
      * Set [TrackersAnimatorListener] to receive animation progress events.

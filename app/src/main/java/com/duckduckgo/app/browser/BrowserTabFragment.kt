@@ -822,6 +822,8 @@ class BrowserTabFragment :
     private var isActiveTab: Boolean = false
 
     private val downloadMessagesJob = ConflatedJob()
+    private val cookieAnimationJob = ConflatedJob()
+    private val trackersAnimationJob = ConflatedJob()
 
     private val viewModel: BrowserTabViewModel by lazy {
         val viewModel = ViewModelProvider(this, viewModelFactory)[BrowserTabViewModel::class.java]
@@ -2284,6 +2286,7 @@ class BrowserTabFragment :
     }
 
     override fun onDestroyView() {
+        cancelPendingAddressBarAnimations()
         binding.swipeRefreshContainer.removeCanChildScrollUpCallback()
         binding.autoCompleteSuggestionsList.removeOnScrollListener(autoCompleteKeyboardDismissScrollListener)
         webView?.removeEnableSwipeRefreshCallback()
@@ -2928,7 +2931,7 @@ class BrowserTabFragment :
 
     private fun processCommand(it: Command?) {
         if (it is NavigationCommand) {
-            omnibar.cancelTrackersAnimation()
+            cancelAddressBarAnimations()
         }
 
         when (it) {
@@ -3352,7 +3355,7 @@ class BrowserTabFragment :
                 browserActivity?.requestNativeInputFocus(it.tabId)
             }
 
-            is Command.ShowAutoconsentAnimation -> showAutoconsentAnimation(it.isCosmetic)
+            is Command.ShowAutoconsentAnimation -> showAutoconsentAnimation(it.isCosmetic, enqueue = false)
 
             is Command.LaunchPopupMenu -> {
                 launchBrowserMenu()
@@ -3372,7 +3375,8 @@ class BrowserTabFragment :
                 // NO OP
             }
 
-            is Command.EnqueueCookiesAnimation -> enqueueCookiesAnimation(it.isCosmetic)
+            is Command.EnqueueCookiesAnimation -> showAutoconsentAnimation(it.isCosmetic, enqueue = true)
+            Command.CancelAddressBarAnimations -> cancelAddressBarAnimations()
             is Command.PageStarted -> onPageStarted()
             is Command.PageCommitVisible -> reportFullyDrawnIfSelected()
             is Command.EnableDuckAIFullScreen -> {
@@ -3410,7 +3414,7 @@ class BrowserTabFragment :
             }
 
             is Command.StartAdBlockingAnimation -> {
-                omnibar.cancelTrackersAnimation()
+                cancelAddressBarAnimations()
                 omnibar.createAdBlockingAnimation(it.icon, it.text)
             }
 
@@ -3447,24 +3451,29 @@ class BrowserTabFragment :
         }
     }
 
-    private fun showAutoconsentAnimation(isCosmetic: Boolean) {
-        launch {
-            if (isCosmetic) {
-                delay(COOKIES_ANIMATION_DELAY)
-            }
-            context?.let {
-                omnibar.createCookiesAnimation(isCosmetic)
-            }
-        }
+    private fun cancelAddressBarAnimations() {
+        cancelPendingAddressBarAnimations()
+        if (::omnibar.isInitialized) omnibar.cancelTrackersAnimation()
     }
 
-    private fun enqueueCookiesAnimation(isCosmetic: Boolean) {
-        launch {
+    private fun cancelPendingAddressBarAnimations() {
+        cookieAnimationJob.cancel()
+        trackersAnimationJob.cancel()
+    }
+
+    private fun showAutoconsentAnimation(
+        isCosmetic: Boolean,
+        enqueue: Boolean,
+    ) {
+        cookieAnimationJob += viewLifecycleOwner.lifecycleScope.launch {
             if (isCosmetic) {
                 delay(COOKIES_ANIMATION_DELAY)
             }
-            context?.let {
+            if (isHidden) return@launch
+            if (enqueue) {
                 omnibar.enqueueCookiesAnimation(isCosmetic)
+            } else {
+                omnibar.createCookiesAnimation(isCosmetic)
             }
         }
     }
@@ -4488,6 +4497,10 @@ class BrowserTabFragment :
             object : TextListener {
                 override fun onTrackersCountFinished() {
                     // no-op
+                }
+
+                override fun onAddressBarAnimationCanceledByUser() {
+                    cancelPendingAddressBarAnimations()
                 }
 
                 override fun onAdBlockingAnimationSuppressed() {
@@ -5550,6 +5563,7 @@ class BrowserTabFragment :
 
     private fun onTabHidden() {
         if (!isAdded) return
+        cancelAddressBarAnimations()
         removeContextualSheetIfWaitingForHide()
         if (view != null) swipeUpNewChatIndicatorIfInflated?.reset()
         nativeInputManager.onTabVisibilityChanged(false)
@@ -6482,6 +6496,8 @@ class BrowserTabFragment :
                     }
                 } else {
                     if (viewState.progress == MAX_PROGRESS) {
+                        trackersAnimationJob.cancel()
+                        omnibar.startTrackersAnimation(null)
                         lifecycleScope.launch {
                             viewModel.refreshCta()
                         }
@@ -6495,7 +6511,7 @@ class BrowserTabFragment :
         }
 
         private fun createTrackersAnimation() {
-            launch {
+            trackersAnimationJob += viewLifecycleOwner.lifecycleScope.launch {
                 delay(TRACKERS_INI_DELAY)
                 viewModel.refreshCta()
                 delay(TRACKERS_SECONDARY_DELAY)
