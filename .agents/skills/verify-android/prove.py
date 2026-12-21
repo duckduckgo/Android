@@ -469,7 +469,7 @@ def prove(path, attempt):
     if Path(path).is_file():
         shutil.copy2(path, attempt / "proof.py")
     # verify.sh shot and record write here instead of the shared run folder.
-    os.environ["VERIFY_EVIDENCE_DIR"] = str(attempt)
+    os.environ["VERIFY_PROOF_DIR"] = str(attempt)
     try:
         if not serial:
             raise Error("no device selected: run verify.sh use <serial>")
@@ -489,7 +489,7 @@ def prove(path, attempt):
         device_dir = re.sub(r"[^A-Za-z0-9._-]+", "_", props.get("model") or "").strip("_") or "device"
         folder = android.evidence = attempt / device_dir
         folder.mkdir()
-        os.environ["VERIFY_EVIDENCE_DIR"] = str(folder)
+        os.environ["VERIFY_PROOF_DIR"] = str(folder)
         os.environ["VERIFY_UI_LOG"] = str(folder / "ui.log")
         recording = Recording(name)
         try:
@@ -505,7 +505,7 @@ def prove(path, attempt):
         error = "the proof raised:\n" + traceback.format_exc()
     finally:
         os.environ.pop("VERIFY_UI_LOG", None)
-        os.environ.pop("VERIFY_EVIDENCE_DIR", None)
+        os.environ.pop("VERIFY_PROOF_DIR", None)
     if error and android and android.failure_files:
         error += f"\nscreen at the failure: {', '.join(f'{device_dir}/{f}' for f in android.failure_files)}; commands run: {device_dir}/ui.log"
 

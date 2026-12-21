@@ -180,7 +180,8 @@ and its own `compare.json`, `report.md`, `index.html` and `before-after.png`. Ev
 relative to the folder, so it works wherever the whole folder is copied or published.
 
 **Where evidence goes.** A caller that has an evidence directory passes it in: `--evidence-dir <dir>` to
-`prove.py`, or `VERIFY_EVIDENCE_DIR=<dir>` in the environment of `verify.sh` commands driven by hand.
+`prove.py`. Only a proof writes there: `verify.sh` driven by hand ignores `VERIFY_EVIDENCE_DIR` and keeps its
+captures in the cache below, because they are for exploring, not a PR's evidence.
 `--decision-log <decisions.tsv>` puts attempt folders in `proofs/` beside that decision log, so the log can link
 them. Without either, they go in `~/.cache/ddg-verify-android/evidence/` (`VERIFY_EVIDENCE_ROOT` moves it), and
 each run prints its folder. A directory inside the checkout is refused: evidence there could be committed.
@@ -284,7 +285,7 @@ $V checked trailingSwitch 2          # "Start-up tracing" must stay false
 
 For exploring and reproducing only; a PR's evidence is a proof (see the top of this file).
 Driving a recipe by hand, each feature is one video plus screenshots of its key states, all in
-`<evidence root>/<run-id>/<device>/` (`doctor` prints it), or in `VERIFY_EVIDENCE_DIR` when the caller set it.
+`<evidence root>/<run-id>/<device>/` (`doctor` prints it), never in a caller's evidence directory.
 A proof's captures go to its attempt folder instead (Evidence and report).
 
 ```bash

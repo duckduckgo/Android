@@ -92,9 +92,12 @@ serial() {
   esac
 }
 
-# prove.py points VERIFY_EVIDENCE_DIR at its attempt folder, so a proof's captures never mix with another run's.
+# prove.py points VERIFY_PROOF_DIR at its attempt folder, so a proof's captures never mix with another run's. Only a
+# proof writes into a caller's evidence directory: captures driven by hand stay in the cache, so they can't be uploaded
+# as a PR's evidence.
 evidence_dir() {
-  if [[ -n "${VERIFY_EVIDENCE_DIR:-}" ]]; then mkdir -p "$VERIFY_EVIDENCE_DIR"; echo "$VERIFY_EVIDENCE_DIR"; return; fi
+  if [[ -n "${VERIFY_PROOF_DIR:-}" ]]; then mkdir -p "$VERIFY_PROOF_DIR"; echo "$VERIFY_PROOF_DIR"; return; fi
+  [[ -z "${VERIFY_EVIDENCE_DIR:-}" ]] || echo "verify.sh: VERIFY_EVIDENCE_DIR ignored: captures driven by hand are for exploring, not a PR's evidence, so they stay in $EVIDENCE_ROOT. A PR's evidence is a proof: prove.py compare <proof> --evidence-dir <dir>" >&2
   local s; s="$(serial)"
   local d="$EVIDENCE_ROOT/$(run_id)/$(label "$s" | LC_ALL=C tr -c 'A-Za-z0-9._\n-' '_')"
   mkdir -p "$d"; echo "$d"
