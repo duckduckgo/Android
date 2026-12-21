@@ -22,16 +22,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.tooling.preview.PreviewFontScale
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.duckduckgo.common.ui.compose.contextmenu.DaxContextMenuIconButton
 import com.duckduckgo.common.ui.compose.contextmenu.DaxContextMenuScope
 import com.duckduckgo.common.ui.compose.text.DaxText
@@ -39,6 +43,7 @@ import com.duckduckgo.common.ui.compose.theme.Black48
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTextStyle
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
 import com.duckduckgo.common.ui.compose.theme.White48
+import com.duckduckgo.common.ui.compose.theme.asTextStyle
 import com.duckduckgo.common.ui.compose.tools.PreviewSurface
 
 /**
@@ -67,7 +72,7 @@ fun DaxSectionHeader(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = DaxSectionHeaderDefaults.MinHeight),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = FloorCenterVertically,
     ) {
         DaxText(
             text = title,
@@ -77,8 +82,6 @@ fun DaxSectionHeader(
                 .weight(1f)
                 .padding(
                     start = DaxSectionHeaderDefaults.HorizontalPadding,
-                    top = DaxSectionHeaderDefaults.VerticalPadding,
-                    bottom = DaxSectionHeaderDefaults.VerticalPadding,
                     end = if (overflowMenuContent != null) {
                         DaxSectionHeaderDefaults.TitleToOverflowMenuGap
                     } else {
@@ -91,9 +94,7 @@ fun DaxSectionHeader(
             DaxContextMenuIconButton(
                 contentDescription = overflowMenuContentDescription,
                 enabled = overflowMenuEnabled,
-                modifier = Modifier
-                    .padding(end = DaxSectionHeaderDefaults.OverflowMenuEndPadding)
-                    .size(DaxSectionHeaderDefaults.OverflowMenuButtonSize),
+                modifier = Modifier.padding(end = DaxSectionHeaderDefaults.OverflowMenuEndPadding),
                 content = overflowMenuContent,
             )
         }
@@ -101,20 +102,51 @@ fun DaxSectionHeader(
 }
 
 internal object DaxSectionHeaderDefaults {
-    val MinHeight: Dp = 48.dp
+    val MinHeight: Dp = 44.dp
     val HorizontalPadding: Dp = 16.dp
-    val VerticalPadding: Dp = 16.dp
-    val TitleToOverflowMenuGap: Dp = 10.dp
-    val OverflowMenuEndPadding: Dp = 4.dp
-    val OverflowMenuButtonSize: Dp = 36.dp
+    val TitleToOverflowMenuGap: Dp = 8.dp
+    val OverflowMenuEndPadding: Dp = 2.dp
 
     val titleStyle: DuckDuckGoTextStyle
         @Composable
-        get() = DuckDuckGoTheme.typography.h4
+        get() = DuckDuckGoTheme.typography.h4.asXmlTextViewStyle()
 
     val titleColor: Color
         @Composable @ReadOnlyComposable
         get() = if (DuckDuckGoTheme.colors.isDark) White48 else Black48
+}
+
+/**
+ * Centres like the View system, which drops the half pixel of an odd free space, where `Alignment.CenterVertically` rounds it up. The
+ * title of the XML header therefore sits a pixel higher whenever its line does not leave an even number of pixels around it.
+ */
+private val FloorCenterVertically = object : Alignment.Vertical {
+    override fun align(size: Int, space: Int): Int = (space - size) shr 1
+}
+
+/**
+ * The XML header draws its title with a TextView, which has no letter spacing, keeps the font padding, adds the line height as space above
+ * every line but the first, and scales the line height with the font scale on its own instead of with the font size. The shared h4 token
+ * keeps its own spacing for other consumers.
+ */
+@Suppress("DEPRECATION")
+@Composable
+private fun DuckDuckGoTextStyle.asXmlTextViewStyle(): DuckDuckGoTextStyle {
+    val density = LocalDensity.current
+    val lineHeightPx = with(density) { asTextStyle.lineHeight.toPx() }
+    val fontSizePx = with(density) { asTextStyle.fontSize.toPx() }
+    val lineHeightInFontSizes = lineHeightPx / fontSizePx
+    return DuckDuckGoTextStyle(
+        asTextStyle.copy(
+            letterSpacing = 0.sp,
+            lineHeight = lineHeightInFontSizes.em,
+            platformStyle = PlatformTextStyle(includeFontPadding = true),
+            lineHeightStyle = LineHeightStyle(
+                alignment = LineHeightStyle.Alignment.Bottom,
+                trim = LineHeightStyle.Trim.Both,
+            ),
+        ),
+    )
 }
 
 @PreviewLightDark
