@@ -307,24 +307,14 @@ class DataClearing @Inject constructor(
     ) {
         logcat { "Performing granular clear with options: $options" }
 
-        val shouldClearTabs = FireClearOption.TABS in options
-        val shouldClearData = FireClearOption.DATA in options
-        val shouldClearDuckAiChats = FireClearOption.DUCKAI_CHATS in options &&
-            duckAiFeatureState.showClearDuckAIChatHistory.value
-
-        if (shouldClearTabs) {
-            clearDataAction.clearTabsOnly()
-
-            // the legacy path clears the tabs itself, so plugins keeping their own state of Regular tabs are only told about it
-            dataClearingTrigger.clearData(setOf(ClearableData.Tabs.AllForMode(BrowserMode.REGULAR)))
-        }
-        if (shouldClearData) {
-            clearDataAction.clearBrowserDataOnly(shouldFireDataClearPixel)
-            dataClearingTrigger.clearData(setOf(ClearableData.BrowserData.AllForMode(BrowserMode.REGULAR)))
-        }
-        if (shouldClearDuckAiChats) {
-            clearDataAction.clearDuckAiChatsOnly()
-            dataClearingTrigger.clearData(setOf(ClearableData.DuckChats.AllForMode(BrowserMode.REGULAR)))
+        for (type in regularModeClearableData(options, duckAiFeatureState.showClearDuckAIChatHistory.value)) {
+            when (type) {
+                // the legacy path clears the tabs itself, so plugins keeping their own state of Regular tabs are only told about it
+                is ClearableData.Tabs -> clearDataAction.clearTabsOnly()
+                is ClearableData.BrowserData -> clearDataAction.clearBrowserDataOnly(shouldFireDataClearPixel)
+                is ClearableData.DuckChats -> clearDataAction.clearDuckAiChatsOnly()
+            }
+            dataClearingTrigger.clearData(setOf(type))
         }
 
         logcat { "Granular clear completed" }
