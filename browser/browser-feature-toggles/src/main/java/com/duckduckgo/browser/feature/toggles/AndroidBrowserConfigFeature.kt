@@ -302,9 +302,9 @@ interface AndroidBrowserConfigFeature {
      * Controls whether page content is cached in Room for each tab.
      * @return `true` when the remote config has the global "storePageContext" androidBrowserConfig
      * sub-feature flag enabled
-     * If the remote feature is not present defaults to `false`
+     * If the remote feature is not present defaults to `internal`
      */
-    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun storePageContext(): Toggle
 
     /**
