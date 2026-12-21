@@ -75,6 +75,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit.SECONDS
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 
 private const val TEST_ADMISSION_TIMEOUT_MILLIS = 400L
 
@@ -1008,18 +1009,21 @@ class ContentScopeScriptsJsMessagingTest {
                     },
                     pool,
                 )
+            messaging.laneAdmissionTimeoutMillis = 10_000
             messaging.register(mockWebView, callback)
             messaging.process(subscriptionsMessage(), messaging.secret)
             assertTrue(firstStarted.await(5, SECONDS))
             repeat(MAX_QUEUED_MESSAGES) { messaging.process(subscriptionsMessage(), messaging.secret) }
 
-            pool.execute {
-                Thread.sleep(TEST_ADMISSION_TIMEOUT_MILLIS / 4)
-                release.countDown()
-            }
-            val waited = measureMillis { assertEquals(0, bridgeOf(messaging).process(subscriptionsMessage(), messaging.secret)) }
+            var result = -1
+            val producer = thread { result = bridgeOf(messaging).process(subscriptionsMessage(), messaging.secret) }
+            val deadline = System.nanoTime() + SECONDS.toNanos(5)
+            while (producer.state != Thread.State.TIMED_WAITING && System.nanoTime() < deadline) Thread.sleep(1)
+            assertEquals(Thread.State.TIMED_WAITING, producer.state)
+            release.countDown()
+            producer.join(5_000)
 
-            assertTrue("waited $waited ms", waited in TEST_ADMISSION_TIMEOUT_MILLIS / 8 until TEST_ADMISSION_TIMEOUT_MILLIS)
+            assertEquals(0, result)
             assertTrue(handled.await(5, SECONDS))
             verify(pixel, never()).fire(eq(INBOUND_QUEUE_FULL), any(), any(), any())
         }
