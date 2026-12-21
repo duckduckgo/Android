@@ -399,6 +399,22 @@ class NativeInputLayoutCoordinatorTest {
     }
 
     @Test
+    fun whenNtpMovesWithoutLayoutWhileChatSuggestionsShownThenListFollowsHatch() {
+        val tab = TopWidgetNtpTab(givenTabPager())
+        val coordinator = NativeInputLayoutCoordinator(tab.root, mock(), recalculateContentPaddingOnTabSwitch = true)
+        coordinator.configureAutocompleteLayout(tab.widget, isBottom = false)
+        coordinator.setChatSuggestionsShown(true)
+        idle()
+
+        tab.ntp.translationY = (RESIZED_WIDGET_HEIGHT_PX - WIDGET_HEIGHT_PX).toFloat()
+        // Robolectric never draws, so a translation alone doesn't schedule the frame it would on a device.
+        tab.root.viewTreeObserver.dispatchOnPreDraw()
+        idle()
+
+        assertEquals(RESIZED_WIDGET_HEIGHT_PX + HATCH_HEIGHT_PX + HATCH_GAP_PX, tab.autoCompleteList.top)
+    }
+
+    @Test
     fun whenReturnHatchIsDismissedWhileChatSuggestionsShownThenListReturnsBelowWidget() {
         val tab = TopWidgetNtpTab(givenTabPager())
         val coordinator = NativeInputLayoutCoordinator(tab.root, mock(), recalculateContentPaddingOnTabSwitch = true)
@@ -432,21 +448,19 @@ class NativeInputLayoutCoordinatorTest {
         val hatch = View(pager.context).apply { id = R.id.newTabReturnHatchView }
         val autoCompleteList = FrameLayout(pager.context).apply { id = R.id.autoCompleteSuggestionsList }
         val widget = FrameLayout(pager.context)
+        val ntp = LinearLayout(pager.context).apply {
+            id = R.id.newTabPage
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, WIDGET_HEIGHT_PX, 0, 0)
+            addView(hatch, LinearLayout.LayoutParams(MATCH_PARENT, HATCH_HEIGHT_PX))
+        }
         private val stubbedResources: Resources = spy(pager.context.resources).also {
             doReturn(HATCH_GAP_PX).whenever(it).getDimensionPixelSize(CommonR.dimen.keyline_4)
         }
         val root = object : FrameLayout(pager.context) {
             override fun getResources(): Resources = stubbedResources
         }.apply {
-            addView(
-                LinearLayout(pager.context).apply {
-                    id = R.id.newTabPage
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(0, WIDGET_HEIGHT_PX, 0, 0)
-                    addView(hatch, LinearLayout.LayoutParams(MATCH_PARENT, HATCH_HEIGHT_PX))
-                },
-                FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT),
-            )
+            addView(ntp, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             addView(autoCompleteList, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             addView(widget, FrameLayout.LayoutParams(MATCH_PARENT, WIDGET_HEIGHT_PX, Gravity.TOP))
         }.also { pager.addView(it) }

@@ -139,8 +139,6 @@ class NativeInputLayoutCoordinator(
         val autoCompleteList = rootView.findViewById<View?>(R.id.autoCompleteSuggestionsList) ?: return
         val focusedView = rootView.findViewById<View?>(R.id.focusedView)
         val returnHatch = rootView.findViewById<View?>(R.id.newTabReturnHatchView)
-        // A hatch going GONE skips its own layout pass, so its parent is what reports the change.
-        val returnHatchParent = returnHatch?.parent as? View
         val baseTopMargin = (autoCompleteList.layoutParams as? MarginLayoutParams)?.topMargin ?: 0
 
         // In duck.ai mode the legacy AppBar stays visible; float overlays over it so AppBar
@@ -175,6 +173,14 @@ class NativeInputLayoutCoordinator(
             }
         }
 
+        // The margin the list's current top was laid out with. The requested margin can be ahead of it until the next layout,
+        // and subtracting that one from a stale top makes the clearance flip between values on every frame.
+        var laidOutExtra = 0
+        val laidOutExtraTracker = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            laidOutExtra = ((autoCompleteList.layoutParams as? MarginLayoutParams)?.topMargin ?: baseTopMargin) - baseTopMargin
+        }
+        autoCompleteList.addOnLayoutChangeListener(laidOutExtraTracker)
+
         fun applyTopMargin(extra: Int) {
             val params = autoCompleteList.layoutParams as? MarginLayoutParams ?: return
             if (params.topMargin != baseTopMargin + extra) {
@@ -191,8 +197,7 @@ class NativeInputLayoutCoordinator(
             val hatchGap = rootView.resources.getDimensionPixelSize(com.duckduckgo.mobile.android.R.dimen.keyline_4)
             val hatchLocation = IntArray(2).also { hatch.getLocationInWindow(it) }
             val parentLocation = IntArray(2).also { listParent.getLocationInWindow(it) }
-            val currentExtra = ((autoCompleteList.layoutParams as? MarginLayoutParams)?.topMargin ?: baseTopMargin) - baseTopMargin
-            return maxOf(0, hatchLocation[1] + hatch.height + hatchGap - parentLocation[1] - (autoCompleteList.top - currentExtra))
+            return maxOf(0, hatchLocation[1] + hatch.height + hatchGap - parentLocation[1] - (autoCompleteList.top - laidOutExtra))
         }
 
         fun applyForWidgetPosition() {
@@ -211,17 +216,26 @@ class NativeInputLayoutCoordinator(
         val layoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             applyForWidgetPosition()
         }
+        // The NTP reflow (content padding, LayoutTransition margins and translations on its scroll view) moves the hatch
+        // without a layout change on any view we listen to, so the clearance is checked before every frame instead.
+        val hatchTracker = ViewTreeObserver.OnPreDrawListener {
+            applyTopMargin(hatchClearance())
+            true
+        }
         fun addListeners() {
             widgetView.addOnLayoutChangeListener(layoutListener)
             autoCompleteList.addOnLayoutChangeListener(layoutListener)
             focusedView?.addOnLayoutChangeListener(layoutListener)
-            returnHatchParent?.addOnLayoutChangeListener(layoutListener)
+            autoCompleteList.viewTreeObserver.apply {
+                removeOnPreDrawListener(hatchTracker)
+                addOnPreDrawListener(hatchTracker)
+            }
         }
         fun removeListeners() {
             widgetView.removeOnLayoutChangeListener(layoutListener)
             autoCompleteList.removeOnLayoutChangeListener(layoutListener)
             focusedView?.removeOnLayoutChangeListener(layoutListener)
-            returnHatchParent?.removeOnLayoutChangeListener(layoutListener)
+            autoCompleteList.viewTreeObserver.takeIf { it.isAlive }?.removeOnPreDrawListener(hatchTracker)
         }
         addListeners()
         val attachListener = object : View.OnAttachStateChangeListener {
@@ -244,6 +258,7 @@ class NativeInputLayoutCoordinator(
             removeListeners()
             applyPadding(deltaTop = 0, deltaBottom = 0)
             applyTopMargin(0)
+            autoCompleteList.removeOnLayoutChangeListener(laidOutExtraTracker)
             reapplyAutocompleteOffset = null
             restoreFloats.forEach { it() }
             widgetView.removeOnAttachStateChangeListener(attachListener)
