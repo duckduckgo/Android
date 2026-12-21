@@ -31,7 +31,6 @@ import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.ModelLabel
 import com.duckduckgo.duckchat.impl.models.ModelProvider
 import com.duckduckgo.duckchat.impl.models.ModelState
-import com.duckduckgo.duckchat.impl.models.UserTier
 import com.duckduckgo.duckchat.impl.nativeinput.EffectiveModel
 import com.duckduckgo.duckchat.impl.nativeinput.EffectiveModelProvider
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
@@ -265,20 +264,10 @@ class ModelPickerViewModel @Inject constructor(
         }
     }
 
-    fun updatedPickersEnabled(): Boolean = duckChatFeature.updatedPickers().isEnabled()
-
     fun buildSections(state: ModelState): List<ModelSection> {
         // Models with a null requiredTier (non-public access tiers only, e.g. "internal") have no
         // section to land in and are intentionally hidden from the picker.
         val public = state.models.filter { it.requiredTier != null }
-        if (!updatedPickersEnabled()) {
-            val byTier = public.groupBy { it.requiredTier }
-            return listOfNotNull(
-                byTier[UserTier.FREE].orEmpty().toSectionOrNull(headerRes = null),
-                byTier[UserTier.PLUS].orEmpty().toSectionOrNull(R.string.duckAiModelPickerPlusModels),
-                byTier[UserTier.PRO].orEmpty().toSectionOrNull(R.string.duckAiModelPickerProModels),
-            )
-        }
         val (available, gated) = public.partition { it.isAccessible }
         val gatedHeader = gatedSectionHeader(gated.map { it.requiredTier }, state.isFreeTrialEligible)
         return listOfNotNull(
