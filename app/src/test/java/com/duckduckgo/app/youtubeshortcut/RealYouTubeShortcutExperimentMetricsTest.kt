@@ -22,6 +22,7 @@ import com.duckduckgo.feature.toggles.api.MetricType
 import com.duckduckgo.feature.toggles.api.Toggle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.doReturn
@@ -43,53 +44,60 @@ class RealYouTubeShortcutExperimentMetricsTest {
     }
 
     @Test
-    fun whenPromptCtaTappedThenSendsPromptCtaTappedMetricInFunnelWindows() = runTest {
-        testee.onPromptCtaTapped()
-
-        assertSentMetric("prompt_cta_tapped", FUNNEL_WINDOWS)
-    }
-
-    @Test
-    fun whenPromptShownThenSendsPromptShownMetricInFunnelWindows() = runTest {
+    fun whenPromptShownThenCountsTowardsOneToFourInD1To7AndOneToThreeInD5To7() = runTest {
         testee.onPromptShown()
 
-        assertSentMetric("prompt_shown", FUNNEL_WINDOWS)
+        assertSentCounts(
+            "prompt_shown",
+            mapOf("1" to BOTH_WINDOWS, "2" to BOTH_WINDOWS, "3" to BOTH_WINDOWS, "4" to listOf(D1_7)),
+        )
     }
 
     @Test
-    fun whenShortcutAddedThenSendsShortcutAddedMetricInFunnelWindows() = runTest {
+    fun whenPromptCtaTappedThenCountsTowardsOneToFourInBothWindows() = runTest {
+        testee.onPromptCtaTapped()
+
+        assertSentCounts("prompt_cta_tapped", listOf("1", "2", "3", "4").associateWith { BOTH_WINDOWS })
+    }
+
+    @Test
+    fun whenShortcutAddedThenCountsTowardsOneToFourInBothWindows() = runTest {
         testee.onShortcutAdded()
 
-        assertSentMetric("shortcut_added", FUNNEL_WINDOWS)
+        assertSentCounts("shortcut_added", listOf("1", "2", "3", "4").associateWith { BOTH_WINDOWS })
     }
 
     @Test
-    fun whenShortcutUsedThenSendsShortcutUsedMetricInFunnelWindows() = runTest {
+    fun whenShortcutUsedThenCountsTowardsUpToTenInD1To7AndUpToFiveInD5To7() = runTest {
         testee.onShortcutUsed()
 
-        assertSentMetric("shortcut_used", FUNNEL_WINDOWS)
+        assertSentCounts(
+            "shortcut_used",
+            mapOf("1" to BOTH_WINDOWS, "2" to BOTH_WINDOWS, "3" to BOTH_WINDOWS, "5" to BOTH_WINDOWS, "10" to listOf(D1_7)),
+        )
     }
 
     @Test
-    fun whenNotificationsDisabledThenSendsNotificationsDisabledMetricInFirstThreeDays() = runTest {
+    fun whenNotificationsDisabledThenSendsNotificationsDisabledOnceInFirstThreeDays() = runTest {
         testee.onNotificationsDisabled()
 
-        assertSentMetric("notifications_disabled", listOf(ConversionWindow(lowerWindow = 1, upperWindow = 3)))
-    }
-
-    private fun assertSentMetric(metric: String, windows: List<ConversionWindow>) {
         val sent = fakeMetricsPixelExtension.sentMetrics.single()
-        assertEquals(metric, sent.metric)
+        assertEquals("notifications_disabled", sent.metric)
         assertEquals("1", sent.value)
         assertEquals(MetricType.NORMAL, sent.type)
-        assertEquals(windows, sent.conversionWindow)
+        assertEquals(listOf(ConversionWindow(lowerWindow = 1, upperWindow = 3)), sent.conversionWindow)
         assertEquals(experimentToggle, sent.toggle)
     }
 
+    private fun assertSentCounts(metric: String, windowsByValue: Map<String, List<ConversionWindow>>) {
+        val sent = fakeMetricsPixelExtension.sentMetrics
+        assertEquals(windowsByValue.size, sent.size)
+        assertTrue(sent.all { it.metric == metric && it.type == MetricType.COUNT_WHEN_IN_WINDOW && it.toggle == experimentToggle })
+        assertEquals(windowsByValue, sent.associate { it.value to it.conversionWindow })
+    }
+
     private companion object {
-        val FUNNEL_WINDOWS = listOf(
-            ConversionWindow(lowerWindow = 1, upperWindow = 7),
-            ConversionWindow(lowerWindow = 5, upperWindow = 7),
-        )
+        val D1_7 = ConversionWindow(lowerWindow = 1, upperWindow = 7)
+        val BOTH_WINDOWS = listOf(D1_7, ConversionWindow(lowerWindow = 5, upperWindow = 7))
     }
 }

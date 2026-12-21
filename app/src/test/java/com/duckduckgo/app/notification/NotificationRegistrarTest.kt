@@ -66,6 +66,7 @@ class NotificationRegistrarTest {
     fun before() {
         whenever(mockVariantManager.getVariantKey()).thenReturn("DEFAULT_VARIANT")
         whenever(appBuildConfig.sdkInt).thenReturn(30)
+        whenever(mockSettingsDataStore.hasAppNotificationsStatus()).thenReturn(true)
         testee = NotificationRegistrar(
             TestScope(),
             context,
@@ -131,5 +132,23 @@ class NotificationRegistrarTest {
         whenever(mockSettingsDataStore.appNotificationsEnabled).thenReturn(false)
         testee.updateStatus(false)
         verify(mockYouTubeShortcutExperimentMetrics, never()).onNotificationsDisabled()
+    }
+
+    @Test
+    fun whenNoStatusStoredAndNotificationsOffThenNotificationsDisabledMetricNotSent() = runTest {
+        whenever(mockSettingsDataStore.hasAppNotificationsStatus()).thenReturn(false)
+        whenever(mockSettingsDataStore.appNotificationsEnabled).thenReturn(true)
+        testee.updateStatus(false)
+        verify(mockSettingsDataStore).appNotificationsEnabled = false
+        verify(mockYouTubeShortcutExperimentMetrics, never()).onNotificationsDisabled()
+    }
+
+    @Test
+    fun whenNoStatusStoredAndNotificationsOnThenStatusIsStored() {
+        whenever(mockSettingsDataStore.hasAppNotificationsStatus()).thenReturn(false)
+        whenever(mockSettingsDataStore.appNotificationsEnabled).thenReturn(true)
+        testee.updateStatus(true)
+        verify(mockSettingsDataStore).appNotificationsEnabled = true
+        verify(mockPixel, never()).fire(any<Pixel.PixelName>(), any(), any(), any())
     }
 }

@@ -50,23 +50,18 @@ class RealYouTubeShortcutExperimentMetricsTest {
     }
 
     @Test
-    fun whenPromptCtaTappedThenSendsPromptCtaTappedMetricForExperimentToggle() = runTest {
+    fun whenPromptCtaTappedThenCountsTowardsThresholdsForExperimentToggle() = runTest {
         whenever(inventory.getAllTogglesForParent("youTubeShortcutPrompt")).thenReturn(listOf(otherToggle, experimentToggle))
 
         testee.onPromptCtaTapped()
 
-        val sent = fakeMetricsPixelExtension.sentMetrics.single()
-        assertEquals("prompt_cta_tapped", sent.metric)
-        assertEquals("1", sent.value)
-        assertEquals(MetricType.NORMAL, sent.type)
-        assertEquals(
-            listOf(
-                ConversionWindow(lowerWindow = 1, upperWindow = 7),
-                ConversionWindow(lowerWindow = 5, upperWindow = 7),
-            ),
-            sent.conversionWindow,
-        )
-        assertEquals(experimentToggle, sent.toggle)
+        val d1To7 = ConversionWindow(lowerWindow = 1, upperWindow = 7)
+        val bothWindows = listOf(d1To7, ConversionWindow(lowerWindow = 5, upperWindow = 7))
+        val expected = listOf("1", "2", "3", "4").associateWith { bothWindows }
+        val sent = fakeMetricsPixelExtension.sentMetrics
+        assertEquals(expected.size, sent.size)
+        assertTrue(sent.all { it.metric == "prompt_cta_tapped" && it.type == MetricType.COUNT_WHEN_IN_WINDOW && it.toggle == experimentToggle })
+        assertEquals(expected, sent.associate { it.value to it.conversionWindow })
     }
 
     @Test

@@ -35,18 +35,19 @@ class RealYouTubeShortcutExperimentMetrics @Inject constructor(
     private val inventory: FeatureTogglesInventory,
 ) : YouTubeShortcutExperimentMetrics {
 
+    // Every count comes from THRESHOLDS, whose keys are integer literals.
+    @Suppress("MetricsPixelNumericValue")
     override suspend fun onPromptShown() {
         val toggle = experimentToggle() ?: return
-        MetricsPixel(
-            metric = "prompt_shown",
-            type = MetricType.NORMAL,
-            value = "1",
-            toggle = toggle,
-            conversionWindow = listOf(
-                ConversionWindow(lowerWindow = 1, upperWindow = 7),
-                ConversionWindow(lowerWindow = 5, upperWindow = 7),
-            ),
-        ).send()
+        THRESHOLDS.forEach { (count, windows) ->
+            MetricsPixel(
+                metric = "prompt_shown",
+                type = MetricType.COUNT_WHEN_IN_WINDOW,
+                value = count,
+                toggle = toggle,
+                conversionWindow = windows,
+            ).send()
+        }
     }
 
     // The experiment toggle is declared in :app, which this module cannot depend on, so it is resolved by name.
@@ -56,5 +57,14 @@ class RealYouTubeShortcutExperimentMetrics @Inject constructor(
     private companion object {
         const val PARENT_FEATURE_NAME = "youTubeShortcutPrompt"
         const val EXPERIMENT_FEATURE_NAME = "youTubeShortcutPromptExperiment"
+
+        private val D1_7 = ConversionWindow(lowerWindow = 1, upperWindow = 7)
+        private val D5_7 = ConversionWindow(lowerWindow = 5, upperWindow = 7)
+        val THRESHOLDS = mapOf(
+            "1" to listOf(D1_7, D5_7),
+            "2" to listOf(D1_7, D5_7),
+            "3" to listOf(D1_7, D5_7),
+            "4" to listOf(D1_7),
+        )
     }
 }

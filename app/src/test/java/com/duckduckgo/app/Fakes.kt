@@ -292,6 +292,8 @@ class FakeSettingsDataStore :
 
     override fun hasBackgroundTimestampRecorded(): Boolean = store.containsKey("appBackgroundedTimestamp")
 
+    override fun hasAppNotificationsStatus(): Boolean = store.containsKey("appNotificationsEnabled")
+
     override fun clearAppBackgroundTimestamp() {
         store.remove("appBackgroundedTimestamp")
     }
