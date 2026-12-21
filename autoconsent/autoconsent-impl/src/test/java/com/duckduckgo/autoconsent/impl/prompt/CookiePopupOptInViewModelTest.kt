@@ -53,6 +53,7 @@ class CookiePopupOptInViewModelTest {
         on { currentTimeMillis() } doReturn now
     }
     private val pixel: Pixel = mock()
+    private val youTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics = mock()
 
     private val testee by lazy {
         CookiePopupOptInViewModel(
@@ -61,6 +62,7 @@ class CookiePopupOptInViewModelTest {
             dispatchers = coroutineRule.testDispatcherProvider,
             currentTimeProvider = currentTimeProvider,
             pixel = pixel,
+            youTubeShortcutExperimentMetrics = youTubeShortcutExperimentMetrics,
         )
     }
 
@@ -106,6 +108,20 @@ class CookiePopupOptInViewModelTest {
             assertEquals(Command.Close, awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun whenAcceptedThenPromptCtaTappedMetricSent() = runTest {
+        testee.onAcceptClicked()
+
+        verify(youTubeShortcutExperimentMetrics).onPromptCtaTapped()
+    }
+
+    @Test
+    fun whenDeclinedThenPromptCtaTappedMetricNotSent() = runTest {
+        testee.onDeclineClicked()
+
+        verify(youTubeShortcutExperimentMetrics, never()).onPromptCtaTapped()
     }
 
     @Test

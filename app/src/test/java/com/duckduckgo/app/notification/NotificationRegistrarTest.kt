@@ -26,11 +26,13 @@ import com.duckduckgo.app.pixels.AppPixelName
 import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Count
+import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutExperimentMetrics
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.plugins.PluginPoint
 import com.duckduckgo.experiments.api.VariantManager
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -56,6 +58,7 @@ class NotificationRegistrarTest {
     private val mockSchedulableNotificationPluginPoint: PluginPoint<SchedulableNotificationPlugin> = mock()
     private val mockNotificationPluginPoint: PluginPoint<NotificationPlugin> = mock()
     private val appBuildConfig: AppBuildConfig = mock()
+    private val mockYouTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics = mock()
 
     private lateinit var testee: NotificationRegistrar
 
@@ -73,6 +76,7 @@ class NotificationRegistrarTest {
             mockNotificationPluginPoint,
             appBuildConfig,
             coroutineRule.testDispatcherProvider,
+            mockYouTubeShortcutExperimentMetrics,
         )
     }
 
@@ -106,5 +110,26 @@ class NotificationRegistrarTest {
         testee.updateStatus(false)
         verify(mockPixel).fire(eq(AppPixelName.NOTIFICATIONS_DISABLED), any(), any(), eq(Count))
         verify(mockSettingsDataStore).appNotificationsEnabled = false
+    }
+
+    @Test
+    fun whenNotificationsPreviouslyOnAndNowOffThenNotificationsDisabledMetricSent() = runTest {
+        whenever(mockSettingsDataStore.appNotificationsEnabled).thenReturn(true)
+        testee.updateStatus(false)
+        verify(mockYouTubeShortcutExperimentMetrics).onNotificationsDisabled()
+    }
+
+    @Test
+    fun whenNotificationsPreviouslyOffAndNowOnThenNotificationsDisabledMetricNotSent() = runTest {
+        whenever(mockSettingsDataStore.appNotificationsEnabled).thenReturn(false)
+        testee.updateStatus(true)
+        verify(mockYouTubeShortcutExperimentMetrics, never()).onNotificationsDisabled()
+    }
+
+    @Test
+    fun whenNotificationsPreviouslyOffAndStillOffThenNotificationsDisabledMetricNotSent() = runTest {
+        whenever(mockSettingsDataStore.appNotificationsEnabled).thenReturn(false)
+        testee.updateStatus(false)
+        verify(mockYouTubeShortcutExperimentMetrics, never()).onNotificationsDisabled()
     }
 }

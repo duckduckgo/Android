@@ -20,6 +20,8 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.core.net.toUri
 import androidx.lifecycle.Observer
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.duckduckgo.app.browser.defaultbrowsing.DefaultBrowserChangedSurveyManager.Companion.SURVEY_ID_IN_APP
+import com.duckduckgo.app.browser.defaultbrowsing.DefaultBrowserChangedSurveyManager.Companion.SURVEY_ID_PUSH
 import com.duckduckgo.app.global.install.AppInstallStore
 import com.duckduckgo.app.statistics.model.Atb
 import com.duckduckgo.app.statistics.store.StatisticsDataStore
@@ -30,6 +32,7 @@ import com.duckduckgo.app.survey.model.Survey.Status.SCHEDULED
 import com.duckduckgo.app.survey.ui.SurveyActivity.Companion.SurveySource
 import com.duckduckgo.app.survey.ui.SurveyViewModel.Command
 import com.duckduckgo.app.usage.app.AppDaysUsedRepository
+import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutExperimentMetrics
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.common.test.CoroutineTestRule
 import kotlinx.coroutines.runBlocking
@@ -67,6 +70,8 @@ class SurveyViewModelTest {
 
     private val mockSurveyRepository: SurveyRepository = mock()
 
+    private val mockYouTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics = mock()
+
     private lateinit var testee: SurveyViewModel
     private val testSource = SurveySource.IN_APP
 
@@ -84,6 +89,7 @@ class SurveyViewModelTest {
                 coroutineTestRule.testDispatcherProvider,
                 mockAppDaysUsedRepository,
                 mockSurveyRepository,
+                mockYouTubeShortcutExperimentMetrics,
             )
             testee.command.observeForever(mockCommandObserver)
         }
@@ -207,5 +213,26 @@ class SurveyViewModelTest {
         testee.onSurveyDismissed()
         verify(mockSurveyRepository, never()).updateSurvey(any())
         verify(mockCommandObserver).onChanged(Command.Close)
+    }
+
+    @Test
+    fun whenInAppDefaultBrowserChangedSurveyCompletedThenPromptCtaTappedMetricSent() = runTest {
+        testee.start(Survey(SURVEY_ID_IN_APP, "https://survey.com", null, SCHEDULED), testSource)
+        testee.onSurveyCompleted()
+        verify(mockYouTubeShortcutExperimentMetrics).onPromptCtaTapped()
+    }
+
+    @Test
+    fun whenPushDefaultBrowserChangedSurveyCompletedThenPromptCtaTappedMetricSent() = runTest {
+        testee.start(Survey(SURVEY_ID_PUSH, "https://survey.com", null, SCHEDULED), SurveySource.PUSH)
+        testee.onSurveyCompleted()
+        verify(mockYouTubeShortcutExperimentMetrics).onPromptCtaTapped()
+    }
+
+    @Test
+    fun whenOtherSurveyCompletedThenPromptCtaTappedMetricNotSent() = runTest {
+        testee.start(Survey("other-survey", "https://survey.com", null, SCHEDULED), testSource)
+        testee.onSurveyCompleted()
+        verify(mockYouTubeShortcutExperimentMetrics, never()).onPromptCtaTapped()
     }
 }

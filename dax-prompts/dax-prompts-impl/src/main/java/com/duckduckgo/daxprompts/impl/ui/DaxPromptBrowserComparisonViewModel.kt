@@ -24,6 +24,7 @@ import com.duckduckgo.app.browser.defaultbrowsing.DefaultBrowserDetector
 import com.duckduckgo.app.global.DefaultRoleBrowserDialog
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.daxprompts.api.LaunchSource
+import com.duckduckgo.daxprompts.impl.YouTubeShortcutExperimentMetrics
 import com.duckduckgo.daxprompts.impl.pixels.DaxPromptBrowserComparisonPixelName.REACTIVATE_USERS_BROWSER_COMPARISON_PROMPT_CLOSED
 import com.duckduckgo.daxprompts.impl.pixels.DaxPromptBrowserComparisonPixelName.REACTIVATE_USERS_BROWSER_COMPARISON_PROMPT_DEFAULT_BROWSER_SET
 import com.duckduckgo.daxprompts.impl.pixels.DaxPromptBrowserComparisonPixelName.REACTIVATE_USERS_BROWSER_COMPARISON_PROMPT_PRIMARY_BUTTON_CLICKED
@@ -56,6 +57,7 @@ class DaxPromptBrowserComparisonViewModel @AssistedInject constructor(
     private val daxPromptsRepository: DaxPromptsRepository,
     private val pixel: Pixel,
     private val applicationContext: Context,
+    private val youTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics,
 ) : ViewModel() {
 
     private val command = Channel<Command>(1, BufferOverflow.DROP_OLDEST)
@@ -90,6 +92,7 @@ class DaxPromptBrowserComparisonViewModel @AssistedInject constructor(
     fun onPrimaryButtonClicked() {
         viewModelScope.launch {
             firePrimaryButtonClickedPixel()
+            youTubeShortcutExperimentMetrics.onPromptCtaTapped()
             val roleDialogIntent = if (defaultRoleBrowserDialog.shouldShowDialog()) {
                 defaultRoleBrowserDialog.createIntent(applicationContext)
             } else {

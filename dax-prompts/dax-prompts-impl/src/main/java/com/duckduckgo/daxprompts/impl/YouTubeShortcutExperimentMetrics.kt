@@ -1,0 +1,59 @@
+/*
+ * Copyright (c) 2026 DuckDuckGo
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.duckduckgo.daxprompts.impl
+
+import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.feature.toggles.api.ConversionWindow
+import com.duckduckgo.feature.toggles.api.FeatureTogglesInventory
+import com.duckduckgo.feature.toggles.api.MetricType
+import com.duckduckgo.feature.toggles.api.MetricsPixel
+import com.duckduckgo.feature.toggles.api.Toggle
+import com.duckduckgo.feature.toggles.api.send
+import dev.zacsweers.metro.ContributesBinding
+import javax.inject.Inject
+
+interface YouTubeShortcutExperimentMetrics {
+    suspend fun onPromptCtaTapped()
+}
+
+@ContributesBinding(AppScope::class)
+class RealYouTubeShortcutExperimentMetrics @Inject constructor(
+    private val inventory: FeatureTogglesInventory,
+) : YouTubeShortcutExperimentMetrics {
+
+    override suspend fun onPromptCtaTapped() {
+        val toggle = experimentToggle() ?: return
+        MetricsPixel(
+            metric = "prompt_cta_tapped",
+            type = MetricType.NORMAL,
+            value = "1",
+            toggle = toggle,
+            conversionWindow = listOf(
+                ConversionWindow(lowerWindow = 1, upperWindow = 7),
+                ConversionWindow(lowerWindow = 5, upperWindow = 7),
+            ),
+        ).send()
+    }
+
+    private suspend fun experimentToggle(): Toggle? =
+        inventory.getAllTogglesForParent(PARENT_FEATURE_NAME).firstOrNull { it.featureName().name == EXPERIMENT_FEATURE_NAME }
+
+    private companion object {
+        const val PARENT_FEATURE_NAME = "youTubeShortcutPrompt"
+        const val EXPERIMENT_FEATURE_NAME = "youTubeShortcutPromptExperiment"
+    }
+}

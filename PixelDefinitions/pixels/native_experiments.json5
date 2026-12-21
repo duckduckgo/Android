@@ -26,6 +26,27 @@
                     "enum": ["1"]
                 }
             }
+        },
+        "youTubeShortcutPromptExperiment": {
+            "cohorts": ["control", "treatment"],
+            "metrics": {
+                "prompt_cta_tapped": {
+                    "description": "User tapped the primary button of any prompt arbitrated by the Modal Coordinator, or of the add-shortcut prompt. Sent for the d1-7 and d5-7 windows",
+                    "enum": ["1"]
+                },
+                "shortcut_added": {
+                    "description": "The launcher confirmed a home screen shortcut to any website was added. Some launchers never confirm, so it can undercount. Sent for the d1-7 and d5-7 windows",
+                    "enum": ["1"]
+                },
+                "shortcut_used": {
+                    "description": "App opened from a home screen shortcut to any website. Sent for the d1-7 and d5-7 windows",
+                    "enum": ["1"]
+                },
+                "notifications_disabled": {
+                    "description": "App notifications found turned off, detected on app resume, in the d1-3 window. Guardrail for the day-1 notification",
+                    "enum": ["1"]
+                }
+            }
         }
     }
 }

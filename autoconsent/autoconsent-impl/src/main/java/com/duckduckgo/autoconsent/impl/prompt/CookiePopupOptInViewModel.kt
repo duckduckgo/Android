@@ -45,6 +45,7 @@ class CookiePopupOptInViewModel @Inject constructor(
     private val dispatchers: DispatcherProvider,
     private val currentTimeProvider: CurrentTimeProvider,
     private val pixel: Pixel,
+    private val youTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics,
 ) : ViewModel() {
 
     /**
@@ -99,6 +100,7 @@ class CookiePopupOptInViewModel @Inject constructor(
                 autoconsent.changeClickAcceptEnabled(true)
                 settingsRepository.optInPromptChoiceMade = true
                 fireOptionConfirmedPixel("max")
+                youTubeShortcutExperimentMetrics.onPromptCtaTapped()
             }
             command.send(Command.Close)
         }

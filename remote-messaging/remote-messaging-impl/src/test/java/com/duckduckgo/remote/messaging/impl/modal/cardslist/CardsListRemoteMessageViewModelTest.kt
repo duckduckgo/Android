@@ -28,6 +28,7 @@ import com.duckduckgo.remote.messaging.api.RemoteMessage
 import com.duckduckgo.remote.messaging.api.RemoteMessageModel
 import com.duckduckgo.remote.messaging.api.Surface
 import com.duckduckgo.remote.messaging.impl.RemoteMessagingRepository
+import com.duckduckgo.remote.messaging.impl.YouTubeShortcutExperimentMetrics
 import com.duckduckgo.remote.messaging.impl.modal.cardslist.CardsListRemoteMessageViewModel.Command
 import com.duckduckgo.remote.messaging.impl.pixels.RemoteMessagingPixelName
 import kotlinx.coroutines.test.runTest
@@ -53,6 +54,7 @@ class CardsListRemoteMessageViewModelTest {
     private val commandActionMapper: CommandActionMapper = mock()
     private val cardsListPixelHelper: CardsListRemoteMessagePixelHelper = mock()
     private val pixel: Pixel = mock()
+    private val youTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics = mock()
 
     @Before
     fun setup() {
@@ -63,6 +65,7 @@ class CardsListRemoteMessageViewModelTest {
             dispatchers = coroutineTestRule.testDispatcherProvider,
             cardsListPixelHelper = cardsListPixelHelper,
             pixel = pixel,
+            youTubeShortcutExperimentMetrics = youTubeShortcutExperimentMetrics,
         )
     }
 
@@ -349,6 +352,7 @@ class CardsListRemoteMessageViewModelTest {
         }
 
         verify(cardsListPixelHelper).dismissCardsListMessage(eq(messageId), any())
+        verify(youTubeShortcutExperimentMetrics, never()).onPromptCtaTapped()
     }
 
     @Test
@@ -399,6 +403,7 @@ class CardsListRemoteMessageViewModelTest {
         }
 
         verify(remoteMessagingModel).onPrimaryActionClicked(eq(message))
+        verify(youTubeShortcutExperimentMetrics).onPromptCtaTapped()
     }
 
     @Test
