@@ -129,6 +129,7 @@
                 android:layout_height="@dimen/keyline_7"
                 android:layout_marginTop="-12dp"
                 android:layout_marginEnd="-12dp"
+                android:accessibilityTraversalBefore="@id/daxPromptBrowserComparisonCard"
                 android:background="@drawable/background_browser_comparison_brand_design_close_button"
                 android:contentDescription="@string/dax_prompt_browser_comparison_close"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
