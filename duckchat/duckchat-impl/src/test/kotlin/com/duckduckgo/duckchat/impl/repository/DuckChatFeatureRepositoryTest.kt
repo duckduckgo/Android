@@ -16,8 +16,19 @@
 
 package com.duckduckgo.duckchat.impl.repository
 
+import android.annotation.SuppressLint
 import android.content.Context
+import com.duckduckgo.browsermode.api.BrowserMode
+import com.duckduckgo.browsermode.api.BrowserModeDataProvider
+import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
+import com.duckduckgo.duckchat.store.impl.DuckAiBridgeStorage
+import com.duckduckgo.duckchat.store.impl.DuckAiMigrationPrefs
+import com.duckduckgo.duckchat.store.impl.store.DuckAiBridgeSettingEntity
+import com.duckduckgo.duckchat.store.impl.store.DuckAiBridgeSettingsDao
+import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
+import com.duckduckgo.feature.toggles.api.Toggle.State
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.take
@@ -27,6 +38,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.mockito.Mockito.mock
 import org.mockito.kotlin.argThat
@@ -34,12 +47,37 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
+@SuppressLint("DenyListedApi")
 class DuckChatFeatureRepositoryTest {
+    @get:Rule
+    val coroutineRule = CoroutineTestRule()
+
     private val mockDataStore: DuckChatDataStore = mock()
 
     private val mockContext: Context = mock()
 
-    private val testee = RealDuckChatFeatureRepository(mockDataStore, mockContext)
+    private val duckChatFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java)
+    private val migrationPrefs: DuckAiMigrationPrefs = mock()
+    private val storageProvider: BrowserModeDataProvider<DuckAiBridgeStorage> = mock()
+    private val regularStorage: DuckAiBridgeStorage = mock()
+    private val regularSettings: DuckAiBridgeSettingsDao = mock()
+
+    private val testee = RealDuckChatFeatureRepository(
+        mockDataStore,
+        mockContext,
+        duckChatFeature,
+        migrationPrefs,
+        lazy { storageProvider },
+        coroutineRule.testDispatcherProvider,
+    )
+
+    @Before
+    fun setUp() {
+        duckChatFeature.duckAiNativeStorage().setRawStoredState(State(enable = true))
+        whenever(migrationPrefs.isMigrationDone(DuckAiMigrationPrefs.ENTRIES_KEY)).thenReturn(true)
+        whenever(storageProvider.forMode(BrowserMode.REGULAR)).thenReturn(regularStorage)
+        whenever(regularStorage.settings).thenReturn(regularSettings)
+    }
 
     @Test
     fun whenSetDuckChatUserEnabledThenSetInDataStore() = runTest {
@@ -317,12 +355,75 @@ class DuckChatFeatureRepositoryTest {
     }
 
     @Test
-    fun whenIsAIChatHistoryEnabledCheckedThenReturnDataFromTheStore() = runTest {
+    fun `when native storage toggle off then returns legacy flag`() = runTest {
+        duckChatFeature.duckAiNativeStorage().setRawStoredState(State(enable = false))
+        givenNativeValue("\"0\"")
         whenever(mockDataStore.isAIChatHistoryEnabled()).thenReturn(true)
 
-        val result = testee.isAIChatHistoryEnabled()
+        assertTrue(testee.isAIChatHistoryEnabled())
+    }
 
-        assertTrue(result)
+    @Test
+    fun `when entries migration not done then returns legacy flag`() = runTest {
+        whenever(migrationPrefs.isMigrationDone(DuckAiMigrationPrefs.ENTRIES_KEY)).thenReturn(false)
+        givenNativeValue("\"1\"")
+        whenever(mockDataStore.isAIChatHistoryEnabled()).thenReturn(false)
+
+        assertFalse(testee.isAIChatHistoryEnabled())
+    }
+
+    @Test
+    fun `when native storage holds off then returns false even if legacy flag is on`() = runTest {
+        givenNativeValue("\"0\"")
+        whenever(mockDataStore.isAIChatHistoryEnabled()).thenReturn(true)
+
+        assertFalse(testee.isAIChatHistoryEnabled())
+    }
+
+    @Test
+    fun `when native storage holds on then returns true even if legacy flag is off`() = runTest {
+        givenNativeValue("\"1\"")
+        whenever(mockDataStore.isAIChatHistoryEnabled()).thenReturn(false)
+
+        assertTrue(testee.isAIChatHistoryEnabled())
+    }
+
+    @Test
+    fun `when native storage key absent then returns true`() = runTest {
+        whenever(regularSettings.get(IS_RECENT_CHATS_ON_KEY)).thenReturn(null)
+        whenever(mockDataStore.isAIChatHistoryEnabled()).thenReturn(false)
+
+        assertTrue(testee.isAIChatHistoryEnabled())
+    }
+
+    @Test
+    fun `when native storage holds unexpected value then returns true`() = runTest {
+        whenever(mockDataStore.isAIChatHistoryEnabled()).thenReturn(false)
+
+        listOf("0", "", "\"\"", "false", "\"\\u0030\"").forEach { value ->
+            givenNativeValue(value)
+            assertTrue(value, testee.isAIChatHistoryEnabled())
+        }
+    }
+
+    @Test
+    fun `when native storage holds off with surrounding whitespace then returns false`() = runTest {
+        givenNativeValue(" \"0\"\n")
+        whenever(mockDataStore.isAIChatHistoryEnabled()).thenReturn(true)
+
+        assertFalse(testee.isAIChatHistoryEnabled())
+    }
+
+    @Test
+    fun `when native read throws then returns legacy flag`() = runTest {
+        whenever(regularSettings.get(IS_RECENT_CHATS_ON_KEY)).thenThrow(IllegalStateException())
+        whenever(mockDataStore.isAIChatHistoryEnabled()).thenReturn(false)
+
+        assertFalse(testee.isAIChatHistoryEnabled())
+    }
+
+    private fun givenNativeValue(value: String) {
+        whenever(regularSettings.get(IS_RECENT_CHATS_ON_KEY)).thenReturn(DuckAiBridgeSettingEntity(IS_RECENT_CHATS_ON_KEY, value))
     }
 
     @Test
@@ -386,5 +487,9 @@ class DuckChatFeatureRepositoryTest {
         whenever(mockDataStore.observeLastUsedTogglePosition()).thenReturn(MutableStateFlow("DUCK_AI"))
 
         assertEquals("DUCK_AI", testee.observeLastUsedTogglePosition().value)
+    }
+
+    private companion object {
+        const val IS_RECENT_CHATS_ON_KEY = "isRecentChatsOn"
     }
 }
