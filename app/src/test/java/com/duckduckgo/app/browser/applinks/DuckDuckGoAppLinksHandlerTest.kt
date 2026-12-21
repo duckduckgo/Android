@@ -808,6 +808,7 @@ class DuckDuckGoAppLinksHandlerTest {
 
     @Test
     fun whenSameHostAndTrustedCallerWithoutGestureAlreadyHandlesSourcePageThenDoNotLaunch() {
+        androidBrowserConfigFeature.customTabEndlessLoopFix().setRawStoredState(State(false))
         sourcePageHandledBy(appHandler(WSJ))
 
         assertFalse(handleSameHostAppLink(targetPackage = WSJ, hasGesture = false, clientPackage = WSJ))
@@ -824,7 +825,7 @@ class DuckDuckGoAppLinksHandlerTest {
 
     @Test
     fun whenSameHostAndSourcePageHostIsDifferentCaseThenDoNotLaunch() {
-        sourcePageHandledBy(appHandler(WSJ))
+        sourcePageHandledBy(appHandler(WSJ), sourceUrl = "https://WWW.WSJ.COM/articles/one")
 
         assertFalse(
             handleSameHostAppLink(targetPackage = WSJ, hasGesture = true, clientPackage = WSJ, sourceUrl = "https://WWW.WSJ.COM/articles/one"),
@@ -890,7 +891,7 @@ class DuckDuckGoAppLinksHandlerTest {
 
     @Test
     fun whenSameHostOnAlwaysTriggerDomainAndTargetAppHandlesSourcePageThenLaunchAppLink() {
-        sourcePageHandledBy(appHandler(DIGID))
+        sourcePageHandledBy(appHandler(DIGID), sourceUrl = "https://app.digid.nl/login")
 
         assertTrue(
             handleSameHostAppLink(
@@ -920,7 +921,7 @@ class DuckDuckGoAppLinksHandlerTest {
         appLinkUrl: String = "https://www.wsj.com/articles/one?dd_referrer=",
     ): Boolean = testee.handleAppLink(
         isForMainFrame = true,
-        appLink = AppLink(uriString = appLinkUrl, appIntent = Intent().setPackage(targetPackage)),
+        appLink = AppLink(uriString = appLinkUrl, appIntent = Intent().setComponent(ComponentName(targetPackage, "$targetPackage.MainActivity"))),
         hasGesture = hasGesture,
         clientPackage = clientPackage,
         appLinksEnabled = true,
@@ -929,10 +930,13 @@ class DuckDuckGoAppLinksHandlerTest {
         launchAppLink = mockCallback,
     )
 
-    private fun sourcePageHandledBy(vararg handlers: ResolveInfo) {
+    private fun sourcePageHandledBy(
+        vararg handlers: ResolveInfo,
+        sourceUrl: String = "https://www.wsj.com/articles/one",
+    ) {
         whenever(
             packageManager.queryIntentActivities(
-                argThat { hasCategory(Intent.CATEGORY_BROWSABLE) },
+                argThat { hasCategory(Intent.CATEGORY_BROWSABLE) && data == sourceUrl.toUri() },
                 eq(PackageManager.GET_RESOLVED_FILTER),
             ),
         ).thenReturn(handlers.toList())
