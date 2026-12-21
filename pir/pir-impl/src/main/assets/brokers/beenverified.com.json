@@ -1,70 +1,70 @@
 {
   "name": "BeenVerified",
   "url": "beenverified.com",
-  "version": "0.11.0",
+  "version": "0.12.7",
   "optOutUrl": "https://www.beenverified.com/svc/optout/search/optouts",
   "mirrorSites": [
     {
       "name": "Background Checks.org",
       "url": "backgroundchecks.org",
       "addedAt": 1745317273356,
-      "removedAt": 1784914357590,
+      "removedAt": null,
       "optOutUrl": "https://www.beenverified.com/svc/optout/search/optouts"
     },
     {
       "name": "DOBSearch",
       "url": "DOBsearch.com",
       "addedAt": 1745317273356,
-      "removedAt": 1784914357590,
+      "removedAt": null,
       "optOutUrl": "https://www.beenverified.com/svc/optout/search/optouts"
     },
     {
       "name": "EmailTracer",
       "url": "emailtracer.com",
       "addedAt": 1745317273356,
-      "removedAt": 1784914357590,
+      "removedAt": null,
       "optOutUrl": "https://www.beenverified.com/svc/optout/search/optouts"
     },
     {
       "name": "Government Registry",
       "url": "governmentregistry.org",
       "addedAt": 1745317273356,
-      "removedAt": 1784914357590,
+      "removedAt": null,
       "optOutUrl": "https://www.beenverified.com/svc/optout/search/optouts"
     },
     {
       "name": "Open Public Records",
       "url": "open-public-records.com",
       "addedAt": 1745317273356,
-      "removedAt": 1784914357590,
+      "removedAt": null,
       "optOutUrl": "https://www.beenverified.com/svc/optout/search/optouts"
     },
     {
       "name": "Phone Lookup California",
       "url": "californiaphonelookup.com",
       "addedAt": 1745317273356,
-      "removedAt": 1784914357590,
+      "removedAt": null,
       "optOutUrl": "https://www.beenverified.com/svc/optout/search/optouts"
     },
     {
       "name": "Phone Lookup Florida",
       "url": "floridaphonelookup.com",
       "addedAt": 1745317273356,
-      "removedAt": 1784914357590,
+      "removedAt": null,
       "optOutUrl": "https://www.beenverified.com/svc/optout/search/optouts"
     },
     {
       "name": "SearchSystems",
       "url": "publicrecords.searchsystems.net",
       "addedAt": 1745317273356,
-      "removedAt": 1784914357590,
+      "removedAt": null,
       "optOutUrl": "https://www.beenverified.com/svc/optout/search/optouts"
     },
     {
       "name": "yellowbook",
       "url": "yellowbook.com",
       "addedAt": 1745317273356,
-      "removedAt": 1784914357590,
+      "removedAt": null,
       "optOutUrl": "https://www.beenverified.com/svc/optout/search/optouts"
     }
   ],
@@ -114,7 +114,7 @@
             },
             {
               "type": "state",
-              "selector": "//input[@name='state']"
+              "selector": "//*[@name='state']"
             }
           ],
           "id": "444a01d9-630f-42e4-a8b8-4c87ddab91e3"
@@ -146,7 +146,7 @@
           "expectations": [
             {
               "type": "element",
-              "selector": "//*[@id='comprehensive-form'] | //*[@id='result-filter']"
+              "selector": "//*[@id='comprehensive-form'] | //*[contains(@class, 'results-main')]"
             }
           ],
           "id": "ba896158-77d6-4769-b373-2b5226c6d870"
@@ -162,6 +162,12 @@
             }
           ],
           "actions": [
+            {
+              "_comment": "fillForm can't pick a fixed option. The form requires an answer to 'Do you have an account with us?'.",
+              "actionType": "executeScript",
+              "script": "const select = root.querySelector(\"#account_type_select\");\nif (!select) throw new Error(\"account_type_select not found\");\n\nObject.getOwnPropertyDescriptor(HTMLSelectElement.prototype, \"value\").set.call(\n  select,\n  \"guest\",\n);\nselect.dispatchEvent(new Event(\"input\", { bubbles: true }));\nselect.dispatchEvent(new Event(\"change\", { bubbles: true }));\n",
+              "id": "5e0c2a7b-9d41-4f86-b3e2-1a6c8d9f0e35"
+            },
             {
               "actionType": "fillForm",
               "selector": "#comprehensive-form",
@@ -191,13 +197,27 @@
               "id": "37326759-daef-46e8-9aad-95a3ce26b2c2"
             },
             {
+              "_comment": "Scans have no extracted profile, so the required email comes from generateEmail.",
+              "actionType": "generateEmail",
+              "id": "3a7e9c15-48b2-4d6f-a0c3-9e2b5f71d864"
+            },
+            {
               "actionType": "fillForm",
+              "dataSource": "fetchedEmail",
               "selector": "#comprehensive-form",
               "elements": [
                 {
                   "type": "email",
                   "selector": "#requestor_email"
-                },
+                }
+              ],
+              "id": "84550c23-55d6-4bd4-9e3f-f588d5635a41"
+            },
+            {
+              "actionType": "fillForm",
+              "dataSource": "userProfile",
+              "selector": "#comprehensive-form",
+              "elements": [
                 {
                   "type": "$generated_street_address$",
                   "selector": "#street"
@@ -207,7 +227,7 @@
                   "selector": "#zip"
                 }
               ],
-              "id": "84550c23-55d6-4bd4-9e3f-f588d5635a41"
+              "id": "c81f4e2d-6a9b-4357-8d0e-2b4f7a1c9e53"
             },
             {
               "_comment": "Turnstile auto-completes. Wait for the hidden token before submitting.",
@@ -239,26 +259,38 @@
           "expectations": [
             {
               "type": "element",
-              "selector": "#result-filter"
+              "selector": "//*[contains(@class, 'results-main')]"
             }
           ],
           "id": "e773731e-f9c7-40d6-b996-21c1e6ac617a"
         },
         {
           "actionType": "extract",
-          "selector": ".MuiGrid-root.MuiGrid-container.MuiGrid-spacing-xs-2 > div:nth-child(2) > .MuiPaper-root.MuiPaper-elevation.MuiPaper-rounded.MuiPaper-elevation1.MuiCard-root",
+          "selector": "//form[contains(@class, 'person-result-card')]",
           "noResultsSelector": "img[alt='Search Logo']",
           "profile": {
             "name": {
-              "selector": "h2",
-              "beforeText": ", "
+              "selector": ".//h2[contains(@class, 'result-card-name')]",
+              "beforeText": ","
             },
             "age": {
-              "selector": "h2",
-              "afterText": ", "
+              "selector": ".//h2[contains(@class, 'result-card-name')]",
+              "afterText": ","
+            },
+            "alternativeNamesList": {
+              "selector": ".//span[@class='result-entry-label' and normalize-space()='Aliases']/following-sibling::span",
+              "separator": ","
             },
             "addressCityState": {
-              "selector": ".MuiGrid-item.MuiGrid-grid-xs-12 > p.MuiTypography-body1"
+              "selector": ".//p[contains(@class, 'result-card-location')]"
+            },
+            "addressCityStateList": {
+              "selector": ".//span[@class='result-entry-label' and normalize-space()='Locations']/following-sibling::span",
+              "separator": "•"
+            },
+            "relativesList": {
+              "selector": ".//span[@class='result-entry-label' and normalize-space()='Relatives']/following-sibling::span",
+              "separator": ","
             },
             "profileUrl": {
               "identifierType": "hash"
@@ -274,21 +306,26 @@
       "actions": [
         {
           "actionType": "navigate",
+          "step": "Opening BeenVerified",
           "url": "https://www.beenverified.com/svc/optout/search/optouts",
           "id": "86a38770-0484-4066-9a79-9c2edcc506ab"
         },
         {
-          "actionType": "expectation",
-          "expectations": [
+          "actionType": "userAssist",
+          "step": "Opening BeenVerified",
+          "handOffAfterMs": 10000,
+          "highlight": "//input[@name='cf-turnstile-response']/parent::*",
+          "completeWhen": [
             {
               "type": "element",
               "selector": "#optout-form"
             }
           ],
-          "id": "999d275a-9c32-46c8-8a37-ebb78c3c37e5"
+          "id": "5da87655-e68a-488d-adda-11a4873db2d4"
         },
         {
           "actionType": "fillForm",
+          "step": "Entering your name",
           "selector": "#optout-form",
           "dataSource": "userProfile",
           "elements": [
@@ -302,25 +339,27 @@
             },
             {
               "type": "state",
-              "selector": "//input[@name='state']"
+              "selector": "//*[@name='state']"
             }
           ],
           "id": "374a01d9-630f-42e4-a8b8-4c87ddab91e3"
         },
         {
-          "actionType": "getCaptchaInfo",
-          "captchaType": "cloudFlareTurnstile",
-          "selector": "#captcha-widget",
-          "id": "2b6892a3-bb39-4552-8e57-cb4493fd4d70"
-        },
-        {
-          "actionType": "solveCaptcha",
-          "captchaType": "cloudFlareTurnstile",
-          "selector": "#captcha-widget",
-          "id": "48a1bd9a-0d92-44f8-9de2-89f1b10056b1"
+          "actionType": "userAssist",
+          "step": "Searching for your records",
+          "handOffAfterMs": 10000,
+          "highlight": "#captcha-widget iframe",
+          "completeWhen": [
+            {
+              "type": "element",
+              "selector": "//form[@id='optout-form']//input[@name='cf-turnstile-response' and @value != '']"
+            }
+          ],
+          "id": "7e2b4c91-0d3a-4f6e-8b15-6a9c2d4e8f30"
         },
         {
           "actionType": "click",
+          "step": "Searching for your records",
           "elements": [
             {
               "type": "button",
@@ -332,10 +371,11 @@
         {
           "_comment": "Wait for either form to appear before branching. The condition below runs once without retries.",
           "actionType": "expectation",
+          "step": "Searching for your records",
           "expectations": [
             {
               "type": "element",
-              "selector": "//*[@id='comprehensive-form'] | //*[@id='result-filter']"
+              "selector": "//*[@id='comprehensive-form'] | //*[contains(@class, 'results-main')]"
             }
           ],
           "id": "d275c4c7-cd31-44c3-93e4-f94ffbea600e"
@@ -343,6 +383,7 @@
         {
           "_comment": "Highly populated states show a different form.",
           "actionType": "condition",
+          "step": "Searching for your records",
           "expectations": [
             {
               "type": "element",
@@ -352,7 +393,15 @@
           ],
           "actions": [
             {
+              "_comment": "fillForm can't pick a fixed option. The form requires an answer to 'Do you have an account with us?'.",
+              "actionType": "executeScript",
+              "step": "Searching for your records",
+              "script": "const select = root.querySelector(\"#account_type_select\");\nif (!select) throw new Error(\"account_type_select not found\");\n\nObject.getOwnPropertyDescriptor(HTMLSelectElement.prototype, \"value\").set.call(\n  select,\n  \"guest\",\n);\nselect.dispatchEvent(new Event(\"input\", { bubbles: true }));\nselect.dispatchEvent(new Event(\"change\", { bubbles: true }));\n",
+              "id": "7b3f1d9e-2c84-4a5b-9e60-4d1f8a2c3b71"
+            },
+            {
               "actionType": "fillForm",
+              "step": "Searching for your records",
               "selector": "#comprehensive-form",
               "dataSource": "userProfile",
               "elements": [
@@ -381,6 +430,7 @@
             },
             {
               "actionType": "fillForm",
+              "step": "Searching for your records",
               "selector": "#comprehensive-form",
               "elements": [
                 {
@@ -399,19 +449,21 @@
               "id": "b2c34e54-f67a-4bc8-9d0e-1f2a3bc5d6e2"
             },
             {
-              "_comment": "Turnstile auto-completes. Wait for the hidden token before submitting.",
-              "actionType": "expectation",
-              "expectations": [
+              "actionType": "userAssist",
+              "step": "Searching for your records",
+              "handOffAfterMs": 10000,
+              "highlight": "#comprehensive-form #captcha-widget iframe",
+              "completeWhen": [
                 {
                   "type": "element",
-                  "selector": "//input[@name='cf-turnstile-response' and @value and @value != '']",
-                  "parent": "//*[@id='comprehensive-form']"
+                  "selector": "//*[@id='comprehensive-form']//input[@name='cf-turnstile-response' and @value != '']"
                 }
               ],
-              "id": "e5d37b9a-d7ae-42aa-80a8-cafc5dd5defd"
+              "id": "5c1f0e2a-3b7d-4c55-9a61-2f0d8e9b7c14"
             },
             {
               "actionType": "click",
+              "step": "Searching for your records",
               "elements": [
                 {
                   "type": "button",
@@ -426,43 +478,47 @@
         {
           "_comment": "Results page. Low-pop lands here directly, high-pop after the comprehensive form.",
           "actionType": "expectation",
+          "step": "Searching for your records",
           "expectations": [
             {
               "type": "element",
-              "selector": "#result-filter"
+              "selector": "//*[contains(@class, 'results-main')]"
             }
           ],
           "id": "088d8233-ce87-4a49-bfe2-38d386764f1b"
         },
         {
           "actionType": "click",
+          "step": "Selecting your record",
           "elements": [
             {
               "type": "button",
-              "selector": "//button[contains(text(), 'Opt Out')]",
+              "selector": ".//button[contains(@class, 'optout-button')]",
               "parent": {
                 "profileMatch": {
-                  "selector": "//div[contains(@class, 'MuiPaper-elevation') and .//button[contains(text(), 'Opt Out')]]",
+                  "selector": "//form[contains(@class, 'person-result-card')]",
                   "profile": {
                     "name": {
-                      "selector": ".//h2",
+                      "selector": ".//h2[contains(@class, 'result-card-name')]",
                       "beforeText": ","
                     },
-                    "alternativeNamesList": {
-                      "selector": ".//div[contains(., 'Aliases')]/following-sibling::div"
-                    },
                     "age": {
-                      "selector": ".//h2",
+                      "selector": ".//h2[contains(@class, 'result-card-name')]",
                       "afterText": ","
                     },
+                    "alternativeNamesList": {
+                      "selector": ".//span[@class='result-entry-label' and normalize-space()='Aliases']/following-sibling::span",
+                      "separator": ","
+                    },
                     "addressCityState": {
-                      "selector": ".//div[h2]/following-sibling::div[p]"
+                      "selector": ".//p[contains(@class, 'result-card-location')]"
                     },
                     "addressCityStateList": {
-                      "selector": ".//div[contains(., 'Locations')]/following-sibling::div/p"
+                      "selector": ".//span[@class='result-entry-label' and normalize-space()='Locations']/following-sibling::span",
+                      "separator": "•"
                     },
                     "relativesList": {
-                      "selector": ".//div[contains(., 'Relatives')]/following-sibling::div/p",
+                      "selector": ".//span[@class='result-entry-label' and normalize-space()='Relatives']/following-sibling::span",
                       "separator": ","
                     }
                   }
@@ -473,45 +529,142 @@
           "id": "6f46ae3c-be37-4827-9635-3a3406a6fff3"
         },
         {
+          "_comment": "BeenVerified shows either the additional-fields form or an email form after the record click. Wait for either before branching.",
           "actionType": "expectation",
+          "step": "Verify you’re human",
           "expectations": [
             {
               "type": "element",
-              "selector": "#additional-fields-form"
+              "selector": "//*[@id='additional-fields-form'] | //form[@id='optout-submit-form']"
             }
           ],
           "id": "8afd175a-9c31-46c8-8a37-eab78c3c37e5"
         },
         {
-          "actionType": "click",
-          "elements": [
-            {
-              "type": "button",
-              "selector": "input[type='checkbox']"
-            }
-          ],
-          "id": "013eb5ef-b479-41a6-af92-da9056c00781"
-        },
-        {
-          "actionType": "click",
-          "elements": [
-            {
-              "type": "button",
-              "selector": "//button[contains(text(), 'Remove my Info')]"
-            }
-          ],
-          "id": "129eb5ff-b469-41a6-af92-da9056c00781"
-        },
-        {
-          "actionType": "expectation",
+          "_comment": "Email form: asks for an address and a captcha, then sends a verification email.",
+          "actionType": "condition",
+          "step": "Verify you’re human",
           "expectations": [
             {
-              "type": "text",
-              "selector": "body",
-              "expect": "Your optout request was submitted."
+              "type": "element",
+              "selector": "//form[@id='optout-submit-form']",
+              "failSilently": true
             }
           ],
-          "id": "8e4d9bb1-7941-4dc1-b7f3-c3d694d93413"
+          "actions": [
+            {
+              "actionType": "fillForm",
+              "step": "Verify you’re human",
+              "selector": "//form[@id='optout-submit-form']",
+              "elements": [
+                {
+                  "type": "email",
+                  "selector": "#optout-email"
+                }
+              ],
+              "id": "0a4c4029-cb37-4fb6-b80c-d1a55781e471"
+            },
+            {
+              "actionType": "userAssist",
+              "step": "Verify you’re human",
+              "highlight": "#optout-submit-form #captcha-widget iframe",
+              "completeWhen": [
+                {
+                  "type": "element",
+                  "selector": "//form[@id='optout-submit-form']//iframe[@data-hcaptcha-response != '']"
+                }
+              ],
+              "id": "d0f28685-8bff-4557-8df4-32cc0c688628"
+            },
+            {
+              "actionType": "click",
+              "step": "Submitting your request",
+              "elements": [
+                {
+                  "type": "button",
+                  "selector": "//form[@id='optout-submit-form']//button[@aria-label='verification-email-button']"
+                }
+              ],
+              "id": "70598df8-81ae-4d4d-978c-a58903ebf1c9"
+            },
+            {
+              "actionType": "expectation",
+              "step": "Waiting for the confirmation email",
+              "expectations": [
+                {
+                  "type": "element",
+                  "selector": "//h2[contains(@class, 'submit-message-title')]"
+                },
+                {
+                  "type": "text",
+                  "selector": "body",
+                  "expect": "Your request has been received."
+                }
+              ],
+              "id": "738660a3-f60b-4fa8-8c30-d0a896bab5f2"
+            }
+          ],
+          "id": "5dd6c183-2935-4dbd-926c-4b3edc7cb4e7"
+        },
+        {
+          "_comment": "Additional-fields form.",
+          "actionType": "condition",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "#additional-fields-form",
+              "failSilently": true
+            }
+          ],
+          "actions": [
+            {
+              "actionType": "userAssist",
+              "step": "Verify you’re human",
+              "highlight": "#additional-fields-form #captcha-widget iframe",
+              "completeWhen": [
+                {
+                  "type": "element",
+                  "selector": "//form[@id='additional-fields-form']//iframe[@data-hcaptcha-response != '']"
+                }
+              ],
+              "id": "3f9d6a28-81c4-4e0b-a7d2-5b6e9c1f4a07"
+            },
+            {
+              "actionType": "click",
+              "step": "Submitting your request",
+              "elements": [
+                {
+                  "type": "button",
+                  "selector": "input[type='checkbox']"
+                }
+              ],
+              "id": "013eb5ef-b479-41a6-af92-da9056c00781"
+            },
+            {
+              "actionType": "click",
+              "step": "Submitting your request",
+              "elements": [
+                {
+                  "type": "button",
+                  "selector": "//form[@id='additional-fields-form']//*[contains(@class, 'additional-footer')]//button"
+                }
+              ],
+              "id": "129eb5ff-b469-41a6-af92-da9056c00781"
+            },
+            {
+              "actionType": "expectation",
+              "step": "Waiting for the confirmation email",
+              "expectations": [
+                {
+                  "type": "text",
+                  "selector": "body",
+                  "expect": "Your optout request was submitted."
+                }
+              ],
+              "id": "8e4d9bb1-7941-4dc1-b7f3-c3d694d93413"
+            }
+          ],
+          "id": "cd72918f-c6de-4e85-8c66-5e13f2fff231"
         },
         {
           "actionType": "emailConfirmation",
@@ -539,5 +692,5 @@
     "maxAttempts": -1
   },
   "addedDatetime": 1744978506975,
-  "removedAt": 1784914357590
+  "removedAt": null
 }

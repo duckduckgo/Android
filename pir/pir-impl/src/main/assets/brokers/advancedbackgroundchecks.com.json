@@ -1,7 +1,7 @@
 {
   "name": "AdvancedBackgroundChecks",
   "url": "advancedbackgroundchecks.com",
-  "version": "0.14.1",
+  "version": "0.15.0",
   "userAgent": {
     "macOS": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Safari/605.1.15",
     "iOS": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1"
@@ -18,6 +18,35 @@
           "actionType": "navigate",
           "id": "070b6417-8ccd-4111-b5ae-7ae470b0399a",
           "url": "https://www.advancedbackgroundchecks.com/find/name/${firstName|hyphenated|downcase}-${lastName|hyphenated|downcase}/in/${state|upcase}/${city|hyphenated|downcase}"
+        },
+        {
+          "actionType": "executeScript",
+          "id": "a3c9f2e7-4b1d-4e6a-8f0c-2d7b5e9a1c64",
+          "script": "// Shared by brokers whose Cloudflare blocks requests that carry no same-site\n// Referer. A native navigate sends no Referer, so the first load gets a 403\n// \"Sorry, you have been blocked\" page (#cf-error-details), served at the\n// requested URL itself. A link back to that URL, clicked from the block page,\n// repeats the request with a same-site Referer.\n//\n// Only adds the link on the block page. Pair it with a condition that clicks\n// #ddg-pir-referer-retry when present (failSilently), so scans that were not\n// blocked skip the click. See \"Cloudflare checks\" in broker-instructions.md.\n//\n// Called as function (userProfile, root); userProfile is unused.\n\nfunction isCloudflareBlockPage(doc) {\n  return doc.getElementById(\"cf-error-details\") !== null;\n}\n\nif (isCloudflareBlockPage(root)) {\n  var link = root.createElement(\"a\");\n  link.id = \"ddg-pir-referer-retry\";\n  link.href = root.location.href;\n  link.textContent = \"retry\";\n  link.style.cssText =\n    \"position:fixed;top:0;left:0;z-index:2147483647;display:block;width:20px;height:20px;\";\n  root.body.appendChild(link);\n}\n"
+        },
+        {
+          "actionType": "condition",
+          "id": "e4b8c1d6-2f7a-4a3e-9c5b-7d1e0f6a2b98",
+          "_comment": "only on the Cloudflare block page: click the retry link so the search is requested again with a same-site Referer",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//a[@id='ddg-pir-referer-retry']",
+              "failSilently": true
+            }
+          ],
+          "actions": [
+            {
+              "actionType": "click",
+              "id": "c7d1e8b2-5a3f-4c9e-a6b0-9e2f4d8c1a73",
+              "elements": [
+                {
+                  "type": "button",
+                  "selector": "//a[@id='ddg-pir-referer-retry']"
+                }
+              ]
+            }
+          ]
         },
         {
           "actionType": "expectation",
