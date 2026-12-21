@@ -16,8 +16,9 @@
                                checks the harness itself (run it after changing prove.py); see tests/.
                                --offline runs only the cases that need no device
 
-A proof is a module with a docstring (the claim) and run(android). It acts through verify.sh and records
-checks with android.check(). Exit 0 PASS (at least one check, all passed), 1 FAIL (a check failed),
+A proof is a module with a docstring (the claim), FEATURE (the features/<FEATURE>.md map it drives) and
+run(android). It acts through verify.sh and records checks with android.check(). A proof whose feature has no
+map lists "no feature map" under Problems and leaves feature-map-draft.md, drafted from the run, in its folder. Exit 0 PASS (at least one check, all passed), 1 FAIL (a check failed),
 2 ERROR (setup, a driving step or the installed build went wrong). An error is never a pass, and the run
 stops at the first one instead of failing every check after it.
 
@@ -32,6 +33,7 @@ import importlib.util
 import json
 import os
 import re
+import shlex
 import shutil
 import struct
 import subprocess
@@ -54,6 +56,12 @@ V = str(SKILL / "verify.sh")
 STATE = REPO / "build" / "verify" / "state"
 DEFAULT_EVIDENCE = Path(os.environ.get("VERIFY_EVIDENCE_ROOT") or Path.home() / ".cache" / "ddg-verify-android" / "evidence")
 PIXEL_LINE = re.compile(r"Pixel (?:sent|enqueued): (?:\S+ )?(\S+) with params")
+FEATURES = SKILL / "features"
+FEATURE_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+DRAFT = "feature-map-draft.md"
+# The verify.sh commands a map's "Driving it" section is made of; reads without a selector, captures and setup aren't.
+DRIVING = {"tap", "type", "key", "scroll", "swipe", "open", "launch", "restart", "reset", "wait", "assert", "checked",
+           "rows", "web", "probe", "subs"}
 
 
 class Error(Exception):
@@ -70,7 +78,8 @@ def ui_log(line):
 
 def verify(*args, check=True):
     p = subprocess.run([V, *map(str, args)], capture_output=True, text=True, cwd=REPO)
-    ui_log(f"verify.sh {' '.join(map(str, args))} -> exit {p.returncode}")
+    # Quoted as a shell would need it, so a drafted feature map can quote the line as a command.
+    ui_log(f"verify.sh {shlex.join(map(str, args))} -> exit {p.returncode}")
     if check and p.returncode != 0:
         raise Error(f"verify.sh {' '.join(map(str, args))} failed ({p.returncode}): {(p.stderr or p.stdout).strip()}")
     return p
@@ -288,6 +297,78 @@ def load(path):
     return module
 
 
+def feature_problem(feature, drafted):
+    """The Problems line for a proof's FEATURE: None when features/<FEATURE>.md exists."""
+    if not isinstance(feature, str) or not FEATURE_NAME.fullmatch(feature):
+        return 'no feature declared: set FEATURE = "<name>" in the proof, naming the features/<name>.md it drives'
+    if (FEATURES / f"{feature}.md").is_file():
+        return None
+    return (f"no feature map: features/{feature}.md doesn't exist"
+            + (f"; {DRAFT} in the attempt folder drafts one from this run" if drafted else ""))
+
+
+def driven(log):
+    """The driving commands a run's ui.log recorded, as `$V ...` lines in order, repeats collapsed."""
+    out = []
+    for line in log.splitlines():
+        hit = re.fullmatch(r"verify\.sh ((\S+).*) -> exit (\d+)", line)
+        if not hit or hit[2] not in DRIVING:
+            continue
+        command = f"$V {hit[1]}" + (f"   # exit {hit[3]}" if hit[3] != "0" else "")
+        if not out or out[-1] != command:
+            out.append(command)
+    return out
+
+
+def screens(attempt, m):
+    """The activities the run's screenshots show, in the order taken, from the sidecar verify.sh shot writes."""
+    out = []
+    for shot in m.get("shots") or []:
+        try:
+            activity = json.loads((Path(attempt) / f"{shot}.json").read_text()).get("activity")
+        except (OSError, ValueError):
+            continue
+        if activity and activity != "-" and activity not in out:
+            out.append(activity)
+    return out
+
+
+def draft_feature_map(attempt, m):
+    """A features/<FEATURE>.md in the README's shape, from what one run saw: its claim, checks, screens, commands,
+    notes, unverified items and error. Every line a person must write is marked TODO."""
+    attempt, feature = Path(attempt), m["feature"]
+    log = attempt / m["device_dir"] / "ui.log" if m.get("device_dir") else None
+    commands = driven(log.read_text()) if log and log.is_file() else []
+    seen = screens(attempt, m)
+    title = feature.replace("-", " ").capitalize()
+    claim = (m["proof"].get("doc") or "").split("\n\n")[0].replace("\n", " ").strip()
+    on = f"{m.get('model') or 'a device'} (API {m.get('api') or '?'})"
+    checks = [f"- `{c['check']}` ({'pass' if c['ok'] else 'FAIL'})" for c in m.get("checks") or []]
+    gotchas = ([f"- The run stopped with an error: {ev.headline(m['error'])}"] if m.get("error") else [])
+    gotchas += [f"- {n}" for n in m.get("notes") or []]
+    gotchas += [f"- Not verified by the run: {u['what']} ({u['why']})" for u in m.get("unverified") or []]
+    gotchas += [f"- TODO: anything else that tripped the run up. Driven so far: the run of `{m['proof']['name']}` "
+                f"on {on}, {m['verdict']}; not driven: TODO."]
+    return "\n".join([
+        f"# {title}", "",
+        f"<!-- Drafted by prove.py from one run of {m['proof']['name']}. Replace each TODO from what the run's video,",
+        f"     screenshots and ui.log show, then save as features/{feature}.md with the README row at the end. -->", "",
+        f"TODO: one paragraph of user-visible behaviour. The proof claimed: {claim or 'nothing (no docstring)'}", "",
+        "## Sub-features", "",
+        "TODO: short ids, one line each, naming the observable result. The run checked:", "",
+        *(checks or ["- nothing"]), "",
+        "## How to get to it (user POV)", "",
+        "TODO: every entry point a user has. The run's screenshots show, in order: "
+        + (", ".join(f"`{s}`" for s in seen) or "no screens") + ".", "",
+        "## Driving it with verify.sh", "",
+        f"TODO: the commands per entry point and the end state that proves it. The run on {on} made these, in order:", "",
+        "```bash", *(commands or ["# none recorded"]), "```", "",
+        "## Gotchas", "", *gotchas, "",
+        "<!-- README row for the Features table:", "",
+        f"| [{feature}.md]({feature}.md) | TODO: {title} | TODO: starting point"
+        + (f", first seen `{seen[0]}`" if seen else "") + " |", "-->", ""])
+
+
 def build_label(build):
     if not build:
         return "build not read: the run stopped before doctor passed"
@@ -429,6 +510,9 @@ def prove(path, attempt):
         error += f"\nscreen at the failure: {', '.join(f'{device_dir}/{f}' for f in android.failure_files)}; commands run: {device_dir}/ui.log"
 
     checks = android.checks if android else []
+    feature = getattr(proof, "FEATURE", None) if proof else None
+    # A run that never reached the proof (doctor failed) says nothing about its feature.
+    problem = feature_problem(feature, drafted=bool(folder)) if proof else None
     verdict = "ERROR" if error else "PASS" if checks and all(c["ok"] for c in checks) else "FAIL"
     kept = lambda names: [f"{device_dir}/{n}" for n in names if folder and (folder / n).is_file()]
     m = {"verdict": verdict, "error": error,
@@ -436,21 +520,26 @@ def prove(path, attempt):
                    "repo_path": repo_path(path),
                    "source": Path(path).read_text() if Path(path).is_file() else ""},
          "device": serial, **props, "build": build, "revision": revision(), "checks": checks,
-         "live": list(getattr(proof, "LIVE", [])) if proof else [],
+         "feature": feature, "live": list(getattr(proof, "LIVE", [])) if proof else [],
          "unverified": android.unverified_items if android else [],
          "notes": android.notes if android else [], "sections": android.sections if android else [],
          "attempt": str(attempt), "device_dir": device_dir if folder else None,
          "videos": kept(videos), "shots": kept(dict.fromkeys(android.shots if android else [])),
          "logs": kept(["ui.log", "layout-at-failure.json"]),
-         "problems": [f"{v} missing: screenrecord saved nothing" for v in videos if not (folder / v).is_file()],
+         "problems": [f"{v} missing: screenrecord saved nothing" for v in videos if not (folder / v).is_file()]
+                     + ([problem] if problem else []),
          "finished": datetime.datetime.now().isoformat(timespec="seconds"),
          "exit": {"PASS": 0, "FAIL": 1}.get(verdict, 2)}
     ev.draw_run(attempt, m)
+    if problem and problem.startswith("no feature map") and folder:
+        (attempt / DRAFT).write_text(draft_feature_map(attempt, m))
+        m["feature_map_draft"] = DRAFT
     write_run(attempt, m)
     passed = sum(c["ok"] for c in checks)
     drawn = ", ".join(Path(p).name for p in m["images"].values())
     print(f"VERDICT {verdict}  checks {passed}/{len(checks)}" + (f"\nERROR {error}" if error else "")
           + (f"\ndrew {drawn}" if drawn else "") + "".join(f"\nPROBLEM {p}" for p in m["problems"])
+          + (f"\ndrafted {attempt / DRAFT}" if m.get("feature_map_draft") else "")
           + f"\nevidence {attempt}  (report.md, index.html)")
     return m
 
@@ -752,7 +841,8 @@ def summarize(before, after, comparison=None):
         outcome_line += (" Failed: " + "; ".join(c["check"] + (f" ({c['detail']})" if c["detail"] else "") for c in bad[:5]) + "."
                          if bad else " The one check passed." if len(a["checks"]) == 1
                          else f" All {len(a['checks'])} checks passed." if a["checks"] else " No checks ran.")
-    problems = [p for m in (b, a) if m for p in m.get("problems") or []] + ((comparison or {}).get("problems") or [])
+    problems = list(dict.fromkeys([p for m in (b, a) if m for p in m.get("problems") or []]
+                                  + ((comparison or {}).get("problems") or [])))
     outcome_line += (" Problems: " + "; ".join(problems) + ".") if problems else ""
     lines += [outcome_line, ""]
 
@@ -914,6 +1004,47 @@ def selftest_evidence(folder):
     return problems
 
 
+def selftest_feature_map(folder):
+    """The feature checks and the draft, from a fixture run of a proof whose feature has no map."""
+    problems = []
+    if feature_problem("tabs", True) is not None:
+        problems.append("features/tabs.md exists but was flagged")
+    for bad in (None, "Tabs.md", 3):
+        if not (feature_problem(bad, True) or "").startswith("no feature declared"):
+            problems.append(f"FEATURE = {bad!r} wasn't flagged as undeclared")
+    unmapped = feature_problem("verify-selftest-unmapped", True) or ""
+    if not unmapped.startswith("no feature map: features/verify-selftest-unmapped.md") or DRAFT not in unmapped:
+        problems.append(f"an unmapped feature isn't flagged with its draft: {unmapped!r}")
+    attempt = folder / "unmapped"
+    (attempt / "dev").mkdir(parents=True)
+    (attempt / "dev" / "ui.log").write_text("\n".join([
+        "verify.sh doctor -> exit 0", "verify.sh record start recording-1.mp4 -> exit 0", "  adb shell date -> 0",
+        "verify.sh where -> exit 0", "verify.sh tap id:browserMenu -> exit 0", "verify.sh wait 'text:Add Bookmark' 5 -> exit 0",
+        "verify.sh wait 'text:Add Bookmark' 5 -> exit 0", "verify.sh tap 'text:Add Bookmark' -> exit 0",
+        "verify.sh shot added.png -> exit 0", "verify.sh assert visible id:bookmarkSnackbar -> exit 15"]) + "\n")
+    for shot, activity in (("menu", "BrowserActivity"), ("added", "BookmarksActivity"), ("again", "BookmarksActivity")):
+        (attempt / "dev" / f"{shot}.png.json").write_text(json.dumps({"activity": activity}))
+    m = {"verdict": "FAIL", "error": None, "feature": "verify-selftest-unmapped", "model": "Pixel 7", "api": "36",
+         "proof": {"name": "bookmark", "doc": "Add Bookmark saves the page.\n\nMore."}, "device_dir": "dev",
+         "shots": ["dev/menu.png", "dev/added.png", "dev/again.png"], "checks": [{"check": "saved", "ok": False, "detail": ""}],
+         "notes": ["the cookie prompt showed"], "unverified": [{"what": "the snackbar", "why": "gone too fast"}]}
+    draft = draft_feature_map(attempt, m)
+    h2 = re.findall(r"^## (.+)$", draft, re.M)
+    if h2 != ["Sub-features", "How to get to it (user POV)", "Driving it with verify.sh", "Gotchas"]:
+        problems.append(f"draft H2s aren't the README's: {h2}")
+    for must in ("# Verify selftest unmapped\n", "The proof claimed: Add Bookmark saves the page.", "- `saved` (FAIL)",
+                 "`BrowserActivity`, `BookmarksActivity`.", "$V tap id:browserMenu\n$V wait 'text:Add Bookmark' 5\n$V tap 'text:Add Bookmark'\n",
+                 "$V assert visible id:bookmarkSnackbar   # exit 15", "- the cookie prompt showed",
+                 "- Not verified by the run: the snackbar (gone too fast)",
+                 "| [verify-selftest-unmapped.md](verify-selftest-unmapped.md) | TODO: Verify selftest unmapped |"):
+        if must not in draft:
+            problems.append(f"draft lacks {must!r}")
+    for never in ("doctor", "record start", "shot added", "verify.sh where", "adb shell"):
+        if never in draft:
+            problems.append(f"draft has {never!r}, which isn't a driving command")
+    return problems
+
+
 def selftest(offline=False, evidence_dir=None):
     """Runs the offline cases (pr-summary, evidence folders, images and pages), then the tests/ proofs and a stale build,
     and checks each verdict. Exit 0 when all behave."""
@@ -968,11 +1099,17 @@ def selftest(offline=False, evidence_dir=None):
         drawn = selftest_evidence(folder)
         results.append(("an attempt gets key frames, a poster, report.md in scenario order and a self-contained index.html",
                         drawn, "; ".join(drawn)))
+        mapped = selftest_feature_map(folder)
+        results.append(("a missing or undeclared feature map is flagged, and the draft has the README's shape and the run's commands",
+                        mapped, "; ".join(mapped)))
         if not offline:
             root = Path(evidence_dir).resolve() if evidence_dir else folder / "attempts"
             cases = [
-                ("harness checks pass, an unverified item doesn't fail them, and the run is filmed", "harness.py", 0,
-                 ("VERDICT PASS", "UNVERIFIED", "drew poster.png", "report.md, index.html"), ("PROBLEM",)),
+                ("harness checks pass, an unverified item doesn't fail them, the run is filmed, and its unmapped feature "
+                 "is flagged with a draft", "harness.py", 0,
+                 ("VERDICT PASS", "UNVERIFIED", "drew poster.png", "report.md, index.html",
+                  "PROBLEM no feature map: features/verify-selftest-unmapped.md", f"/{DRAFT}"),
+                 ("not drawn", "screenrecord saved nothing")),
                 ("a wrong expectation is FAIL", "must_fail.py", 1, ("FAIL pixel m_verify_never_fired fired", "FAIL a log line that was never written"), ()),
                 ("a broken step is ERROR, stops the run and saves the screen as a key frame", "must_error.py", 2,
                  ("VERDICT ERROR", "layout-at-failure.json", "drew key-frames.png"), ("never reached",)),

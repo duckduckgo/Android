@@ -107,11 +107,19 @@ prints the branch, commit and dirty file count so the evidence names the code un
 
 ## Prove
 
-A proof is a Python file with a docstring stating the claim and `run(android)`, which drives the app
-through this skill's commands and records `android.check(...)` results. A proof is throwaway: write one in
+A proof is a Python file with a docstring stating the claim, `FEATURE` naming the feature map it drives, and
+`run(android)`, which drives the app through this skill's commands and records `android.check(...)` results. A proof is throwaway: write one in
 `proofs/` to verify what one PR changes, and only that, using the shared paths in `proofs/steps.py`. Never
 commit it (`.gitignore` keeps it out): `pr-summary` puts its source in the PR, and what it taught you about
 the app goes into the recipe.
+
+When `features/<FEATURE>.md` doesn't exist, the run lists "no feature map" under Problems in `report.md` and
+`pr-summary`, and leaves `feature-map-draft.md` in the attempt folder: the README's shape with the run's claim,
+checks, screens, `verify.sh` commands, notes and unverified items filled in and every other line marked TODO.
+Replace the TODOs from what the run's video and screenshots show, save it as `features/<FEATURE>.md` with the
+README row at its end, and offer it to the user as a follow-up PR on its own branch, apart from the change's PR.
+A feature with no map is the one that most needs a proof, not hand driving: a hand-driven run leaves nothing to
+rerun and drafts no map.
 
 ```bash
 P=.agents/skills/verify-android/prove.py
@@ -138,6 +146,7 @@ The `android` handle a proof gets:
 - **Read:** `where`, `text`, `lines`, `checked`, `rows(label_id, control_id)` (each list row's label with the control in that same row, for a switch beside an app's name), `windows`, `ui`, `web_targets`, `visible`, `wait`, `web_eval`, `poll(read, until, timeout)`.
 - **Check:** `check(what, ok, detail)`; `mark()` right before the action under test, then `expect_pixel(name)` / `expect_no_pixel(name)` (the pixels the debug build logs, independently of the screen) and `expect_log(what, pattern)` (a logcat line matching the regex since the mark).
 - **Report:** `note(text)`, `section(title, markdown)`, and `unverified(what, why)` for something the proof couldn't check: listed in the report and `pr-summary`, never a pass and never a fail (a proof with only those is FAIL, as with no checks).
+- A module-level `FEATURE = "tabs"` names the map the proof drives (`features/tabs.md`); a proof without one lists "no feature declared" under Problems.
 - A module-level `LIVE = ["Duck.ai chat"]` names the live services the proof depends on; the report and `pr-summary` list them.
 
 `build --base <ref>` builds the ref in `build/verify/base-worktree`, a worktree this skill owns and moves
@@ -153,7 +162,7 @@ Each run writes a fresh attempt folder, `<evidence dir>/<stamp>-<proof name>-<id
 
 ```
 <stamp>-<name>-<id>/
-  proof.py  proof.json  report.md  index.html
+  proof.py  proof.json  report.md  index.html  feature-map-draft.md (only when the feature has no map)
   <device model>/            recording-1.mp4 (more segments after 160 s), the proof's screenshots (each with the
                              .layout.json and .json that `shot` writes), ui.log, key-frames.png, poster.png,
                              and on an error layout-at-failure.json and at-failure.png
