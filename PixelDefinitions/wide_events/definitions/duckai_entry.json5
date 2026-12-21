@@ -81,13 +81,13 @@
                     },
                     "time_to_first_prompt_ms_bucketed": {
                         "type": "string",
-                        "description": "Time from entry to first submitted prompt, rounded down to a bucket boundary in milliseconds",
-                        "enum": ["0", "1000", "5000", "10000", "30000", "60000", "300000", "600000"]
+                        "description": "Time from entry to first submitted prompt, rounded down to a bucket boundary in milliseconds. -1 when the device clock moved backwards during the interval",
+                        "enum": ["-1", "0", "1000", "5000", "10000", "30000", "60000", "300000", "600000"]
                     },
                     "time_in_duckai_ms_bucketed": {
                         "type": "string",
-                        "description": "Time from entry to exit, rounded down to a bucket boundary in milliseconds",
-                        "enum": ["0", "1000", "5000", "10000", "30000", "60000", "300000", "600000"]
+                        "description": "Time from entry to exit, rounded down to a bucket boundary in milliseconds. -1 when the device clock moved backwards during the interval",
+                        "enum": ["-1", "0", "1000", "5000", "10000", "30000", "60000", "300000", "600000"]
                     },
                     "exit_trigger": {
                         "type": "string",
