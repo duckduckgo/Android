@@ -48,7 +48,6 @@ import com.duckduckgo.autofill.impl.importing.promo.BookmarksInPasswordsImportPr
 import com.duckduckgo.autofill.impl.importing.promo.BookmarksInPasswordsImportPromotionViewModel.Command.LaunchBookmarksImport
 import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames.IMPORT_PROMOTION_CONFIRMED
 import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames.IMPORT_PROMOTION_DISPLAYED
-import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.google.ExternalImportAuthSuppressor
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.codegen.annotations.PriorityKey
@@ -99,9 +98,6 @@ class BookmarksInPasswordsImportPromotionView @JvmOverloads constructor(
 
     @Inject
     lateinit var importFromGoogleLauncher: ImportFromGoogleLauncher
-
-    @Inject
-    lateinit var externalImportAuthSuppressor: ExternalImportAuthSuppressor
 
     var callback: Callback? = null
 
@@ -158,16 +154,14 @@ class BookmarksInPasswordsImportPromotionView @JvmOverloads constructor(
         val importResult = CompletableDeferred<ImportFromGoogleResult>()
         pendingImportResult = importResult
 
-        // the host dismisses on success, which clears the auth grace period before the passwords screen checks it,
-        // so we suppress the prompt instead; the passwords screen consumes the suppression as soon as it restarts
-        externalImportAuthSuppressor.suppressAuthPromptWhileRunning {
+        val import: suspend () -> Unit = {
             importFromGoogleLauncher.launchBookmarksImport(IMPORT_PARAMS, launcher)
             val result = importResult.await()
-            // the result can arrive before the host restarts; staying in the block until resumed keeps the suppression available to its onStart
             findViewTreeLifecycleOwner()!!.lifecycle.withResumed {
                 viewModel.onBookmarksImportFinished(result is ImportFromGoogleResult.Success)
             }
         }
+        callback?.withSuppressedAuth(import) ?: import()
     }
 
     private tailrec fun Context.findComponentActivity(): ComponentActivity? = when (this) {

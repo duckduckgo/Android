@@ -4,7 +4,7 @@ name: "Autofill: Will backfill username in a multi-step login form"
 tags:
     - autofillBackfillingUsername
 ---
-# Pre-requisite: Requires app be built with -Pautofill-disable-auth-requirement flag to disable auth requirement
+# Pre-requisite: Requires app be built with -Pdevice-auth-disable-auth-requirement flag to disable auth requirement
 
 - retry:
     maxRetries: 3

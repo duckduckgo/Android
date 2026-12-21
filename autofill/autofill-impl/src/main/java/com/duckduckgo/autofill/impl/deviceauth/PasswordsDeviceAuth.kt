@@ -1,0 +1,45 @@
+/*
+ * Copyright (c) 2026 DuckDuckGo
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.duckduckgo.autofill.impl.deviceauth
+
+import com.duckduckgo.autofill.impl.R
+import com.duckduckgo.deviceauth.api.AuthScope
+import com.duckduckgo.deviceauth.api.AuthScopeConfigurationPlugin
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Request
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.VerifyText
+import com.duckduckgo.di.scopes.AppScope
+import dev.zacsweers.metro.ContributesIntoSet
+import javax.inject.Inject
+
+internal val PASSWORDS_AUTH_SCOPE = AuthScope("passwords")
+internal val IN_APP_AUTOFILL_AUTH_SCOPE = AuthScope("in-app-autofill")
+
+val PASSWORDS_ACCESS_REQUEST = Request(VerifyText(title = R.string.biometric_prompt_title, message = R.string.autofill_auth_text_for_access))
+
+val DELETE_ALL_PASSWORDS_REQUEST = Request(
+    VerifyText(title = R.string.autofill_title_text_for_delete_all, message = R.string.autofill_auth_text_for_delete_all),
+)
+
+@ContributesIntoSet(AppScope::class)
+class PasswordsAuthScopeConfigurationPlugin @Inject constructor() : AuthScopeConfigurationPlugin {
+    override val configuration = AuthScope.Configuration(PASSWORDS_AUTH_SCOPE)
+}
+
+@ContributesIntoSet(AppScope::class)
+class InAppAutofillAuthScopeConfigurationPlugin @Inject constructor() : AuthScopeConfigurationPlugin {
+    override val configuration = AuthScope.Configuration(IN_APP_AUTOFILL_AUTH_SCOPE)
+}

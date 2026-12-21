@@ -18,7 +18,6 @@ package com.duckduckgo.autofill.impl.engagement.store
 
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
-import com.duckduckgo.autofill.impl.deviceauth.DeviceAuthenticator
 import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames.AUTOFILL_ENGAGEMENT_ACTIVE_USER
 import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames.AUTOFILL_ENGAGEMENT_ENABLED_USER
 import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames.AUTOFILL_ENGAGEMENT_STACKED_LOGINS
@@ -35,6 +34,7 @@ import com.duckduckgo.autofill.store.engagement.AutofillEngagementDao
 import com.duckduckgo.autofill.store.engagement.AutofillEngagementDatabase
 import com.duckduckgo.autofill.store.engagement.AutofillEngagementEntity
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.deviceauth.api.DeviceSecurity
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -73,7 +73,7 @@ class DefaultAutofillEngagementRepository @Inject constructor(
     private val engagementBucketing: AutofillEngagementBucketing,
     private val dispatchers: DispatcherProvider,
     private val secureStorage: SecureStorage,
-    private val deviceAuthenticator: DeviceAuthenticator,
+    private val deviceSecurity: DeviceSecurity,
     private val autofillServiceStore: AutofillServiceStore,
     private val autofillPrefsStore: AutofillPrefsStore,
 ) : AutofillEngagementRepository {
@@ -170,7 +170,7 @@ class DefaultAutofillEngagementRepository @Inject constructor(
     private suspend fun canSendAutofillToggleStatus(): Boolean {
         return withContext(dispatchers.io()) {
             val secureStorageSupported = secureStorage.canAccessSecureStorage()
-            val deviceAuthEnabled = deviceAuthenticator.hasValidDeviceAuthentication()
+            val deviceAuthEnabled = deviceSecurity.isScreenLockSet()
             secureStorageSupported && deviceAuthEnabled
         }
     }

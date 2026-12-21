@@ -27,10 +27,10 @@ import com.duckduckgo.autofill.api.AutofillImportLaunchSource.PasswordManagement
 import com.duckduckgo.autofill.api.AutofillScreenLaunchSource
 import com.duckduckgo.autofill.api.domain.app.LoginCredentials
 import com.duckduckgo.autofill.api.email.EmailManager
-import com.duckduckgo.autofill.impl.R
 import com.duckduckgo.autofill.impl.asString
-import com.duckduckgo.autofill.impl.deviceauth.DeviceAuthenticator
-import com.duckduckgo.autofill.impl.deviceauth.DeviceAuthenticator.AuthConfiguration
+import com.duckduckgo.autofill.impl.deviceauth.AutofillAuthenticators
+import com.duckduckgo.autofill.impl.deviceauth.DELETE_ALL_PASSWORDS_REQUEST
+import com.duckduckgo.autofill.impl.deviceauth.PASSWORDS_ACCESS_REQUEST
 import com.duckduckgo.autofill.impl.importing.capability.PasswordImportAvailability
 import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames
 import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames.AUTOFILL_DELETE_LOGIN
@@ -57,8 +57,8 @@ import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsMa
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.ExitDisabledMode
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.ExitListMode
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.ExitLockedMode
+import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.FinishWithoutAuthentication
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.InitialiseViewAfterUnlock
-import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.LaunchDeviceAuth
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.OfferUserUndoDeletion
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.OfferUserUndoMassDeletion
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.Command.ShowCredentialMode
@@ -87,7 +87,6 @@ import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsMa
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.ListModeCommand.LaunchImportGooglePasswords
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.ListModeCommand.LaunchReportAutofillBreakageConfirmation
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.ListModeCommand.LaunchResetNeverSaveListConfirmation
-import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.ListModeCommand.PromptUserToAuthenticateMassDeletion
 import com.duckduckgo.autofill.impl.ui.credential.management.AutofillPasswordsManagementViewModel.ListModeCommand.ReevalutePromotions
 import com.duckduckgo.autofill.impl.ui.credential.management.neversaved.NeverSavedSitesViewState
 import com.duckduckgo.autofill.impl.ui.credential.management.searching.CredentialListFilter
@@ -98,6 +97,10 @@ import com.duckduckgo.autofill.impl.urlmatcher.AutofillUrlMatcher
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.extensions.toBinaryString
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Response
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Suppression
+import com.duckduckgo.deviceauth.api.DeviceSecurity
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.sync.api.engine.SyncEngine
 import com.duckduckgo.sync.api.engine.SyncEngine.SyncTrigger.FEATURE_READ
@@ -118,12 +121,16 @@ import java.util.UUID
 import javax.inject.Inject
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.contract
+import kotlin.time.Duration.Companion.minutes
+
+private val MAX_IMPORT_AUTH_SUPPRESSION = 3.minutes
 
 @ContributesViewModel(ActivityScope::class)
 class AutofillPasswordsManagementViewModel @Inject constructor(
     private val autofillStore: InternalAutofillStore,
     private val clipboardInteractor: AutofillClipboardInteractor,
-    private val deviceAuthenticator: DeviceAuthenticator,
+    private val deviceSecurity: DeviceSecurity,
+    autofillAuthenticators: AutofillAuthenticators,
     private val pixel: Pixel,
     private val dispatchers: DispatcherProvider,
     private val credentialListFilter: CredentialListFilter,
@@ -167,6 +174,14 @@ class AutofillPasswordsManagementViewModel @Inject constructor(
     private var credentialModeBeforeLocking: CredentialMode? = null
 
     private var combineJob: Job? = null
+
+    val passwordsAuthenticator: DeviceAuthenticator = autofillAuthenticators.newPasswordsAuthenticator(viewModelScope)
+
+    private var unlockJob: Job? = null
+
+    private var importSuppression: Suppression? = null
+
+    private var importFinished = false
 
     // we only want to send this once for this 'session' of being in the management screen
     private var importGooglePasswordButtonShownPixelSent = false
@@ -325,14 +340,14 @@ class AutofillPasswordsManagementViewModel @Inject constructor(
         }
     }
 
-    suspend fun launchDeviceAuth(suppressAuthPrompt: Boolean = false) {
+    suspend fun launchDeviceAuth() {
         if (!autofillStore.autofillAvailable()) {
             logcat(VERBOSE) { "Can't access secure storage so can't offer autofill functionality" }
             deviceUnsupported()
             return
         }
 
-        if (deviceAuthenticator.isAuthenticationRequiredForAutofill() && !deviceAuthenticator.hasValidDeviceAuthentication()) {
+        if (deviceSecurity.isAuthenticationRequired() && !deviceSecurity.isScreenLockSet()) {
             logcat(VERBOSE) { "Can't show device auth as there is no valid device authentication" }
             disabled()
             return
@@ -343,12 +358,40 @@ class AutofillPasswordsManagementViewModel @Inject constructor(
         if (shouldAskAuth) {
             logcat(VERBOSE) { "No credentials; can skip showing device auth" }
             unlock()
-        } else if (suppressAuthPrompt) {
-            logcat(VERBOSE) { "Auth prompt suppressed by caller; unlocking without device auth" }
-            unlock()
         } else {
-            addCommand(LaunchDeviceAuth)
+            authenticateToUnlock()
         }
+    }
+
+    private fun authenticateToUnlock() {
+        if (unlockJob?.isActive == true) return
+        lock()
+        unlockJob = viewModelScope.launch {
+            val response = passwordsAuthenticator.authenticate(PASSWORDS_ACCESS_REQUEST)
+            if (response is Response.Allowed) {
+                unlock()
+            } else {
+                logcat(VERBOSE) { "Device auth did not allow access: $response" }
+                addCommand(FinishWithoutAuthentication)
+            }
+        }
+    }
+
+    fun onImportStarted() {
+        importSuppression?.end()
+        importSuppression = passwordsAuthenticator.suppressAuthentication(MAX_IMPORT_AUTH_SUPPRESSION)
+        importFinished = false
+    }
+
+    fun onImportFinished() {
+        importFinished = importSuppression != null
+    }
+
+    fun onScreenPaused() {
+        if (!importFinished) return
+        importSuppression?.end()
+        importSuppression = null
+        importFinished = false
     }
 
     fun lock() {
@@ -746,16 +789,15 @@ class AutofillPasswordsManagementViewModel @Inject constructor(
     }
 
     fun onDeleteAllPasswordsConfirmed() {
-        val authConfiguration = AuthConfiguration(
-            requireUserAction = true,
-            displayTextResource = R.string.autofill_auth_text_for_delete_all,
-            displayTitleResource = R.string.autofill_title_text_for_delete_all,
-        )
-
-        addCommand(PromptUserToAuthenticateMassDeletion(authConfiguration))
+        viewModelScope.launch {
+            val response = passwordsAuthenticator.requireAuthentication(DELETE_ALL_PASSWORDS_REQUEST)
+            if (response is Response.Allowed) {
+                deleteAllPasswords()
+            }
+        }
     }
 
-    fun onAuthenticatedToDeleteAllPasswords() {
+    private fun deleteAllPasswords() {
         viewModelScope.launch(dispatchers.io()) {
             val removedCredentials = autofillStore.deleteAllCredentials()
             logcat(INFO) { "Removed ${removedCredentials.size} credentials" }
@@ -918,7 +960,7 @@ class AutofillPasswordsManagementViewModel @Inject constructor(
         data object ShowDisabledMode : Command()
         data object ShowDeviceUnsupportedMode : Command()
         data object ShowLockedMode : Command()
-        data object LaunchDeviceAuth : Command()
+        data object FinishWithoutAuthentication : Command()
         data object ExitCredentialMode : Command()
         data object ExitListMode : Command()
         data object ExitLockedMode : Command()
@@ -934,7 +976,6 @@ class AutofillPasswordsManagementViewModel @Inject constructor(
     sealed class ListModeCommand(val id: String = UUID.randomUUID().toString()) {
         data object LaunchResetNeverSaveListConfirmation : ListModeCommand()
         data class LaunchDeleteAllPasswordsConfirmation(val numberToDelete: Int) : ListModeCommand()
-        data class PromptUserToAuthenticateMassDeletion(val authConfiguration: AuthConfiguration) : ListModeCommand()
         data class LaunchImportGooglePasswords(val importSource: AutofillImportLaunchSource) : ListModeCommand()
         data class LaunchReportAutofillBreakageConfirmation(val eTldPlusOne: String) : ListModeCommand()
         data object ShowUserReportSentMessage : ListModeCommand()

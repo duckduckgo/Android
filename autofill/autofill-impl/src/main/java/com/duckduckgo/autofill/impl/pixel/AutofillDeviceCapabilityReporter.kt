@@ -20,9 +20,9 @@ import androidx.annotation.UiThread
 import androidx.lifecycle.LifecycleOwner
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.lifecycle.MainProcessLifecycleObserver
-import com.duckduckgo.autofill.impl.deviceauth.DeviceAuthenticator
 import com.duckduckgo.autofill.impl.securestorage.SecureStorage
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.deviceauth.api.DeviceSecurity
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.binding
@@ -42,7 +42,7 @@ class AutofillDeviceCapabilityReporter @Inject constructor(
     private val pixel: AutofillPixelSender,
     private val secureStorage: SecureStorage,
     private val dispatchers: DispatcherProvider,
-    private val deviceAuthenticator: DeviceAuthenticator,
+    private val deviceSecurity: DeviceSecurity,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : MainProcessLifecycleObserver {
 
@@ -63,7 +63,7 @@ class AutofillDeviceCapabilityReporter @Inject constructor(
                     return@launch
                 }
 
-                val deviceAuthAvailable = deviceAuthenticator.hasValidDeviceAuthentication()
+                val deviceAuthAvailable = deviceSecurity.isScreenLockSet()
 
                 logcat {
                     "Autofill device capabilities:" +

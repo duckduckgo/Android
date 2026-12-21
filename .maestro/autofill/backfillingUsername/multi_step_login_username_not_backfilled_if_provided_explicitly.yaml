@@ -4,7 +4,7 @@ name: "Autofill: Will not backfill username if the form submission provides a us
 tags:
     - autofillBackfillingUsername
 ---
-# Pre-requisite: Requires app be built with -Pautofill-disable-auth-requirement flag to disable auth requirement
+# Pre-requisite: Requires app be built with -Pdevice-auth-disable-auth-requirement flag to disable auth requirement
 
 - retry:
     maxRetries: 3
