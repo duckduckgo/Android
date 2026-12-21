@@ -62,7 +62,6 @@ import com.duckduckgo.sync.api.SyncSettingsPlugin
 import com.duckduckgo.sync.impl.ConnectedDevice
 import com.duckduckgo.sync.impl.R
 import com.duckduckgo.sync.impl.ShareAction
-import com.duckduckgo.sync.impl.auth.AuthPromptRenderer
 import com.duckduckgo.sync.impl.databinding.ActivitySyncBinding
 import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_DEEP_LINK
 import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_SETTINGS_PAGE
@@ -152,9 +151,6 @@ class SyncActivity : DuckDuckGoActivity() {
 
     @Inject
     lateinit var globalActivityStarter: GlobalActivityStarter
-
-    @Inject
-    lateinit var authPromptRenderer: AuthPromptRenderer
 
     @Inject
     lateinit var vmFactory: SyncActivityViewModel.Factory
@@ -362,7 +358,7 @@ class SyncActivity : DuckDuckGoActivity() {
         configureSyncWithDesktopResultListener()
 
         observeViewModel()
-        authPromptRenderer.bind(viewModel.authPrompts)
+        viewModel.syncAuthenticator.showPromptsIn(this)
 
         if (savedInstanceState == null) {
             viewModel.onScreenOpened()

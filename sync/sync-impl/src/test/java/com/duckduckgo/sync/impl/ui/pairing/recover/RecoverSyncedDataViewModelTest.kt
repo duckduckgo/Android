@@ -18,9 +18,10 @@ package com.duckduckgo.sync.impl.ui.pairing.recover
 
 import app.cash.turbine.test
 import com.duckduckgo.common.test.CoroutineTestRule
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.FailureReason
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
-import com.duckduckgo.sync.impl.auth.FakeSyncDeviceAuthenticator
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.FailureReason
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Response
+import com.duckduckgo.sync.impl.auth.FakeSyncAuthenticator
+import com.duckduckgo.sync.impl.auth.FakeSyncAuthenticators
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.ui.pairing.recover.RecoverSyncedDataViewModel.Command.ReadSyncCode
 import com.duckduckgo.sync.impl.ui.pairing.recover.RecoverSyncedDataViewModel.Command.ShowAuthError
@@ -37,12 +38,13 @@ class RecoverSyncedDataViewModelTest {
     @get:Rule
     val coroutineTestRule: CoroutineTestRule = CoroutineTestRule()
 
-    private val deviceAuthenticator = FakeSyncDeviceAuthenticator()
+    private val syncAuthenticator = FakeSyncAuthenticator()
+    private val syncAuthenticators = FakeSyncAuthenticators(syncAuthenticator)
     private val syncPixels = mock<SyncPixels>()
 
     private fun createTestee(isAuthRequired: Boolean = true) = RecoverSyncedDataViewModel(
         isAuthRequired = isAuthRequired,
-        deviceAuthenticator = deviceAuthenticator,
+        syncAuthenticators = syncAuthenticators,
         syncPixels = syncPixels,
     )
 
@@ -80,7 +82,7 @@ class RecoverSyncedDataViewModelTest {
             testee.onRecoverDataClicked()
             skipItems(1)
 
-            assertTrue(deviceAuthenticator.requests.isEmpty())
+            assertTrue(syncAuthenticator.requests.isEmpty())
 
             cancel()
         }
@@ -94,7 +96,7 @@ class RecoverSyncedDataViewModelTest {
             testee.onRecoverDataClicked()
             skipItems(1)
 
-            assertEquals(1, deviceAuthenticator.requests.size)
+            assertEquals(1, syncAuthenticator.requests.size)
 
             cancel()
         }
@@ -102,7 +104,7 @@ class RecoverSyncedDataViewModelTest {
 
     @Test
     fun `when the user authenticates then the sync code is read`() = runTest {
-        deviceAuthenticator.response = Response.Allowed.UserAuthenticated
+        syncAuthenticator.response = Response.Allowed.UserVerified
         val testee = createTestee()
 
         testee.commands.test {
@@ -115,7 +117,7 @@ class RecoverSyncedDataViewModelTest {
 
     @Test
     fun `when the user is within the grace period then the sync code is read`() = runTest {
-        deviceAuthenticator.response = Response.Allowed.WithinGracePeriod
+        syncAuthenticator.response = Response.Allowed.VerificationReused
         val testee = createTestee()
 
         testee.commands.test {
@@ -128,7 +130,20 @@ class RecoverSyncedDataViewModelTest {
 
     @Test
     fun `when the user dismisses verification then nothing happens`() = runTest {
-        deviceAuthenticator.response = Response.Cancelled.VerificationDismissed
+        syncAuthenticator.response = Response.Canceled.ByUser
+        val testee = createTestee()
+
+        testee.commands.test {
+            testee.onRecoverDataClicked()
+            expectNoEvents()
+
+            cancel()
+        }
+    }
+
+    @Test
+    fun `when the device locks during verification then nothing happens`() = runTest {
+        syncAuthenticator.response = Response.Canceled.ByLifecycle
         val testee = createTestee()
 
         testee.commands.test {
@@ -141,7 +156,7 @@ class RecoverSyncedDataViewModelTest {
 
     @Test
     fun `when the user closes enrollment then nothing happens`() = runTest {
-        deviceAuthenticator.response = Response.Cancelled.EnrollmentClosed
+        syncAuthenticator.response = Response.NotEnrolled
         val testee = createTestee()
 
         testee.commands.test {
@@ -154,7 +169,7 @@ class RecoverSyncedDataViewModelTest {
 
     @Test
     fun `when authentication fails then an auth error is shown`() = runTest {
-        deviceAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "reason")
+        syncAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "error")
         val testee = createTestee()
 
         testee.commands.test {

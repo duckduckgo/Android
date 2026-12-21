@@ -21,12 +21,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Event
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Response
 import com.duckduckgo.sync.impl.R
-import com.duckduckgo.sync.impl.auth.AuthPrompt
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Event
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Request
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
-import com.duckduckgo.sync.impl.auth.SyncDeviceAuthenticator
+import com.duckduckgo.sync.impl.auth.SyncAuthenticator
+import com.duckduckgo.sync.impl.auth.SyncAuthenticators
 import com.duckduckgo.sync.impl.autorestore.SyncAutoRestoreManager
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationSource
@@ -37,7 +36,6 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import logcat.LogPriority.WARN
@@ -46,7 +44,7 @@ import logcat.logcat
 class PreviousSessionReadyViewModel @AssistedInject constructor(
     @Assisted private val launchSource: String,
     private val syncAutoRestoreManager: SyncAutoRestoreManager,
-    private val deviceAuthenticator: SyncDeviceAuthenticator,
+    syncAuthenticators: SyncAuthenticators,
     private val syncPixels: SyncPixels,
     private val syncSetupWideEvent: SyncSetupWideEvent,
     private val dispatchers: DispatcherProvider,
@@ -54,7 +52,7 @@ class PreviousSessionReadyViewModel @AssistedInject constructor(
     private val _commands = Channel<Command>(Channel.BUFFERED)
     val commands = _commands.receiveAsFlow()
 
-    val authPrompts: StateFlow<AuthPrompt?> = deviceAuthenticator.currentPrompt
+    val syncAuthenticator: SyncAuthenticator = syncAuthenticators.newAuthenticator(viewModelScope)
 
     private var authenticatedActionJob: Job? = null
 
@@ -102,11 +100,10 @@ class PreviousSessionReadyViewModel @AssistedInject constructor(
     }
 
     private suspend fun authenticate(): Boolean {
-        val response = deviceAuthenticator.authenticate(AuthenticationSource.SESSION_RESTORE, Request()) { event ->
+        val response = syncAuthenticator.authenticate(AuthenticationSource.SESSION_RESTORE) { event ->
             when (event) {
                 Event.EnrollmentNeeded -> syncSetupWideEvent.onDeviceAuthNotEnrolled()
-                Event.EnrollmentShown -> Unit
-                Event.VerificationShown -> Unit
+                Event.EnrollmentShown, Event.EnrollmentSettingsRequested, Event.VerificationShown -> Unit
             }
         }
         return when (response) {
@@ -115,10 +112,10 @@ class PreviousSessionReadyViewModel @AssistedInject constructor(
                 true
             }
 
-            is Response.Cancelled -> false
+            is Response.Canceled, Response.NotEnrolled -> false
 
             is Response.Failed -> {
-                logcat(WARN) { "Sync: device authentication failed: ${response.reason}" }
+                logcat(WARN) { "Sync: device authentication failed: ${response.reason.value} ${response.message}" }
                 _commands.send(Command.ShowError(R.string.sync_simplified_error_dialog_generic_body))
                 false
             }

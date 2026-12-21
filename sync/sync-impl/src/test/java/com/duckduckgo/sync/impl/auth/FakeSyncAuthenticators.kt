@@ -16,20 +16,37 @@
 
 package com.duckduckgo.sync.impl.auth
 
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Event
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Request
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.LifecycleOwner
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Event
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Request
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Response
+import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationSource
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 
-class FakeDeviceAuthenticator : DeviceAuthenticator {
-    var response: Response = Response.Allowed.UserAuthenticated
+class FakeSyncAuthenticators(
+    private val authenticator: FakeSyncAuthenticator = FakeSyncAuthenticator(),
+) : SyncAuthenticators {
+    private val _ownerScopes = mutableListOf<CoroutineScope>()
+    val ownerScopes: List<CoroutineScope> get() = _ownerScopes.toList()
+
+    override fun newAuthenticator(ownerScope: CoroutineScope): SyncAuthenticator {
+        _ownerScopes += ownerScope
+        return authenticator
+    }
+}
+
+class FakeSyncAuthenticator : SyncAuthenticator {
+    var response: Response = Response.Allowed.UserVerified
     var events: List<Event> = emptyList()
 
     private val _requests = mutableListOf<Request>()
     val requests: List<Request> get() = _requests.toList()
 
-    override val currentPrompt = MutableStateFlow<AuthPrompt?>(null)
+    private val _sources = mutableListOf<AuthenticationSource>()
+    val sources: List<AuthenticationSource> get() = _sources.toList()
 
     private val isResponseSuspended = MutableStateFlow(false)
 
@@ -42,12 +59,16 @@ class FakeDeviceAuthenticator : DeviceAuthenticator {
     }
 
     override suspend fun authenticate(
+        source: AuthenticationSource,
         request: Request,
         onEvent: (Event) -> Unit,
     ): Response {
+        _sources += source
         _requests += request
         isResponseSuspended.first { !it }
         events.forEach(onEvent)
         return response
     }
+
+    override fun showPromptsIn(activity: FragmentActivity, lifecycleOwner: LifecycleOwner) = Unit
 }

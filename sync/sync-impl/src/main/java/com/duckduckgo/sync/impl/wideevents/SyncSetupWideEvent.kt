@@ -24,13 +24,13 @@ import com.duckduckgo.app.statistics.wideevents.WideEventClient.Companion.DEFAUL
 import com.duckduckgo.app.statistics.wideevents.WideEventDefinition
 import com.duckduckgo.app.statistics.wideevents.WideEventDefinition.Version
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Response
+import com.duckduckgo.deviceauth.api.DeviceSecurity
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.sync.impl.AccountErrorCodes
 import com.duckduckgo.sync.impl.DispatchOutcome
-import com.duckduckgo.sync.impl.SyncBuildConfig
 import com.duckduckgo.sync.impl.SyncFeature
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Denial
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
+import com.duckduckgo.sync.impl.auth.Denial
 import com.duckduckgo.sync.impl.auth.denial
 import com.duckduckgo.sync.impl.exchange.ExchangeProtocolVersion
 import com.duckduckgo.sync.impl.exchange.v2.AdvertisedExchangeV2Version
@@ -152,7 +152,7 @@ class SyncSetupWideEventImpl @Inject constructor(
     private val wideEventClient: WideEventClient,
     private val syncFeature: Lazy<SyncFeature>,
     private val dispatchers: DispatcherProvider,
-    private val buildConfig: SyncBuildConfig,
+    private val deviceSecurity: DeviceSecurity,
     private val syncStore: SyncStore,
     private val advertisedExchangeVersion: AdvertisedExchangeV2Version,
     private val cameraAccess: CameraAccess,
@@ -248,10 +248,10 @@ class SyncSetupWideEventImpl @Inject constructor(
 
     override fun onUnifiedDeviceAuthFinished(response: Response) = updateUnifiedFields { current ->
         when (response) {
-            is Response.Allowed.UserAuthenticated -> current.copy(deviceAuthDenial = null, deviceAuthGracePeriod = false)
-            is Response.Allowed.WithinGracePeriod -> current.copy(deviceAuthDenial = null, deviceAuthGracePeriod = true)
-            is Response.Allowed.NotRequiredForBuild -> current.copy(deviceAuthDenial = null)
-            is Response.Cancelled, is Response.Failed -> current.copy(deviceAuthDenial = response.denial)
+            Response.Allowed.UserVerified -> current.copy(deviceAuthDenial = null, deviceAuthGracePeriod = false)
+            Response.Allowed.VerificationReused -> current.copy(deviceAuthDenial = null, deviceAuthGracePeriod = true)
+            Response.Allowed.NotRequiredForBuild, Response.Allowed.AuthenticationSuppressed -> current.copy(deviceAuthDenial = null)
+            is Response.Canceled, Response.NotEnrolled, is Response.Failed -> current.copy(deviceAuthDenial = response.denial)
         }
     }
 
@@ -570,7 +570,7 @@ class SyncSetupWideEventImpl @Inject constructor(
         name = FLOW_NAME,
         flowEntryPoint = launchSource,
         metadata = mapOf(
-            KEY_USER_AUTH_REQUIRED to buildConfig.isAuthRequired.toString(),
+            KEY_USER_AUTH_REQUIRED to deviceSecurity.isAuthenticationRequired().toString(),
             SYNC_SETUP_UI_VERSION to UI_VERSION_V2,
             SYNC_SETUP_FLOW_VERSION to FLOW_VERSION_V2_1,
         ),

@@ -288,7 +288,7 @@ assemble() {
   local root="$1" newest
   echo "building :app:assembleInternalDebug in $root ..." >&2
   (cd "$root" && ./gradlew -q :app:assembleInternalDebug \
-    -Pautofill-disable-auth-requirement -Psync-disable-auth-requirement -Pforce-default-variant >&2) || die "build failed"
+    -Pautofill-disable-auth-requirement -Pdevice-auth-disable-auth-requirement -Pforce-default-variant >&2) || die "build failed"
   # The file name carries the version, so APKs of earlier versions stay in the folder: the newest is this build.
   newest="$(ls -t "$root/app/build/outputs/apk/internal/debug"/*.apk 2>/dev/null | head -1)"
   [[ -n "$newest" ]] || die "the build produced no internalDebug APK"
