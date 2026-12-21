@@ -25,6 +25,7 @@ import com.duckduckgo.app.browser.databinding.ActivityNewTabTransitionDevSetting
 import com.duckduckgo.app.browser.tabs.transition.NewTabOrigin
 import com.duckduckgo.app.browser.tabs.transition.NewTabTransitionConfig
 import com.duckduckgo.app.browser.tabs.transition.NewTabTransitionDevStore
+import com.duckduckgo.app.browser.tabs.transition.NewTabTransitionSliders
 import com.duckduckgo.app.tabs.TabManagerFeatureFlags
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
@@ -76,6 +77,7 @@ class NewTabTransitionDevSettingsActivity : DuckDuckGoActivity() {
         binding.belowCenterSettings.setOnClickListener { openOriginSettings(NewTabOrigin.BELOW_CENTER) }
         binding.rightOfCenterSettings.setOnClickListener { openOriginSettings(NewTabOrigin.RIGHT_OF_CENTER) }
         binding.resetButton.setOnClickListener { config = NewTabTransitionConfig.DEFAULT }
+        bindSwitcherOpenDuration()
         render()
     }
 
@@ -89,6 +91,19 @@ class NewTabTransitionDevSettingsActivity : DuckDuckGoActivity() {
         }
     }
 
+    private fun bindSwitcherOpenDuration() {
+        val row = binding.switcherOpenDuration
+        val range = NewTabTransitionSliders.SWITCHER_OPEN_DURATION_RANGE
+        row.label.setText(R.string.newTabTransitionDevSettingsDuration)
+        row.slider.valueFrom = range.first.toFloat()
+        row.slider.valueTo = range.last.toFloat()
+        row.slider.stepSize = NewTabTransitionSliders.SWITCHER_OPEN_DURATION_STEP.toFloat()
+        row.slider.addOnChangeListener { _, value, fromUser ->
+            row.value.text = getString(R.string.newTabTransitionDevSettingsMilliseconds, value.toInt())
+            if (fromUser) devStore.config = devStore.config.copy(switcherOpenDurationMs = value.toInt())
+        }
+    }
+
     private fun configureEdgeToEdgeInsets() {
         edgeToEdgeHandler.applyHorizontalSystemBarInsets(binding.root)
         edgeToEdgeHandler.applyStatusBarInsets(binding.includeToolbar.appBarLayout)
@@ -99,6 +114,8 @@ class NewTabTransitionDevSettingsActivity : DuckDuckGoActivity() {
         val config = config
         binding.browserOriginSelector.setSecondaryText(getString(config.browserOrigin.label()))
         binding.tabManagerOriginSelector.setSecondaryText(getString(config.tabManagerOrigin.label()))
+        binding.switcherOpenDuration.slider.value = config.switcherOpenDurationMs.toFloat()
+        binding.switcherOpenDuration.value.text = getString(R.string.newTabTransitionDevSettingsMilliseconds, config.switcherOpenDurationMs)
         binding.slowMotionToggle.quietlySetIsChecked(config.slowMotion) { _, isChecked -> this.config = this.config.copy(slowMotion = isChecked) }
     }
 

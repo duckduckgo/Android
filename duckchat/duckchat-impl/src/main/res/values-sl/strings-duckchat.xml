@@ -307,13 +307,16 @@
     <string name="attachmentTakePhoto">Posnemi fotografijo</string>
     <string name="attachmentAttachPhoto">Dodaj sliko</string>
     <string name="attachmentAttachFile">Dodaj datoteko</string>
+    <string name="attachmentAddImages" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more images to a message">Dodaj slike</string>
+    <string name="attachmentAddFiles" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more files to a message">Dodaj datoteke</string>
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Odstrani datoteko</string>
-    <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">V enem pogovoru lahko priložite največ toliko datotek: %1$d.</string>
-    <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">Datoteka presega največjo velikost %1$d MB.</string>
-    <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">Ena od priloženih datotek ima več strani, kot jih podpiramo. Naložite datoteke z največ toliko stranmi: %1$d.</string>
-    <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">Priložene datoteke presegajo skupno omejitev velikosti %1$d MB.</string>
+    <string name="duckChatFileAttachmentLimitPerConversationError" instruction="%1$d is the maximum number of files allowed in a single conversation.">V enem pogovoru lahko dodate največ toliko datotek: %1$d.</string>
+    <string name="duckChatFileAttachmentTooLargeError" instruction="%1$d is the maximum file size in MB.">Ta datoteka je prevelika. Največja velikost datoteke je %1$d MB.</string>
+    <string name="duckChatFileAttachmentTooManyPagesError" instruction="%1$d is the maximum number of pages per file.">Ena od dodanih datotek ima več strani, kot jih podpiramo. Naložite datoteke z največ toliko stranmi: %1$d.</string>
+    <string name="duckChatFileAttachmentTotalSizeLimitExceededError" instruction="%1$d is the total size limit in MB.">Dodane datoteke presegajo skupno omejitev velikosti %1$d MB.</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">Te strani ni mogoče prebrati. Poskusite jo znova dodati.</string>
     <string name="fileCaptureBrowseDisambiguationTitle">Naloži datoteko</string>
 
     <!-- Options button -->
@@ -416,4 +419,40 @@
     <string name="newChatHintDocuments" instruction="Tappable suggestion shown on an empty new Duck.ai chat; opens a picker to attach documents for the AI to analyze.">Analiziraj datoteke</string>
     <string name="newChatHintPhoto" instruction="Tappable suggestion shown on an empty new Duck.ai chat; opens the photo library to attach photos and ask the AI about them.">Vprašaj o fotografijah</string>
     <string name="newChatHintImage" instruction="Tappable suggestion shown on an empty new Duck.ai chat; switches the chat to AI image generation.">Ustvari sliko</string>
+
+    <!-- Duck.ai home-screen widget -->
+    <string name="duckAiWidgetLabel" instruction="Name of the Duck.ai home-screen widget, shown in the Android widget picker">Duck.ai in nedavni klepeti</string>
+    <string name="duckAiWidgetDescription" instruction="Short description of the Duck.ai home-screen widget, shown in the Android widget picker">Začnite zasebni klepet z Duck.ai ali nadaljujte nedavne klepete.</string>
+    <string name="duckAiWidgetHint" instruction="Placeholder text shown in the prompt bar of the Duck.ai home-screen widget">Klepetajte zasebno</string>
+    <string name="duckAiWidgetVoiceAction" instruction="Label of the pill button that starts a voice chat with Duck.ai in the home-screen widget">Glasovni klepet</string>
+    <string name="duckAiWidgetImageAction" instruction="Label of the pill button that starts creating an image with Duck.ai in the home-screen widget">Slika</string>
+    <string name="duckAiWidgetCameraAction" instruction="Label of the pill button that opens the camera to start a Duck.ai chat in the home-screen widget">Kamera</string>
+
+    <!-- Onboarding choices -->
+    <string name="duckChatModelProviderOpenAi" translatable="false">ChatGPT</string>
+    <string name="duckChatModelProviderAnthropic" translatable="false">Claude</string>
+    <string name="duckChatModelGemma" translatable="false">Gemma</string>
+    <string name="duckChatOnboardingNewTabTogglePositionDuckAiV2" instruction="Onboarding button. Makes new tabs open in Duck.ai chat mode instead of search">Odpri zavihke s klepetom z umetno inteligenco</string>
+    <string name="duckChatOnboardingNewTabTogglePositionLastUsed" instruction="Onboarding button. Declines opening new tabs in Duck.ai chat mode">Ne zdaj</string>
+    <string name="duckChatOnboardingDuckAiStateOn" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Vklopi Duck.ai</string>
+    <string name="duckChatOnboardingDuckAiStateOff" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Pusti Duck.ai izklopljen</string>
+
+    <!-- Duck.ai pasted text -->
+    <string name="duckAiPastedTextChipTitle" instruction="Label of a pasted text attachment in the Duck.ai input. Placeholder is the first line of the pasted text, shown in quotation marks. Long text is cut off at the end">»%1$s«</string>
+    <string name="duckAiPastedTextRemoveContentDescription">Odstrani prilepljeno besedilo</string>
+    <string name="duckAiPastedTextEditTitle" instruction="Title of the sheet where the user edits a pasted text attachment">Uredi besedilo</string>
+    <string name="duckAiPastedTextViewTitle" instruction="Title of the sheet showing a pasted text attachment that cannot be edited">Prilepljeno besedilo</string>
+    <string name="duckAiPastedTextCounter" instruction="Character counter. First placeholder is the characters used, second is the maximum allowed">%1$d/%2$d</string>
+    <plurals name="duckAiPastedTextOverLimit" instruction="Counter in the pasted text sheet when the whole message is too long. First placeholder is the pasted text&apos;s character count, second is how many characters the whole message is over the limit">
+        <item quantity="one">%1$d znak – Sporočilo presega omejitev za %2$d znak.</item>
+        <item quantity="two">%1$d znaka – Sporočilo presega omejitev za %2$d znaka.</item>
+        <item quantity="few">%1$d znaki – Sporočilo presega omejitev za %2$d znake.</item>
+        <item quantity="other">%1$d znakov – Sporočilo presega omejitev za %2$d znakov.</item>
+    </plurals>
+    <plurals name="duckAiPromptTooLong" instruction="Error under the Duck.ai input when the message is too long. Placeholder is how many characters the message is over the limit">
+        <item quantity="one">%1$d znak čez omejitev, vključno s prilepljenim besedilom in datotekami.</item>
+        <item quantity="two">%1$d znaka čez omejitev, vključno s prilepljenim besedilom in datotekami.</item>
+        <item quantity="few">%1$d znake čez omejitev, vključno s prilepljenim besedilom in datotekami.</item>
+        <item quantity="other">%1$d znakov čez omejitev, vključno s prilepljenim besedilom in datotekami.</item>
+    </plurals>
 </resources>

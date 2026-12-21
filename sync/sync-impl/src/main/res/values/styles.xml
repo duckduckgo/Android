@@ -22,4 +22,8 @@
     <style name="ThemeOverlay.App.CircularProgressIndicator" parent="">
         <item name="colorPrimary">?daxColorAccentBlue</item>
     </style>
+
+    <style name="ThemeOverlay.Sync.QrCodeTab" parent="">
+        <item name="syncQrCodeButtonTheme">@style/ThemeOverlay.Rebrand</item>
+    </style>
 </resources>

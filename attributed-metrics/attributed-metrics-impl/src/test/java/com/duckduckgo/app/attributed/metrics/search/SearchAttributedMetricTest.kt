@@ -23,7 +23,12 @@ import com.duckduckgo.app.attributed.metrics.api.AttributedMetricClient
 import com.duckduckgo.app.attributed.metrics.api.AttributedMetricConfig
 import com.duckduckgo.app.attributed.metrics.api.EventStats
 import com.duckduckgo.app.attributed.metrics.api.MetricBucket
+import com.duckduckgo.app.attributed.metrics.impl.AttributedMetricsState
+import com.duckduckgo.app.attributed.metrics.impl.RealAttributedMetricClient
 import com.duckduckgo.app.attributed.metrics.store.AttributedMetricsDateUtils
+import com.duckduckgo.app.attributed.metrics.store.EventRepository
+import com.duckduckgo.app.statistics.pixels.Pixel
+import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Unique
 import com.duckduckgo.app.statistics.store.StatisticsDataStore
 import com.duckduckgo.browser.api.install.AppInstall
 import com.duckduckgo.common.test.CoroutineTestRule
@@ -101,7 +106,23 @@ class SearchAttributedMetricTest {
         testee.onSearchRetentionAtbRefreshed("same", "same")
 
         verify(attributedMetricClient).collectEvent("ddg_search")
-        verify(attributedMetricClient, never()).emitMetric(testee)
+        verify(attributedMetricClient, never()).emitMetric(any())
+    }
+
+    @Test
+    fun whenSearchAtbAdvancesBeforeEmissionThenPixelKeepsThisRefreshDayTag() = runTest {
+        val pixel = givenRealAttributedMetricClient()
+        givenDaysSinceInstalled(3)
+        whenever(statisticsDataStore.searchRetentionAtb).thenReturn(NEXT_DAY_SEARCH_ATB)
+
+        testee.onSearchRetentionAtbRefreshed(PREVIOUS_DAY_SEARCH_ATB, TODAY_SEARCH_ATB)
+
+        verify(pixel).fire(
+            pixelName = eq("attributed_metric_average_searches_past_week_first_month"),
+            parameters = any(),
+            encodedParameters = any(),
+            type = eq(Unique("attributed_metric_average_searches_past_week_first_month_$TODAY_SEARCH_ATB")),
+        )
     }
 
     @Test
@@ -138,7 +159,7 @@ class SearchAttributedMetricTest {
 
         testee.onSearchRetentionAtbRefreshed("old", "new")
 
-        verify(attributedMetricClient, never()).emitMetric(testee)
+        verify(attributedMetricClient, never()).emitMetric(any())
     }
 
     @Test
@@ -154,7 +175,7 @@ class SearchAttributedMetricTest {
 
         testee.onSearchRetentionAtbRefreshed("old", "new")
 
-        verify(attributedMetricClient, never()).emitMetric(testee)
+        verify(attributedMetricClient, never()).emitMetric(any())
     }
 
     @Test
@@ -170,7 +191,7 @@ class SearchAttributedMetricTest {
 
         testee.onSearchRetentionAtbRefreshed("old", "new")
 
-        verify(attributedMetricClient).emitMetric(testee)
+        verify(attributedMetricClient).emitMetric(any())
     }
 
     @Test
@@ -191,7 +212,7 @@ class SearchAttributedMetricTest {
         testee.onSearchRetentionAtbRefreshed("old", "new")
 
         verify(attributedMetricClient, never()).collectEvent("ddg_search")
-        verify(attributedMetricClient, never()).emitMetric(testee)
+        verify(attributedMetricClient, never()).emitMetric(any())
     }
 
     @Test
@@ -213,7 +234,7 @@ class SearchAttributedMetricTest {
         testee.onSearchRetentionAtbRefreshed("old", "new")
 
         verify(attributedMetricClient).collectEvent("ddg_search")
-        verify(attributedMetricClient, never()).emitMetric(testee)
+        verify(attributedMetricClient, never()).emitMetric(any())
     }
 
     @Test
@@ -348,8 +369,44 @@ class SearchAttributedMetricTest {
         assertEquals("0", version)
     }
 
+    private suspend fun givenRealAttributedMetricClient(): Pixel {
+        val pixel: Pixel = mock()
+        val metricsState: AttributedMetricsState = mock()
+        val eventRepository: EventRepository = mock()
+        whenever(metricsState.isActive()).thenReturn(true)
+        whenever(metricsState.canEmitMetrics()).thenReturn(true)
+        whenever(eventRepository.getEventStats(any(), any())).thenReturn(EventStats(totalEvents = 16, daysWithEvents = 3, rollingAverage = 5.3))
+        val realClient = RealAttributedMetricClient(
+            appCoroutineScope = coroutineRule.testScope,
+            dispatcherProvider = coroutineRule.testDispatcherProvider,
+            eventRepository = eventRepository,
+            pixel = pixel,
+            metricsState = metricsState,
+            appReferrer = mock(),
+            dateUtils = dateUtils,
+            appInstall = appInstall,
+            originParamManager = mock(),
+        )
+        testee = SearchAttributedMetric(
+            appCoroutineScope = coroutineRule.testScope,
+            dispatcherProvider = coroutineRule.testDispatcherProvider,
+            attributedMetricClient = realClient,
+            appInstall = appInstall,
+            statisticsDataStore = statisticsDataStore,
+            dateUtils = dateUtils,
+            attributedMetricConfig = attributedMetricConfig,
+        )
+        return pixel
+    }
+
     private fun givenDaysSinceInstalled(days: Int) {
         whenever(appInstall.getInstallationTimestamp()).thenReturn(123L)
         whenever(dateUtils.daysSince(123L)).thenReturn(days)
+    }
+
+    companion object {
+        private const val PREVIOUS_DAY_SEARCH_ATB = "v105-3"
+        private const val TODAY_SEARCH_ATB = "v105-4"
+        private const val NEXT_DAY_SEARCH_ATB = "v105-5"
     }
 }

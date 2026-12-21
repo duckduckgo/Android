@@ -16,17 +16,13 @@
 
 package com.duckduckgo.autofill.impl.ui.credential.management.importpassword.google
 
-import android.app.Activity
 import android.content.Context
 import android.content.DialogInterface
-import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
-import androidx.core.content.IntentCompat
+import androidx.activity.result.ActivityResultLauncher
 import androidx.core.os.BundleCompat
 import androidx.core.view.isEmpty
 import androidx.core.view.isInvisible
@@ -45,13 +41,13 @@ import com.duckduckgo.autofill.api.AutofillImportLaunchSource
 import com.duckduckgo.autofill.api.AutofillImportLaunchSource.BookmarksImportPromo
 import com.duckduckgo.autofill.api.AutofillImportLaunchSource.PasswordManagementPromo
 import com.duckduckgo.autofill.api.AutofillImportLaunchSource.Unknown
-import com.duckduckgo.autofill.api.AutofillScreens.AutofillImportPasswordsScreen
+import com.duckduckgo.autofill.api.ImportPasswords
+import com.duckduckgo.autofill.api.ImportPasswords.ImportPasswordsParams
+import com.duckduckgo.autofill.api.ImportPasswords.ImportPasswordsRequest
+import com.duckduckgo.autofill.api.ImportPasswords.ImportPasswordsResult
 import com.duckduckgo.autofill.api.promotion.PasswordsImportScreenPromotionPlugin
 import com.duckduckgo.autofill.impl.R
 import com.duckduckgo.autofill.impl.databinding.ContentImportFromGooglePasswordDialogBinding
-import com.duckduckgo.autofill.impl.deviceauth.AutofillAuthorizationGracePeriod
-import com.duckduckgo.autofill.impl.importing.CredentialImporter
-import com.duckduckgo.autofill.impl.importing.gpm.webflow.ImportGooglePasswordResult
 import com.duckduckgo.autofill.impl.importing.resolvePasswordsKeychainAnimationAsset
 import com.duckduckgo.autofill.impl.ui.credential.dialog.animateClosed
 import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.ImportPasswordsPixelSender
@@ -71,18 +67,15 @@ import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.goog
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.applyBottomSystemBarInsetPadding
 import com.duckduckgo.common.ui.view.dialog.applyRebrandBottomSheetSpacing
-import com.duckduckgo.common.ui.view.gone
 import com.duckduckgo.common.ui.view.prependIconToText
-import com.duckduckgo.common.ui.view.show
 import com.duckduckgo.common.utils.FragmentViewModelFactory
 import com.duckduckgo.common.utils.extensions.html
-import com.duckduckgo.credentialexchange.api.CredentialExchangeLauncher
 import com.duckduckgo.di.android.support.AndroidSupportInjection
 import com.duckduckgo.di.scopes.FragmentScope
-import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -103,13 +96,7 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
     lateinit var faviconManager: FaviconManager
 
     @Inject
-    lateinit var globalActivityStarter: GlobalActivityStarter
-
-    @Inject
-    lateinit var authorizationGracePeriod: AutofillAuthorizationGracePeriod
-
-    @Inject
-    lateinit var credentialExchangeLauncher: CredentialExchangeLauncher
+    lateinit var importPasswords: ImportPasswords
 
     @Inject
     lateinit var externalImportAuthSuppressor: ExternalImportAuthSuppressor
@@ -137,21 +124,18 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
         }
     }
 
-    private val importGooglePasswordsFlowLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { activityResult ->
-        if (activityResult.resultCode == Activity.RESULT_OK) {
-            viewLifecycleOwner.lifecycleScope.launch {
-                activityResult.data?.let { data ->
-                    processImportFlowResult(data)
-                }
-            }
-        }
-    }
+    private lateinit var importLauncher: ActivityResultLauncher<ImportPasswordsRequest>
+
+    private var pendingImportResult: CompletableDeferred<ImportPasswordsResult>? = null
 
     override fun getTheme(): Int = R.style.AutofillBottomSheetDialogThemeEdgeToEdge
 
     override fun onAttach(context: Context) {
         AndroidSupportInjection.inject(this)
         super.onAttach(context)
+        importLauncher = registerForActivityResult(importPasswords.importContract()) { result ->
+            pendingImportResult?.complete(result)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -170,25 +154,6 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
     ): View {
         _binding = ContentImportFromGooglePasswordDialogBinding.inflate(inflater, container, false)
         configureViews(binding)
-        with(binding.legacy) {
-            legacyContent.applyRebrandBottomSheetSpacing(
-                header = preflow.topIllustrationAnimated,
-                title = preflow.dialogTitle,
-                messages = listOf(preflow.onboardingSubtitle),
-                buttons = preflow.importGcmButton,
-                secondary = listOf(preflow.declineButton),
-                close = closeButton,
-                sections = listOf(preflow.root, postflow.root, postflow.importFinished.root, postflow.importInProgress.root),
-            )
-            legacyContent.applyRebrandBottomSheetSpacing(
-                header = postflow.appIcon,
-                title = postflow.dialogTitle,
-                messages = listOf(postflow.inProgressFinishedViewSwitcher),
-                buttons = postflow.importFinished.primaryCtaButton,
-                close = closeButton,
-                sections = listOf(preflow.root, postflow.root, postflow.importFinished.root, postflow.importInProgress.root),
-            )
-        }
         with(binding.preImport) {
             root.applyRebrandBottomSheetSpacing(
                 header = preImportIcon,
@@ -244,7 +209,6 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
                 sections = listOf(errorTitle.parent as ViewGroup, errorButtons),
             )
         }
-        binding.legacy.legacyContent.applyBottomSystemBarInsetPadding()
         binding.redesign.applyBottomSystemBarInsetPadding()
         observeViewModel()
         logcat { "Creating ImportFromGooglePasswordsDialog with launch source: ${getLaunchSource()}" }
@@ -267,7 +231,6 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
 
     override fun onDestroyView() {
         _binding = null
-        authorizationGracePeriod.removeRequestForExtendedGracePeriod()
         super.onDestroyView()
     }
 
@@ -294,22 +257,7 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
 
     private fun configureViews(binding: ContentImportFromGooglePasswordDialogBinding) {
         (dialog as BottomSheetDialog).behavior.state = BottomSheetBehavior.STATE_EXPANDED
-        configureCloseButton(binding)
-
-        with(binding.legacy.preflow.importGcmButton) {
-            setOnClickListener { onImportGcmButtonClicked() }
-        }
-
-        with(binding.legacy.postflow.importFinished.primaryCtaButton) {
-            setOnClickListener {
-                dismiss()
-            }
-        }
-
-        binding.legacy.preflow.declineButton.setOnClickListener {
-            viewModel.onInBrowserPromoDismissed()
-        }
-
+        binding.redesignCloseButton.setOnClickListener { animateClosed() }
         binding.preImport.preImportButton.setOnClickListener { onImportGcmButtonClicked() }
         binding.browserPromoPreImport.browserPromoImportButton.setOnClickListener { onImportGcmButtonClicked() }
         binding.browserPromoPreImport.browserPromoDeclineButton.setOnClickListener { viewModel.onInBrowserPromoDismissed() }
@@ -319,19 +267,13 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
         binding.importError.errorDoneButton.setOnClickListener { dismiss() }
     }
 
-    private fun configureCloseButton(binding: ContentImportFromGooglePasswordDialogBinding) {
-        binding.legacy.closeButton.setOnClickListener { animateClosed() }
-        binding.redesignCloseButton.setOnClickListener { animateClosed() }
-    }
-
     private fun animateClosed() {
         (dialog as BottomSheetDialog).animateClosed()
     }
 
     private fun processCommand(command: Command) {
         when (command) {
-            Command.StartWebFlow -> startImportWebFlow()
-            Command.StartCredentialExchange -> startCredentialExchangeImport()
+            is Command.StartImport -> startImport(command.usesCredentialExchange)
         }
     }
 
@@ -342,14 +284,10 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
     }
 
     private fun renderViewState(viewState: ViewState) {
-        logcat { "Autofill-import: rendering ${viewState.viewMode}, redesign enabled: ${viewState.isRedesignEnabled}" }
+        logcat { "Autofill-import: rendering ${viewState.viewMode}" }
         handleViewStateSideEffects(viewState)
         renderContentVisibility(viewState)
-        if (viewState.isRedesignEnabled) {
-            renderRedesignViewState(viewState)
-        } else {
-            renderLegacyViewState(viewState)
-        }
+        renderRedesignViewState(viewState)
     }
 
     private fun handleViewStateSideEffects(viewState: ViewState) {
@@ -363,9 +301,8 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
 
     private fun renderContentVisibility(viewState: ViewState) {
         val hasContent = viewState.viewMode !is DeterminingFirstView
-        binding.legacy.root.isVisible = hasContent && !viewState.isRedesignEnabled
-        binding.redesign.isVisible = hasContent && viewState.isRedesignEnabled
-        if (binding.redesign.isVisible && viewState.viewMode.usesFullHeightSheet()) {
+        binding.redesign.isVisible = hasContent
+        if (hasContent && viewState.viewMode.usesFullHeightSheet()) {
             expandToFullHeight()
         }
     }
@@ -458,152 +395,34 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
         ).forEach { view -> view.isVisible = view == toShow }
     }
 
-    private fun renderLegacyViewState(viewState: ViewState) {
-        when (viewState.viewMode) {
-            is PreImport -> legacySwitchDialogShowPreImportView(viewState.usesCredentialExchange)
-            is BrowserPromoPreImport -> legacySwitchDialogShowInBrowserPromoPreImportView(
-                viewState.usesCredentialExchange,
-                viewState.isPictogramsEnabled,
-            )
-            is ImportError -> legacyProcessErrorResult()
-            is ImportSuccess -> legacyProcessSuccessResult(viewState.viewMode.importResult)
-            is Importing -> legacySwitchDialogShowImportInProgressView()
-            is DeterminingFirstView -> Unit
-            is FlowTerminated -> dismiss()
-        }
-    }
-
-    private fun legacySwitchDialogShowPreImportView(usesCredentialExchange: Boolean) {
-        with(binding.legacy.preflow) {
-            dialogTitle.text = getString(R.string.importPasswordsChooseMethodDialogTitle)
-            val subtitle = if (usesCredentialExchange) {
-                R.string.importPasswordsChooseMethodDialogSubtitleDeviceAuth
-            } else {
-                R.string.importPasswordsChooseMethodDialogSubtitle
-            }
-            onboardingSubtitle.text = getString(subtitle)
-            declineButton.gone()
-            topIllustrationAnimated.gone()
-            appIcon.show()
-        }
-        binding.legacy.prePostViewSwitcher.displayedChild = 0
-    }
-
-    private fun legacySwitchDialogShowInBrowserPromoPreImportView(usesCredentialExchange: Boolean, isPictogramsEnabled: Boolean) {
-        with(binding.legacy.preflow) {
-            val (title, subtitle) = if (usesCredentialExchange) {
-                R.string.passwords_import_promo_in_browser_title_device_auth to R.string.passwords_import_promo_subtitle_device_auth
-            } else {
-                R.string.passwords_import_promo_in_browser_title to R.string.passwords_import_promo_subtitle
-            }
-            dialogTitle.text = getString(title)
-            onboardingSubtitle.text = binding.root.context.prependIconToText(subtitle, R.drawable.ic_lock_solid_12)
-            declineButton.show()
-            val animationAsset = resolvePasswordsKeychainAnimationAsset(isPictogramsEnabled)
-            animationAsset.staticRes?.let { staticRes ->
-                topIllustrationAnimated.cancelAnimation()
-                topIllustrationAnimated.setImageResource(staticRes)
-            } ?: run {
-                topIllustrationAnimated.setAnimation(animationAsset.animationRes)
-            }
-            topIllustrationAnimated.show()
-            if (animationAsset.staticRes == null) {
-                topIllustrationAnimated.playAnimation()
-            }
-            appIcon.gone()
-        }
-        binding.legacy.prePostViewSwitcher.displayedChild = 0
-    }
-
-    private fun legacySwitchDialogShowImportInProgressView() {
-        binding.legacy.prePostViewSwitcher.displayedChild = 1
-        binding.legacy.postflow.inProgressFinishedViewSwitcher.displayedChild = 0
-    }
-
-    private fun legacySwitchDialogShowImportResultsView() {
-        binding.legacy.prePostViewSwitcher.displayedChild = 1
-        binding.legacy.postflow.inProgressFinishedViewSwitcher.displayedChild = 1
-    }
-
-    private fun legacyProcessSuccessResult(result: CredentialImporter.ImportResult.Finished) {
-        binding.legacy.postflow.importFinished.errorNotImported.visibility = View.GONE
-        binding.legacy.postflow.appIcon.setImageDrawable(
-            ContextCompat.getDrawable(
-                binding.root.context,
-                R.drawable.success_128,
-            ),
-        )
-        binding.legacy.postflow.dialogTitle.text = getString(R.string.importPasswordsProcessingResultDialogTitleUponSuccess)
-
-        with(binding.legacy.postflow.importFinished.resultsImported) {
-            val output = getString(R.string.importPasswordsProcessingResultDialogResultPasswordsImported, result.savedCredentials)
-            setPrimaryText(output.html(binding.root.context))
-        }
-
-        with(binding.legacy.postflow.importFinished.duplicatesNotImported) {
-            val output = getString(R.string.importPasswordsProcessingResultDialogResultDuplicatesSkipped, result.numberSkipped)
-            setPrimaryText(output.html(binding.root.context))
-            visibility = if (result.numberSkipped > 0) View.VISIBLE else View.GONE
-        }
-
-        legacySwitchDialogShowImportResultsView()
-    }
-
-    private fun legacyProcessErrorResult() {
-        binding.legacy.postflow.importFinished.resultsImported.visibility = View.GONE
-        binding.legacy.postflow.importFinished.duplicatesNotImported.visibility = View.GONE
-        binding.legacy.postflow.importFinished.errorNotImported.visibility = View.VISIBLE
-
-        binding.legacy.postflow.dialogTitle.text = getString(R.string.importPasswordsProcessingResultDialogTitleBeforeSuccess)
-        binding.legacy.postflow.appIcon.setImageDrawable(
-            ContextCompat.getDrawable(
-                binding.root.context,
-                R.drawable.passwords_import_128,
-            ),
-        )
-
-        legacySwitchDialogShowImportResultsView()
-    }
-
     private fun onImportGcmButtonClicked() {
-        viewModel.onImportButtonClicked(getLaunchSource())
+        viewModel.onImportButtonClicked()
         importPasswordsPixelSender.onImportPasswordsDialogImportButtonClicked(getLaunchSource())
     }
 
-    private fun startImportWebFlow() {
-        authorizationGracePeriod.requestExtendedGracePeriod()
+    private fun startImport(usesCredentialExchange: Boolean) {
+        if (!usesCredentialExchange) {
+            // we don't want the eventual dismissal of this dialog to count as a cancellation
+            ignoreCancellationEvents = true
+        }
 
-        val intent = globalActivityStarter.startIntent(
-            requireContext(),
-            AutofillImportPasswordsScreen(getLaunchSource()),
-        )
-        importGooglePasswordsFlowLauncher.launch(intent)
-
-        // we don't want the eventual dismissal of this dialog to count as a cancellation
-        ignoreCancellationEvents = true
-    }
-
-    private fun startCredentialExchangeImport() {
         viewLifecycleOwner.lifecycleScope.launch {
-            externalImportAuthSuppressor.suppressAuthPromptWhileRunning {
-                val exchangeResult = credentialExchangeLauncher.launchImportFlow()
-                // the result can arrive before the host restarts; staying in the block until resumed keeps the suppression available to its onStart
-                viewLifecycleOwner.lifecycle.withResumed {
-                    val launchSource = getLaunchSource()
-                    viewModel.onCredentialExchangeFinished(exchangeResult, launchSource, canShowPreImportDialog(launchSource))
-                }
+            val importResult = CompletableDeferred<ImportPasswordsResult>()
+            pendingImportResult = importResult
+            if (usesCredentialExchange) {
+                externalImportAuthSuppressor.suppressAuthPromptWhileRunning { runImport(importResult) }
+            } else {
+                runImport(importResult)
             }
         }
     }
 
-    private fun ImportFromGooglePasswordsDialog.processImportFlowResult(data: Intent) {
-        (IntentCompat.getParcelableExtra(data, ImportGooglePasswordResult.RESULT_KEY_DETAILS, ImportGooglePasswordResult::class.java)).let {
-            when (it) {
-                is ImportGooglePasswordResult.Success -> viewModel.onWebFlowFinishedSuccessfully()
-                is ImportGooglePasswordResult.Error -> viewModel.onWebFlowFinishedWithError(it.reason)
-                is ImportGooglePasswordResult.UserCancelled -> viewModel.onWebFlowCancelled(canShowPreImportDialog(getLaunchSource()))
-                else -> {}
-            }
+    private suspend fun runImport(importResult: CompletableDeferred<ImportPasswordsResult>) {
+        importPasswords.launchImport(ImportPasswordsParams(launchSource = getLaunchSource()), importLauncher)
+        val result = importResult.await()
+        // the result can arrive before the host restarts; staying in the block until resumed keeps the suppression available to its onStart
+        viewLifecycleOwner.lifecycle.withResumed {
+            viewModel.onImportFinished(result, canShowPreImportDialog(getLaunchSource()))
         }
     }
 

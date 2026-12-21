@@ -29,6 +29,7 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import android.webkit.WebViewClient.ERROR_CONNECT
 import android.webkit.WebViewClient.ERROR_FAILED_SSL_HANDSHAKE
 import android.webkit.WebViewClient.ERROR_HOST_LOOKUP
 import android.webkit.WebViewClient.ERROR_UNKNOWN
@@ -51,6 +52,7 @@ import com.duckduckgo.anrs.api.CrashLogger.Crash
 import com.duckduckgo.app.browser.SpecialUrlDetector.UrlType.Web
 import com.duckduckgo.app.browser.WebViewErrorResponse.BAD_URL
 import com.duckduckgo.app.browser.WebViewErrorResponse.CONNECTION
+import com.duckduckgo.app.browser.WebViewErrorResponse.CONNECTION_REFUSED
 import com.duckduckgo.app.browser.WebViewErrorResponse.OMITTED
 import com.duckduckgo.app.browser.WebViewErrorResponse.SSL_PROTOCOL_ERROR
 import com.duckduckgo.app.browser.applinks.AppLinkFeature
@@ -63,6 +65,7 @@ import com.duckduckgo.app.browser.logindetection.WebNavigationEvent
 import com.duckduckgo.app.browser.mediaplayback.MediaPlayback
 import com.duckduckgo.app.browser.model.BasicAuthenticationRequest
 import com.duckduckgo.app.browser.navigation.safeCopyBackForwardList
+import com.duckduckgo.app.browser.pageload.NavigationPixel
 import com.duckduckgo.app.browser.pageload.PageLoadFeature
 import com.duckduckgo.app.browser.pageload.PageLoadTimeoutPixels
 import com.duckduckgo.app.browser.pageload.PageLoadTimeoutWatchdog.Event
@@ -199,6 +202,8 @@ class BrowserWebViewClientTest {
     private val mockForceWebViewRecompositeFeature: ForceWebViewRecompositeFeature = mock()
     private val forceRecompositeEnabledFlow = MutableStateFlow(true)
     private val mockAppLinkFeature: AppLinkFeature = mock()
+    private val renderProcessGoneReporter: RenderProcessGoneReporter = mock()
+    private val navigationPixel: NavigationPixel = mock()
     private val gesturedPostNavigationEnabledFlow = MutableStateFlow(true)
 
     @Before
@@ -222,6 +227,7 @@ class BrowserWebViewClientTest {
             whenever(mockAppLinkFeature.gesturedPostNavigation()).thenReturn(gesturedPostToggle)
             pageLoadFeature.pageLoadTimeoutWatchdog().setRawStoredState(State(enable = true))
             pageLoadFeature.pageLoadTimeoutError().setRawStoredState(State(enable = true))
+            pageLoadFeature.connectionRefusedErrorPage().setRawStoredState(State(enable = true))
             whenever(mockPageLoadTimeoutWatchdog.events).thenReturn(pageLoadTimeouts)
             whenever(mockPageLoadTimeoutWatchdogFactory.create(any())).thenReturn(mockPageLoadTimeoutWatchdog)
             testee =
@@ -269,6 +275,8 @@ class BrowserWebViewClientTest {
                     mockPageLoadTimeoutPixels,
                     pageLoadFeature,
                     mockAppLinkFeature,
+                    renderProcessGoneReporter,
+                    navigationPixel,
                 )
             testee.webViewClientListener = listener
             whenever(webResourceRequest.url).thenReturn(Uri.EMPTY)
@@ -277,6 +285,18 @@ class BrowserWebViewClientTest {
             whenever(webViewVersionProvider.getMajorVersion()).thenReturn("1")
             whenever(deviceInfo.appVersion).thenReturn("1")
         }
+
+    @Test
+    fun whenOnPageStartedCalledThenNavigationPixelNotified() {
+        testee.onPageStarted(webView, EXAMPLE_URL, null)
+        verify(navigationPixel).onMainFrameNavigationStarted()
+    }
+
+    @Test
+    fun whenOnPageStartedCalledForAboutBlankThenNavigationPixelNotNotified() {
+        testee.onPageStarted(webView, "about:blank", null)
+        verify(navigationPixel, never()).onMainFrameNavigationStarted()
+    }
 
     @Test
     fun whenOnPageStartedCalledThenInterceptorCallOnPageStarted() {
@@ -444,19 +464,19 @@ class BrowserWebViewClientTest {
     }
 
     @Test
-    fun whenRenderProcessGoneDueToCrashThenCrashDataStoreEntryIsIncremented() {
+    fun whenRenderProcessGoneDueToCrashThenReporterToldItCrashed() {
         val detail: RenderProcessGoneDetail = mock()
         whenever(detail.didCrash()).thenReturn(true)
         testee.onRenderProcessGone(webView, detail)
-        verify(pixel).fire(WebViewPixelName.WEB_RENDERER_GONE_CRASH)
+        verify(renderProcessGoneReporter).onRenderProcessGone(didCrash = true)
     }
 
     @Test
-    fun whenRenderProcessGoneDueToNonCrashThenOtherDataStoreEntryIsIncremented() {
+    fun whenRenderProcessGoneDueToNonCrashThenReporterToldItWasKilled() {
         val detail: RenderProcessGoneDetail = mock()
         whenever(detail.didCrash()).thenReturn(false)
         testee.onRenderProcessGone(webView, detail)
-        verify(pixel).fire(WebViewPixelName.WEB_RENDERER_GONE_KILLED)
+        verify(renderProcessGoneReporter).onRenderProcessGone(didCrash = false)
     }
 
     @Test
@@ -860,7 +880,7 @@ class BrowserWebViewClientTest {
             whenever(mockClientProvider.shouldChangeBranding(any())).thenReturn(false)
             testee.clientProvider = mockClientProvider
             doNothing().whenever(listener).willOverrideUrl(any())
-            whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+            whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
             val mockWebView = getImmediatelyInvokedMockWebView()
             openInNewTabFlow.emit(Off)
 
@@ -875,7 +895,7 @@ class BrowserWebViewClientTest {
                 verify(listener).onMainFrameNavigationDecided(true)
                 verify(listener).onMainFrameNavigationDecided(false)
             }
-            verify(listener).handleAppLink(appLink, isForMainFrame = true, hasGesture = false)
+            verify(listener).handleAppLink(eq(appLink), eq(true), eq(false), anyOrNull())
             verify(listener, never()).openLinkInNewTab(any())
             verify(listener, never()).onPageLoadTimeout()
         }
@@ -979,7 +999,7 @@ class BrowserWebViewClientTest {
     fun whenMainFrameAppLinkHandledExternallyThenNavigationDecidedAsLeavingThisTab() {
         val appLink = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
         givenMainFrameRequestRoutedTo(appLink)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
 
         assertTrue(testee.shouldOverrideUrlLoading(webView, webResourceRequest))
 
@@ -1046,9 +1066,9 @@ class BrowserWebViewClientTest {
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
         whenever(webResourceRequest.isRedirect).thenReturn(false)
         whenever(webResourceRequest.isForMainFrame).thenReturn(true)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         assertTrue(testee.shouldOverrideUrlLoading(webView, webResourceRequest))
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(false), anyOrNull())
     }
 
     @Test
@@ -1057,9 +1077,9 @@ class BrowserWebViewClientTest {
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
         whenever(webResourceRequest.isRedirect).thenReturn(false)
         whenever(webResourceRequest.isForMainFrame).thenReturn(true)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(false)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(false)
         assertFalse(testee.shouldOverrideUrlLoading(webView, webResourceRequest))
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(false), anyOrNull())
     }
 
     @Test
@@ -1068,7 +1088,7 @@ class BrowserWebViewClientTest {
             .thenReturn(SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL))
         testee.webViewClientListener = null
         assertFalse(testee.shouldOverrideUrlLoading(webView, webResourceRequest))
-        verify(listener, never()).handleAppLink(any(), any(), any())
+        verify(listener, never()).handleAppLink(any(), any(), any(), anyOrNull())
     }
 
     @Test
@@ -1078,15 +1098,27 @@ class BrowserWebViewClientTest {
         whenever(webResourceRequest.isRedirect).thenReturn(false)
         whenever(webResourceRequest.isForMainFrame).thenReturn(true)
         whenever(webResourceRequest.hasGesture()).thenReturn(true)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         testee.shouldOverrideUrlLoading(webView, webResourceRequest)
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(true), anyOrNull())
+    }
+
+    @Test
+    fun whenAppLinkReachedByRedirectThenUrlOfPageBeingLeftForwardedAsSourceUrl() {
+        val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = "https://www.example.com/articles/1")
+        whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
+        whenever(webResourceRequest.isRedirect).thenReturn(true)
+        whenever(webResourceRequest.isForMainFrame).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
+        webView.webViewUrl = "https://www.example.com/client/mobile?payload=abc"
+        testee.shouldOverrideUrlLoading(webView, webResourceRequest)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(false), eq("https://www.example.com/client/mobile?payload=abc"))
     }
 
     @Test
     fun whenAppLinkReachedByRedirectFromUserInitiatedNavigationThenHasGestureIsTrue() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
 
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any()))
             .thenReturn(SpecialUrlDetector.UrlType.Web(EXAMPLE_URL))
@@ -1103,13 +1135,13 @@ class BrowserWebViewClientTest {
         whenever(webResourceRequest.hasGesture()).thenReturn(false)
         testee.shouldOverrideUrlLoading(webView, webResourceRequest)
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(true), anyOrNull())
     }
 
     @Test
     fun whenPostWithGestureRedirectsToAppLinkThenHasGestureIsTrue() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
 
         interceptMainFramePost(hasGesture = true)
@@ -1119,13 +1151,13 @@ class BrowserWebViewClientTest {
         whenever(webResourceRequest.hasGesture()).thenReturn(false)
         testee.shouldOverrideUrlLoading(webView, webResourceRequest)
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(true), anyOrNull())
     }
 
     @Test
     fun whenPostWithoutGestureRedirectsToAppLinkThenHasGestureIsFalse() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
 
         interceptMainFramePost(hasGesture = false)
@@ -1135,7 +1167,7 @@ class BrowserWebViewClientTest {
         whenever(webResourceRequest.hasGesture()).thenReturn(false)
         testee.shouldOverrideUrlLoading(webView, webResourceRequest)
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(false), anyOrNull())
     }
 
     private fun interceptMainFramePost(
@@ -1160,7 +1192,7 @@ class BrowserWebViewClientTest {
         (webView as TestWebView).webViewUrl = POST_RESPONSE_URL
         overrideMainFrameNonRedirect()
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(true), anyOrNull())
     }
 
     @Test
@@ -1171,7 +1203,7 @@ class BrowserWebViewClientTest {
         interceptMainFramePost(hasGesture = true, postUrl = POST_RESPONSE_URL)
         overrideMainFrameNonRedirect()
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(false), anyOrNull())
     }
 
     @Test
@@ -1182,12 +1214,12 @@ class BrowserWebViewClientTest {
         interceptMainFramePost(hasGesture = true, postUrl = POST_RESPONSE_URL)
         overrideMainFrameNonRedirect()
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(false), anyOrNull())
     }
 
     private fun stubAppLink(): SpecialUrlDetector.UrlType.AppLink {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
         return urlType
     }
@@ -1195,7 +1227,7 @@ class BrowserWebViewClientTest {
     @Test
     fun whenGesturedPostResponsePageImmediatelyScriptNavigatesToAppLinkThenHasGestureIsTrue() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
 
         interceptMainFramePost(hasGesture = true)
@@ -1208,13 +1240,13 @@ class BrowserWebViewClientTest {
         testee.shouldOverrideUrlLoading(webView, webResourceRequest)
         testee.onPageFinished(webView, EXAMPLE_URL)
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(true), anyOrNull())
     }
 
     @Test
     fun whenPageLoadedWithoutGestureScriptNavigatesToAppLinkThenHasGestureIsFalse() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
 
         (webView as TestWebView).originalUrlOverride = POST_RESPONSE_URL
@@ -1226,13 +1258,13 @@ class BrowserWebViewClientTest {
         testee.shouldOverrideUrlLoading(webView, webResourceRequest)
         testee.onPageFinished(webView, POST_RESPONSE_URL)
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(false), anyOrNull())
     }
 
     @Test
     fun whenPostWithGestureRedirectsThroughIntermediatePageToAppLinkThenHasGestureIsTrue() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any()))
             .thenReturn(SpecialUrlDetector.UrlType.Web(POST_RESPONSE_URL))
         interceptMainFramePost(hasGesture = true)
@@ -1242,13 +1274,13 @@ class BrowserWebViewClientTest {
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
         overrideMainFrameRedirect()
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(true), anyOrNull())
     }
 
     @Test
     fun whenMultiStepLoginPostsWithGestureThenSecondPostRedirectsToAppLinkThenHasGestureIsTrue() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any()))
             .thenReturn(SpecialUrlDetector.UrlType.Web(POST_RESPONSE_URL))
         interceptMainFramePost(hasGesture = true)
@@ -1259,13 +1291,13 @@ class BrowserWebViewClientTest {
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
         overrideMainFrameRedirect()
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(true), anyOrNull())
     }
 
     @Test
     fun whenGesturedPostLandsOnPageThatAutoSubmitsSecondPostWithoutGestureThenAppLinkHasGestureIsFalse() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any()))
             .thenReturn(SpecialUrlDetector.UrlType.Web(POST_RESPONSE_URL))
         interceptMainFramePost(hasGesture = true)
@@ -1276,26 +1308,26 @@ class BrowserWebViewClientTest {
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
         overrideMainFrameRedirect()
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(false), anyOrNull())
     }
 
     @Test
     fun whenGesturedPostNavigationToggleDisabledThenPostRedirectToAppLinkHasGestureIsFalse() = runTest {
         gesturedPostNavigationEnabledFlow.emit(false)
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
 
         interceptMainFramePost(hasGesture = true)
         overrideMainFrameRedirect()
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(false), anyOrNull())
     }
 
     @Test
     fun whenSecondAppLinkOverrideFollowsGesturedPostHandoffThenHasGestureIsFalse() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
 
         interceptMainFramePost(hasGesture = true)
@@ -1304,14 +1336,14 @@ class BrowserWebViewClientTest {
         testee.shouldOverrideUrlLoading(webView, webResourceRequest)
 
         val inOrder = inOrder(listener)
-        inOrder.verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
-        inOrder.verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
+        inOrder.verify(listener).handleAppLink(eq(urlType), eq(true), eq(true), anyOrNull())
+        inOrder.verify(listener).handleAppLink(eq(urlType), eq(true), eq(false), anyOrNull())
     }
 
     @Test
     fun whenGesturedPostIsFollowedByNonRedirectWebNavigationThenLaterRedirectToAppLinkHasGestureIsFalse() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any()))
             .thenReturn(SpecialUrlDetector.UrlType.Web(POST_RESPONSE_URL))
         interceptMainFramePost(hasGesture = true)
@@ -1324,84 +1356,84 @@ class BrowserWebViewClientTest {
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
         overrideMainFrameRedirect()
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(false), anyOrNull())
     }
 
     @Test
     fun whenGesturedPostNeverStartsResponseThenScriptNavigationToAppLinkHasGestureIsFalse() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
 
         interceptMainFramePost(hasGesture = true)
         overrideMainFrameNonRedirect()
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(false), anyOrNull())
     }
 
     @Test
     fun whenGesturedPostIsFollowedByTypedUrlInterceptThenRedirectToAppLinkHasGestureIsFalse() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
 
         interceptMainFramePost(hasGesture = true)
         interceptMainFrameGet(TYPED_URL)
         overrideMainFrameRedirect()
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(false), anyOrNull())
     }
 
     @Test
     fun whenGesturedPostIsFollowedByPageStartedForOtherUrlThenNonRedirectAppLinkHasGestureIsFalse() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
 
         interceptMainFramePost(hasGesture = true)
         testee.onPageStarted(webView, TYPED_URL, null)
         overrideMainFrameNonRedirect()
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(false), anyOrNull())
     }
 
     @Test
     fun whenFormPageFinishesLateBeforeGesturedPostResponseStartsThenRedirectToAppLinkHasGestureIsTrue() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
 
         interceptMainFramePost(hasGesture = true)
         testee.onPageFinished(webView, FORM_PAGE_URL)
         overrideMainFrameRedirect()
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(true), anyOrNull())
     }
 
     @Test
     fun whenPrefetchInterceptFollowsGesturedPostThenRedirectToAppLinkHasGestureIsTrue() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
 
         interceptMainFramePost(hasGesture = true)
         interceptMainFrameGet(TYPED_URL, headers = mapOf("Sec-Purpose" to "prefetch"))
         overrideMainFrameRedirect()
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(true), anyOrNull())
     }
 
     @Test
     fun whenGesturedPostResponseUrlDiffersOnlyByFragmentThenScriptNavigationToAppLinkHasGestureIsTrue() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
 
         interceptMainFramePost(hasGesture = true)
         testee.onPageStarted(webView, "$EXAMPLE_URL#section", null)
         overrideMainFrameNonRedirect()
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(true), anyOrNull())
     }
 
     @Test
@@ -1417,19 +1449,19 @@ class BrowserWebViewClientTest {
     @Test
     fun whenGesturedPostResponseIsPendingThenScriptNavigationFromFormPageToAppLinkHasGestureIsFalse() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
 
         interceptMainFramePost(hasGesture = true)
         overrideMainFrameNonRedirect()
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(false), anyOrNull())
     }
 
     @Test
     fun whenGesturedPostRedirectLandingFinishedThenLaterScriptNavigationToAppLinkHasGestureIsFalse() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any()))
             .thenReturn(SpecialUrlDetector.UrlType.Web(POST_RESPONSE_URL), urlType)
 
@@ -1438,13 +1470,13 @@ class BrowserWebViewClientTest {
         loadLandingPage()
         overrideMainFrameNonRedirect()
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(false), anyOrNull())
     }
 
     @Test
     fun whenGesturedPostRedirectsAndPageStartsOnDifferentUrlThenScriptNavigationToAppLinkHasGestureIsFalse() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any()))
             .thenReturn(SpecialUrlDetector.UrlType.Web(POST_RESPONSE_URL), urlType)
 
@@ -1453,7 +1485,7 @@ class BrowserWebViewClientTest {
         testee.onPageStarted(webView, "https://other.example.com/", null)
         overrideMainFrameNonRedirect()
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(false), anyOrNull())
     }
 
     private fun verifyScriptNavigationAfterRedirectHopBeforePageStarted(
@@ -1461,7 +1493,7 @@ class BrowserWebViewClientTest {
         expectedGesture: Boolean,
     ) {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any()))
             .thenReturn(SpecialUrlDetector.UrlType.Web(redirectTarget), urlType)
 
@@ -1469,7 +1501,7 @@ class BrowserWebViewClientTest {
         overrideMainFrameRedirect(redirectTarget)
         overrideMainFrameNonRedirect()
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = expectedGesture)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(expectedGesture), anyOrNull())
     }
 
     @Test
@@ -1477,7 +1509,7 @@ class BrowserWebViewClientTest {
         val nonHttp = SpecialUrlDetector.UrlType.NonHttpAppLink("example://callback", Intent(), null)
         val appLink = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
         whenever(listener.handleNonHttpAppLink(any(), any())).thenReturn(true)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(nonHttp)
         interceptMainFramePost(hasGesture = true)
         overrideMainFrameRedirect()
@@ -1486,7 +1518,7 @@ class BrowserWebViewClientTest {
         overrideMainFrameNonRedirect()
 
         verify(listener).handleNonHttpAppLink(eq(nonHttp), any())
-        verify(listener).handleAppLink(appLink, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(appLink), eq(true), eq(false), anyOrNull())
     }
 
     @Test
@@ -1494,7 +1526,7 @@ class BrowserWebViewClientTest {
         val nonHttp = SpecialUrlDetector.UrlType.NonHttpAppLink("example://callback", Intent(), null)
         val appLink = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
         whenever(listener.handleNonHttpAppLink(any(), any())).thenReturn(true)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(nonHttp)
         interceptMainFramePost(hasGesture = true)
         overrideMainFrameRedirect()
@@ -1503,7 +1535,7 @@ class BrowserWebViewClientTest {
         overrideMainFrameRedirect()
 
         verify(listener).handleNonHttpAppLink(eq(nonHttp), any())
-        verify(listener).handleAppLink(appLink, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(appLink), eq(true), eq(false), anyOrNull())
     }
 
     @Test
@@ -1569,20 +1601,20 @@ class BrowserWebViewClientTest {
     fun whenAppLinkReachedByRedirectAndNoPrecedingNavigationThenHasGestureIsFalse() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
 
         whenever(webResourceRequest.isForMainFrame).thenReturn(true)
         whenever(webResourceRequest.isRedirect).thenReturn(true)
         whenever(webResourceRequest.hasGesture()).thenReturn(false)
         testee.shouldOverrideUrlLoading(webView, webResourceRequest)
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(false), anyOrNull())
     }
 
     @Test
     fun whenUserInitiatedNavigationIsFollowedByFreshScriptNavigationThenGestureIsNotCarriedOver() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
 
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any()))
             .thenReturn(SpecialUrlDetector.UrlType.Web(EXAMPLE_URL))
@@ -1606,13 +1638,13 @@ class BrowserWebViewClientTest {
         whenever(webResourceRequest.hasGesture()).thenReturn(false)
         testee.shouldOverrideUrlLoading(webView, webResourceRequest)
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(false), anyOrNull())
     }
 
     @Test
     fun whenRedirectFollowsANavigationDispatchedOutsideShouldOverrideThenStaleGestureIsNotReused() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = DDG_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
 
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any()))
             .thenReturn(SpecialUrlDetector.UrlType.Web(EXAMPLE_URL))
@@ -1633,13 +1665,13 @@ class BrowserWebViewClientTest {
         whenever(webResourceRequest.hasGesture()).thenReturn(false)
         testee.shouldOverrideUrlLoading(webView, webResourceRequest)
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(false), anyOrNull())
     }
 
     @Test
     fun whenGestureCarriesAcrossMultipleRedirectHopsInSameChainThenHasGestureStaysTrue() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
 
         whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any()))
             .thenReturn(SpecialUrlDetector.UrlType.Web(EXAMPLE_URL))
@@ -1663,7 +1695,7 @@ class BrowserWebViewClientTest {
         whenever(webResourceRequest.hasGesture()).thenReturn(false)
         testee.shouldOverrideUrlLoading(webView, webResourceRequest)
 
-        verify(listener).handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
+        verify(listener).handleAppLink(eq(urlType), eq(true), eq(true), anyOrNull())
     }
 
     @Test
@@ -1901,13 +1933,13 @@ class BrowserWebViewClientTest {
             .thenReturn(SpecialUrlDetector.UrlType.TrackingParameterLink(EXAMPLE_URL))
         val appLink = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
         whenever(specialUrlDetector.processUrl(anyString(), anyString())).thenReturn(appLink)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(true)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
         whenever(webResourceRequest.isForMainFrame).thenReturn(true)
         val mockWebView = getImmediatelyInvokedMockWebView()
         assertTrue(testee.shouldOverrideUrlLoading(mockWebView, webResourceRequest))
         verify(mockWebView).loadUrl(EXAMPLE_URL)
         verify(listener).startProcessingTrackingLink()
-        verify(listener).handleAppLink(appLink, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(appLink), eq(true), eq(false), anyOrNull())
     }
 
     @Test
@@ -1922,13 +1954,33 @@ class BrowserWebViewClientTest {
             .thenReturn(SpecialUrlDetector.UrlType.TrackingParameterLink(EXAMPLE_URL))
         val appLink = SpecialUrlDetector.UrlType.AppLink(uriString = EXAMPLE_URL)
         whenever(specialUrlDetector.processUrl(anyString(), anyString())).thenReturn(appLink)
-        whenever(listener.handleAppLink(any(), any(), any())).thenReturn(false)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(false)
         whenever(webResourceRequest.isForMainFrame).thenReturn(true)
         val mockWebView = getImmediatelyInvokedMockWebView()
         assertFalse(testee.shouldOverrideUrlLoading(mockWebView, webResourceRequest))
         verify(mockWebView).loadUrl(EXAMPLE_URL)
         verify(listener).startProcessingTrackingLink()
-        verify(listener).handleAppLink(appLink, isForMainFrame = true, hasGesture = false)
+        verify(listener).handleAppLink(eq(appLink), eq(true), eq(false), anyOrNull())
+    }
+
+    @Test
+    fun whenTrackingParametersStrippedFromAppLinkThenUrlOfPageBeingLeftForwardedAsSourceUrl() {
+        val pageBeingLeft = "https://login.idp.test/authorize?client_id=app"
+        val cleanedUrl = "https://app.example.com/oauth/callback?code=1"
+        whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any()))
+            .thenReturn(SpecialUrlDetector.UrlType.TrackingParameterLink(cleanedUrl))
+        val appLink = SpecialUrlDetector.UrlType.AppLink(uriString = cleanedUrl)
+        whenever(specialUrlDetector.processUrl(anyString(), anyString())).thenReturn(appLink)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
+        whenever(webResourceRequest.isForMainFrame).thenReturn(true)
+        val mockWebView = getImmediatelyInvokedMockWebView()
+        var currentUrl = pageBeingLeft
+        whenever(mockWebView.url).thenAnswer { currentUrl }
+        doAnswer { currentUrl = it.getArgument(0) }.whenever(mockWebView).loadUrl(anyString())
+
+        testee.shouldOverrideUrlLoading(mockWebView, webResourceRequest)
+
+        verify(listener).handleAppLink(eq(appLink), eq(true), eq(false), eq(pageBeingLeft))
     }
 
     @Test
@@ -2020,6 +2072,43 @@ class BrowserWebViewClientTest {
         testee.onReceivedError(mockWebView, webResourceRequest, webResourceError)
 
         verify(testee.webViewClientListener)!!.onReceivedError(eq(CONNECTION), eq(""), anyString())
+    }
+
+    @Test
+    fun whenOnReceivedErrorAndConnectionRefusedAndIsForMainFrameThenShowConnectionRefusedError() {
+        val mockWebView = getImmediatelyInvokedMockWebView()
+        whenever(webResourceError.errorCode).thenReturn(ERROR_CONNECT)
+        whenever(webResourceError.description).thenReturn("net::ERR_CONNECTION_REFUSED")
+        whenever(webResourceRequest.isForMainFrame).thenReturn(true)
+
+        testee.onReceivedError(mockWebView, webResourceRequest, webResourceError)
+
+        verify(testee.webViewClientListener)!!.onReceivedError(eq(CONNECTION_REFUSED), eq(""), anyString())
+    }
+
+    @Test
+    fun whenOnReceivedErrorAndConnectionRefusedAndFlagDisabledThenDoNotShowConnectionRefusedError() {
+        pageLoadFeature.connectionRefusedErrorPage().setRawStoredState(State(enable = false))
+        val mockWebView = getImmediatelyInvokedMockWebView()
+        whenever(webResourceError.errorCode).thenReturn(ERROR_CONNECT)
+        whenever(webResourceError.description).thenReturn("net::ERR_CONNECTION_REFUSED")
+        whenever(webResourceRequest.isForMainFrame).thenReturn(true)
+
+        testee.onReceivedError(mockWebView, webResourceRequest, webResourceError)
+
+        verify(testee.webViewClientListener, times(1))!!.onReceivedError(eq(OMITTED), anyString(), anyString())
+    }
+
+    @Test
+    fun whenOnReceivedErrorAndErrorCodeIsConnectButNotRefusedThenDoNotShowConnectionRefusedError() {
+        val mockWebView = getImmediatelyInvokedMockWebView()
+        whenever(webResourceError.errorCode).thenReturn(ERROR_CONNECT)
+        whenever(webResourceError.description).thenReturn("net::ERR_CONNECTION_RESET")
+        whenever(webResourceRequest.isForMainFrame).thenReturn(true)
+
+        testee.onReceivedError(mockWebView, webResourceRequest, webResourceError)
+
+        verify(testee.webViewClientListener, times(1))!!.onReceivedError(eq(OMITTED), anyString(), anyString())
     }
 
     @Test

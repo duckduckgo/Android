@@ -27,7 +27,7 @@ jobs:
           distribution: 'adopt'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           cache-read-only: true
@@ -87,7 +87,14 @@ jobs:
         run: ./gradlew -q :app:assembleInternalRelease :macrobenchmark:assembleRelease -Pforce-default-variant
 
       - name: Run page-load benchmark on FTL
+        id: benchmark
         run: ./gradlew -q runFlankPerfTests --no-configuration-cache
+
+      - name: Summarize failed page-load tests
+        if: failure() && steps.benchmark.outcome == 'failure'
+        run: |
+          python3 perf-benchmarks/pageload_failure.py build/fladle/perfResults/JUnitReport.xml > pageload-failure.md
+          cat pageload-failure.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
@@ -125,13 +132,15 @@ jobs:
         with:
           name: pageload-benchmark-${{ github.run_number }}
           path: |
+            pageload-failure.md
             pageload-results.json
-            pageload-artifacts/**
+            pageload-artifacts/**/*benchmarkData.json
+            pageload-artifacts/**/*.perfetto-trace
           retention-days: 30
 
       - name: Create Asana task when workflow failed
         if: ${{ failure() && github.event_name != 'workflow_dispatch' }}
-        uses: duckduckgo/native-github-asana-sync@v2.8.0
+        uses: duckduckgo/native-github-asana-sync@v2.9.0
         with:
           asana-pat: ${{ secrets.ASANA_ACCESS_TOKEN }}
           asana-project: ${{ vars.GH_ANDROID_APP_PROJECT_ID }}

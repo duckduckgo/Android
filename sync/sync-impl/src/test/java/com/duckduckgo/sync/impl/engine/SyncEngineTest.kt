@@ -16,11 +16,8 @@
 
 package com.duckduckgo.sync.impl.engine
 
-import android.annotation.SuppressLint
 import com.duckduckgo.common.test.FileUtilities
 import com.duckduckgo.common.utils.plugins.PluginPoint
-import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
-import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.sync.api.engine.*
 import com.duckduckgo.sync.api.engine.DeletableType
 import com.duckduckgo.sync.api.engine.DeletableType.DUCK_AI_CHATS
@@ -41,7 +38,6 @@ import com.duckduckgo.sync.impl.API_CODE.TOO_MANY_REQUESTS_1
 import com.duckduckgo.sync.impl.ConnectedDevicesRepository
 import com.duckduckgo.sync.impl.Result
 import com.duckduckgo.sync.impl.Result.Success
-import com.duckduckgo.sync.impl.SyncFeature
 import com.duckduckgo.sync.impl.auditlog.AuditLogSyncHook
 import com.duckduckgo.sync.impl.engine.SyncOperation.DISCARD
 import com.duckduckgo.sync.impl.engine.SyncOperation.EXECUTE
@@ -70,7 +66,6 @@ import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
 @Suppress("SameParameterValue")
-@SuppressLint("DenyListedApi")
 internal class SyncEngineTest {
 
     private val syncApiClient: SyncApiClient = mock()
@@ -84,7 +79,6 @@ internal class SyncEngineTest {
     private val deletableDataManagerPlugins: PluginPoint<DeletableDataManager> = mock()
     private val lifecyclePlugins: PluginPoint<SyncEngineLifecycle> = mock()
     private val connectedDevicesRepository: ConnectedDevicesRepository = mock()
-    private val syncFeature = FakeFeatureToggleFactory.create(SyncFeature::class.java)
     private val auditLogSyncHook: AuditLogSyncHook = mock()
     private lateinit var syncEngine: RealSyncEngine
 
@@ -97,7 +91,6 @@ internal class SyncEngineTest {
             connectedDevicesRepository,
             syncPixels,
             syncStore,
-            syncFeature,
             syncOperationErrorRecorder,
             providerPlugins,
             syncablePersisterPlugins,
@@ -105,7 +98,6 @@ internal class SyncEngineTest {
             lifecyclePlugins,
             auditLogSyncHook,
         )
-        syncFeature.refreshConnectedDevicesOnSync().setRawStoredState(State(enable = true))
         whenever(syncStore.isSignedIn()).thenReturn(true)
         whenever(syncStore.syncingDataEnabled).thenReturn(true)
         whenever(deletableDataManagerPlugins.getPlugins()).thenReturn(emptyList())
@@ -135,21 +127,7 @@ internal class SyncEngineTest {
     }
 
     @Test
-    fun whenRefreshFlagDisabledThenAppOpenAndBackgroundSyncsDoNotRefreshConnectedDevices() {
-        syncFeature.refreshConnectedDevicesOnSync().setRawStoredState(State(enable = false))
-        whenever(syncScheduler.scheduleOperation()).thenReturn(EXECUTE)
-        givenNoLocalChanges()
-        givenGetSuccess()
-
-        syncEngine.triggerSync(APP_OPEN)
-        syncEngine.triggerSync(BACKGROUND_SYNC)
-
-        verify(connectedDevicesRepository, never()).getConnectedDevices(any())
-    }
-
-    @Test
-    fun whenRefreshFlagDisabledThenAccountLoginStillRefreshesConnectedDevices() {
-        syncFeature.refreshConnectedDevicesOnSync().setRawStoredState(State(enable = false))
+    fun whenAccountLoginSyncFinishesThenConnectedDevicesAreRefreshed() {
         givenNoLocalChanges()
         givenGetSuccess()
 
@@ -159,8 +137,7 @@ internal class SyncEngineTest {
     }
 
     @Test
-    fun whenRefreshFlagDisabledThenAccountCreationStillRefreshesConnectedDevicesAfterSuccess() {
-        syncFeature.refreshConnectedDevicesOnSync().setRawStoredState(State(enable = false))
+    fun whenAccountCreationSyncFinishesThenConnectedDevicesAreRefreshedAfterSuccess() {
         givenLocalChanges()
         givenPatchSuccess()
 

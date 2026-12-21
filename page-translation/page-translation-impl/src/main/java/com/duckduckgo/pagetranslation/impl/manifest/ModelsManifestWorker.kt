@@ -23,6 +23,8 @@ import com.duckduckgo.codegen.annotations.ContributesWorker
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.pagetranslation.impl.PageTranslationFeature
+import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackScheduler
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
@@ -38,11 +40,33 @@ internal class ModelsManifestWorker(
     lateinit var fetcher: Lazy<ModelsManifestFetcher>
 
     @Inject
+    lateinit var store: ModelsManifestStore
+
+    @Inject
+    lateinit var languagePackScheduler: LanguagePackScheduler
+
+    @Inject
+    lateinit var pixels: PageTranslationPixels
+
+    @Inject
     lateinit var dispatchers: DispatcherProvider
 
     override suspend fun doWork(): Result = withContext(dispatchers.io()) {
         if (!feature.translation().isEnabled()) return@withContext Result.success()
 
-        fetcher.value.fetch()
+        val result = fetcher.value.fetch()
+        val manifest = store.readManifest()
+        if (result is ManifestFetchResult.Failed && manifest == null) {
+            pixels.manifestUnavailable(result.reason, result.exception)
+        }
+
+        if (result is ManifestFetchResult.Failed && result.reason != ManifestFetchResult.Reason.Rejected) {
+            return@withContext Result.retry()
+        }
+        manifest?.let {
+            languagePackScheduler.removeUnlisted(it.pairs)
+            languagePackScheduler.updateOutdated(it)
+        }
+        Result.success()
     }
 }

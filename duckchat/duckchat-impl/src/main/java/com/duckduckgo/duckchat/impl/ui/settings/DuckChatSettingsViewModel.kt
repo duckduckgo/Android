@@ -19,12 +19,14 @@ package com.duckduckgo.duckchat.impl.ui.settings
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.duckchat.api.DuckChatNativeSettingsNoParams
 import com.duckduckgo.duckchat.api.DuckChatSettingsNoParams
 import com.duckduckgo.duckchat.impl.DuckChatInternal
 import com.duckduckgo.duckchat.impl.R
+import com.duckduckgo.duckchat.impl.clienttools.AiChatBrowserToolsFeature
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.metric.nativeinput.discovery.InputScreenDiscoveryFunnel
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName
@@ -32,11 +34,15 @@ import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelParameters
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.pixel.fireCountAndDaily
 import com.duckduckgo.duckchat.impl.store.DefaultTogglePosition
+import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
 import com.duckduckgo.duckchat.impl.subscriptiononboarding.experiment.SubscriptionOnboardingExperimentMetrics
 import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Command.OpenLink
 import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Command.OpenLinkInNewTab
 import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Command.OpenShortcutSettings
 import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Command.ShowSearchAssistDialog
+import com.duckduckgo.localmodels.api.LocalModelError
+import com.duckduckgo.localmodels.api.LocalModelState
+import com.duckduckgo.localmodels.api.LocalModels
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.settings.api.HideAiGeneratedImages
 import com.duckduckgo.settings.api.SearchAssistVisibility
@@ -47,6 +53,7 @@ import com.duckduckgo.settings.api.setSetting
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
@@ -69,6 +76,10 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
     private val duckChatFeature: DuckChatFeature,
     private val serpSettingsDataProvider: SerpSettingsDataProvider,
     private val subscriptionOnboardingExperimentMetrics: SubscriptionOnboardingExperimentMetrics,
+    private val browserToolsFeature: AiChatBrowserToolsFeature,
+    private val duckChatDataStore: DuckChatDataStore,
+    private val localModels: LocalModels,
+    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ViewModel() {
     private val commandChannel = Channel<Command>(capacity = 1, onBufferOverflow = DROP_OLDEST)
     val commands = commandChannel.receiveAsFlow()
@@ -77,6 +88,7 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
         val isDuckChatUserEnabled: Boolean = false,
         val isInputScreenEnabled: Boolean = false,
         val shouldShowShortcuts: Boolean = false,
+        val shouldShowBrowserAccess: Boolean = false,
         val shouldShowInputScreenToggle: Boolean = false,
         val isSearchSectionVisible: Boolean = true,
         val isAutomaticContextVisible: Boolean = false,
@@ -88,6 +100,9 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
         val hideAiGeneratedImages: HideAiGeneratedImages = HideAiGeneratedImages.OFF,
         val isUseWithoutAiActionEnabled: Boolean = true,
         val isDuckAiWebSettingsVisible: Boolean = false,
+        val isOnDeviceAiVisible: Boolean = false,
+        val isOnDeviceAiEnabled: Boolean = false,
+        @StringRes val onDeviceAiStatus: Int? = null,
     )
 
     private data class FeatureState(
@@ -95,10 +110,14 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
         val isCosmeticInputScreenEnabled: Boolean?,
         val isInputScreenEnabled: Boolean,
         val isAutomaticContextEnabled: Boolean,
+        val isOnDeviceAiEnabled: Boolean,
     )
 
     private data class FeatureVisibility(
         val isNativeControlsEnabled: Boolean,
+        val isBrowserToolsEnabled: Boolean,
+        val isLocalModelsEnabled: Boolean,
+        val localModelState: LocalModelState = LocalModelState.Unsupported,
     )
 
     private val featureState =
@@ -107,12 +126,14 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
             duckChat.observeCosmeticInputScreenUserSettingEnabled(),
             duckChat.observeInputScreenUserSettingEnabled(),
             duckChat.observeAutomaticContextAttachmentUserSettingEnabled(),
-        ) { isDuckChatUserEnabled, cosmeticInputScreenEnabled, isInputScreenEnabled, isAutomaticPageContextEnabled ->
+            duckChatDataStore.observeOnDeviceAiEnabled(),
+        ) { isDuckChatUserEnabled, cosmeticInputScreenEnabled, isInputScreenEnabled, isAutomaticPageContextEnabled, isOnDeviceAiEnabled ->
             FeatureState(
                 isDuckChatUserEnabled = isDuckChatUserEnabled,
                 isCosmeticInputScreenEnabled = cosmeticInputScreenEnabled,
                 isInputScreenEnabled = isInputScreenEnabled,
                 isAutomaticContextEnabled = isAutomaticPageContextEnabled,
+                isOnDeviceAiEnabled = isOnDeviceAiEnabled,
             )
         }
 
@@ -121,9 +142,12 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
             emit(
                 FeatureVisibility(
                     isNativeControlsEnabled = duckChatFeature.aiFeaturesNativeControls().isEnabled(),
+                    isBrowserToolsEnabled = browserToolsFeature.self().isEnabled(),
+                    isLocalModelsEnabled = duckChatFeature.localModels().isEnabled(),
                 ),
             )
         }.flowOn(dispatcherProvider.io())
+            .combine(localModels.state) { visibility, localModelState -> visibility.copy(localModelState = localModelState) }
 
     val viewState =
         combine(
@@ -144,6 +168,7 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
                 isDuckChatUserEnabled = isDuckChatUserEnabled,
                 isInputScreenEnabled = isInputScreenEnabled,
                 shouldShowShortcuts = isDuckChatUserEnabled,
+                shouldShowBrowserAccess = isDuckChatUserEnabled && featureVisibility.isBrowserToolsEnabled,
                 shouldShowInputScreenToggle = isDuckChatUserEnabled && duckChat.isInputScreenFeatureAvailable(),
                 isSearchSectionVisible = isSearchSectionVisible(duckChatActivityParams, featureVisibility.isNativeControlsEnabled),
                 isAutomaticContextEnabled = featureState.isAutomaticContextEnabled,
@@ -156,6 +181,11 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
                 hideAiGeneratedImages = hideAiGeneratedImages,
                 isUseWithoutAiActionEnabled = !isAlreadyWithoutAi,
                 isDuckAiWebSettingsVisible = isDuckChatUserEnabled,
+                isOnDeviceAiVisible = isDuckChatUserEnabled && featureVisibility.isLocalModelsEnabled &&
+                    featureVisibility.localModelState !is LocalModelState.Unsupported,
+                isOnDeviceAiEnabled = featureState.isOnDeviceAiEnabled,
+                // Turning the switch off can't stop an AICore download, so the status is only shown while it is on.
+                onDeviceAiStatus = onDeviceAiStatus(featureVisibility.localModelState).takeIf { featureState.isOnDeviceAiEnabled },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ViewState())
 
@@ -170,6 +200,8 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
         ) : Command()
 
         data object OpenShortcutSettings : Command()
+
+        data object OpenBrowserAccessSettings : Command()
 
         data object LaunchFeedback : Command()
 
@@ -221,6 +253,22 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
             duckChat.setAutomaticPageContextUserSetting(checked)
         }
         duckChatPixels.reportContextualSettingAutomaticPageContentToggled(checked)
+    }
+
+    @StringRes
+    private fun onDeviceAiStatus(state: LocalModelState): Int? = when {
+        state is LocalModelState.Downloading -> R.string.duckAiOnDeviceAiStatusDownloading
+        state is LocalModelState.NotSetUp && state.errorCode == LocalModelError.DISK_FULL -> R.string.duckAiOnDeviceAiStatusDiskFull
+        state is LocalModelState.NotSetUp && state.errorCode != null -> R.string.duckAiOnDeviceAiStatusFailed
+        else -> null
+    }
+
+    // Settings can close right after the switch, which would cancel a viewModelScope write and skip setUp/remove.
+    fun onOnDeviceAiToggled(checked: Boolean) {
+        appCoroutineScope.launch {
+            duckChatDataStore.setOnDeviceAiEnabled(checked)
+            if (checked) localModels.setUp() else localModels.remove()
+        }
     }
 
     fun onShowDuckChatInMenuToggled(checked: Boolean) {
@@ -307,6 +355,12 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
         viewModelScope.launch {
             // The SERP blob is the single source of truth, so the web reflects this on its next getNativeSettings.
             serpSettingsDataProvider.setSetting(option)
+        }
+    }
+
+    fun onBrowserAccessClicked() {
+        viewModelScope.launch {
+            commandChannel.send(Command.OpenBrowserAccessSettings)
         }
     }
 

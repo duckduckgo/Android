@@ -42,6 +42,9 @@
     <attr name="daxColorRebrandButtonDestructiveGhostContainerPressed" format="color" />
     <attr name="daxColorRebrandButtonDestructiveGhostText" format="color" />
     <attr name="daxColorRebrandAccentBlue" format="color" />
+    <attr name="daxColorRebrandSurfaceSecondary" format="color" />
+    <attr name="daxColorRebrandTextPrimary" format="color" />
+    <attr name="daxColorRebrandSurfaceDecorationPrimary" format="color" />
     <attr name="daxColorStatusIndicatorOn" format="color" />
     <attr name="daxColorStatusIndicatorOff" format="color" />
     <attr name="daxColorRebrandStatusIndicatorOff" format="color" />
@@ -161,6 +164,7 @@
 
     <style name="ThemeOverlay.Rebrand" parent="">
         <item name="daxColorAccentBlue">?attr/daxColorRebrandAccentBlue</item>
+        <item name="daxColorAccentContentPrimary">?attr/daxColorRebrandButtonPrimaryText</item>
         <item name="daxButtonPrimary">@style/Widget.DuckDuckGo.DaxButton.Rebrand.Primary</item>
         <item name="daxButtonSecondary">@style/Widget.DuckDuckGo.DaxButton.Rebrand.SecondaryFill</item>
         <item name="daxButtonGhost">@style/Widget.DuckDuckGo.DaxButton.Rebrand.Ghost</item>

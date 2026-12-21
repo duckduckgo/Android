@@ -26,6 +26,7 @@ import android.webkit.URLUtil
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
@@ -37,6 +38,8 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.feature.toggles.api.Toggle
+import com.duckduckgo.mobile.android.vpn.VpnFeaturesRegistry
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.networkprotection.api.NetworkProtectionState
 import com.duckduckgo.networkprotection.impl.configuration.WgTunnelConfig
@@ -51,6 +54,7 @@ import com.duckduckgo.networkprotection.store.NetPGeoswitchingRepository
 import com.duckduckgo.networkprotection.store.NetPGeoswitchingRepository.UserPreferredLocation
 import com.duckduckgo.networkprotection.store.remote_config.NetPServerRepository
 import com.wireguard.crypto.KeyPair
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -67,6 +71,12 @@ class NetPInternalSettingsActivity : DuckDuckGoActivity() {
     @Inject lateinit var netPInternalMtuProvider: NetPInternalMtuProvider
 
     @Inject lateinit var networkProtectionState: NetworkProtectionState
+
+    @Inject lateinit var vpnFeaturesRegistry: VpnFeaturesRegistry
+
+    @Inject
+    @AppCoroutineScope
+    lateinit var appCoroutineScope: CoroutineScope
 
     @Inject lateinit var serverRepository: NetPServerRepository
 
@@ -183,7 +193,7 @@ class NetPInternalSettingsActivity : DuckDuckGoActivity() {
             binding.excludeSystemAppsToggle.setIsChecked(this.isEnabled())
             binding.excludeSystemAppsToggle.setOnCheckedChangeListener { _, isChecked ->
                 this.setRawStoredState(Toggle.State(enable = isChecked))
-                networkProtectionState.restart()
+                restartNetP()
             }
         }
 
@@ -236,7 +246,7 @@ class NetPInternalSettingsActivity : DuckDuckGoActivity() {
         if (newConfig != null) {
             val config = newConfig.build()
             wgTunnelConfig.setWgConfig(config)
-            networkProtectionState.restart()
+            restartNetP()
         }
     }
 
@@ -258,7 +268,7 @@ class NetPInternalSettingsActivity : DuckDuckGoActivity() {
                 val mtuSize = kotlin.runCatching { menuItem.title.toString().toInt() }.getOrNull()
                 netPInternalMtuProvider.setMtu(mtuSize)
                 binding.overrideMtuSelector.setSecondaryText("MTU size: ${netPInternalMtuProvider.getMtu()}")
-                networkProtectionState.restart()
+                restartNetP()
 
                 true
             }
@@ -281,7 +291,7 @@ class NetPInternalSettingsActivity : DuckDuckGoActivity() {
                 this@NetPInternalSettingsActivity.lifecycleScope.launch {
                     serverRepository.setSelectedServer(it.serverName())
                     binding.overrideServerBackendSelector.setSecondaryText("${serverRepository.getSelectedServer()?.name ?: AUTOMATIC}")
-                    networkProtectionState.restart()
+                    restartNetP()
                     serverRepository.getSelectedServer()?.let {
                         netPGeoswitchingRepository.setUserPreferredLocation(
                             UserPreferredLocation(
@@ -296,6 +306,13 @@ class NetPInternalSettingsActivity : DuckDuckGoActivity() {
 
             setOnDismissListener { }
         }.show()
+    }
+
+    private fun restartNetP() {
+        // the app scope lets the restart outlive this screen
+        appCoroutineScope.launch(dispatcherProvider.io()) {
+            vpnFeaturesRegistry.requestReconfiguration(VpnRestartTrigger.INTERNAL)
+        }
     }
 
     companion object {

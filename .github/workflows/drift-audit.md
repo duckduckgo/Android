@@ -115,7 +115,7 @@ Title: a short description of what drifted (the `[Drift Audit] ` prefix is added
 
 Body (follow the template exactly — replace the placeholder sections):
 
-    Task/Issue URL: https://app.asana.com/1/137249556945/project/1214901934989258/task/1214933126123976
+    Asana: https://app.asana.com/1/137249556945/project/1214901934989258/task/1214933126123976
 
     ### Description
     <For each doc updated: which behaviour the doc described, the code change that invalidated it

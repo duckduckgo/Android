@@ -1,0 +1,57 @@
+appId: com.duckduckgo.mobile.android
+name: "Onboarding: segmented Block ads path, defaults applied"
+tags:
+  - onboardingTest
+---
+- retry:
+    maxRetries: 3
+    commands:
+      - launchApp:
+          clearState: true
+      - runFlow:
+          file: steps/start_segmented.yaml
+          env:
+            OPTION: BlockAds
+      - runFlow: steps/default_browser_prompt.yaml
+      - assertVisible:
+          id: "preferenceSelectorTitle"
+      - tapOn: "next"
+      - runFlow: steps/widget_not_now.yaml
+      - runFlow: steps/skip_password_import.yaml
+      - assertVisible:
+          id: "inputScreenTitle"
+      - tapOn: "next"
+      - runFlow:
+          file: steps/address_bar.yaml
+          env:
+            POSITION: top
+      - assertVisible:
+          id: "inputScreenPreviewTitle"
+      - assertVisible:
+          id: "inputModeToggle"
+      - tapOn:
+          text: "Duck.ai"
+          childOf:
+            id: "inputModeToggle"
+      - tapOn:
+          id: "suggestion1"
+      - runFlow: steps/finish_duck_ai_demo.yaml
+      - runFlow:
+          file: steps/assert_address_bar_position.yaml
+          env:
+            POSITION: top
+      # Outside the Search and AI Chat paths the address bar keeps search only until the in-context
+      # onboarding ends, so the input choice is checked in settings instead.
+      - runFlow:
+          file: steps/assert_duck_ai_settings.yaml
+          env:
+            INPUT_WITH_AI: true
+      - runFlow:
+          file: steps/assert_ad_blocking_settings.yaml
+          env:
+            ENABLED: true
+      - runFlow:
+          file: steps/assert_cookie_settings.yaml
+          env:
+            REJECT: true
+            ACCEPT_NON_OPT_OUT: false

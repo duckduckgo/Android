@@ -166,6 +166,14 @@
         app:primaryText="@string/duck_ai_shortcut_settings_title"
         app:secondaryText="@string/duck_ai_shortcut_settings_description" />
 
+    <com.duckduckgo.common.ui.view.listitem.TwoLineListItem
+        android:id="@+id/duckAiBrowserAccess"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        app:primaryText="@string/duckAiBrowserAccessTitle"
+        app:secondaryText="@string/duckAiBrowserAccessDescription" />
+
     <com.duckduckgo.common.ui.view.listitem.OneLineListItem
         android:id="@+id/duckAiWebSettings"
         android:layout_width="match_parent"
@@ -181,6 +189,29 @@
         android:visibility="gone"
         app:primaryText="@string/duckAIContextualAutomaticContextTitle"
         app:secondaryText="@string/duckAIContextualAutomaticContextMessage"
+        app:showSwitch="true" />
+
+    <com.duckduckgo.common.ui.view.divider.HorizontalDivider
+        android:id="@+id/duckAiOnDeviceAiDivider"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone" />
+
+    <com.duckduckgo.common.ui.view.listitem.SectionHeaderListItem
+        android:id="@+id/duckAiOnDeviceAiSectionHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        app:primaryText="@string/duckAiOnDeviceAiSectionHeader" />
+
+    <com.duckduckgo.common.ui.view.listitem.TwoLineListItem
+        android:id="@+id/duckAiOnDeviceAiToggle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        app:leadingIcon="@drawable/ic_downloads_24"
+        app:primaryText="@string/duckAiOnDeviceAiUseGeminiTitle"
+        app:secondaryText="@string/duckAiOnDeviceAiInstallDescription"
         app:showSwitch="true" />
 
     <com.duckduckgo.common.ui.view.divider.HorizontalDivider

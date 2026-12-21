@@ -34,6 +34,7 @@ import com.duckduckgo.app.browser.mode.PrivacyNotification
 import com.duckduckgo.app.browser.mode.SearchWidgetDuckAi
 import com.duckduckgo.app.browser.mode.SelectedTextSearch
 import com.duckduckgo.app.browser.mode.SystemSearchExternal
+import com.duckduckgo.app.browser.mode.YouTubeShortcutNotificationLaunch
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.fire.UnsentForgetAllPixelStore
 import com.duckduckgo.app.generalsettings.showonapplaunch.IdleThresholdResolver
@@ -170,5 +171,12 @@ fun BrowserLaunchSource.toPixelLaunchSourceValue(): String = when (this) {
     ExternalUrl -> LaunchSourceValues.URL
     AppShortcutNewTab, AppShortcutBookmarks, AppShortcutDuckAi, PinnedPageShortcut, DuckAiPinShortcut -> LaunchSourceValues.SHORTCUT
     FavoritesWidget, SearchWidgetDuckAi, DuckAiWidget -> LaunchSourceValues.WIDGET
-    SelectedTextSearch, PrivacyNotification, SystemSearchExternal, Onboarding, FireRestart, InAppNavigation -> LaunchSourceValues.OTHER
+    SelectedTextSearch,
+    PrivacyNotification,
+    YouTubeShortcutNotificationLaunch,
+    SystemSearchExternal,
+    Onboarding,
+    FireRestart,
+    InAppNavigation,
+    -> LaunchSourceValues.OTHER
 }

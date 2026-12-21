@@ -100,6 +100,17 @@ class RealContextualSuggestedPromptsProviderTest {
     }
 
     @Test
+    fun whenRealCatalogResolvesImageSuggestionsThenDescribeAndExplainAreLocalized() = runTest {
+        val result = provider.resolveImageSuggestions(
+            ResolvePageSuggestionsInput(pageTypeSignals = null, url = null, uiLocale = "en-US"),
+        )
+
+        assertEquals(listOf("describe-image", "explain-simply"), result.map { it.id })
+        assertEquals(context.getString(R.string.duckAiSuggestionDescribeImageLabel), result[0].label)
+        assertEquals(context.getString(R.string.duckAiSuggestionDescribeImagePrompt), result[0].prompt)
+    }
+
+    @Test
     fun whenRealCatalogThenBudgetAndPriorityIdsComeFromCatalog() = runTest {
         assertEquals(4, provider.maxSuggestedPrompts())
         assertEquals(setOf("translate-page"), provider.prioritySuggestionIds())

@@ -16,8 +16,9 @@
 
 package com.duckduckgo.sync.settings.impl
 
-import android.content.Context
-import androidx.room.Room
+import com.duckduckgo.data.store.api.DatabaseProvider
+import com.duckduckgo.data.store.api.DestructiveMigration
+import com.duckduckgo.data.store.api.RoomDatabaseConfig
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -30,11 +31,15 @@ class StoreModule {
 
     @SingleIn(AppScope::class)
     @Provides
-    fun provideSettingsDatabase(context: Context): SettingsDatabase {
-        return Room.databaseBuilder(context, SettingsDatabase::class.java, "settings.db")
-            .fallbackToDestructiveMigration()
-            .addMigrations(*ALL_MIGRATIONS)
-            .build()
+    fun provideSettingsDatabase(databaseProvider: DatabaseProvider): SettingsDatabase {
+        return databaseProvider.buildRoomDatabase(
+            SettingsDatabase::class.java,
+            "settings.db",
+            config = RoomDatabaseConfig(
+                migrations = ALL_MIGRATIONS.toList(),
+                destructiveMigration = DestructiveMigration.Always(),
+            ),
+        )
     }
 
     @SingleIn(AppScope::class)

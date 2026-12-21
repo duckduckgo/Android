@@ -1,0 +1,47 @@
+{
+    "m_retention_segments": {
+        "description": "Fired when a search, Duck.ai or app-use retention ATB refresh returns a new day for that activity. Reports the user segments computed from that activity's usage history. A submitted Duck.ai prompt also counts as search activity, so it can fire this pixel with activity_type=search as well as activity_type=duckai. Sent without the default appVersion and atb parameters.",
+        "owners": ["anikiki"],
+        "triggers": ["search_ddg", "user_interaction", "startup"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            {
+                "key": "activity_type",
+                "description": "Activity whose retention ATB was refreshed.",
+                "type": "string",
+                "enum": ["search", "app_use", "duckai"]
+            },
+            {
+                "key": "new_set_atb",
+                "description": "Retention ATB the refresh returned, for example v123-4.",
+                "type": "string"
+            },
+            {
+                "key": "count_as_wau",
+                "description": "Present and true when this activity counts the user as weekly active.",
+                "type": "boolean"
+            },
+            {
+                "key": "count_as_mau_n",
+                "description": "For each of the four offset 28-day windows, t when this activity counts the user as monthly active, else f.",
+                "type": "string",
+                "pattern": "^[tf]{4}$"
+            },
+            {
+                "key": "segments_today",
+                "description": "Comma-separated, sorted segments for this activity today: first_week, second_week, current_user_wau, reactivated_wau, first_month, current_user_mau_<n>, reactivated_mau_<n>, reinstaller, regular, intermittent.",
+                "type": "string"
+            },
+            {
+                "key": "segments_prev_week",
+                "description": "Comma-separated segments of the previous week, sent when the user counts as weekly active and was active the previous week.",
+                "type": "string"
+            },
+            {
+                "keyPattern": "^segments_prev_month_[0-3]$",
+                "description": "Comma-separated segments of the previous month for 28-day window n, sent when the user was active in that window.",
+                "type": "string"
+            }
+        ]
+    }
+}

@@ -18,15 +18,26 @@
 <!-- smartling.instruction_attributes = instruction -->
 <resources>
     <string name="segment_skip_settings_title">Přeskakovat sponzorovaný obsah</string>
+    <string name="segment_skip_settings_description">Přeskakuje placenou propagaci ve videích na YouTube.</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="segment_skip_settings_disclaimer" instruction="Shown in the Skip Sponsored Content settings. Translate the link text and preserve the annotation and its type attribute.">Když je tahle funkce zapnutá, DuckDuckGo bude anonymně zjišťovat problémy s blokováním sponzorovaného obsahu, a vylepšovat tak zážitek pro všechny. <annotation type="learn_more_link">Další informace</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="segment_skip_mode_always_ask">Zeptat se před přeskočením</string>
     <string name="segment_skip_mode_always_skip">Vždy</string>
     <string name="segment_skip_mode_off">Nikdy</string>
     <string name="ad_blocking_settings_title">Blokování reklam na YouTube</string>
     <string name="ad_blocking_settings_toggle_title">Blokovat reklamy na YouTube</string>
+    <string name="ad_blocking_settings_youtube_header">YouTube</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="ad_blocking_settings_disclaimer" instruction="Shown below the YouTube Ad Blocking toggle. Translate the link text and preserve the annotation and its type attribute.">Když je tahle funkce zapnutá, DuckDuckGo bude anonymně zjišťovat chyby YouTube a vylepšovat tak zážitek pro všechny. <annotation type="learn_more_link">Další informace</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="ad_blocking_settings_duck_player_header">Duck Player</string>
     <string name="ad_blocking_settings_duck_player_description">Otevírá videa v režimu kina, který brání tomu, aby sledovaná videa ovlivňovala tvůj feed na YouTube.</string>
     <string name="ad_blocking_settings_duck_player_link">Hledáš Duck Player?</string>
     <string name="ad_blocking_settings_title_v2">Blokování reklam</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="ad_blocking_settings_header_description_v2" instruction="Shown below the Ad Blocking settings title. Translate the link text and preserve the annotation and its type attribute.">Blokuje trackery ještě před jejich načtením, čímž účinně odstraňuje reklamy založené na sledování. DuckDuckGo nikdy nevidí videa, která sleduješ, ani stránky, které navštěvuješ. <annotation type="learn_more_link">Další informace</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="contingencyMessageTitle">Blokování reklam na YouTube není k dispozici</string>
     <string name="contingencyMessageContent">Blokování reklam bylo ovlivněno nedávnými změnami na YouTube. Problémy se snažíme opravit. Děkujeme za pochopení.</string>
     <string name="contingencyMessagePrimaryButton">Rozumím</string>
@@ -44,4 +55,8 @@
     <string name="ad_blocking_disabled_secondary_action">Zrušit</string>
     <string name="ad_blocking_settings_disabled_until_relaunch">Vypnuto do opětovného spuštění</string>
     <!-- smartling.character_limit = 19 -->
-    <string name="ad_blocking_omnibar_badge_text" instruction="Short status pill shown in the address bar while ad blocking is active on a page. The status word (&quot;On&quot;) can be dropped if needed, since the pill only appears when blocking is active. Translation should refer to the feature, not imply ads blocked">Blokování reklam</string></resources>
+    <string name="ad_blocking_omnibar_badge_text" instruction="Short status pill shown in the address bar while ad blocking is active on a page. The status word (&quot;On&quot;) can be dropped if needed, since the pill only appears when blocking is active. Translation should refer to the feature, not imply ads blocked">Blokování reklam</string>
+
+    <!-- Onboarding preference -->
+    <string name="ad_blocking_onboarding_preference_primary">Blokovat videoreklamy na YouTube</string>
+</resources>

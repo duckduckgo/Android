@@ -14,3 +14,12 @@ export function getDueOn(workingDays: number): string {
   date = new Date(date.getTime() - offset * 60 * 1000)
   return date.toISOString().split('T')[0]
 }
+
+// Older PRs link the task on a "Task/Issue URL:" line. Requiring the link on
+// the same line skips an empty "Asana:" line above a filled one.
+const ASANA_TASK_LINE =
+  /(?:Task\/Issue URL|Asana):.*https:\/\/app\.asana.*\/([0-9]+)/
+
+export function findAsanaTaskId(body: string): string | undefined {
+  return body.match(ASANA_TASK_LINE)?.[1]
+}

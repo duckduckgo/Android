@@ -31,6 +31,7 @@ dependencies {
     implementation project(':content-scope-scripts-api')
     implementation project(':cookies-api')
     implementation project(':cookies-store')
+    implementation project(':data-store-api')
     implementation project(':di')
     implementation project(':duckchat-api')
     implementation project(':feature-toggles-api')

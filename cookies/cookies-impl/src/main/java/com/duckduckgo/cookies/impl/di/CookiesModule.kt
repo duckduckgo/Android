@@ -17,7 +17,6 @@
 package com.duckduckgo.cookies.impl.di
 
 import android.content.Context
-import androidx.room.Room
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.di.IsMainProcess
 import com.duckduckgo.common.utils.DispatcherProvider
@@ -31,6 +30,9 @@ import com.duckduckgo.cookies.store.RealCookiesFeatureToggleRepository
 import com.duckduckgo.cookies.store.RealCookiesFeatureToggleStore
 import com.duckduckgo.cookies.store.contentscopescripts.ContentScopeScriptsCookieRepository
 import com.duckduckgo.cookies.store.contentscopescripts.RealContentScopeScriptsCookieRepository
+import com.duckduckgo.data.store.api.DatabaseProvider
+import com.duckduckgo.data.store.api.DestructiveMigration
+import com.duckduckgo.data.store.api.RoomDatabaseConfig
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -44,11 +46,15 @@ object CookiesModule {
 
     @SingleIn(AppScope::class)
     @Provides
-    fun provideCookiesDatabase(context: Context): CookiesDatabase {
-        return Room.databaseBuilder(context, CookiesDatabase::class.java, "cookies.db")
-            .fallbackToDestructiveMigration()
-            .addMigrations(*ALL_MIGRATIONS)
-            .build()
+    fun provideCookiesDatabase(databaseProvider: DatabaseProvider): CookiesDatabase {
+        return databaseProvider.buildRoomDatabase(
+            CookiesDatabase::class.java,
+            "cookies.db",
+            config = RoomDatabaseConfig(
+                migrations = ALL_MIGRATIONS.toList(),
+                destructiveMigration = DestructiveMigration.Always(),
+            ),
+        )
     }
 
     @SingleIn(AppScope::class)

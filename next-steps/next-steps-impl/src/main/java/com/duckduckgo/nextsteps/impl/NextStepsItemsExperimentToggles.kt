@@ -41,7 +41,7 @@ interface NextStepsItemsExperimentToggles {
 
     enum class Cohorts(override val cohortName: String) : CohortName {
         CONTROL("control"),
-        STACKED_CARDS("stacked_cards"),
-        CHECK_LIST("check_list"),
+        STACKED_CARDS("stackedCards"),
+        CHECK_LIST("checkList"),
     }
 }

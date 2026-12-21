@@ -30,8 +30,8 @@ import dev.zacsweers.metro.binding
 object MetricPixelRemovalInterceptor : PixelParamRemovalPlugin {
     override fun names(): List<Pair<String, Set<PixelParameter>>> {
         return listOf(
-            METRICS_PIXEL_PREFIX to PixelParameter.removeAll(),
-            EXPERIMENT_ENROLLMENT.pixelName to PixelParameter.removeAll(),
+            METRICS_PIXEL_PREFIX to PixelParameter.removeVersion(),
+            EXPERIMENT_ENROLLMENT.pixelName to PixelParameter.removeVersion(),
         )
     }
 }

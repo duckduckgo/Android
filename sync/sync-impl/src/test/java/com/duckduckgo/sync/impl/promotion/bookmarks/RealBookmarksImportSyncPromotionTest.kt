@@ -70,14 +70,6 @@ class RealBookmarksImportSyncPromotionTest {
     }
 
     @Test
-    fun `when bookmarks import promotion is disabled cannot show promotion`() = runTest {
-        configurePromotionToShow()
-
-        syncPromotionFeature.bookmarksImport().setRawStoredState(State(enable = false))
-        assertFalse(testee.canShowPromotion(importedBookmarks = 1))
-    }
-
-    @Test
     fun `when sync is disabled cannot show promotion`() = runTest {
         configurePromotionToShow()
 
@@ -95,7 +87,6 @@ class RealBookmarksImportSyncPromotionTest {
 
     private fun configurePromotionToShow() {
         syncPromotionFeature.self().setRawStoredState(State(enable = true))
-        syncPromotionFeature.bookmarksImport().setRawStoredState(State(enable = true))
         isSyncEnabled = true
         isUserSignedIn = false
     }

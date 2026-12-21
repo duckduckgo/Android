@@ -125,7 +125,7 @@ class RealPirJobsRunner @Inject constructor(
         pirScan.stop()
 
         if (profileQueries.isEmpty()) {
-            emitStartPixel(context, executionType, 0, activeBrokers.size)
+            emitStartPixel(context, executionType, 0, activeBrokers.size, isFreeScan)
             logcat { "PIR-JOB-RUNNER: No profile queries available. Completing run." }
             emitCompletedPixel(
                 context = context,
@@ -135,6 +135,7 @@ class RealPirJobsRunner @Inject constructor(
                 totalOptOutJobs = 0,
                 profileQueryCount = 0,
                 brokerCount = activeBrokers.size,
+                isFreeScan = isFreeScan,
             )
             return@withContext Result.success(Unit)
         }
@@ -164,7 +165,7 @@ class RealPirJobsRunner @Inject constructor(
             activeBrokers = ungatedActiveBrokers
         }
 
-        emitStartPixel(context, executionType, profileQueries.size, activeBrokers.size)
+        emitStartPixel(context, executionType, profileQueries.size, activeBrokers.size, isFreeScan)
 
         // Pre-create scan jobs and resolve eligible jobs up front so the wide event has the accurate
         // total_scan_jobs count at flowStart.
@@ -192,7 +193,6 @@ class RealPirJobsRunner @Inject constructor(
         val isPowerSavingEnabled = context.isPowerSavingModeEnabled()
         val isVpnConnected = networkProtectionState.safeIsVpnRunning()
         val batteryOptimizationsEnabled = !context.isIgnoringBatteryOptimizations()
-        val notificationsPermissionGranted = context.areNotificationsPermissionGranted()
         val isTrackerBlockingEnabled = pirRemoteFeatures.trackerBlocking().isEnabled()
         val webViewCount = minOf(eligibleJobs.size, pirWebViewCountProvider.getMaxWebViewCount())
 
@@ -205,7 +205,6 @@ class RealPirJobsRunner @Inject constructor(
             isPowerSavingEnabled = isPowerSavingEnabled,
             isVpnConnected = isVpnConnected,
             batteryOptimizationsEnabled = batteryOptimizationsEnabled,
-            notificationsPermissionGranted = notificationsPermissionGranted,
             isTrackerBlockingEnabled = isTrackerBlockingEnabled,
             isFreeScan = isFreeScan,
         )
@@ -219,8 +218,8 @@ class RealPirJobsRunner @Inject constructor(
             isPowerSavingEnabled = isPowerSavingEnabled,
             isVpnConnected = isVpnConnected,
             batteryOptimizationsEnabled = batteryOptimizationsEnabled,
-            notificationsPermissionGranted = notificationsPermissionGranted,
             isTrackerBlockingEnabled = isTrackerBlockingEnabled,
+            isFreeScan = isFreeScan,
         )
 
         if (activeBrokers.isEmpty()) {
@@ -244,6 +243,7 @@ class RealPirJobsRunner @Inject constructor(
                 totalOptOutJobs = 0,
                 profileQueryCount = profileQueries.size,
                 brokerCount = 0,
+                isFreeScan = isFreeScan,
             )
             return@withContext Result.success(Unit)
         }
@@ -257,6 +257,10 @@ class RealPirJobsRunner @Inject constructor(
             val onScanJobsResolvedCallback: suspend (Int) -> Unit = { actual ->
                 pirScanWideEvent.onScanJobsResolved(executionType, actual)
             }
+            val onRendererGoneCallback: suspend (Boolean) -> Unit = { didCrash ->
+                pirScanWideEvent.onRendererGoneRecovered(executionType = executionType, didCrash = didCrash)
+                pixelSender.reportRendererGone(executionType = executionType, didCrash = didCrash)
+            }
             val totalScanJobs = executeScanJobs(
                 context = context,
                 executionType = executionType,
@@ -264,6 +268,7 @@ class RealPirJobsRunner @Inject constructor(
                 isFreeScan = isFreeScan,
                 onJobCompleted = onJobCompletedCallback,
                 onScanJobsResolved = onScanJobsResolvedCallback,
+                onRendererGone = onRendererGoneCallback,
             )
 
             pirScanWideEvent.onScanCompleted(executionType)
@@ -302,6 +307,7 @@ class RealPirJobsRunner @Inject constructor(
                     totalOptOutJobs = 0,
                     profileQueryCount = profileQueries.size,
                     brokerCount = activeBrokers.size,
+                    isFreeScan = isFreeScan,
                 )
                 pirScanCompleteNotifier.onRunCompleted(runMode)
                 return@withContext Result.success(Unit)
@@ -321,6 +327,7 @@ class RealPirJobsRunner @Inject constructor(
                     totalOptOutJobs = 0,
                     profileQueryCount = profileQueries.size,
                     brokerCount = activeBrokers.size,
+                    isFreeScan = isFreeScan,
                 )
                 pirScanCompleteNotifier.onRunCompleted(runMode)
                 return@withContext Result.success(Unit)
@@ -329,7 +336,7 @@ class RealPirJobsRunner @Inject constructor(
             pirScanWideEvent.onOptOutStarted(executionType)
 
             attemptCreateOptOutJobs(activeFormOptOutBrokers)
-            val totalOptOutJobs = executeOptOutJobs(context, activeFormOptOutBrokers)
+            val totalOptOutJobs = executeOptOutJobs(context, activeFormOptOutBrokers, onRendererGoneCallback)
 
             pirScanWideEvent.onOptOutCompleted(executionType = executionType, totalOptOutJobs = totalOptOutJobs)
 
@@ -342,6 +349,7 @@ class RealPirJobsRunner @Inject constructor(
                 totalOptOutJobs = totalOptOutJobs,
                 profileQueryCount = profileQueries.size,
                 brokerCount = activeBrokers.size,
+                isFreeScan = isFreeScan,
             )
             pirScanCompleteNotifier.onRunCompleted(runMode)
             return@withContext Result.success(Unit)
@@ -387,6 +395,7 @@ class RealPirJobsRunner @Inject constructor(
         executionType: PirExecutionType,
         profileQueryCount: Int,
         brokerCount: Int,
+        isFreeScan: Boolean,
     ) {
         if (executionType.isManual) {
             val isPowerSavingEnabled = context.isPowerSavingModeEnabled()
@@ -396,9 +405,10 @@ class RealPirJobsRunner @Inject constructor(
                 brokerCount = brokerCount,
                 executionType = executionType,
                 notificationsPermissionGranted = context.areNotificationsPermissionGranted(),
+                isFreeScan = isFreeScan,
             )
         } else {
-            pixelSender.reportScheduledScanStarted(profileQueryCount, brokerCount)
+            pixelSender.reportScheduledScanStarted(profileQueryCount, brokerCount, isFreeScan)
         }
     }
 
@@ -410,6 +420,7 @@ class RealPirJobsRunner @Inject constructor(
         totalOptOutJobs: Int,
         profileQueryCount: Int,
         brokerCount: Int,
+        isFreeScan: Boolean,
     ) {
         val totalTimeMillis = currentTimeProvider.currentTimeMillis() - startTimeInMillis
         if (executionType.isManual) {
@@ -424,6 +435,7 @@ class RealPirJobsRunner @Inject constructor(
                 isPowerSavingEnabled = context.isPowerSavingModeEnabled(),
                 executionType = executionType,
                 notificationsPermissionGranted = context.areNotificationsPermissionGranted(),
+                isFreeScan = isFreeScan,
             )
         } else {
             pixelSender.reportScheduledScanCompleted(
@@ -432,6 +444,7 @@ class RealPirJobsRunner @Inject constructor(
                 totalOptOutJobs = totalOptOutJobs,
                 profileQueryCount = profileQueryCount,
                 brokerCount = brokerCount,
+                isFreeScan = isFreeScan,
             )
         }
     }
@@ -508,6 +521,7 @@ class RealPirJobsRunner @Inject constructor(
         isFreeScan: Boolean,
         onJobCompleted: suspend () -> Unit = {},
         onScanJobsResolved: suspend (Int) -> Unit = {},
+        onRendererGone: suspend (Boolean) -> Unit = {},
     ): Int {
         val runType = if (executionType.isManual) {
             RunType.MANUAL
@@ -516,7 +530,7 @@ class RealPirJobsRunner @Inject constructor(
         }
         if (eligibleJobs.isNotEmpty()) {
             logcat { "PIR-JOB-RUNNER: Executing scan for ${eligibleJobs.size} eligible scan jobs." }
-            pirScan.executeScanForJobs(eligibleJobs, context, runType, isFreeScan, onJobCompleted, onScanJobsResolved)
+            pirScan.executeScanForJobs(eligibleJobs, context, runType, isFreeScan, onJobCompleted, onScanJobsResolved, onRendererGone)
         } else {
             logcat { "PIR-JOB-RUNNER: No eligible scan jobs to execute." }
             onScanJobsResolved(0)
@@ -554,12 +568,13 @@ class RealPirJobsRunner @Inject constructor(
     private suspend fun executeOptOutJobs(
         context: Context,
         activeFormOptOutBrokers: Set<String>,
+        onRendererGone: suspend (Boolean) -> Unit,
     ): Int {
         val eligibleJobs = eligibleOptOutJobProvider.getAllEligibleOptOutJobs(currentTimeProvider.currentTimeMillis())
             .filter { activeFormOptOutBrokers.contains(it.brokerName) }
         if (eligibleJobs.isNotEmpty()) {
             logcat { "PIR-JOB-RUNNER: Executing opt-outs for ${eligibleJobs.size} eligible optout jobs." }
-            pirOptOut.executeOptOutForJobs(eligibleJobs, context)
+            pirOptOut.executeOptOutForJobs(eligibleJobs, context, onRendererGone)
         } else {
             logcat { "PIR-JOB-RUNNER: No eligible opt-out jobs to execute." }
         }

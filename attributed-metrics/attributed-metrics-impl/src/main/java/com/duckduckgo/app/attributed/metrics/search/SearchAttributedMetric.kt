@@ -112,7 +112,11 @@ class SearchAttributedMetric @Inject constructor(
                 return@launch
             }
             if (canEmit.await()) {
-                attributedMetricClient.emitMetric(this@SearchAttributedMetric)
+                attributedMetricClient.emitMetric(
+                    object : AttributedMetric by this@SearchAttributedMetric {
+                        override suspend fun getTag(): String = newAtb
+                    },
+                )
             }
         }
     }

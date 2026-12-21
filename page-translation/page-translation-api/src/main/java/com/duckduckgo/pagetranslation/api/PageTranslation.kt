@@ -48,10 +48,11 @@ interface PageTranslation {
      * Call before [webView] loads its first page, because it registers the JavaScript interface.
      * Attaching another WebView ends the translation session of the previous one.
      *
+     * @param tabId the id of the tab, which scopes this tab's menu highlight to it.
      * @param webView the tab's WebView.
      */
     @MainThread
-    fun attach(webView: WebView)
+    fun attach(tabId: String, webView: WebView)
 
     /**
      * Call when [webView] is dropped. Ends its translation session and sets [progress] back to [TranslationProgress.Idle].

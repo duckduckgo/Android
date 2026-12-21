@@ -33,6 +33,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -77,7 +78,7 @@ class EffectiveModelProviderTest {
     }
     private val chatsFlow = MutableStateFlow<List<DuckAiChat>>(emptyList())
     private val duckAiChatStore: DuckAiChatStore = mock<DuckAiChatStore>().also {
-        whenever(it.getChatsFlow()).thenReturn(chatsFlow)
+        whenever(it.getChatModelsFlow()).thenReturn(chatsFlow.map { chats -> chats.associate { it.chatId to it.model } })
     }
 
     private lateinit var testee: RealEffectiveModelProvider
@@ -92,6 +93,21 @@ class EffectiveModelProviderTest {
         publish(NativeInputState.zero())
 
         assertEquals("global-model", testee.resolvedModelId())
+    }
+
+    @Test
+    fun whenTabPickedAModelForItsNewChatThenThePickIsEffective() = runTest {
+        publish(NativeInputState.zero().copy(newChatModelId = "recovery-model"))
+
+        assertEquals("recovery-model", testee.resolvedModelId())
+    }
+
+    @Test
+    fun whenTabWithAChatHasANewChatPickThenTheChatModelStaysEffective() = runTest {
+        chatsFlow.value = chatsFlow.value + chat("chat-1", "chat-model")
+        publish(NativeInputState.zero().copy(chatId = "chat-1", newChatModelId = "recovery-model"))
+
+        assertEquals("chat-model", testee.resolvedModelId())
     }
 
     @Test
@@ -208,8 +224,8 @@ class EffectiveModelProviderTest {
 
     @Test
     fun whenTheChatListHasNotArrivedThenTheModelIsUnresolved() = runTest {
-        val pending = MutableSharedFlow<List<DuckAiChat>>()
-        val store: DuckAiChatStore = mock<DuckAiChatStore>().also { whenever(it.getChatsFlow()).thenReturn(pending) }
+        val pending = MutableSharedFlow<Map<String, String>>()
+        val store: DuckAiChatStore = mock<DuckAiChatStore>().also { whenever(it.getChatModelsFlow()).thenReturn(pending) }
         val provider = RealEffectiveModelProvider(modelManager, this@EffectiveModelProviderTest.store, store)
         publish(NativeInputState.zero().copy(chatId = "chat-1"))
 

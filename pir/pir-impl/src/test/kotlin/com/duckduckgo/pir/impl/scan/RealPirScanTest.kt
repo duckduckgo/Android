@@ -27,9 +27,11 @@ import com.duckduckgo.pir.impl.callbacks.PirCallbacks
 import com.duckduckgo.pir.impl.common.BrokerStepsParser
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStep.ScanStep
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStepActions.ScanStepActions
+import com.duckduckgo.pir.impl.common.FakePirGatedActionDelayProvider
 import com.duckduckgo.pir.impl.common.PirJob.RunType
 import com.duckduckgo.pir.impl.common.PirWebViewCountProvider
 import com.duckduckgo.pir.impl.common.PirWebViewDataCleaner
+import com.duckduckgo.pir.impl.common.PirWebViewProfile
 import com.duckduckgo.pir.impl.common.RealPirActionsRunner
 import com.duckduckgo.pir.impl.common.RealPirWorkDistributor
 import com.duckduckgo.pir.impl.models.Broker
@@ -66,6 +68,7 @@ class RealPirScanTest {
     private val mockCallbacks: PluginPoint<PirCallbacks> = mock()
     private val mockPirRemoteFeatures: PirRemoteFeatures = mock()
     private val mockWorkQueueToggle: Toggle = mock()
+    private val mockRendererGoneRecoveryToggle: Toggle = mock()
     private val mockContext: Context = mock()
     private val mockPirActionsRunner: RealPirActionsRunner = mock()
     private val mockWebViewDataCleaner: PirWebViewDataCleaner = mock()
@@ -78,6 +81,8 @@ class RealPirScanTest {
 
         whenever(mockPirRemoteFeatures.workQueueScheduling()).thenReturn(mockWorkQueueToggle)
         whenever(mockWorkQueueToggle.isEnabled()).thenReturn(true)
+        whenever(mockPirRemoteFeatures.rendererGoneRecovery()).thenReturn(mockRendererGoneRecoveryToggle)
+        whenever(mockRendererGoneRecoveryToggle.isEnabled()).thenReturn(false)
 
         testee = RealPirScan(
             repository = mockRepository,
@@ -87,7 +92,7 @@ class RealPirScanTest {
             pirActionsRunnerFactory = mockPirActionsRunnerFactory,
             currentTimeProvider = mockCurrentTimeProvider,
             dispatcherProvider = coroutineRule.testDispatcherProvider,
-            pirWorkDistributor = RealPirWorkDistributor(mockPirRemoteFeatures),
+            pirWorkDistributor = RealPirWorkDistributor(mockPirRemoteFeatures, FakePirGatedActionDelayProvider()),
             callbacks = mockCallbacks,
             webViewDataCleaner = mockWebViewDataCleaner,
             pirWebViewCountProvider = mockPirWebViewCountProvider,
@@ -190,7 +195,7 @@ class RealPirScanTest {
         verifyNoInteractions(mockPirCssScriptLoader)
         verifyNoInteractions(mockPirActionsRunnerFactory)
         verifyNoInteractions(mockPirActionsRunner)
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.SCAN)
     }
 
     @Test
@@ -210,7 +215,7 @@ class RealPirScanTest {
         verifyNoInteractions(mockPirCssScriptLoader)
         verifyNoInteractions(mockPirActionsRunnerFactory)
         verifyNoInteractions(mockPirActionsRunner)
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.SCAN)
     }
 
     @Test
@@ -231,7 +236,7 @@ class RealPirScanTest {
         verifyNoInteractions(mockPirCssScriptLoader)
         verifyNoInteractions(mockPirActionsRunnerFactory)
         verifyNoInteractions(mockPirActionsRunner)
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.SCAN)
     }
 
     @Test
@@ -253,7 +258,7 @@ class RealPirScanTest {
         verifyNoInteractions(mockPirCssScriptLoader)
         verifyNoInteractions(mockPirActionsRunnerFactory)
         verifyNoInteractions(mockPirActionsRunner)
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.SCAN)
     }
 
     @Test
@@ -279,7 +284,7 @@ class RealPirScanTest {
         // Then
         verify(mockPirCssScriptLoader).getScript()
         verify(mockPirActionsRunnerFactory).create(mockContext, testScript, RunType.MANUAL)
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.SCAN)
     }
 
     @Test
@@ -302,7 +307,7 @@ class RealPirScanTest {
         verifyNoInteractions(mockPirCssScriptLoader)
         verifyNoInteractions(mockPirActionsRunnerFactory)
         verifyNoInteractions(mockPirActionsRunner)
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.SCAN)
     }
 
     @Test
@@ -322,7 +327,7 @@ class RealPirScanTest {
         verifyNoInteractions(mockPirCssScriptLoader)
         verifyNoInteractions(mockPirActionsRunnerFactory)
         verifyNoInteractions(mockPirActionsRunner)
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.SCAN)
     }
 
     @Test
@@ -348,7 +353,7 @@ class RealPirScanTest {
         verify(mockPirActionsRunnerFactory).create(mockContext, testScript, RunType.MANUAL)
         verify(mockPirActionsRunner).execute(testProfileQuery, testScanStep)
         verify(mockPirActionsRunner).stop()
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.SCAN)
     }
 
     @Test
@@ -400,7 +405,7 @@ class RealPirScanTest {
         verify(mockBrokerStepsParser).parseStep(testBroker1, testStepsJson)
         verify(mockBrokerStepsParser).parseStep(testBroker2, testStepsJson)
         verify(mockPirCssScriptLoader).getScript()
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.SCAN)
     }
 
     @Test
@@ -427,7 +432,7 @@ class RealPirScanTest {
         // Verify broker steps parsed only once for the same broker name
         verify(mockRepository).getBrokerScanSteps(testBrokerName)
         verify(mockBrokerStepsParser).parseStep(testBroker1, testStepsJson)
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.SCAN)
     }
 
     @Test
@@ -450,7 +455,7 @@ class RealPirScanTest {
 
         // Then
         verify(mockPirActionsRunnerFactory).create(mockContext, testScript, RunType.SCHEDULED)
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.SCAN)
     }
 
     @Test
@@ -473,7 +478,7 @@ class RealPirScanTest {
 
         // Then
         verify(mockEventsRepository).deleteAllScanResults()
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.SCAN)
     }
 
     @Test
@@ -495,6 +500,6 @@ class RealPirScanTest {
         testee.stop()
 
         verify(mockPirActionsRunner, times(2)).stop()
-        verify(mockWebViewDataCleaner, times(2)).cleanWebViewData()
+        verify(mockWebViewDataCleaner, times(2)).cleanWebViewData(PirWebViewProfile.SCAN)
     }
 }

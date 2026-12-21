@@ -22,9 +22,8 @@ import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStep
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStep.EmailConfirmationStep
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStep.OptOutStep
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStep.ScanStep
+import com.duckduckgo.pir.impl.common.PirGatedActionDelayProvider
 import com.duckduckgo.pir.impl.common.PirJob
-import com.duckduckgo.pir.impl.common.PirJobConstants.GATED_ACTION_PUSH_DELAY_MS
-import com.duckduckgo.pir.impl.common.PirJobConstants.OPT_OUT_FILL_FORM_PUSH_DELAY_MS
 import com.duckduckgo.pir.impl.common.PirRunStateHandler
 import com.duckduckgo.pir.impl.common.PirRunStateHandler.PirRunState.BrokerOptOutStageCaptchaSolved
 import com.duckduckgo.pir.impl.common.PirRunStateHandler.PirRunState.BrokerOptOutStageSubmit
@@ -60,10 +59,13 @@ import com.duckduckgo.pir.impl.scripts.models.FetchedEmail
 import com.duckduckgo.pir.impl.scripts.models.PirError
 import com.duckduckgo.pir.impl.scripts.models.PirScriptRequestData
 import com.duckduckgo.pir.impl.scripts.models.PirScriptRequestData.UserProfile
+import com.duckduckgo.pir.impl.scripts.models.toStoredSecondsOrNull
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.binding
 import javax.inject.Inject
+import kotlin.math.roundToInt
 import kotlin.reflect.KClass
+import kotlin.time.DurationUnit
 
 @ContributesIntoSet(
     scope = AppScope::class,
@@ -72,6 +74,7 @@ import kotlin.reflect.KClass
 class ExecuteBrokerStepActionEventHandler @Inject constructor(
     private val pirRunStateHandler: PirRunStateHandler,
     private val currentTimeProvider: CurrentTimeProvider,
+    private val gatedActionDelayProvider: PirGatedActionDelayProvider,
 ) : EventHandler {
     override val event: KClass<out Event> = ExecuteBrokerStepAction::class
 
@@ -146,21 +149,25 @@ class ExecuteBrokerStepActionEventHandler @Inject constructor(
                         emailAddress = state.generatedEmailData?.emailAddress.orEmpty(),
                         attemptId = state.attemptId,
                         extractFields = actionToExecute.extract,
-                        pollingIntervalSeconds = actionToExecute.pollingTime.toIntOrNull() ?: DEFAULT_EMAIL_DATA_POLL_INTERVAL_SECONDS,
+                        pollingIntervalSeconds = actionToExecute.pollingTime.toStoredSecondsOrNull()
+                            ?.toDouble(DurationUnit.SECONDS)
+                            ?.roundToInt()
+                            ?.coerceAtLeast(1)
+                            ?: DEFAULT_EMAIL_DATA_POLL_INTERVAL_SECONDS,
                     ),
                 )
             } else {
                 var pushDelay = 0L
                 // Adding a delay here similar to macOS - to ensure the site completes loading before executing anything.
                 if (actionToExecute is Click || actionToExecute is Expectation) {
-                    pushDelay = GATED_ACTION_PUSH_DELAY_MS
+                    pushDelay = gatedActionDelayProvider.getGatedActionDelayMs()
                 }
 
                 // Adding a temporary delay to potentially workaround captcha for optouts
                 if ((state.runType == PirJob.RunType.OPTOUT || state.runType == PirJob.RunType.EMAIL_CONFIRMATION) &&
                     actionToExecute is BrokerAction.FillForm
                 ) {
-                    pushDelay = OPT_OUT_FILL_FORM_PUSH_DELAY_MS
+                    pushDelay = gatedActionDelayProvider.getOptOutFillFormDelayMs()
                 }
 
                 if (currentBrokerStep is OptOutStep && actionToExecute is EmailConfirmation) {

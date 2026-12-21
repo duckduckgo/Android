@@ -39,6 +39,8 @@ import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames
 import com.duckduckgo.autofill.impl.store.InternalAutofillStore
 import com.duckduckgo.autofill.impl.ui.credential.saving.declines.AutofillDeclineCounter
 import com.duckduckgo.autofill.store.AutofillPrefsStore
+import com.duckduckgo.common.ui.isRebrandAreaEnabled
+import com.duckduckgo.common.ui.view.dialog.TextAlertDialogBuilder
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.navigation.api.GlobalActivityStarter
@@ -51,6 +53,7 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority.INFO
 import logcat.logcat
 import javax.inject.Inject
+import com.duckduckgo.mobile.android.R as CommonR
 
 @ContributesIntoSet(AppScope::class)
 class ResultHandlerPromptToDisableCredentialSaving @Inject constructor(
@@ -159,6 +162,11 @@ class AskToDisableDialog(
     override fun showPrompt() {
         pixel.fire(AutofillPixelNames.AUTOFILL_DECLINE_PROMPT_TO_DISABLE_AUTOFILL_SHOWN)
 
+        if (context.isRebrandAreaEnabled(CommonR.attr.daxRebrandDialogButtons)) {
+            showBrandPrompt()
+            return
+        }
+
         Builder(context)
             .setTitle(context.getString(string.autofillDisableAutofillPromptTitle))
             .setMessage(context.getString(string.autofillDisableAutofillPromptMessage))
@@ -167,6 +175,23 @@ class AskToDisableDialog(
                 onDisableAutofill(autofillCallback)
             }
             .setOnCancelListener { onCancelledPromptToDisableAutofill() }
+            .show()
+    }
+
+    private fun showBrandPrompt() {
+        TextAlertDialogBuilder(context)
+            .setTitle(context.getString(string.autofillDisableAutofillPromptTitle))
+            .setMessage(context.getString(string.autofillDisableAutofillPromptMessage))
+            .setPositiveButton(context.getString(string.autofillDisableAutofillPromptPositiveButton))
+            .setNegativeButton(string.autofillDisableAutofillPromptNegativeButton)
+            .setCancellable(true)
+            .addEventListener(
+                object : TextAlertDialogBuilder.EventListener() {
+                    override fun onPositiveButtonClicked() = onKeepUsingAutofill()
+                    override fun onNegativeButtonClicked() = onDisableAutofill(autofillCallback)
+                    override fun onDialogCancelled() = onCancelledPromptToDisableAutofill()
+                },
+            )
             .show()
     }
 

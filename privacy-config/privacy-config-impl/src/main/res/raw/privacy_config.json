@@ -1154,27 +1154,44 @@
                 }
             ]
         },
-        "segmentedOnboarding": {
+        "onboardingPasswordImport": {
             "state": "enabled",
             "features": {
-                "onboardingFlowByDownloadReasonExperiment": {
+                "passwordImportExperimentAug25": {
                     "state": "enabled",
-                    "minSupportedVersion": 52970000,
-                    "targets": [
-                        {
-                            "localeCountry": "us",
-                            "localeLanguage": "en",
-                            "isReturningUser": false
-                        }
-                    ],
+                    "minSupportedVersion": 53070000,
                     "cohorts": [
                         {
                             "name": "control",
-                            "weight": 0
+                            "weight": 1
                         },
                         {
                             "name": "treatment",
-                            "weight": 0
+                            "weight": 1
+                        }
+                    ]
+                }
+            }
+        },
+        "nextStepsItems": {
+            "state": "enabled",
+            "exceptions": [],
+            "features": {
+                "nextStepsItemsExperiment": {
+                    "state": "enabled",
+                    "minSupportedVersion": 53070000,
+                    "cohorts": [
+                        {
+                            "name": "control",
+                            "weight": 1
+                        },
+                        {
+                            "name": "stackedCards",
+                            "weight": 1
+                        },
+                        {
+                            "name": "checkList",
+                            "weight": 1
                         }
                     ]
                 }

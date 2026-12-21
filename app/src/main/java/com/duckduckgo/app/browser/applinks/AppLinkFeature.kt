@@ -43,4 +43,11 @@ interface AppLinkFeature {
      */
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun plainTabTrustedCaller(): Toggle
+
+    /**
+     * When enabled, a navigation to the current page's own host loads in the tab instead of launching an app that
+     * already handles the current page, so a page reloading itself is not handed back to the app it came from.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
+    fun sameHostStaysInBrowser(): Toggle
 }

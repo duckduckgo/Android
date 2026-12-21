@@ -155,11 +155,12 @@ class CustomAlertDialogBuilder(val context: Context) : DaxAlertDialog {
             }
         }
 
+        val negativeButton = binding.customDialogNegativeButton.brandDialogSecondary()
         if (negativeButtonText.isEmpty()) {
-            binding.customDialogNegativeButton.gone()
+            negativeButton.gone()
         } else {
-            binding.customDialogNegativeButton.text = negativeButtonText
-            binding.customDialogNegativeButton.setOnClickListener {
+            negativeButton.text = negativeButtonText
+            negativeButton.setOnClickListener {
                 listener.onNegativeButtonClicked()
                 dialog.dismiss()
             }

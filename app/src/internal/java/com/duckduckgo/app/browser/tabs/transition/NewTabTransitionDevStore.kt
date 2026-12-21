@@ -36,6 +36,8 @@ object NewTabTransitionSliders {
     val DURATION_RANGE = 150..900
     const val DURATION_STEP = 10
     val SLIDE_LEFT_RANGE = 0..50
+    val SWITCHER_OPEN_DURATION_RANGE = 100..1000
+    const val SWITCHER_OPEN_DURATION_STEP = 20
 }
 
 @ContributesBinding(AppScope::class)
@@ -54,6 +56,7 @@ class RealNewTabTransitionDevStore @Inject constructor(
                 belowCenter = readProfile(NewTabOrigin.BELOW_CENTER, default.belowCenter),
                 rightOfCenter = readProfile(NewTabOrigin.RIGHT_OF_CENTER, default.rightOfCenter),
                 slowMotion = preferences.getBoolean(KEY_SLOW_MOTION, default.slowMotion),
+                switcherOpenDurationMs = readSwitcherOpenDuration(default.switcherOpenDurationMs),
             )
         }
         set(value) = preferences.edit {
@@ -69,6 +72,7 @@ class RealNewTabTransitionDevStore @Inject constructor(
                 putInt(origin.key(KEY_DURATION), profile.durationMs)
             }
             putBoolean(KEY_SLOW_MOTION, value.slowMotion)
+            putInt(KEY_SWITCHER_OPEN_DURATION, value.switcherOpenDurationMs)
         }
 
     private fun readOrigin(
@@ -92,6 +96,12 @@ class RealNewTabTransitionDevStore @Inject constructor(
             it - (it - NewTabTransitionSliders.DURATION_RANGE.first) % NewTabTransitionSliders.DURATION_STEP
         },
     )
+
+    private fun readSwitcherOpenDuration(default: Int): Int {
+        val range = NewTabTransitionSliders.SWITCHER_OPEN_DURATION_RANGE
+        val saved = preferences.getInt(KEY_SWITCHER_OPEN_DURATION, default).coerceIn(range)
+        return saved - (saved - range.first) % NewTabTransitionSliders.SWITCHER_OPEN_DURATION_STEP
+    }
 
     private fun readInt(
         origin: NewTabOrigin,
@@ -118,5 +128,6 @@ class RealNewTabTransitionDevStore @Inject constructor(
         private const val KEY_DURATION = "KEY_DURATION"
         private const val KEY_SLIDE_LEFT = "KEY_SLIDE_LEFT"
         private const val KEY_SLOW_MOTION = "KEY_SLOW_MOTION"
+        private const val KEY_SWITCHER_OPEN_DURATION = "KEY_SWITCHER_OPEN_DURATION"
     }
 }

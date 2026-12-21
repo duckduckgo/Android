@@ -24,3 +24,8 @@ data class ImageAttachment(
     val base64Data: String,
     val format: String,
 )
+
+/** An image a launch is still loading into the input. Never sent. */
+data class PendingImageAttachment(
+    val id: String,
+)

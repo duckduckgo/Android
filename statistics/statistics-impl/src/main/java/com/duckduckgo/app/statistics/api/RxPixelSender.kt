@@ -73,7 +73,7 @@ class RxPixelSender @Inject constructor(
 ) : PixelSender, MainProcessLifecycleObserver {
 
     private val compositeDisposable = CompositeDisposable()
-    private val dailyPixelsInFlight = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
+    private val pixelsInFlight = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
 
     private val transferredQueueLock = Any()
 
@@ -289,7 +289,7 @@ class RxPixelSender @Inject constructor(
         is Count -> operation()
         is Daily -> {
             val key = type.tag ?: pixelName
-            withDailyPixelClaim(key) {
+            withPixelClaim(key) {
                 if (pixelFiredRepository.hasDailyPixelFiredToday(key)) {
                     ignored
                 } else {
@@ -300,27 +300,29 @@ class RxPixelSender @Inject constructor(
 
         is Unique -> {
             val key = type.tag ?: pixelName
-            if (pixelFiredRepository.hasUniquePixelFired(key)) {
-                ignored
-            } else {
-                operation().also { pixelFiredRepository.storeUniquePixelFired(key) }
+            withPixelClaim(key) {
+                if (pixelFiredRepository.hasUniquePixelFired(key)) {
+                    ignored
+                } else {
+                    operation().also { pixelFiredRepository.storeUniquePixelFired(key) }
+                }
             }
         }
     }
 
-    private suspend fun <T> withDailyPixelClaim(
+    private suspend fun <T> withPixelClaim(
         key: String,
         operation: suspend () -> T,
     ): T {
         val completion = CompletableDeferred<Unit>()
         while (true) {
-            val inFlight = dailyPixelsInFlight.putIfAbsent(key, completion) ?: break
+            val inFlight = pixelsInFlight.putIfAbsent(key, completion) ?: break
             inFlight.await()
         }
         return try {
             operation()
         } finally {
-            dailyPixelsInFlight.remove(key, completion)
+            pixelsInFlight.remove(key, completion)
             completion.complete(Unit)
         }
     }

@@ -1,0 +1,16 @@
+appId: com.duckduckgo.mobile.android
+---
+# Picks the model provider at INDEX and stores in output.modelMatcher the text the Duck.ai chat shows for
+# that provider's model. Options come from the network, so an unknown provider fails here: extend the mapping
+# in model_matcher.js.
+- assertVisible:
+    id: "singleChoiceTitle"
+- copyTextFrom:
+    id: "singleChoiceRowPrimaryText"
+    index: ${INDEX}
+- runScript: model_matcher.js
+- assertTrue: ${output.modelMatcher != null}
+- tapOn:
+    id: "singleChoiceRowPrimaryText"
+    index: ${INDEX}
+- tapOn: "next"

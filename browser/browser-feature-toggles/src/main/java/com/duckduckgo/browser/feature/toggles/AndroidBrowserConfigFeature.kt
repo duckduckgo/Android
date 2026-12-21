@@ -53,14 +53,6 @@ interface AndroidBrowserConfigFeature {
     fun screenLock(): Toggle
 
     /**
-     * Routes entity lookups through the in-memory cached path
-     * (CachedTdsEntityLookup). When disabled, the legacy DB-walking
-     * TdsEntityLookup is used. Default INTERNAL during rollout.
-     */
-    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
-    fun cachedEntityLookup(): Toggle
-
-    /**
      * Zeroes IME insets before they reach the browser WebView, so the WebView does not additionally
      * shrink its visual viewport for a keyboard the browser layout already resizes for.
      */
@@ -364,15 +356,6 @@ interface AndroidBrowserConfigFeature {
      */
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun recreateAwareLifecycle(): Toggle
-
-    /**
-     * Kill switch for the trampoline-activity based Clear Data shortcut implementation.
-     * When enabled (default), the Clear Data shortcut routes through a non-exported trampoline activity,
-     * and the legacy PERFORM_FIRE_ON_ENTRY_EXTRA handler on BrowserActivity is suppressed.
-     * When disabled, falls back to the legacy BrowserActivity + PERFORM_FIRE_ON_ENTRY_EXTRA intent surface.
-     */
-    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
-    fun useFireAppShortcutTrampoline(): Toggle
 
     /**
      * Controls whether the endless loop fix is enabled for custom tabs. When enabled,

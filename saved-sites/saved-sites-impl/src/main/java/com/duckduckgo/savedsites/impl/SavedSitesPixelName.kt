@@ -17,11 +17,6 @@
 package com.duckduckgo.savedsites.impl
 
 import com.duckduckgo.app.statistics.pixels.Pixel
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin.PixelParameter
-import com.duckduckgo.di.scopes.AppScope
-import dev.zacsweers.metro.ContributesIntoSet
-import dev.zacsweers.metro.binding
 
 enum class SavedSitesPixelName(override val pixelName: String) : Pixel.PixelName {
     /** Bookmarks Screen **/
@@ -79,19 +74,4 @@ enum class SavedSitesPixelName(override val pixelName: String) : Pixel.PixelName
 
 object SavedSitesPixelParameters {
     const val SORT_MODE = "sort_mode"
-}
-
-@ContributesIntoSet(
-    scope = AppScope::class,
-    binding = binding<PixelParamRemovalPlugin>(),
-)
-object SavedSitePixelsRequiringDataCleaning : PixelParamRemovalPlugin {
-    override fun names(): List<Pair<String, Set<PixelParameter>>> {
-        return listOf(
-            SavedSitesPixelName.BOOKMARK_IMPORT_FROM_GOOGLE_PREIMPORT_DIALOG_SHOWN.pixelName to PixelParameter.removeAtb(),
-            SavedSitesPixelName.BOOKMARK_IMPORT_FROM_GOOGLE_PREIMPORT_DIALOG_DISMISSED.pixelName to PixelParameter.removeAtb(),
-            SavedSitesPixelName.BOOKMARK_IMPORT_FROM_GOOGLE_PREIMPORT_DIALOG_START_FLOW.pixelName to PixelParameter.removeAtb(),
-            SavedSitesPixelName.BOOKMARK_IMPORT_FROM_GOOGLE_PREIMPORT_DIALOG_FROM_FILE.pixelName to PixelParameter.removeAtb(),
-        )
-    }
 }

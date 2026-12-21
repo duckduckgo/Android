@@ -17,6 +17,7 @@
 package com.duckduckgo.app.statistics.user_segments
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.test.platform.app.InstrumentationRegistry
 import com.duckduckgo.anrs.api.CrashLogger
 import com.duckduckgo.app.statistics.api.AtbLifecyclePlugin
@@ -34,6 +35,7 @@ import com.duckduckgo.common.test.FileUtilities.loadText
 import com.duckduckgo.common.test.InstantSchedulersRule
 import com.duckduckgo.common.utils.device.DeviceInfo
 import com.duckduckgo.common.utils.plugins.PluginPoint
+import com.duckduckgo.data.store.api.SharedPreferencesProvider
 import com.duckduckgo.data.store.impl.SharedPreferencesProviderImpl
 import com.duckduckgo.experiments.api.VariantManager
 import com.squareup.moshi.Moshi
@@ -53,6 +55,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import retrofit2.Retrofit
@@ -83,6 +86,14 @@ class DuckAiRetentionIntegrationTest {
         }
     }
 
+    private val sharedPreferencesProvider: SharedPreferencesProvider = SharedPreferencesProviderImpl(
+        context,
+        coroutineRule.testDispatcherProvider,
+        lazy { mock() },
+        lazy { mock() },
+        lazyOf(crashLogger),
+    )
+
     private val pixel: Pixel = mock()
 
     private val mockVariantManager: VariantManager = mock()
@@ -101,16 +112,7 @@ class DuckAiRetentionIntegrationTest {
         statisticsStore.duckaiRetentionAtb = null
         statisticsStore.variant = null
         statisticsStore.referrerVariant = null
-        context.deleteSharedPreferences(RETENTION_SEGMENTS_PREF_FILE)
-        context.deleteSharedPreferences("$RETENTION_SEGMENTS_PREF_FILE.harmony")
-
-        val sharedPreferencesProvider = SharedPreferencesProviderImpl(
-            context,
-            coroutineRule.testDispatcherProvider,
-            lazy { mock() },
-            lazy { mock() },
-            lazyOf(crashLogger),
-        )
+        clearUsageHistory()
 
         usageHistory = SegmentStoreModule().provideSegmentStore(
             sharedPreferencesProvider,
@@ -159,35 +161,45 @@ class DuckAiRetentionIntegrationTest {
     @After
     fun teardown() {
         server.shutdown()
-        context.deleteSharedPreferences(RETENTION_SEGMENTS_PREF_FILE)
-        context.deleteSharedPreferences("$RETENTION_SEGMENTS_PREF_FILE.harmony")
+        clearUsageHistory()
+    }
+
+    // The history store writes with apply(), whose disk write is queued and can land after the test ends.
+    // Deleting the file would let that late write recreate it for the next test; a commit() on the same
+    // instance is queued behind the pending write instead.
+    private fun clearUsageHistory() {
+        sharedPreferencesProvider.getSharedPreferences(RETENTION_SEGMENTS_PREF_FILE).edit(commit = true) { clear() }
     }
 
     @Test
-    fun whenDuckAiRetentionAtbRefreshSucceeds_thenDuckAiHistoryUpdated() = runTest {
+    fun whenDuckAiRetentionAtbRefreshSucceeds_thenDuckAiAndSearchHistoryUpdated() = runTest {
         statisticsStore.saveAtb(Atb("100-1"))
         val refreshedAtb = "v999-1"
+        queueResponseWithVersion(refreshedAtb)
         queueResponseWithVersion(refreshedAtb)
 
         testee.refreshDuckAiRetentionAtb()
         coroutineRule.testScope.advanceUntilIdle()
 
         assertEquals(listOf(refreshedAtb), usageHistory.getDuckAiHistory())
+        assertEquals(listOf(refreshedAtb), usageHistory.getSearchUsageHistory())
         val paramsCaptor = argumentCaptor<Map<String, String>>()
-        verify(pixel).fire(
+        verify(pixel, times(2)).fire(
             pixelName = eq(StatisticsPixelName.RETENTION_SEGMENTS.pixelName),
             parameters = paramsCaptor.capture(),
             encodedParameters = any(),
             type = any(),
         )
-        assertEquals("duckai", paramsCaptor.firstValue["activity_type"])
+        assertEquals(listOf("duckai", "search"), paramsCaptor.allValues.map { it["activity_type"] })
     }
 
     @Test
-    fun whenDuckAiRetentionAtbNotRefreshed_thenPixelNotSent() = runTest {
+    fun whenDuckAiAndSearchRetentionAtbNotRefreshed_thenPixelNotSent() = runTest {
         statisticsStore.saveAtb(Atb("100-1"))
         val refreshedAtb = "v999-2"
         statisticsStore.duckaiRetentionAtb = refreshedAtb
+        statisticsStore.searchRetentionAtb = refreshedAtb
+        queueResponseWithVersion(refreshedAtb)
         queueResponseWithVersion(refreshedAtb)
 
         testee.refreshDuckAiRetentionAtb()

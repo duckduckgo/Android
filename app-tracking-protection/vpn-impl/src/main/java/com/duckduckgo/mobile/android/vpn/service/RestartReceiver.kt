@@ -26,6 +26,7 @@ import com.duckduckgo.appbuildconfig.api.isInternalBuild
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.extensions.registerNotExportedReceiver
 import com.duckduckgo.di.scopes.VpnScope
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.mobile.android.vpn.state.VpnStateMonitor
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
@@ -49,7 +50,7 @@ class RestartReceiver @Inject constructor(
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.getStringExtra("action")?.lowercase() == "restart") {
             coroutineScope.launch(dispatcherProvider.io()) {
-                TrackerBlockingVpnService.restartVpnService(context)
+                TrackerBlockingVpnService.restartVpnService(context, VpnRestartTrigger.INTERNAL)
             }
         }
     }

@@ -16,6 +16,7 @@
 
 package com.duckduckgo.duckchat.impl.helper
 
+import androidx.annotation.VisibleForTesting
 import com.duckduckgo.app.browser.DuckDuckGoUrlDetector
 import com.duckduckgo.app.browser.favicon.FaviconManager
 import com.duckduckgo.app.di.AppCoroutineScope
@@ -31,6 +32,7 @@ import com.duckduckgo.common.utils.ConflatedJob
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.plugins.PluginPoint
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.duckchat.api.DuckAiPdfMetadata
 import com.duckduckgo.duckchat.api.DuckAiSessionCallback
 import com.duckduckgo.duckchat.api.DuckAiSessionExitTrigger
 import com.duckduckgo.duckchat.api.DuckAiTermsConsent
@@ -46,17 +48,19 @@ import com.duckduckgo.duckchat.impl.ModelTier
 import com.duckduckgo.duckchat.impl.ReportMetric
 import com.duckduckgo.duckchat.impl.ReportMetric.USER_DID_SUBMIT_FIRST_PROMPT
 import com.duckduckgo.duckchat.impl.ReportMetric.USER_DID_SUBMIT_PROMPT
-import com.duckduckgo.duckchat.impl.attention.DuckAiResponseAttentionTracker
 import com.duckduckgo.duckchat.impl.clienttools.ClientToolsExecutor
 import com.duckduckgo.duckchat.impl.contextual.PdfPageContextResolver
 import com.duckduckgo.duckchat.impl.feature.DuckAiChatHistoryFeature
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.feature.maxHistoryCount
 import com.duckduckgo.duckchat.impl.feature.recentDaysCutoff
+import com.duckduckgo.duckchat.impl.history.OpenChatRequestStore
+import com.duckduckgo.duckchat.impl.localmodels.LocalModelJsBridge
 import com.duckduckgo.duckchat.impl.messaging.sync.isSyncable
 import com.duckduckgo.duckchat.impl.models.AIChatAttachmentUsage
 import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintsUsage
+import com.duckduckgo.duckchat.impl.pendingresponse.DuckAiPendingResponseTracker
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
@@ -68,12 +72,16 @@ import com.duckduckgo.duckchat.impl.voice.VoiceSessionStateManager
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiEntryWideEvent
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiResponseWaitWideEvent
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
+import com.duckduckgo.duckchat.store.impl.DuckAiUserDefaultModelSetting
 import com.duckduckgo.js.messaging.api.JsCallbackData
 import com.duckduckgo.js.messaging.api.SubscriptionEventData
 import com.duckduckgo.subscriptions.api.Subscriptions
 import dev.zacsweers.metro.ContributesBinding
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -102,6 +110,17 @@ interface DuckChatJSHelper {
 
     fun onNativeAction(action: NativeAction): SubscriptionEventData
 
+    /**
+     * Opens each chat picked in the Chats list for [tabId] in that tab's Duck.ai page, by sending `submitOpenChatAction`
+     * through [push]. When the page can't open it or doesn't answer in time (e.g. an older page), calls [loadUrl] with the
+     * chat's URL so the tab loads it instead. Suspends until cancelled.
+     */
+    suspend fun handleOpenChatRequests(
+        tabId: String,
+        push: suspend (SubscriptionEventData) -> Unit,
+        loadUrl: (String) -> Unit,
+    )
+
     suspend fun enrichPageContextIfPossible(
         tabId: String,
         pageContext: String,
@@ -114,6 +133,16 @@ interface DuckChatJSHelper {
 
     fun clearTabContextPromptEvent()
 
+    fun onChatPageGone(
+        tabId: String,
+        contextual: Boolean,
+    )
+
+    fun localModelEvents(
+        tabId: String,
+        contextual: Boolean,
+    ): Flow<SubscriptionEventData>
+
     fun consumeTabContextPromptOnHandoff(
         method: String,
         browserMode: BrowserMode,
@@ -125,10 +154,18 @@ enum class Mode {
     CONTEXTUAL,
 }
 
+/** The page's answer to `submitOpenChatAction`. */
+enum class OpenChatOutcome {
+    OPENED,
+    NOT_FOUND,
+    FAILED,
+}
+
 enum class NativeAction {
     NEW_CHAT,
     SIDEBAR,
     DUCK_AI_SETTINGS,
+    DUCK_AI_MODEL_SELECTION_SETTINGS,
     END_VOICE_SESSION,
     CUSTOMIZE_RESPONSES,
 }
@@ -162,15 +199,19 @@ class RealDuckChatJSHelper @Inject constructor(
     private val pdfPageContextResolver: PdfPageContextResolver,
     private val chatStateStore: ChatStateStore,
     private val responseWaitWideEvent: DuckAiResponseWaitWideEvent,
-    private val attentionTracker: DuckAiResponseAttentionTracker,
+    private val pendingResponseTracker: DuckAiPendingResponseTracker,
     private val duckDuckGoUrlDetector: DuckDuckGoUrlDetector,
     private val tabSessions: DuckAiTabSessionRepository,
     private val newChatHintsUsage: NewChatHintsUsage,
     private val clientToolsExecutor: ClientToolsExecutor,
+    private val userDefaultModelSetting: DuckAiUserDefaultModelSetting,
+    private val openChatRequestStore: OpenChatRequestStore,
+    private val localModelJsBridge: LocalModelJsBridge,
 ) : DuckChatJSHelper {
 
     private val registerOpenedJob = ConflatedJob()
     private val activeEditSessionId = AtomicReference<String?>(null)
+    private val pendingOpenChat = AtomicReference<PendingOpenChat?>(null)
 
     override suspend fun processJsCallbackMessage(
         featureName: String,
@@ -207,7 +248,7 @@ class RealDuckChatJSHelper @Inject constructor(
 
             METHOD_GET_AI_CHAT_NATIVE_CONFIG_VALUES ->
                 id?.let {
-                    getAIChatNativeConfigValues(featureName, method, it, mode, browserMode, pageUrl)
+                    getAIChatNativeConfigValues(featureName, method, it, mode, browserMode, pageUrl, tabId)
                 }
 
             METHOD_GET_AI_CHATS ->
@@ -241,7 +282,11 @@ class RealDuckChatJSHelper @Inject constructor(
             }
 
             METHOD_OPEN_AI_CHAT_SETTINGS -> {
-                duckChat.openDuckChatSettings()
+                // An unknown section falls back to the settings top, as the web expects.
+                when (data?.optString(SECTION)) {
+                    SECTION_BROWSER_PERMISSIONS -> duckChat.openBrowserAccessSettings()
+                    else -> duckChat.openDuckChatSettings()
+                }
                 null
             }
 
@@ -254,7 +299,7 @@ class RealDuckChatJSHelper @Inject constructor(
                 if (mode == Mode.FULL && tabId.isNotEmpty()) {
                     val status = data?.optString("status").orEmpty()
                     responseWaitWideEvent.onResponseState(tabId, status)
-                    attentionTracker.onResponseState(tabId, status)
+                    pendingResponseTracker.onResponseState(tabId, status, browserMode)
                 }
                 data?.optJSONObject("attachments")?.let { attachments ->
                     val usage = AIChatAttachmentUsage(
@@ -306,7 +351,24 @@ class RealDuckChatJSHelper @Inject constructor(
 
             METHOD_EXECUTE_CLIENT_TOOL ->
                 id?.let {
-                    val reply = clientToolsExecutor.execute(data, pageUrl, tabId, browserMode)
+                    val reply = clientToolsExecutor.execute(data, pageUrl, tabId, browserMode, contextual = mode == Mode.CONTEXTUAL)
+                    JsCallbackData(reply, featureName, method, it)
+                }
+
+            METHOD_START_AI_CHAT_LOCAL_RUN ->
+                id?.let {
+                    val reply = localModelJsBridge.startRun(data, tabId, mode == Mode.CONTEXTUAL, browserMode)
+                    JsCallbackData(reply, featureName, method, it)
+                }
+
+            METHOD_CANCEL_AI_CHAT_LOCAL_RUN -> {
+                val reply = localModelJsBridge.cancelRun(data, tabId, mode == Mode.CONTEXTUAL)
+                id?.takeIf { it.isNotEmpty() }?.let { JsCallbackData(reply, featureName, method, it) }
+            }
+
+            METHOD_REQUEST_AI_CHAT_LOCAL_MODEL_ACCESS ->
+                id?.let {
+                    val reply = localModelJsBridge.requestAccess(tabId, mode == Mode.CONTEXTUAL, browserMode)
                     JsCallbackData(reply, featureName, method, it)
                 }
 
@@ -338,7 +400,7 @@ class RealDuckChatJSHelper @Inject constructor(
                     } else {
                         source
                     }
-                    duckChatPixels.sendReportMetricPixel(it, modelTier, entrySource)
+                    duckChatPixels.sendReportMetricPixel(it, browserMode, modelTier, entrySource)
                     if (isPrompt) {
                         browserInteractionsPlugins.getPlugins().forEach { plugin -> plugin.onAiPromptSubmitted(entrySource) }
                         if (mode == Mode.FULL && tabId.isNotEmpty()) {
@@ -370,18 +432,25 @@ class RealDuckChatJSHelper @Inject constructor(
                             if (resolved is PdfPageContextResolver.Result.Pdf && reason == REASON_USER_ACTION && resolved.data != null) {
                                 duckChatPixels.reportContextualPageContextManuallyAttachedFrontend()
                             }
-                            return if (resolved == null) {
-                                getEmptyPageContextResponse(featureName, method, it)
-                            } else {
-                                getPageContextResponse(featureName, method, it, resolved.toJson())
+                            return when {
+                                resolved == null -> getEmptyPageContextResponse(featureName, method, it, reason)
+                                // A too-large PDF still goes back as metadata, as on macOS, so the web composer can say why.
+                                reason == REASON_USER_ACTION && resolved.document.availability == DuckAiPdfMetadata.Availability.UNAVAILABLE ->
+                                    getEmptyPageContextResponse(featureName, method, it, reason)
+                                else -> getPageContextResponse(featureName, method, it, resolved.toJson())
                             }
                         }
                     }
                     if (pageContext.isNotEmpty()) {
                         when (reason) {
                             REASON_USER_ACTION -> {
-                                duckChatPixels.reportContextualPageContextManuallyAttachedFrontend()
-                                getPageContextResponse(featureName, method, it, JSONObject(pageContext))
+                                val context = runCatching { JSONObject(pageContext) }.getOrNull()
+                                if (context == null) {
+                                    getEmptyPageContextResponse(featureName, method, it, reason)
+                                } else {
+                                    duckChatPixels.reportContextualPageContextManuallyAttachedFrontend()
+                                    getPageContextResponse(featureName, method, it, context)
+                                }
                             }
 
                             REASON_INIT -> {
@@ -398,7 +467,7 @@ class RealDuckChatJSHelper @Inject constructor(
                         }
                     } else {
                         logcat { "Duck.ai Contextual: page context is empty, can't add it" }
-                        getEmptyPageContextResponse(featureName, method, it)
+                        getEmptyPageContextResponse(featureName, method, it, reason)
                     }
                 }
             }
@@ -424,6 +493,11 @@ class RealDuckChatJSHelper @Inject constructor(
                 null
             }
 
+            METHOD_OPEN_CHAT_ACTION_HANDLED -> {
+                onOpenChatActionHandled(data)
+                null
+            }
+
             else -> {
                 logcat { "Duck.ai: JS method $method" }
                 null
@@ -436,15 +510,77 @@ class RealDuckChatJSHelper @Inject constructor(
             NativeAction.NEW_CHAT -> SUBSCRIPTION_NEW_CHAT
             NativeAction.SIDEBAR -> SUBSCRIPTION_TOGGLE_SIDEBAR
             NativeAction.DUCK_AI_SETTINGS -> SUBSCRIPTION_DUCK_AI_SETTINGS
+            NativeAction.DUCK_AI_MODEL_SELECTION_SETTINGS -> SUBSCRIPTION_DUCK_AI_SETTINGS
             NativeAction.END_VOICE_SESSION -> SUBSCRIPTION_END_VOICE_SESSION
             NativeAction.CUSTOMIZE_RESPONSES -> SUBSCRIPTION_CUSTOMIZE_RESPONSES
+        }
+
+        val params = when (action) {
+            NativeAction.DUCK_AI_MODEL_SELECTION_SETTINGS -> JSONObject()
+                .put(SETTINGS_SECTION, SETTINGS_SECTION_CHATS)
+                .put(SETTINGS_ACTION, SETTINGS_ACTION_OPEN_DEFAULT_MODEL_PICKER)
+            else -> JSONObject()
         }
 
         return SubscriptionEventData(
             DUCK_CHAT_FEATURE_NAME,
             subscriptionName,
-            JSONObject(),
+            params,
         )
+    }
+
+    // collectLatest: a newer pick cancels an older one still waiting, so the older never falls back.
+    override suspend fun handleOpenChatRequests(
+        tabId: String,
+        push: suspend (SubscriptionEventData) -> Unit,
+        loadUrl: (String) -> Unit,
+    ) {
+        openChatRequestStore.requestsFor(tabId).collectLatest { request ->
+            if (openChat(request.chatId, push) == OpenChatOutcome.OPENED) {
+                // No page load may follow (e.g. the chat was already open), so claim the pick's entry point here.
+                withContext(dispatcherProvider.io()) {
+                    tabSessions.tryClaimEntryPointSource(tabId, request.fallbackUrl)
+                }
+            } else {
+                loadUrl(request.fallbackUrl)
+            }
+        }
+    }
+
+    /**
+     * Asks the Duck.ai page to open [chatId] in place by sending `submitOpenChatAction` through [push], superseding
+     * an earlier open still waiting for its answer.
+     *
+     * @return the page's answer, or null when superseded or the page doesn't answer in time (e.g. an older page).
+     */
+    @VisibleForTesting
+    internal suspend fun openChat(
+        chatId: String,
+        push: suspend (SubscriptionEventData) -> Unit,
+    ): OpenChatOutcome? {
+        val pending = PendingOpenChat(chatId)
+        pendingOpenChat.getAndSet(pending)?.reply?.complete(null)
+        return try {
+            push(SubscriptionEventData(DUCK_CHAT_FEATURE_NAME, SUBSCRIPTION_OPEN_CHAT, JSONObject().put(OPEN_CHAT_CHAT_ID, chatId)))
+            withTimeoutOrNull(OPEN_CHAT_REPLY_TIMEOUT_MS) { pending.reply.await() }
+        } finally {
+            pendingOpenChat.compareAndSet(pending, null)
+        }
+    }
+
+    private fun onOpenChatActionHandled(data: JSONObject?) {
+        val chatId = data?.optString(OPEN_CHAT_CHAT_ID) ?: return
+        val pending = pendingOpenChat.get()?.takeIf { it.chatId == chatId } ?: return
+        val outcome = when (data.optString(OPEN_CHAT_STATUS)) {
+            OPEN_CHAT_STATUS_OPENED -> OpenChatOutcome.OPENED
+            OPEN_CHAT_STATUS_NOT_FOUND -> OpenChatOutcome.NOT_FOUND
+            else -> OpenChatOutcome.FAILED
+        }
+        pending.reply.complete(outcome)
+    }
+
+    private class PendingOpenChat(val chatId: String) {
+        val reply = CompletableDeferred<OpenChatOutcome?>()
     }
 
     override suspend fun enrichPageContextIfPossible(
@@ -483,6 +619,19 @@ class RealDuckChatJSHelper @Inject constructor(
         if (!duckChatFeature.chatTabAttachments().isEnabled()) return
         pendingTabContextStore.clear()
     }
+
+    override fun onChatPageGone(
+        tabId: String,
+        contextual: Boolean,
+    ) {
+        clientToolsExecutor.cancelPendingCalls(tabId, contextual)
+        localModelJsBridge.onPageGone(tabId, contextual)
+    }
+
+    override fun localModelEvents(
+        tabId: String,
+        contextual: Boolean,
+    ): Flow<SubscriptionEventData> = localModelJsBridge.events(tabId, contextual)
 
     override fun consumeTabContextPromptOnHandoff(
         method: String,
@@ -541,6 +690,7 @@ class RealDuckChatJSHelper @Inject constructor(
         mode: Mode,
         browserMode: BrowserMode,
         pageUrl: String?,
+        tabId: String,
     ): JsCallbackData {
         val supportsSubscription = withContext(dispatcherProvider.io()) {
             runCatching {
@@ -550,11 +700,12 @@ class RealDuckChatJSHelper @Inject constructor(
                 false
             }
         }
-        val supportsNativeUsageWarnings = withContext(dispatcherProvider.io()) {
-            browserMode != BrowserMode.FIRE &&
+        val (supportsNativeUsageWarnings, supportsDefaultModelSetting) = withContext(dispatcherProvider.io()) {
+            val usageWarnings = browserMode != BrowserMode.FIRE &&
                 duckChat.isNativeChatInputEnabled() &&
-                duckChat.isNativeStorageEnabled() &&
-                duckChatFeature.duckAiUsageWarnings().isEnabled()
+                duckChat.isNativeStorageEnabled()
+            val defaultModelSetting = browserMode == BrowserMode.REGULAR && userDefaultModelSetting.isUserDefaultEnabled()
+            usageWarnings to defaultModelSetting
         }
         val supportsHomePageChatSuggestions = supportsHomePageChatSuggestions(browserMode)
         val jsonPayload =
@@ -576,6 +727,7 @@ class RealDuckChatJSHelper @Inject constructor(
                 put(SUPPORTS_PAGE_CONTEXT, duckChat.isDuckChatContextualModeEnabled() && mode == Mode.CONTEXTUAL)
                 put(SUPPORTS_NATIVE_STORAGE, duckChat.isNativeStorageEnabled())
                 put(SUPPORTS_NATIVE_USAGE_WARNINGS, supportsNativeUsageWarnings)
+                if (supportsDefaultModelSetting) put(SUPPORTS_DEFAULT_MODEL_SETTING, true)
                 put(
                     SUPPORTS_MULTIPLE_PAGE_CONTEXT,
                     duckChat.isDuckChatContextualModeEnabled() &&
@@ -586,9 +738,14 @@ class RealDuckChatJSHelper @Inject constructor(
                 put(SUPPORTS_HOMEPAGE_CHAT_SUGGESTIONS, supportsHomePageChatSuggestions)
                 put(SUPPORTS_BONUS_OFFER, duckChatFeature.duckAiPromoCampaigns().isEnabled())
                 put(SUPPORTS_PROMO_CARDS, duckChatFeature.duckAiPromoCards().isEnabled())
+                // Omitted rather than false when off, matching iOS.
+                if (duckChatFeature.unifiedToggleInputSimplifiedPromptBox().isEnabled()) {
+                    put(SUPPORTS_CUSTOMIZE_RESPONSES_IN_SETTINGS, true)
+                }
                 put(INSTALL_TYPE, if (appBuildConfig.isAppReinstall()) INSTALL_TYPE_RETURNING else INSTALL_TYPE_NEW)
                 getInstallAgeBucket()?.let { put(INSTALL_AGE, it) }
                 clientToolsExecutor.clientToolsConfig(pageUrl, browserMode)?.let { put(CLIENT_TOOLS, it) }
+                localModelJsBridge.configValue(tabId, mode == Mode.CONTEXTUAL, browserMode)?.let { put(LOCAL_MODEL, it) }
             }.also { logcat { "DuckChat-Sync: getAIChatNativeConfigValues $it" } }
         return JsCallbackData(jsonPayload, featureName, method, id)
     }
@@ -672,7 +829,7 @@ class RealDuckChatJSHelper @Inject constructor(
         val pending = pendingNativePromptStore.consume()
         if (pending != null && mode == Mode.FULL && tabId.isNotEmpty()) {
             responseWaitWideEvent.onNativePromptSubmitted(tabId, browserMode, pending.reasoningEffort, pending.selectedTool)
-            attentionTracker.onNativePromptSubmitted(tabId, browserMode)
+            pendingResponseTracker.onNativePromptSubmitted(tabId, browserMode)
         }
         val jsonPayload = JSONObject().apply {
             put(PLATFORM, ANDROID)
@@ -724,6 +881,9 @@ class RealDuckChatJSHelper @Inject constructor(
                                 },
                             )
                         }
+                        if (pending.pastedTexts.isNotEmpty()) {
+                            put(TEXT_PASTED, pending.pastedTexts.toPastedTextsJsonArray())
+                        }
                     },
                 )
             }
@@ -748,6 +908,7 @@ class RealDuckChatJSHelper @Inject constructor(
             prompt = data?.optString(EDIT_PROMPT) ?: "",
             images = data?.optJSONArray(EDIT_IMAGES).toSubmittedImages(),
             files = data?.optJSONArray(EDIT_FILES).toSubmittedFiles(),
+            pastedTexts = data?.optJSONArray(TEXT_PASTED).toPastedTexts(),
         )
         val sessionId = editPromptSessionStore.open(payload)
         activeEditSessionId.set(sessionId)
@@ -768,6 +929,7 @@ class RealDuckChatJSHelper @Inject constructor(
                 put(EDIT_PROMPT, result.prompt)
                 put(EDIT_IMAGES, result.images.toSubmittedImagesJsonArray())
                 put(EDIT_FILES, result.files.toSubmittedFilesJsonArray())
+                put(TEXT_PASTED, result.pastedTexts.toPastedTextsJsonArray())
             }
             EditPromptResult.Cancelled -> JSONObject().apply { put(EDIT_CANCELLED, true) }
         }
@@ -794,6 +956,15 @@ class RealDuckChatJSHelper @Inject constructor(
                 )
             }
         }
+    }
+
+    private fun JSONArray?.toPastedTexts(): List<String> {
+        val array = this ?: return emptyList()
+        return (0 until array.length()).mapNotNull { index -> array.optJSONObject(index)?.opt("content") as? String }
+    }
+
+    private fun List<String>.toPastedTextsJsonArray(): JSONArray = JSONArray().also { array ->
+        forEach { array.put(JSONObject().put("content", it)) }
     }
 
     private fun List<SubmittedImage>.toSubmittedImagesJsonArray(): JSONArray = JSONArray().also { array ->
@@ -823,9 +994,12 @@ class RealDuckChatJSHelper @Inject constructor(
         featureName: String,
         method: String,
         id: String,
+        reason: String? = null,
     ): JsCallbackData {
         val params = JSONObject().apply {
             put(PAGE_CONTEXT, JSONObject.NULL)
+            // Automatic requests with no page are normal; only a user's request has failed.
+            if (reason == REASON_USER_ACTION) put(PAGE_CONTEXT_ERROR, PAGE_CONTEXT_ERROR_UNAVAILABLE)
         }
         return JsCallbackData(params, featureName, method, id)
     }
@@ -897,6 +1071,8 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val METHOD_OPEN_AI_CHAT = "openAIChat"
         const val METHOD_CLOSE_AI_CHAT = "closeAIChat"
         private const val METHOD_OPEN_AI_CHAT_SETTINGS = "openAIChatSettings"
+        private const val SECTION = "section"
+        private const val SECTION_BROWSER_PERMISSIONS = "browserPermissions"
         private const val METHOD_RESPONSE_STATE = "responseState"
         private const val METHOD_HIDE_CHAT_INPUT = "hideChatInput"
         private const val METHOD_SHOW_CHAT_INPUT = "showChatInput"
@@ -912,6 +1088,9 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val MAX_CHATS_LIMIT = 20
         private const val METHOD_EDIT_PROMPT = "editPrompt"
         private const val METHOD_EXECUTE_CLIENT_TOOL = "executeClientTool"
+        private const val METHOD_START_AI_CHAT_LOCAL_RUN = "startAIChatLocalRun"
+        private const val METHOD_CANCEL_AI_CHAT_LOCAL_RUN = "cancelAIChatLocalRun"
+        private const val METHOD_REQUEST_AI_CHAT_LOCAL_MODEL_ACCESS = "requestAIChatLocalModelAccess"
         private const val METHOD_CANCEL_EDIT = "cancelEdit"
         private const val METHOD_AI_CHAT_PROMO_VISIBILITY = "aiChatPromoVisibility"
 
@@ -922,14 +1101,23 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val EDIT_PROMPT = "prompt"
         private const val EDIT_IMAGES = "images"
         private const val EDIT_FILES = "files"
+        private const val TEXT_PASTED = "textPasted"
         private const val EDIT_CANCELLED = "cancelled"
         private const val METHOD_TOGGLE_PAGE_CONTEXT = "togglePageContextTelemetry"
         private const val METHOD_VOICE_SESSION_STARTED = "voiceSessionStarted"
         private const val METHOD_VOICE_SESSION_ENDED = "voiceSessionEnded"
+        private const val METHOD_OPEN_CHAT_ACTION_HANDLED = "openChatActionHandled"
+        private const val OPEN_CHAT_CHAT_ID = "chatId"
+        private const val OPEN_CHAT_STATUS = "status"
+        private const val OPEN_CHAT_STATUS_OPENED = "opened"
+        private const val OPEN_CHAT_STATUS_NOT_FOUND = "notFound"
+        const val OPEN_CHAT_REPLY_TIMEOUT_MS = 1_500L
         private const val AI_CHAT_PAYLOAD = "aiChatPayload"
         private const val METHOD_OPEN_KEYBOARD_PAYLOAD = "selector"
         private const val IS_HANDOFF_ENABLED = "isAIChatHandoffEnabled"
         private const val PAGE_CONTEXT = "pageContext"
+        private const val PAGE_CONTEXT_ERROR = "pageContextError"
+        private const val PAGE_CONTEXT_ERROR_UNAVAILABLE = "unavailable"
         private const val SUPPORTS_CLOSING_AI_CHAT = "supportsClosingAIChat"
         private const val SUPPORTS_OPENING_SETTINGS = "supportsOpeningSettings"
         private const val SUPPORTS_NATIVE_CHAT_INPUT = "supportsNativeChatInput"
@@ -946,7 +1134,9 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val SUPPORTS_SUGGESTIONS = "supportsSuggestions"
         private const val SUPPORTS_MULTIPLE_PAGE_CONTEXT = "supportsMultipleContexts"
         private const val SUPPORTS_NATIVE_STORAGE = "supportsNativeStorage"
+        private const val SUPPORTS_CUSTOMIZE_RESPONSES_IN_SETTINGS = "supportsCustomizeResponsesInSettings"
         private const val SUPPORTS_NATIVE_USAGE_WARNINGS = "supportsNativeUsageWarnings"
+        private const val SUPPORTS_DEFAULT_MODEL_SETTING = "supportsDefaultModelSetting"
         private const val SUPPORTS_SUBSCRIPTION = "supportsSubscription"
         private const val SUPPORTS_HOMEPAGE_CHAT_SUGGESTIONS = "supportsHomePageChatSuggestions"
         private const val SUPPORTS_BONUS_OFFER = "supportsBonusOffer"
@@ -956,11 +1146,12 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val INSTALL_TYPE_RETURNING = "returning"
         private const val INSTALL_AGE = "installAge"
         private const val CLIENT_TOOLS = "clientTools"
+        private const val LOCAL_MODEL = "localModel"
         private const val REPORT_METRIC = "reportMetric"
         private const val PLATFORM = "platform"
         private const val ANDROID = "android"
-        private const val REASON = "reason"
-        private const val REASON_USER_ACTION = "userAction"
+        const val REASON = "reason"
+        const val REASON_USER_ACTION = "userAction"
         private const val REASON_INIT = "init"
         private const val ENABLED = "enabled"
         const val SELECTOR = "selector"
@@ -968,8 +1159,13 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val SUCCESS = "success"
         private const val ERROR = "error"
         private const val SUBSCRIPTION_NEW_CHAT = "submitNewChatAction"
+        private const val SUBSCRIPTION_OPEN_CHAT = "submitOpenChatAction"
         private const val SUBSCRIPTION_TOGGLE_SIDEBAR = "submitToggleSidebarAction"
         private const val SUBSCRIPTION_DUCK_AI_SETTINGS = "submitOpenSettingsAction"
+        private const val SETTINGS_SECTION = "section"
+        private const val SETTINGS_SECTION_CHATS = "chats"
+        private const val SETTINGS_ACTION = "action"
+        private const val SETTINGS_ACTION_OPEN_DEFAULT_MODEL_PICKER = "openDefaultModelPicker"
         private const val SUBSCRIPTION_SUBMIT_NATIVE_PROMPT = "submitAIChatNativePrompt"
         private const val SUBSCRIPTION_END_VOICE_SESSION = "endVoiceSession"
         private const val SUBSCRIPTION_CUSTOMIZE_RESPONSES = "submitCustomizeResponsesAction"

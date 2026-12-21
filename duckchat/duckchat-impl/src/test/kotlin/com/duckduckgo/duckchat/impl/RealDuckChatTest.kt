@@ -1625,9 +1625,8 @@ class RealDuckChatTest {
     }
 
     @Test
-    fun `when contextual mode and text selection action enabled, then showTextSelectionAction emits true`() = runTest {
+    fun `when contextual mode and contextual native input enabled, then showTextSelectionAction emits true`() = runTest {
         duckChatFeature.contextualMode().setRawStoredState(State(enable = true))
-        duckChatFeature.duckAiTextSelectionAction().setRawStoredState(State(enable = true))
         duckChatFeature.nativeChatInput().setRawStoredState(State(enable = true))
         duckChatFeature.contextualNativeInput().setRawStoredState(State(enable = true))
         testee.onPrivacyConfigDownloaded()
@@ -1636,18 +1635,8 @@ class RealDuckChatTest {
     }
 
     @Test
-    fun `when text selection action disabled, then showTextSelectionAction emits false`() = runTest {
-        duckChatFeature.contextualMode().setRawStoredState(State(enable = true))
-        duckChatFeature.duckAiTextSelectionAction().setRawStoredState(State(enable = false))
-        testee.onPrivacyConfigDownloaded()
-
-        assertFalse(testee.showTextSelectionAction.value)
-    }
-
-    @Test
     fun `when contextual native input disabled, then showTextSelectionAction emits false`() = runTest {
         duckChatFeature.contextualMode().setRawStoredState(State(enable = true))
-        duckChatFeature.duckAiTextSelectionAction().setRawStoredState(State(enable = true))
         duckChatFeature.contextualNativeInput().setRawStoredState(State(enable = false))
         testee.onPrivacyConfigDownloaded()
 
@@ -1657,7 +1646,6 @@ class RealDuckChatTest {
     @Test
     fun `when contextual mode disabled, then showTextSelectionAction emits false`() = runTest {
         duckChatFeature.contextualMode().setRawStoredState(State(enable = false))
-        duckChatFeature.duckAiTextSelectionAction().setRawStoredState(State(enable = true))
         testee.onPrivacyConfigDownloaded()
 
         assertFalse(testee.showTextSelectionAction.value)
@@ -2124,6 +2112,15 @@ class RealDuckChatTest {
     }
 
     @Test
+    fun whenOpenDuckChatWithOverrideModelThenOpensWithItOnTheLaunch() = runTest {
+        testee.openDuckChat(DuckChatEntryPoint.SUBSCRIPTION_ONBOARDING, overrideModelId = "plus1")
+        coroutineRule.testScope.advanceUntilIdle()
+
+        verify(mockBrowserNav).openDuckChat(any(), any(), any(), eq(DuckChatLaunch.Open(overrideModelId = "plus1")))
+        verify(mockContext).startActivity(mockIntent)
+    }
+
+    @Test
     fun whenOpenDuckChatImageGenerationAndNoAccessibleImageCapableModelThenDoesNotForceImageGenerationButStillOpens() = runTest {
         whenever(mockDuckAiModelManager.ensureImageCapableModelSelected()).thenReturn(false)
 
@@ -2140,5 +2137,17 @@ class RealDuckChatTest {
         whenever(mockDuckChatFeatureRepository.isDuckChatUserEnabled()).thenReturn(true)
         testee.onPrivacyConfigDownloaded()
         coroutineRule.testScope.advanceUntilIdle()
+    }
+
+    @Test
+    fun whenAskDuckAiSuggestionHighlightNotConfiguredThenItIsDisabled() = runTest {
+        assertFalse(testee.isAskDuckAiSuggestionHighlightEnabled())
+    }
+
+    @Test
+    fun whenAskDuckAiSuggestionHighlightEnabledRemotelyThenItIsEnabled() = runTest {
+        duckChatFeature.askDuckAiSuggestionHighlight().setRawStoredState(State(enable = true))
+
+        assertTrue(testee.isAskDuckAiSuggestionHighlightEnabled())
     }
 }

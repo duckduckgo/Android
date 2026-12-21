@@ -19,12 +19,9 @@ package com.duckduckgo.site.permissions.impl.ui.permissionsperwebsite
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.duckduckgo.codegen.annotations.ContributesViewModel
-import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.site.permissions.impl.R
 import com.duckduckgo.site.permissions.impl.SitePermissionsRepository
-import com.duckduckgo.site.permissions.impl.feature.SitePermissionsDialogRedesignFeature
-import com.duckduckgo.site.permissions.impl.ui.permissionsperwebsite.PermissionsPerWebsiteViewModel.Command.GoBackToSitePermissions
 import com.duckduckgo.site.permissions.impl.ui.permissionsperwebsite.PermissionsPerWebsiteViewModel.Command.ShowPermissionSettingSelectionDialog
 import com.duckduckgo.site.permissions.impl.ui.permissionsperwebsite.WebsitePermissionSettingOption.ASK
 import com.duckduckgo.site.permissions.impl.ui.permissionsperwebsite.WebsitePermissionSettingOption.ASK_DISABLED
@@ -35,15 +32,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import logcat.logcat
 import javax.inject.Inject
 
 @ContributesViewModel(ActivityScope::class)
 class PermissionsPerWebsiteViewModel @Inject constructor(
     private val sitePermissionsRepository: SitePermissionsRepository,
-    private val sitePermissionsDialogRedesignFeature: SitePermissionsDialogRedesignFeature,
-    private val dispatcherProvider: DispatcherProvider,
 ) : ViewModel() {
 
     private val _viewState = MutableStateFlow(ViewState())
@@ -53,7 +47,6 @@ class PermissionsPerWebsiteViewModel @Inject constructor(
     val commands: Flow<Command> = _commands.receiveAsFlow()
 
     private var sitePermissions: SitePermissionsEntity? = null
-    private var hideUnsetPermissions = false
 
     data class ViewState(
         val websitePermissions: List<WebsitePermissionSetting> = listOf(),
@@ -61,14 +54,10 @@ class PermissionsPerWebsiteViewModel @Inject constructor(
 
     sealed class Command {
         class ShowPermissionSettingSelectionDialog(val setting: WebsitePermissionSetting) : Command()
-        data object GoBackToSitePermissions : Command()
     }
 
     fun websitePermissionSettings(url: String) {
         viewModelScope.launch {
-            hideUnsetPermissions = withContext(dispatcherProvider.io()) {
-                sitePermissionsDialogRedesignFeature.explicitPermissionsOnly().isEnabled()
-            }
             val websitePermissionsSettings = sitePermissionsRepository.getSitePermissionsForWebsite(url)
             sitePermissions = websitePermissionsSettings
             val websitePermissions = convertToWebsitePermissionSettings(websitePermissionsSettings)
@@ -116,7 +105,7 @@ class PermissionsPerWebsiteViewModel @Inject constructor(
         storedSetting: String?,
         askEnabled: Boolean,
     ): WebsitePermissionSetting? {
-        if (storedSetting == null && hideUnsetPermissions) return null
+        if (storedSetting == null) return null
         var setting = WebsitePermissionSettingOption.mapToWebsitePermissionSetting(storedSetting)
         if (setting == ASK && !askEnabled) {
             setting = ASK_DISABLED
@@ -127,13 +116,6 @@ class PermissionsPerWebsiteViewModel @Inject constructor(
     fun permissionSettingSelected(setting: WebsitePermissionSetting) {
         viewModelScope.launch {
             _commands.send(ShowPermissionSettingSelectionDialog(setting))
-        }
-    }
-
-    fun removeWebsitePermissionsSettings(url: String) {
-        viewModelScope.launch {
-            sitePermissionsRepository.deletePermissionsForSite(url)
-            _commands.send(GoBackToSitePermissions)
         }
     }
 

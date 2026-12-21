@@ -129,6 +129,7 @@ class BrowserActivityNewTabTransitionTest {
         setField("binding\$delegate", bindingDelegate())
         setField("pendingInputModeTargets", mutableMapOf<String, InputMode>())
         setField("pendingNativeInputLaunches", mutableMapOf<String, NativeInputLaunch>())
+        setField("pendingDuckChatAttachmentsLaunches", mutableMapOf<String, DuckChatLaunch.Attachments>())
         setField("externalLaunchTabIds", mutableSetOf<String>())
         setField("newTabTransitionConfig", NewTabTransitionConfig.DEFAULT)
         whenever(adapter.itemCount).thenAnswer { listed.size }
@@ -448,8 +449,32 @@ class BrowserActivityNewTabTransitionTest {
     }
 
     @Test
+    fun attachmentsLaunchIsStoredForTheNewTabAndConsumedOnce() {
+        val launch = DuckChatLaunch.Attachments("token")
+
+        processIntentWhileOnScreen(duckAiIntent(launch = launch))
+
+        assertNull(browser.consumeDuckChatAttachmentsLaunchForTab(OTHER))
+        assertEquals(launch, browser.consumeDuckChatAttachmentsLaunchForTab(ADDED))
+        assertNull(browser.consumeDuckChatAttachmentsLaunchForTab(ADDED))
+        assertNull(browser.consumeDuckChatOverrideModelId())
+    }
+
+    @Test
+    fun attachmentsLaunchIsStoredForTheNewTabWithSwipingOff() {
+        swiping = false
+        val launch = DuckChatLaunch.Attachments("token")
+
+        processIntentWhileOnScreen(duckAiIntent(launch = launch))
+
+        assertNull(browser.consumeDuckChatAttachmentsLaunchForTab(OTHER))
+        assertEquals(launch, browser.consumeDuckChatAttachmentsLaunchForTab(ADDED))
+        assertNull(browser.consumeDuckChatOverrideModelId())
+    }
+
+    @Test
     fun voiceLaunchDelegatesToOpenVoiceDuckChatWithoutLaunchingATabOrReportingTwice() {
-        val intent = AppBrowserNav().openDuckChat(host, launch = DuckChatLaunch.Voice(DuckChatLaunchOrigin.HOME_SCREEN_WIDGET))
+        val intent = AppBrowserNav(mock()).openDuckChat(host, launch = DuckChatLaunch.Voice(DuckChatLaunchOrigin.HOME_SCREEN_WIDGET))
 
         val duckChat: DuckChat = mock()
 
@@ -465,7 +490,7 @@ class BrowserActivityNewTabTransitionTest {
     @Test
     fun widgetLaunchIntoAReusedEmptyTabReportsTheEntryWithoutANewTab() {
         viewModel.stub { onBlocking { findEmptyDuckAiTabId() } doReturn OTHER }
-        val intent = AppBrowserNav().openDuckChat(host, launch = DuckChatLaunch.Open(DuckChatLaunchOrigin.HOME_SCREEN_WIDGET))
+        val intent = AppBrowserNav(mock()).openDuckChat(host, launch = DuckChatLaunch.Open(DuckChatLaunchOrigin.HOME_SCREEN_WIDGET))
         val duckChat: DuckChat = mock()
 
         processIntentWhileOnScreen(intent, duckChat)
@@ -476,7 +501,7 @@ class BrowserActivityNewTabTransitionTest {
 
     @Test
     fun widgetLaunchWithoutAnEmptyTabReportsTheEntryWithANewTab() {
-        val intent = AppBrowserNav().openDuckChat(host, launch = DuckChatLaunch.Open(DuckChatLaunchOrigin.HOME_SCREEN_WIDGET))
+        val intent = AppBrowserNav(mock()).openDuckChat(host, launch = DuckChatLaunch.Open(DuckChatLaunchOrigin.HOME_SCREEN_WIDGET))
         val duckChat: DuckChat = mock { on { getDuckChatUrl("", false) } doReturn URL }
 
         processIntentWhileOnScreen(intent, duckChat)
@@ -493,7 +518,7 @@ class BrowserActivityNewTabTransitionTest {
             on { nativeInputManager } doReturn nativeInput
         }
         doCallRealMethod().whenever(selectedTab).applyNativeInputLaunch(any())
-        val intent = AppBrowserNav().openDuckChat(host, launch = DuckChatLaunch.ImageGeneration(DuckChatLaunchOrigin.HOME_SCREEN_WIDGET))
+        val intent = AppBrowserNav(mock()).openDuckChat(host, launch = DuckChatLaunch.ImageGeneration(DuckChatLaunchOrigin.HOME_SCREEN_WIDGET))
 
         processIntentWhileOnScreen(intent, sourceTab = selectedTab)
 
@@ -503,7 +528,7 @@ class BrowserActivityNewTabTransitionTest {
 
     @Test
     fun newChatLaunchWithoutUrlBuildsTheChatUrlAtTapTime() {
-        val intent = AppBrowserNav().openDuckChat(host, launch = DuckChatLaunch.Open(DuckChatLaunchOrigin.HOME_SCREEN_WIDGET))
+        val intent = AppBrowserNav(mock()).openDuckChat(host, launch = DuckChatLaunch.Open(DuckChatLaunchOrigin.HOME_SCREEN_WIDGET))
 
         val duckChat: DuckChat = mock { on { getDuckChatUrl("", false) } doReturn URL }
 
@@ -550,20 +575,20 @@ class BrowserActivityNewTabTransitionTest {
 
     @Test
     fun linkOpenedInNewTabByIntentGrowsIn() {
-        processIntentWhileOnScreen(AppBrowserNav().openInNewTab(host, URL, SOURCE))
+        processIntentWhileOnScreen(AppBrowserNav(mock()).openInNewTab(host, URL, SOURCE))
         assertRegistered()
     }
 
     @Test
     fun linkOpenedInNewTabByIntentGrowsInWithSwipingOff() {
         swiping = false
-        processIntentWhileOnScreen(AppBrowserNav().openInNewTab(host, URL, SOURCE))
+        processIntentWhileOnScreen(AppBrowserNav(mock()).openInNewTab(host, URL, SOURCE))
         assertRegistered()
     }
 
     @Test
     fun linkOpenedInNewTabByIntentFromATabNotOnScreenDoesNotGrowIn() {
-        processIntentWhileOnScreen(AppBrowserNav().openInNewTab(host, URL, OTHER))
+        processIntentWhileOnScreen(AppBrowserNav(mock()).openInNewTab(host, URL, OTHER))
         assertTabOpened()
         assertNotRegistered()
     }
@@ -604,7 +629,7 @@ class BrowserActivityNewTabTransitionTest {
     private fun duckAiIntent(
         textSelection: String? = null,
         launch: DuckChatLaunch = textSelection?.let { DuckChatLaunch.TextSelection(it) } ?: DuckChatLaunch.Open(),
-    ): Intent = AppBrowserNav().openDuckChat(
+    ): Intent = AppBrowserNav(mock()).openDuckChat(
         context = host,
         hasSessionActive = false,
         duckChatUrl = URL,

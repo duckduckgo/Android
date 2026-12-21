@@ -32,6 +32,11 @@
             android:label="@string/duck_ai_shortcut_settings_title"
             android:parentActivityName="com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsActivity" />
         <activity
+            android:name="com.duckduckgo.duckchat.impl.clienttools.settings.BrowserAccessSettingsActivity"
+            android:exported="false"
+            android:label="@string/duckAiBrowserAccessTitle"
+            android:parentActivityName="com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsActivity" />
+        <activity
             android:name="com.duckduckgo.duckchat.impl.history.ChatHistoryActivity"
             android:exported="false"
             android:label="@string/duck_ai_chat_history_title" />
@@ -45,6 +50,14 @@
             android:exported="false"
             android:label="@string/duck_ai_edit_prompt_title"
             android:windowSoftInputMode="stateVisible|adjustResize" />
+
+        <activity
+            android:name=".responseready.ResponseReadyTapActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!--
           Adds "Ask Duck.ai" to the text selection menu (in this app and other apps).

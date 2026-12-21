@@ -1,7 +1,7 @@
 {
   "name": "BackgroundCheckers",
   "url": "backgroundcheckers.net",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "parent": "privatereports.com",
   "optOutUrl": "https://www.backgroundcheckers.net/optOut/name/landing",
   "steps": [
@@ -230,5 +230,5 @@
     "maxAttempts": -1
   },
   "addedDatetime": 1738336354315,
-  "removedAt": null
+  "removedAt": 1796212838035
 }

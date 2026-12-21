@@ -18,15 +18,26 @@
 <!-- smartling.instruction_attributes = instruction -->
 <resources>
     <string name="segment_skip_settings_title">Ohita sponsoroitu sisältö</string>
+    <string name="segment_skip_settings_description">Ohittaa maksetut mainokset YouTube-videoissa.</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="segment_skip_settings_disclaimer" instruction="Shown in the Skip Sponsored Content settings. Translate the link text and preserve the annotation and its type attribute.">Kun tämä toiminto on käytössä, DuckDuckGo tunnistaa nimettömästi sponsoroidun sisällön estämisestä aiheutuvat häiriöt parantaakseen kaikkien käyttökokemusta. <annotation type="learn_more_link">Lue lisää</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="segment_skip_mode_always_ask">Kysy ennen ohittamista</string>
     <string name="segment_skip_mode_always_skip">Aina</string>
     <string name="segment_skip_mode_off">Ei koskaan</string>
     <string name="ad_blocking_settings_title">YouTube-mainosten esto</string>
     <string name="ad_blocking_settings_toggle_title">Estä mainokset YouTubessa</string>
+    <string name="ad_blocking_settings_youtube_header">YouTube</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="ad_blocking_settings_disclaimer" instruction="Shown below the YouTube Ad Blocking toggle. Translate the link text and preserve the annotation and its type attribute.">Kun tämä toiminto on käytössä, DuckDuckGo tunnistaa nimettömästi YouTube-virheet parantaakseen kaikkien käyttökokemusta. <annotation type="learn_more_link">Lue lisää</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="ad_blocking_settings_duck_player_header">Duck Player</string>
     <string name="ad_blocking_settings_duck_player_description">Avaa videot häiriöttömässä teatteritilassa, jolloin katsomasi sisältö ei vaikuta YouTube-syötteeseesi.</string>
     <string name="ad_blocking_settings_duck_player_link">Etsitkö Duck Playeria?</string>
     <string name="ad_blocking_settings_title_v2">Mainosten esto</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="ad_blocking_settings_header_description_v2" instruction="Shown below the Ad Blocking settings title. Translate the link text and preserve the annotation and its type attribute.">Estää seurantaohjelmat ennen niiden latautumista ja poistaa näin tehokkaasti seurantaan perustuvat mainokset. DuckDuckGo ei koskaan näe katsomiasi videoita tai sivustoja. <annotation type="learn_more_link">Lue lisää</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="contingencyMessageTitle">YouTube-mainosten esto ei ole käytettävissä</string>
     <string name="contingencyMessageContent">YouTuben viimeaikaiset muutokset ovat vaikuttaneet mainosten estämiseen. Pyrimme korjaamaan nämä ongelmat. Kiitos ymmärryksestä.</string>
     <string name="contingencyMessagePrimaryButton">Selvä</string>
@@ -44,4 +55,8 @@
     <string name="ad_blocking_disabled_secondary_action">Peruuta</string>
     <string name="ad_blocking_settings_disabled_until_relaunch">Poissa käytöstä uudelleenkäynnistykseen asti</string>
     <!-- smartling.character_limit = 19 -->
-    <string name="ad_blocking_omnibar_badge_text" instruction="Short status pill shown in the address bar while ad blocking is active on a page. The status word (&quot;On&quot;) can be dropped if needed, since the pill only appears when blocking is active. Translation should refer to the feature, not imply ads blocked">Mainosesto käytössä</string></resources>
+    <string name="ad_blocking_omnibar_badge_text" instruction="Short status pill shown in the address bar while ad blocking is active on a page. The status word (&quot;On&quot;) can be dropped if needed, since the pill only appears when blocking is active. Translation should refer to the feature, not imply ads blocked">Mainosesto käytössä</string>
+
+    <!-- Onboarding preference -->
+    <string name="ad_blocking_onboarding_preference_primary">Estä videomainokset YouTubessa</string>
+</resources>

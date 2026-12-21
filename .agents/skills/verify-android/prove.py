@@ -2,34 +2,40 @@
 """Runs a proof against the app on the selected device and gives a verdict.
 
   prove.py [--evidence-dir <dir> | --decision-log <decisions.tsv>] proofs/<name>.py
-  prove.py compare [--evidence-dir <dir> | --decision-log <decisions.tsv>] proofs/<name>.py
+  prove.py compare [--staging] [--evidence-dir <dir> | --decision-log <decisions.tsv>] proofs/<name>.py
                                runs it on the base build (verify.sh build --base <ref>), then on this checkout's
                                build, and lines up the checks and key frames: before and after
   prove.py pr-summary <attempt folder | compare folder | proof.json> [<after>]
-                               the PR's Verification scenario, in auto's format; safe for a public PR: no local paths
+                               the PR's Verification scenario, in dstack's format; safe for a public PR: no local paths
                                or logs, and evidence links are served URLs once the run is published
-  prove.py publish <attempt folder | compare folder> [--into <auto evidence folder>]
-                               uploads the folder to auto's evidence store (copying it into an auto evidence folder
+  prove.py publish <attempt folder | compare folder> [--into <dstack evidence folder>]
+                               uploads the folder to dstack's evidence store (copying it into a dstack evidence folder
                                first when it isn't in one), records the served URLs and prints the index.html URL:
                                the one for the PR template's Evidence URL field
   prove.py selftest [--offline] [--evidence-dir <dir>]
                                checks the harness itself (run it after changing prove.py); see tests/.
                                --offline runs only the cases that need no device
 
-A proof is a module with a docstring (the claim) and run(android). It acts through verify.sh and records
-checks with android.check(). Exit 0 PASS (at least one check, all passed), 1 FAIL (a check failed),
+A proof is a module with a docstring (the claim), FEATURE (the features/<FEATURE>.md map it drives) and
+run(android). It acts through verify.sh and records checks with android.check(). A proof whose feature has no
+map lists "no feature map" under Problems and leaves feature-map-draft.md, drafted from the run, in its folder. Exit 0 PASS (at least one check, all passed), 1 FAIL (a check failed),
 2 ERROR (setup, a driving step or the installed build went wrong). An error is never a pass, and the run
 stops at the first one instead of failing every check after it.
 
 Each run writes a fresh attempt folder, <evidence dir>/<stamp>-<name>-<id>/, and never reuses one: proof.py,
 proof.json, report.md, index.html, and per device the video, screenshots, ui.log, key-frames.png and poster.png.
-Without --evidence-dir or --decision-log the attempt folders go in build/verify/evidence/.
+Without --evidence-dir or --decision-log the attempt folders go in ~/.cache/ddg-verify-android/evidence/
+(VERIFY_EVIDENCE_ROOT overrides it), outside the checkout.
 """
+import contextlib
 import datetime
+import functools
 import importlib.util
+import io
 import json
 import os
 import re
+import shlex
 import shutil
 import struct
 import subprocess
@@ -41,7 +47,7 @@ import traceback
 import uuid
 import zlib
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import evidence as ev
 
@@ -50,8 +56,14 @@ REPO = Path(subprocess.run(["git", "-C", str(SKILL), "rev-parse", "--show-toplev
                            capture_output=True, text=True, check=True).stdout.strip())
 V = str(SKILL / "verify.sh")
 STATE = REPO / "build" / "verify" / "state"
-DEFAULT_EVIDENCE = REPO / "build" / "verify" / "evidence"
+DEFAULT_EVIDENCE = Path(os.environ.get("VERIFY_EVIDENCE_ROOT") or Path.home() / ".cache" / "ddg-verify-android" / "evidence")
 PIXEL_LINE = re.compile(r"Pixel (?:sent|enqueued): (?:\S+ )?(\S+) with params")
+FEATURES = SKILL / "features"
+FEATURE_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+DRAFT = "feature-map-draft.md"
+# The verify.sh commands a map's "Driving it" section is made of; reads without a selector, captures and setup aren't.
+DRIVING = {"tap", "type", "key", "scroll", "swipe", "open", "launch", "restart", "reset", "wait", "assert", "checked",
+           "rows", "web", "probe", "subs"}
 
 
 class Error(Exception):
@@ -68,10 +80,17 @@ def ui_log(line):
 
 def verify(*args, check=True):
     p = subprocess.run([V, *map(str, args)], capture_output=True, text=True, cwd=REPO)
-    ui_log(f"verify.sh {' '.join(map(str, args))} -> exit {p.returncode}")
+    # Quoted as a shell would need it, so a drafted feature map can quote the line as a command.
+    ui_log(f"verify.sh {shlex.join(map(str, args))} -> exit {p.returncode}")
     if check and p.returncode != 0:
         raise Error(f"verify.sh {' '.join(map(str, args))} failed ({p.returncode}): {(p.stderr or p.stdout).strip()}")
     return p
+
+
+@functools.cache
+def adb():
+    """The adb verify.sh found, so a proof needs no SDK on PATH."""
+    return str(Path(verify("sdk").stdout.strip()) / "platform-tools" / "adb")
 
 
 class Android:
@@ -93,11 +112,19 @@ class Android:
     def scroll(self, direction, times=1):
         verify("scroll", direction, times)
 
+    def swipe(self, selector, direction, ms=80):
+        verify("swipe", selector, direction, ms)
+
     def open(self, url):
         verify("open", url)
 
     def launch(self):
         verify("launch")
+
+    def subs(self, action):
+        """Staging app only: "state" returns unsubscribed, expired or "subscribed PLUS|PRO"; "buy plus", "buy pro",
+        "upgrade", "remove" and "restore" set the state (setup, not the step under test) and return what verify.sh subs printed."""
+        return verify("subs", *action.split()).stdout.strip().splitlines()[-1]
 
     def reset(self):
         verify("reset")
@@ -228,7 +255,7 @@ class Android:
 
     def _adb(self, *args):
         # Logcat carries raw bytes from other apps; decode leniently so one bad byte isn't an error.
-        p = subprocess.run(["adb", "-s", self.serial, *args], capture_output=True, text=True, errors="replace")
+        p = subprocess.run([adb(), "-s", self.serial, *args], capture_output=True, text=True, errors="replace")
         ui_log(f"  adb {' '.join(args)} -> {p.returncode}")
         if p.returncode != 0:
             raise Error(f"adb {' '.join(args)} failed: {p.stderr.strip()}")
@@ -272,6 +299,78 @@ def load(path):
     return module
 
 
+def feature_problem(feature, drafted):
+    """The Problems line for a proof's FEATURE: None when features/<FEATURE>.md exists."""
+    if not isinstance(feature, str) or not FEATURE_NAME.fullmatch(feature):
+        return 'no feature declared: set FEATURE = "<name>" in the proof, naming the features/<name>.md it drives'
+    if (FEATURES / f"{feature}.md").is_file():
+        return None
+    return (f"no feature map: features/{feature}.md doesn't exist"
+            + (f"; {DRAFT} in the attempt folder drafts one from this run" if drafted else ""))
+
+
+def driven(log):
+    """The driving commands a run's ui.log recorded, as `$V ...` lines in order, repeats collapsed."""
+    out = []
+    for line in log.splitlines():
+        hit = re.fullmatch(r"verify\.sh ((\S+).*) -> exit (\d+)", line)
+        if not hit or hit[2] not in DRIVING:
+            continue
+        command = f"$V {hit[1]}" + (f"   # exit {hit[3]}" if hit[3] != "0" else "")
+        if not out or out[-1] != command:
+            out.append(command)
+    return out
+
+
+def screens(attempt, m):
+    """The activities the run's screenshots show, in the order taken, from the sidecar verify.sh shot writes."""
+    out = []
+    for shot in m.get("shots") or []:
+        try:
+            activity = json.loads((Path(attempt) / f"{shot}.json").read_text()).get("activity")
+        except (OSError, ValueError):
+            continue
+        if activity and activity != "-" and activity not in out:
+            out.append(activity)
+    return out
+
+
+def draft_feature_map(attempt, m):
+    """A features/<FEATURE>.md in the README's shape, from what one run saw: its claim, checks, screens, commands,
+    notes, unverified items and error. Every line a person must write is marked TODO."""
+    attempt, feature = Path(attempt), m["feature"]
+    log = attempt / m["device_dir"] / "ui.log" if m.get("device_dir") else None
+    commands = driven(log.read_text()) if log and log.is_file() else []
+    seen = screens(attempt, m)
+    title = feature.replace("-", " ").capitalize()
+    claim = (m["proof"].get("doc") or "").split("\n\n")[0].replace("\n", " ").strip()
+    on = f"{m.get('model') or 'a device'} (API {m.get('api') or '?'})"
+    checks = [f"- `{c['check']}` ({'pass' if c['ok'] else 'FAIL'})" for c in m.get("checks") or []]
+    gotchas = ([f"- The run stopped with an error: {ev.headline(m['error'])}"] if m.get("error") else [])
+    gotchas += [f"- {n}" for n in m.get("notes") or []]
+    gotchas += [f"- Not verified by the run: {u['what']} ({u['why']})" for u in m.get("unverified") or []]
+    gotchas += [f"- TODO: anything else that tripped the run up. Driven so far: the run of `{m['proof']['name']}` "
+                f"on {on}, {m['verdict']}; not driven: TODO."]
+    return "\n".join([
+        f"# {title}", "",
+        f"<!-- Drafted by prove.py from one run of {m['proof']['name']}. Replace each TODO from what the run's video,",
+        f"     screenshots and ui.log show. Ask the user before saving it as features/{feature}.md with the README row. -->", "",
+        f"TODO: one paragraph of user-visible behaviour. The proof claimed: {claim or 'nothing (no docstring)'}", "",
+        "## Sub-features", "",
+        "TODO: short ids, one line each, naming the observable result. The run checked:", "",
+        *(checks or ["- nothing"]), "",
+        "## How to get to it (user POV)", "",
+        "TODO: every entry point a user has. The run's screenshots show, in order: "
+        + (", ".join(f"`{s}`" for s in seen) or "no screens") + ".", "",
+        "## Driving it with verify.sh", "",
+        f"TODO: the commands per entry point and the end state that proves it. The run on {on} made these, in order:", "",
+        "```bash", *(commands or ["# none recorded"]), "```", "",
+        "## Gotchas", "", *gotchas, "",
+        "<!-- README row for the Features table:", "",
+        f"| [{feature}.md]({feature}.md) | TODO: {title} | TODO: starting point"
+        + (f", first seen `{seen[0]}`" if seen else "") + " |", "-->", ""])
+
+
 def build_label(build):
     if not build:
         return "build not read: the run stopped before doctor passed"
@@ -279,7 +378,10 @@ def build_label(build):
         return f"external APK {build.get('sha256', '?')[:16]}, not built from this source"
     label = f"build {build.get('sha256', '?')[:16]} of {build.get('head', '?')[:10]}"
     if build.get("base"):
-        return f"base {label} ({build['base']})"
+        return f"base {'subscriptions staging ' if build.get('staging_patch') else ''}{label} ({build['base']})"
+    if build.get("staging_patch"):
+        label = f"subscriptions staging {label} + {build.get('staging_patch_name', 'staging patch')}"
+        label += "".join(f" + {x} (verification only)" for x in build.get("extra_patches", []))
     return label + (" + uncommitted changes" if build.get("dirty") else "")
 
 
@@ -290,8 +392,9 @@ def side_label(build):
     if build.get("external"):
         return f"external APK {build.get('sha256', '?')[:10]}"
     if build.get("base"):
-        return f"base {build['base']} ({build.get('head', '?')[:10]})"
-    return f"this branch ({build.get('head', '?')[:10]}{' + uncommitted' if build.get('dirty') else ''})"
+        return f"base {build['base']} ({'staging, ' if build.get('staging_patch') else ''}{build.get('head', '?')[:10]})"
+    staging = "staging, " if build.get("staging_patch") else ""
+    return f"this branch ({staging}{build.get('head', '?')[:10]}{' + uncommitted' if build.get('dirty') else ''})"
 
 
 def repo_path(path):
@@ -305,7 +408,7 @@ def inside(path, root):
 
 
 def evidence_root(evidence_dir=None, decision_log=None):
-    """Where attempt folders go: --evidence-dir, proofs/ beside auto's decision log, or build/verify/evidence."""
+    """Where attempt folders go: --evidence-dir, proofs/ beside dstack's decision log, or DEFAULT_EVIDENCE."""
     if evidence_dir and decision_log:
         raise Error("pass --evidence-dir or --decision-log, not both")
     if evidence_dir:
@@ -316,7 +419,7 @@ def evidence_root(evidence_dir=None, decision_log=None):
             raise Error(f"--decision-log must be an existing decisions .tsv file: {decision_log}")
         root, what = log.parent / "proofs", "the decision log"
     else:
-        return DEFAULT_EVIDENCE
+        root, what = DEFAULT_EVIDENCE.expanduser().resolve(), "VERIFY_EVIDENCE_ROOT"
     if inside(root, REPO):
         # Untracked evidence there could be committed, and would make every build look stale.
         raise Error(f"keep {what} outside this checkout: evidence written there would land in the repo")
@@ -357,8 +460,9 @@ def write_run(attempt, m):
     (attempt / "index.html").write_text(ev.index_html(m, run_details(m)))
 
 
-def prove(path, attempt):
-    """Runs one proof into its attempt folder; returns its manifest, whose "exit" is 0 PASS, 1 FAIL or 2 ERROR."""
+def prove(path, attempt, draft=True):
+    """Runs one proof into its attempt folder; returns its manifest, whose "exit" is 0 PASS, 1 FAIL or 2 ERROR.
+    draft=False skips the feature map draft: compare drafts only from the after run, which shows the changed behaviour."""
     name = Path(path).stem
     attempt = Path(attempt)
     devices = STATE / "devices"
@@ -368,7 +472,7 @@ def prove(path, attempt):
     if Path(path).is_file():
         shutil.copy2(path, attempt / "proof.py")
     # verify.sh shot and record write here instead of the shared run folder.
-    os.environ["VERIFY_EVIDENCE_DIR"] = str(attempt)
+    os.environ["VERIFY_PROOF_DIR"] = str(attempt)
     try:
         if not serial:
             raise Error("no device selected: run verify.sh use <serial>")
@@ -380,13 +484,15 @@ def prove(path, attempt):
         build = json.loads((STATE / "dev" / serial / "installed.json").read_text())
         proof = load(path)
         android = Android(serial, None)
+        # The app under test: the debug app, or the subscriptions staging app after install --staging.
+        android.package = build.get("pkg") or "com.duckduckgo.mobile.android.debug"
         for prop, key in (("ro.product.model", "model"), ("ro.build.version.sdk", "api")):
             props[key] = android._adb("shell", "getprop", prop).strip()
         # Named after the model, not the serial: the folder name reaches published URLs.
         device_dir = re.sub(r"[^A-Za-z0-9._-]+", "_", props.get("model") or "").strip("_") or "device"
         folder = android.evidence = attempt / device_dir
         folder.mkdir()
-        os.environ["VERIFY_EVIDENCE_DIR"] = str(folder)
+        os.environ["VERIFY_PROOF_DIR"] = str(folder)
         os.environ["VERIFY_UI_LOG"] = str(folder / "ui.log")
         recording = Recording(name)
         try:
@@ -402,11 +508,14 @@ def prove(path, attempt):
         error = "the proof raised:\n" + traceback.format_exc()
     finally:
         os.environ.pop("VERIFY_UI_LOG", None)
-        os.environ.pop("VERIFY_EVIDENCE_DIR", None)
+        os.environ.pop("VERIFY_PROOF_DIR", None)
     if error and android and android.failure_files:
         error += f"\nscreen at the failure: {', '.join(f'{device_dir}/{f}' for f in android.failure_files)}; commands run: {device_dir}/ui.log"
 
     checks = android.checks if android else []
+    feature = getattr(proof, "FEATURE", None) if proof else None
+    # A run that never reached the proof (doctor failed) says nothing about its feature.
+    problem = feature_problem(feature, drafted=bool(folder) and draft) if proof else None
     verdict = "ERROR" if error else "PASS" if checks and all(c["ok"] for c in checks) else "FAIL"
     kept = lambda names: [f"{device_dir}/{n}" for n in names if folder and (folder / n).is_file()]
     m = {"verdict": verdict, "error": error,
@@ -414,21 +523,26 @@ def prove(path, attempt):
                    "repo_path": repo_path(path),
                    "source": Path(path).read_text() if Path(path).is_file() else ""},
          "device": serial, **props, "build": build, "revision": revision(), "checks": checks,
-         "live": list(getattr(proof, "LIVE", [])) if proof else [],
+         "feature": feature, "live": list(getattr(proof, "LIVE", [])) if proof else [],
          "unverified": android.unverified_items if android else [],
          "notes": android.notes if android else [], "sections": android.sections if android else [],
          "attempt": str(attempt), "device_dir": device_dir if folder else None,
          "videos": kept(videos), "shots": kept(dict.fromkeys(android.shots if android else [])),
          "logs": kept(["ui.log", "layout-at-failure.json"]),
-         "problems": [f"{v} missing: screenrecord saved nothing" for v in videos if not (folder / v).is_file()],
+         "problems": [f"{v} missing: screenrecord saved nothing" for v in videos if not (folder / v).is_file()]
+                     + ([problem] if problem else []),
          "finished": datetime.datetime.now().isoformat(timespec="seconds"),
          "exit": {"PASS": 0, "FAIL": 1}.get(verdict, 2)}
     ev.draw_run(attempt, m)
+    if problem and problem.startswith("no feature map") and folder and draft:
+        (attempt / DRAFT).write_text(draft_feature_map(attempt, m))
+        m["feature_map_draft"] = DRAFT
     write_run(attempt, m)
     passed = sum(c["ok"] for c in checks)
     drawn = ", ".join(Path(p).name for p in m["images"].values())
     print(f"VERDICT {verdict}  checks {passed}/{len(checks)}" + (f"\nERROR {error}" if error else "")
           + (f"\ndrew {drawn}" if drawn else "") + "".join(f"\nPROBLEM {p}" for p in m["problems"])
+          + (f"\ndrafted {attempt / DRAFT} (ask the user before saving it to features/)" if m.get("feature_map_draft") else "")
           + f"\nevidence {attempt}  (report.md, index.html)")
     return m
 
@@ -450,20 +564,22 @@ def check_rows(before, after):
     return [(k[0] if k[1] == 1 else f"{k[0]} ({k[1]})", mark(b.get(k)), mark(a.get(k))) for k in keys]
 
 
-def compare(path, root):
+def compare(path, root, staging=False):
     """Before and after: the proof on the base build, then on this checkout's build, each in its own attempt folder
     under one compare folder. Exit is the after run's."""
     name = Path(path).stem
     folder = new_attempt(root, f"{name}-vs-base")
     runs = {}
-    for side, args in (("before", ["--base"]), ("after", [])):
+    # --staging compares the subscriptions staging apps (build --base <ref> --staging, build --staging) instead.
+    sides = (("before", ["--base", "--staging"]), ("after", ["--staging"])) if staging else (("before", ["--base"]), ("after", []))
+    for side, args in sides:
         installed = verify("install", *args, check=False)
         if installed.returncode != 0:
             print(f"ERROR installing the {side} build: {(installed.stderr or installed.stdout).strip()}")
             return 2
         print(f"== {side}: {installed.stdout.strip()}", flush=True)
         (folder / side).mkdir()
-        runs[side] = prove(path, folder / side)
+        runs[side] = prove(path, folder / side, draft=side == "after")
     before, after = runs["before"], runs["after"]
 
     rows = check_rows(before, after)
@@ -511,7 +627,8 @@ def build_public(build):
     if build.get("external"):
         return "an external APK" + (f" (sha256 `{build['sha256'][:12]}`)" if build.get("sha256") else "") + ", not built from this source"
     detail = ", ".join(x for x in (head, "uncommitted changes" if build.get("dirty") else "") if x)
-    return "this branch" + (f" ({detail})" if detail else "")
+    staging = " with the subscriptions staging patch" if build.get("staging_patch") else ""
+    return "this branch" + (f" ({detail})" if detail else "") + staging
 
 
 def outcome(run):
@@ -535,31 +652,40 @@ def cell(check):
 
 def rerun_lines(before, after, proof):
     def setup(build):
+        if build.get("base") and build.get("staging_patch"):
+            return f"$V build --base {build.get('head', build['base'])[:10]} --staging <patch> && $V install --base --staging"
         if build.get("base"):
             return f"$V build --base {build.get('head', build['base'])[:10]} && $V install --base"
         if build.get("external"):
             return f"$V install --apk <the APK with sha256 {build.get('sha256', '?')[:12]}>"
+        if build.get("staging_patch"):
+            return "$V build --staging <subscriptions staging patch> && $V install --staging"
         return "$V build && $V install"
 
+    if before and before["build"].get("base") and before["build"].get("staging_patch") and column(after["build"]) == "This branch":
+        return [f"$V build --base {before['build'].get('head', before['build']['base'])[:10]} --staging <patch> && $V build --staging <patch> && $P compare --staging {proof}"]
     if before and before["build"].get("base") and column(after["build"]) == "This branch":
         return [f"$V build --base {before['build'].get('head', before['build']['base'])[:10]} && $V build && $P compare {proof}"]
     return [f"{setup(run['build'])} && $P {proof}" for run in (before, after) if run]
 
 
-def auto_evidence_scripts():
-    """show-me-your-work's scripts from the newest installed auto: only auto's evidence store serves evidence to a PR."""
-    if os.environ.get("VERIFY_AUTO_EVIDENCE_SCRIPTS"):
-        candidates = [Path(os.environ["VERIFY_AUTO_EVIDENCE_SCRIPTS"])]
-    else:
-        roots = [Path.home() / ".claude/plugins/cache/ddg-auto/auto", Path.home() / ".codex/plugins/cache/ddg-auto/auto"]
-        versions = [v for r in roots if r.is_dir() for v in r.iterdir()]
-        version = lambda v: tuple(int(x) if x.isdigit() else -1 for x in v.name.split("."))
-        candidates = [v / "skills/show-me-your-work/scripts" for v in sorted(versions, key=version, reverse=True)]
-    for scripts in candidates:
-        if (scripts / "evidence-url.ts").is_file():
-            return scripts
-    raise Error("auto isn't installed: publishing evidence needs its show-me-your-work scripts "
-                "(or point VERIFY_AUTO_EVIDENCE_SCRIPTS at them)")
+def evidence_folder(url, path):
+    """The evidence folder that holds path, named by its served URL: the store uploads only whole top-level folders, so
+    an --into nested inside one still uploads the folder it sits in."""
+    name = urlparse(url).path.split("/")[3]
+    for folder in reversed([path, *path.parents]):
+        if folder.name == name:
+            return folder
+    raise Error(f"{path} is not inside the evidence folder {name} that {url} serves")
+
+
+def dstack_evidence_scripts():
+    """dstack's show-me-your-work scripts, from the caller: only dstack's evidence store serves evidence to a PR."""
+    scripts = os.environ.get("VERIFY_DSTACK_EVIDENCE_SCRIPTS")
+    if scripts and (Path(scripts) / "evidence-url.ts").is_file():
+        return Path(scripts)
+    raise Error("publishing needs VERIFY_DSTACK_EVIDENCE_SCRIPTS set to dstack's show-me-your-work scripts directory")
+
 
 def node(script, *args):
     p = subprocess.run(["node", str(script), *map(str, args)], capture_output=True, text=True)
@@ -569,13 +695,8 @@ def node(script, *args):
     return p.stdout.strip().splitlines()[-1]
 
 
-def auto_root():
-    home = Path(os.environ.get("DDG_AUTO_HOME") or Path.home() / ".auto")
-    return Path(os.environ.get("DDG_AUTO_AUDIT_ROOT") or home / "evidence").resolve()
-
-
 def publish(arg, into=None):
-    """Uploads an attempt or compare folder to auto's evidence store, copying it into an auto evidence folder first
+    """Uploads an attempt or compare folder to dstack's evidence store, copying it into a dstack evidence folder first
     when it isn't in one, records each index.html's served URL as evidence_url in its JSON (here and in the copy),
     and prints the URLs."""
     try:
@@ -587,9 +708,8 @@ def publish(arg, into=None):
         compared = (src / "compare.json").is_file()
         if not compared and not (src / "proof.json").is_file():
             raise Error(f"no run at {arg}: pass an attempt folder (proof.json) or a compare folder (compare.json)")
-        scripts = auto_evidence_scripts()
+        scripts = dstack_evidence_scripts()
         os.umask(0o022)  # the store serves what it uploads; keep files readable
-        root = auto_root()
         # upload-evidence uploads a whole evidence folder, so without --into each publish gets a fresh one: only the
         # run passed here ever leaves the machine, never another attempt that sits beside it.
         target = Path(into).resolve() if into else Path(node(scripts / "new-evidence.ts"))
@@ -599,8 +719,6 @@ def publish(arg, into=None):
             if dest.exists():
                 raise Error(f"{dest} exists: the store never replaces a file, so publish a run once")
             shutil.copytree(src, dest)
-        if not inside(dest, root) or dest == root:
-            raise Error(f"{dest} isn't in auto's evidence store ({root}): pass --into an evidence folder from new-evidence.ts")
         urls = {}
         for rel in (["compare.json", "before/proof.json", "after/proof.json"] if compared else ["proof.json"]):
             url = node(scripts / "evidence-url.ts", (dest / rel).parent / "index.html")
@@ -609,7 +727,7 @@ def publish(arg, into=None):
                 data = json.loads(copy.read_text())
                 data["evidence_url"] = url
                 copy.write_text(json.dumps(data, indent=2) + "\n")
-        uploaded = json.loads(node(scripts / "upload-evidence.ts", "--directory", root / dest.relative_to(root).parts[0]))
+        uploaded = json.loads(node(scripts / "upload-evidence.ts", "--directory", evidence_folder(urls["index.html"], dest)))
         if uploaded.get("failed"):
             raise Error(f"{uploaded['failed']} files failed to upload; rerun publish on {dest}")
     except Error as e:
@@ -656,7 +774,7 @@ def href(run, rel):
 
 
 def thumb(src, alt, target=None):
-    # auto's publish-pr finds exactly this form and swaps the src for a GitHub attachment.
+    # dstack's publish-pr finds exactly this form and swaps the src for a GitHub attachment.
     alt = re.sub(r"[`\"<>]", "", alt)
     return f"[<img src=\"{src}\" width=\"200\" alt=\"{alt}\">]({target or src})"
 
@@ -695,7 +813,7 @@ def evidence_table(runs, compared, comparison):
         url = (comparison["evidence_url"].rsplit("/", 1)[0] + "/" if comparison.get("evidence_url") else "") + comparison["before_after"]
         lines += [f"Key frames paired by name: {thumb(url, 'Before and after key frames')}" + "".join(f"; {x}" for x in more) + ".", ""]
     else:
-        # auto's PR gate accepts an image link only as a thumbnail.
+        # dstack's PR gate accepts an image link only as a thumbnail.
         frames = [thumb(href(r, r[0]["images"]["key_frames"]), f"{label}: key frames") for r, label in zip(runs, labels)
                   if (r[0].get("images") or {}).get("key_frames")]
         if frames or more:
@@ -726,7 +844,8 @@ def summarize(before, after, comparison=None):
         outcome_line += (" Failed: " + "; ".join(c["check"] + (f" ({c['detail']})" if c["detail"] else "") for c in bad[:5]) + "."
                          if bad else " The one check passed." if len(a["checks"]) == 1
                          else f" All {len(a['checks'])} checks passed." if a["checks"] else " No checks ran.")
-    problems = [p for m in (b, a) if m for p in m.get("problems") or []] + ((comparison or {}).get("problems") or [])
+    problems = list(dict.fromkeys([p for m in (b, a) if m for p in m.get("problems") or []]
+                                  + ((comparison or {}).get("problems") or [])))
     outcome_line += (" Problems: " + "; ".join(problems) + ".") if problems else ""
     lines += [outcome_line, ""]
 
@@ -888,6 +1007,98 @@ def selftest_evidence(folder):
     return problems
 
 
+def selftest_feature_map(folder):
+    """The feature checks and the draft, from a fixture run of a proof whose feature has no map."""
+    problems = []
+    if feature_problem("tabs", True) is not None:
+        problems.append("features/tabs.md exists but was flagged")
+    for bad in (None, "Tabs.md", 3):
+        if not (feature_problem(bad, True) or "").startswith("no feature declared"):
+            problems.append(f"FEATURE = {bad!r} wasn't flagged as undeclared")
+    unmapped = feature_problem("verify-selftest-unmapped", True) or ""
+    if not unmapped.startswith("no feature map: features/verify-selftest-unmapped.md") or DRAFT not in unmapped:
+        problems.append(f"an unmapped feature isn't flagged with its draft: {unmapped!r}")
+    if DRAFT in (feature_problem("verify-selftest-unmapped", False) or DRAFT):
+        problems.append("compare's before run points at a draft it doesn't write")
+    attempt = folder / "unmapped"
+    (attempt / "dev").mkdir(parents=True)
+    (attempt / "dev" / "ui.log").write_text("\n".join([
+        "verify.sh doctor -> exit 0", "verify.sh record start recording-1.mp4 -> exit 0", "  adb shell date -> 0",
+        "verify.sh where -> exit 0", "verify.sh tap id:browserMenu -> exit 0", "verify.sh wait 'text:Add Bookmark' 5 -> exit 0",
+        "verify.sh wait 'text:Add Bookmark' 5 -> exit 0", "verify.sh tap 'text:Add Bookmark' -> exit 0",
+        "verify.sh shot added.png -> exit 0", "verify.sh assert visible id:bookmarkSnackbar -> exit 15"]) + "\n")
+    for shot, activity in (("menu", "BrowserActivity"), ("added", "BookmarksActivity"), ("again", "BookmarksActivity")):
+        (attempt / "dev" / f"{shot}.png.json").write_text(json.dumps({"activity": activity}))
+    m = {"verdict": "FAIL", "error": None, "feature": "verify-selftest-unmapped", "model": "Pixel 7", "api": "36",
+         "proof": {"name": "bookmark", "doc": "Add Bookmark saves the page.\n\nMore."}, "device_dir": "dev",
+         "shots": ["dev/menu.png", "dev/added.png", "dev/again.png"], "checks": [{"check": "saved", "ok": False, "detail": ""}],
+         "notes": ["the cookie prompt showed"], "unverified": [{"what": "the snackbar", "why": "gone too fast"}]}
+    draft = draft_feature_map(attempt, m)
+    h2 = re.findall(r"^## (.+)$", draft, re.M)
+    if h2 != ["Sub-features", "How to get to it (user POV)", "Driving it with verify.sh", "Gotchas"]:
+        problems.append(f"draft H2s aren't the README's: {h2}")
+    for must in ("# Verify selftest unmapped\n", "Ask the user before saving it as features/verify-selftest-unmapped.md", "The proof claimed: Add Bookmark saves the page.", "- `saved` (FAIL)",
+                 "`BrowserActivity`, `BookmarksActivity`.", "$V tap id:browserMenu\n$V wait 'text:Add Bookmark' 5\n$V tap 'text:Add Bookmark'\n",
+                 "$V assert visible id:bookmarkSnackbar   # exit 15", "- the cookie prompt showed",
+                 "- Not verified by the run: the snackbar (gone too fast)",
+                 "| [verify-selftest-unmapped.md](verify-selftest-unmapped.md) | TODO: Verify selftest unmapped |"):
+        if must not in draft:
+            problems.append(f"draft lacks {must!r}")
+    for never in ("doctor", "record start", "shot added", "verify.sh where", "adb shell"):
+        if never in draft:
+            problems.append(f"draft has {never!r}, which isn't a driving command")
+    return problems
+
+
+def selftest_compare_draft(folder):
+    """compare on an unmapped feature with every device call stubbed: only after/ drafts the map and records it."""
+    global verify, Android, Recording, STATE
+    real = verify, Android, Recording, STATE
+    serial = "verify-selftest-stub"
+
+    class StubAndroid(Android):
+        def _adb(self, *args):
+            return "Pixel 7" if "ro.product.model" in args else "36"
+
+    class StubRecording:
+        def __init__(self, name):
+            pass
+
+        def stop(self):
+            return []
+
+    STATE = folder / "stub-state"
+    (STATE / "dev" / serial).mkdir(parents=True)
+    (STATE / "dev" / serial / "installed.json").write_text(json.dumps({"sha256": "0" * 64, "head": "0" * 40}))
+    proof = folder / "stub_unmapped.py"
+    proof.write_text('"""A stubbed proof of an unmapped feature."""\nFEATURE = "verify-selftest-unmapped"\n\n\n'
+                     'def run(android):\n    android.check("ran", True)\n')
+    verify = lambda *args, check=True: subprocess.CompletedProcess(args, 0, "stub install\n", "")
+    Android, Recording = StubAndroid, StubRecording
+    saved = os.environ.get("VERIFY_SERIAL")
+    os.environ["VERIFY_SERIAL"] = serial
+    problems = []
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            compare(proof, folder / "stub-compare")
+        [run] = (folder / "stub-compare").iterdir()
+        for side, drafted in (("before", False), ("after", True)):
+            m = json.loads((run / side / "proof.json").read_text())
+            if (run / side / DRAFT).is_file() != drafted or ("feature_map_draft" in m) != drafted:
+                problems.append(f"{side}/ {'lacks' if drafted else 'has'} the draft or its manifest entry")
+            if any(DRAFT in p for p in m["problems"]) != drafted:
+                problems.append(f"{side}/'s Problems line {'misses' if drafted else 'points at'} the draft")
+    except Exception as e:
+        problems.append(f"the stubbed compare raised {e!r}")
+    finally:
+        verify, Android, Recording, STATE = real
+        if saved is None:
+            os.environ.pop("VERIFY_SERIAL", None)
+        else:
+            os.environ["VERIFY_SERIAL"] = saved
+    return problems
+
+
 def selftest(offline=False, evidence_dir=None):
     """Runs the offline cases (pr-summary, evidence folders, images and pages), then the tests/ proofs and a stale build,
     and checks each verdict. Exit 0 when all behave."""
@@ -909,7 +1120,7 @@ def selftest(offline=False, evidence_dir=None):
         compare_dir, served = summary_fixtures(folder)
         leaks = (str(REPO), str(Path.home()), tmp, os.environ.get("USER", ""), "Downloads", "emulator-5580")
         results += [
-            ("pr-summary of a compare folder is one auto scenario with Before | After", *case(
+            ("pr-summary of a compare folder is one dstack scenario with Before | After", *case(
                 ["pr-summary", compare_dir], 0,
                 ("### The tab switcher lists one card per tab.", "**Verified:** The tab switcher lists one card per tab.",
                  "| | Before (base `origin/develop`) | After |", "| switcher | [<img src=\"before/sdk_gphone64_arm64/switcher.png\"",
@@ -942,11 +1153,19 @@ def selftest(offline=False, evidence_dir=None):
         drawn = selftest_evidence(folder)
         results.append(("an attempt gets key frames, a poster, report.md in scenario order and a self-contained index.html",
                         drawn, "; ".join(drawn)))
+        mapped = selftest_feature_map(folder)
+        results.append(("a missing or undeclared feature map is flagged, and the draft has the README's shape and the run's commands",
+                        mapped, "; ".join(mapped)))
+        drafted = selftest_compare_draft(folder)
+        results.append(("compare drafts the feature map only from its after run", drafted, "; ".join(drafted)))
         if not offline:
             root = Path(evidence_dir).resolve() if evidence_dir else folder / "attempts"
             cases = [
-                ("harness checks pass, an unverified item doesn't fail them, and the run is filmed", "harness.py", 0,
-                 ("VERDICT PASS", "UNVERIFIED", "drew poster.png", "report.md, index.html"), ("PROBLEM",)),
+                ("harness checks pass, an unverified item doesn't fail them, the run is filmed, and its unmapped feature "
+                 "is flagged with a draft", "harness.py", 0,
+                 ("VERDICT PASS", "UNVERIFIED", "drew poster.png", "report.md, index.html",
+                  "PROBLEM no feature map: features/verify-selftest-unmapped.md", f"/{DRAFT}"),
+                 ("not drawn", "screenrecord saved nothing")),
                 ("a wrong expectation is FAIL", "must_fail.py", 1, ("FAIL pixel m_verify_never_fired fired", "FAIL a log line that was never written"), ()),
                 ("a broken step is ERROR, stops the run and saves the screen as a key frame", "must_error.py", 2,
                  ("VERDICT ERROR", "layout-at-failure.json", "drew key-frames.png"), ("never reached",)),
@@ -995,7 +1214,7 @@ def main(args):
     where = {"--evidence-dir": "", "--decision-log": ""}
     command = args[0] if args and args[0] in ("compare", "pr-summary", "publish", "selftest") else None
     opts, pos = parse(args[1:] if command else args, {
-        "compare": where, None: where, "pr-summary": {}, "publish": {"--into": ""},
+        "compare": {**where, "--staging": None}, None: where, "pr-summary": {}, "publish": {"--into": ""},
         "selftest": {"--offline": None, "--evidence-dir": ""}}[command])
     if opts is None:
         return __doc__
@@ -1008,7 +1227,7 @@ def main(args):
     if command in ("compare", None) and len(pos) == 1:
         try:
             root = evidence_root(opts.get("--evidence-dir"), opts.get("--decision-log"))
-            return compare(pos[0], root) if command else prove(pos[0], new_attempt(root, Path(pos[0]).stem))["exit"]
+            return compare(pos[0], root, staging=bool(opts.get("--staging"))) if command else prove(pos[0], new_attempt(root, Path(pos[0]).stem))["exit"]
         except Error as e:
             print(f"ERROR {e}")
             return 2

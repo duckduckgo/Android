@@ -49,6 +49,7 @@ import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.duckchat.api.DuckChatNativeSettingsNoParams
 import com.duckduckgo.duckchat.api.DuckChatSettingsNoParams
 import com.duckduckgo.duckchat.impl.R
+import com.duckduckgo.duckchat.impl.clienttools.settings.BrowserAccessSettingsActivity
 import com.duckduckgo.duckchat.impl.databinding.ActivityDuckChatSettingsBinding
 import com.duckduckgo.duckchat.impl.databinding.IncludeDuckAiInputScreenSettingsBinding
 import com.duckduckgo.duckchat.impl.metric.nativeinput.discovery.InputScreenDiscoveryFunnel
@@ -100,6 +101,11 @@ class DuckChatSettingsActivity : DuckDuckGoActivity() {
         CompoundButton.OnCheckedChangeListener { _, isChecked ->
             viewModel.onAutomaticContextAttachmentToggled(isChecked)
             updateWidgets()
+        }
+
+    private val onDeviceAiToggleListener =
+        CompoundButton.OnCheckedChangeListener { _, isChecked ->
+            viewModel.onOnDeviceAiToggled(isChecked)
         }
 
     @Inject
@@ -193,6 +199,14 @@ class DuckChatSettingsActivity : DuckDuckGoActivity() {
             userEnabledAutomaticPageContextToggleListener,
         )
 
+        inputScreenSettingsBinding.duckAiOnDeviceAiDivider.isVisible = viewState.isOnDeviceAiVisible
+        inputScreenSettingsBinding.duckAiOnDeviceAiSectionHeader.isVisible = viewState.isOnDeviceAiVisible
+        inputScreenSettingsBinding.duckAiOnDeviceAiToggle.isVisible = viewState.isOnDeviceAiVisible
+        inputScreenSettingsBinding.duckAiOnDeviceAiToggle.quietlySetIsChecked(viewState.isOnDeviceAiEnabled, onDeviceAiToggleListener)
+        inputScreenSettingsBinding.duckAiOnDeviceAiToggle.setSecondaryText(
+            getString(viewState.onDeviceAiStatus ?: R.string.duckAiOnDeviceAiInstallDescription),
+        )
+
         // align content with the main Duck.ai toggle's text
         val offset =
             resources.getDimensionPixelSize(CommonR.dimen.listItemImageContainerSize) +
@@ -208,6 +222,7 @@ class DuckChatSettingsActivity : DuckDuckGoActivity() {
         )
         inputScreenSettingsBinding.duckAiInputScreenDescription.updatePadding(left = offset)
         inputScreenSettingsBinding.duckAiShortcuts.updatePadding(left = offset)
+        inputScreenSettingsBinding.duckAiBrowserAccess.updatePadding(left = offset)
         inputScreenSettingsBinding.duckAiWebSettings.updatePadding(left = offset)
         inputScreenSettingsBinding.duckAIAutomaticContext.updatePadding(left = offset)
 
@@ -269,6 +284,11 @@ class DuckChatSettingsActivity : DuckDuckGoActivity() {
         inputScreenSettingsBinding.duckAiShortcuts.isVisible = viewState.shouldShowShortcuts
         inputScreenSettingsBinding.duckAiShortcuts.setOnClickListener {
             viewModel.onDuckAiShortcutsClicked()
+        }
+
+        inputScreenSettingsBinding.duckAiBrowserAccess.isVisible = viewState.shouldShowBrowserAccess
+        inputScreenSettingsBinding.duckAiBrowserAccess.setOnClickListener {
+            viewModel.onBrowserAccessClicked()
         }
 
         binding.duckAiWebSettingsItem.isVisible = viewState.isDuckAiWebSettingsVisible && !viewState.isNativeControlsEnabled
@@ -383,6 +403,10 @@ class DuckChatSettingsActivity : DuckDuckGoActivity() {
             is DuckChatSettingsViewModel.Command.OpenShortcutSettings -> {
                 val intent = Intent(this, DuckAiShortcutSettingsActivity::class.java)
                 startActivity(intent)
+            }
+
+            is DuckChatSettingsViewModel.Command.OpenBrowserAccessSettings -> {
+                startActivity(Intent(this, BrowserAccessSettingsActivity::class.java))
             }
 
             is DuckChatSettingsViewModel.Command.LaunchFeedback -> {

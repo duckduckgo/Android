@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="localModelsDevTitle">Local models</string>
+    <string name="localModelsDevEngineOverride">Engine override</string>
+    <string name="localModelsDevEngineAuto">Auto</string>
+    <string name="localModelsDevEngineAiCore">AICore</string>
+    <string name="localModelsDevEngineNone">None</string>
+    <string name="localModelsDevState">State</string>
+    <string name="localModelsDevDownload">Download</string>
+    <string name="localModelsDevRunTestSummary">Run test summary</string>
+    <string name="localModelsDevSave">Save</string>
+    <string name="localModelsDevCancel">Cancel</string>
+    <string name="localModelsDevCompleted" instruction="%1$s is whether the output was cut off, %2$s the run metrics">Completed. Cut off: %1$s\n%2$s</string>
+    <string name="localModelsDevFailed" instruction="%1$s is the error code">Failed: %1$s</string>
+</resources>

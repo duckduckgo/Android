@@ -18,10 +18,14 @@ package com.duckduckgo.sync.impl.ui.dashboard
 
 import android.Manifest
 import android.content.res.ColorStateList
+import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.widget.CompoundButton
 import android.widget.CompoundButton.OnCheckedChangeListener
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.activity.viewModels
+import androidx.core.app.ActivityCompat
 import androidx.core.os.BundleCompat
 import androidx.core.view.isGone
 import androidx.core.view.isInvisible
@@ -52,6 +56,7 @@ import com.duckduckgo.settings.api.SettingsWebViewScreenWithParams
 import com.duckduckgo.sync.api.SyncActivityFromSetupUrl
 import com.duckduckgo.sync.api.SyncActivityStartSyncFlow
 import com.duckduckgo.sync.api.SyncActivityWithEmptyParams
+import com.duckduckgo.sync.api.SyncActivityWithSource
 import com.duckduckgo.sync.api.SyncMessagePlugin
 import com.duckduckgo.sync.api.SyncSettingsPlugin
 import com.duckduckgo.sync.impl.ConnectedDevice
@@ -59,6 +64,9 @@ import com.duckduckgo.sync.impl.R
 import com.duckduckgo.sync.impl.ShareAction
 import com.duckduckgo.sync.impl.auth.AuthPromptRenderer
 import com.duckduckgo.sync.impl.databinding.ActivitySyncBinding
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_DEEP_LINK
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_SETTINGS_PAGE
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_UNKNOWN
 import com.duckduckgo.sync.impl.promotion.SyncDesktopAppPromotionLauncher
 import com.duckduckgo.sync.impl.ui.DeviceUnsupportedActivity
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
@@ -67,6 +75,7 @@ import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.AddAnotherDevice
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.AskDeleteServerData
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.AskEditDevice
+import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.AskOpenNotificationSettings
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.AskSetupSyncDeepLink
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.AskSyncWithDesktop
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.AskTurnOffSync
@@ -79,12 +88,15 @@ import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.Launc
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.LaunchLearnMore
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.LaunchOriginalFlow
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.LaunchSyncGetOnOtherPlatforms
+import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.OpenNotificationSettings
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.RecoveryCodePDFSuccess
+import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.RequestNotificationPermission
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.ShowDeviceUnsupported
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.ShowError
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.ShowMessage
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.ShowPreviousSessionReady
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.SyncWithAnotherDevice
+import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.NewLoginNotificationsViewState
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.SetupFlows.CreateAccountFlow
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.SetupFlows.SignInFlow
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.ViewState
@@ -109,13 +121,16 @@ import com.duckduckgo.mobile.android.R as CommonR
 
 @InjectWith(ActivityScope::class)
 @ContributeToActivityStarter(SyncActivityWithEmptyParams::class, screenName = "sync")
+@ContributeToActivityStarter(SyncActivityWithSource::class)
 @ContributeToActivityStarter(SyncActivityStartSyncFlow::class)
 @ContributeToActivityStarter(SyncActivityStartSyncFlowInternal::class)
 @ContributeToActivityStarter(SyncActivityFromSetupUrl::class)
 class SyncActivity : DuckDuckGoActivity() {
     private val binding by viewBinding<ActivitySyncBinding>()
 
-    private val viewModel by bindViewModel<SyncActivityViewModel>()
+    private val viewModel by viewModels<SyncActivityViewModel> {
+        SyncActivityViewModel.Factory.Provider(vmFactory, launchSource)
+    }
 
     @Inject
     lateinit var syncSettingsPlugin: Map<Int, SyncSettingsPlugin>
@@ -141,14 +156,26 @@ class SyncActivity : DuckDuckGoActivity() {
     @Inject
     lateinit var authPromptRenderer: AuthPromptRenderer
 
+    @Inject
+    lateinit var vmFactory: SyncActivityViewModel.Factory
+
     private val startSyncFlowParams: SyncActivityStartSyncFlowInternal?
         get() = intent.getActivityParams(SyncActivityStartSyncFlowInternal::class.java)
             ?: intent.getActivityParams(SyncActivityStartSyncFlow::class.java)?.let { params ->
                 SyncActivityStartSyncFlowInternal(source = params.source, joinExistingAccount = params.joinExistingAccount)
             }
 
-    private val launchSource
-        get() = startSyncFlowParams?.source ?: LAUNCH_SOURCE_OTHER
+    private val launchSource: String
+        get() {
+            val startSyncFlow = startSyncFlowParams
+            val settingsSource = intent.getActivityParams(SyncActivityWithSource::class.java)?.source
+            return when {
+                startSyncFlow != null -> startSyncFlow.source ?: LAUNCH_SOURCE_UNKNOWN
+                settingsSource != null -> settingsSource
+                syncSetupUrl != null -> LAUNCH_SOURCE_DEEP_LINK
+                else -> LAUNCH_SOURCE_SETTINGS_PAGE
+            }
+        }
 
     private val syncSetupUrl
         get() = intent.getActivityParams(SyncActivityFromSetupUrl::class.java)?.url
@@ -185,7 +212,7 @@ class SyncActivity : DuckDuckGoActivity() {
                 handlePairingResult(output.result)
             }
 
-            is ReadSyncCodeContract.Output.Dismissed -> Unit
+            is ReadSyncCodeContract.Output.Dismissed -> viewModel.onPairingDismissed()
         }
     }
 
@@ -197,7 +224,7 @@ class SyncActivity : DuckDuckGoActivity() {
                 handlePairingResult(output.result)
             }
 
-            is RecoverSyncedDataContract.Output.Dismissed -> Unit
+            is RecoverSyncedDataContract.Output.Dismissed -> viewModel.onPairingDismissed()
         }
     }
 
@@ -209,13 +236,13 @@ class SyncActivity : DuckDuckGoActivity() {
                 processSyncCodeLauncher.launch(
                     ProcessSyncCodeContract.Input(
                         codeSource = SyncCodeSource.Restored(output.recoveryCode),
-                        launchSource = launchSource,
+                        launchSource = output.launchSource,
                     ),
                 )
             }
 
             is PreviousSessionReadyContract.Output.ContinueSetup -> {
-                viewModel.onContinueSetupAfterSkipRestore(output.syncEntryPoint)
+                viewModel.onContinueSetupAfterSkipRestore(output.syncEntryPoint, output.launchSource)
             }
 
             is PreviousSessionReadyContract.Output.Dismissed -> {
@@ -279,6 +306,12 @@ class SyncActivity : DuckDuckGoActivity() {
         }
     }
 
+    private val notificationPermissionLauncher = registerForActivityResult(
+        RequestPermission(),
+    ) {
+        viewModel.onNotificationPermissionResult()
+    }
+
     private val syncedDeviceAdapter = SyncedDeviceAdapter(
         object : SyncedDeviceAdapter.Listener {
             override fun onDeviceClicked(device: ConnectedDevice) {
@@ -288,11 +321,20 @@ class SyncActivity : DuckDuckGoActivity() {
     )
 
     private val syncThisDeviceListener = OnCheckedChangeListener { _, isChecked ->
-        if (isChecked) viewModel.onSyncThisDevice(launchSource)
+        if (isChecked) viewModel.onSyncThisDevice()
     }
 
     private val autoRestoreListener = OnCheckedChangeListener { _, isChecked ->
         viewModel.onAutoRestoreToggleChanged(isChecked)
+    }
+
+    private val newLoginNotificationsListener = object : OnCheckedChangeListener {
+        override fun onCheckedChanged(buttonView: CompoundButton, isChecked: Boolean) {
+            // The view state decides what the switch shows. A tap that leaves that state unchanged (turned on while the app
+            // cannot post) emits nothing, so we undo the tap here and let the next state set the switch.
+            binding.includeEnabledView.newLoginNotificationsItem.quietlySetIsChecked(!isChecked, this)
+            viewModel.onNewLoginNotificationsToggled(isChecked, shouldShowNotificationPermissionRationale())
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -312,6 +354,7 @@ class SyncActivity : DuckDuckGoActivity() {
         configureRecoverySection()
         configureDeviceActivityItem()
         configureNewDeviceBanner()
+        configureNewLoginNotificationsCard()
         configureGetOnOtherPlatformsItem()
         configureDataExpirationNotice()
         configureDataDeletionItem()
@@ -322,7 +365,7 @@ class SyncActivity : DuckDuckGoActivity() {
         authPromptRenderer.bind(viewModel.authPrompts)
 
         if (savedInstanceState == null) {
-            viewModel.onScreenOpened(launchSource)
+            viewModel.onScreenOpened()
             val setupUrl = syncSetupUrl
             val startSyncFlow = startSyncFlowParams
             when {
@@ -331,7 +374,6 @@ class SyncActivity : DuckDuckGoActivity() {
                     // The Sync flow opens only after a background check, so we hide the settings to stop them from flashing until it does.
                     // We can't rely solely on the view state for that, because it arrives asynchronously and misses the first frame.
                     binding.root.isInvisible = viewModel.processSourceDeepLink(
-                        launchSource = launchSource,
                         joinExistingAccount = startSyncFlow.joinExistingAccount,
                         offerDesktopApp = startSyncFlow.offerDesktopApp,
                     )
@@ -359,22 +401,31 @@ class SyncActivity : DuckDuckGoActivity() {
 
     private fun renderViewState(viewState: ViewState) {
         binding.root.isInvisible = viewState.isContentHidden
-        binding.notifyMeContainer.isVisible = viewState.showAccount
+        binding.notifyMeContainer.isVisible = viewState.showNotifyMe
         binding.syncHeader.setState(
             isSyncEnabled = viewState.showAccount,
             isDuckAiAvailable = viewState.aiChatSyncEnabled,
         )
         renderNewDeviceBanner(viewState.newDeviceBanner)
+        renderNewLoginNotifications(viewState.newLoginNotifications)
         renderEnabledState(viewState)
         renderDisabledState(viewState)
     }
 
     private fun renderNewDeviceBanner(banner: NewDeviceBanner?) {
-        binding.includeNewDeviceBanner.apply {
+        binding.includeEnabledView.includeNewDeviceBanner.apply {
             root.isVisible = banner != null
             if (banner == null) return
             newDeviceBannerTitle.text = banner.title(resources)
             newDeviceBannerBody.text = banner.body(resources)
+        }
+    }
+
+    private fun renderNewLoginNotifications(state: NewLoginNotificationsViewState?) {
+        binding.includeEnabledView.includeNewLoginNotificationsCard.root.isVisible = state?.showCard == true
+        binding.includeEnabledView.newLoginNotificationsItem.apply {
+            isVisible = state != null
+            if (state != null) quietlySetIsChecked(state.switchOn, newLoginNotificationsListener)
         }
     }
 
@@ -415,13 +466,25 @@ class SyncActivity : DuckDuckGoActivity() {
                 syncWithAnotherDeviceLauncher.launch(
                     ReadSyncCodeContract.Input(
                         syncEntryPoint = SyncEntryPoint.ADD_DEVICE,
-                        launchSource = launchSource,
+                        launchSource = command.launchSource,
                     ),
                 )
             }
 
             is AskDeleteServerData -> {
                 askDeleteServerData()
+            }
+
+            is AskOpenNotificationSettings -> {
+                askOpenNotificationSettings()
+            }
+
+            is OpenNotificationSettings -> {
+                startActivity(command.intent)
+            }
+
+            is RequestNotificationPermission -> {
+                if (Build.VERSION.SDK_INT >= 33) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
 
             is AskEditDevice -> {
@@ -431,7 +494,7 @@ class SyncActivity : DuckDuckGoActivity() {
             }
 
             is AskSetupSyncDeepLink -> {
-                askSetupSyncDeepLink(command.syncBarcodeUrl)
+                askSetupSyncDeepLink(command.syncBarcodeUrl, command.launchSource)
             }
 
             is AskSyncWithDesktop -> {
@@ -463,7 +526,7 @@ class SyncActivity : DuckDuckGoActivity() {
                 processSyncCodeLauncher.launch(
                     ProcessSyncCodeContract.Input(
                         codeSource = SyncCodeSource.DeepLink(command.barcodeSyncUrl.asUrl(), syncEntryPoint),
-                        launchSource = launchSource,
+                        launchSource = command.launchSource,
                     ),
                 )
             }
@@ -471,7 +534,7 @@ class SyncActivity : DuckDuckGoActivity() {
             is IntroCreateAccount -> {
                 backUpNewAccountLauncher.launch(
                     SyncThisDeviceContract.Input(
-                        launchSource = launchSource,
+                        launchSource = command.launchSource,
                         isAuthRequired = true,
                     ),
                 )
@@ -480,7 +543,7 @@ class SyncActivity : DuckDuckGoActivity() {
             is IntroRecoverSyncData -> {
                 recoverSyncedDataLauncher.launch(
                     RecoverSyncedDataContract.Input(
-                        launchSource = launchSource,
+                        launchSource = command.launchSource,
                         isAuthRequired = true,
                     ),
                 )
@@ -505,7 +568,7 @@ class SyncActivity : DuckDuckGoActivity() {
                     SyncEntryPoint.SYNC_NEW_ACCOUNT -> {
                         backUpNewAccountLauncher.launch(
                             SyncThisDeviceContract.Input(
-                                launchSource = launchSource,
+                                launchSource = command.launchSource,
                                 isAuthRequired = command.isAuthRequired,
                             ),
                         )
@@ -518,7 +581,7 @@ class SyncActivity : DuckDuckGoActivity() {
                                 // logic for the simplified flow without breaking the legacy logic. Once the legacy flow is
                                 // removed we can fix the root cause and not hardcode SYNC_NEW_ACCOUNT below.
                                 syncEntryPoint = SyncEntryPoint.SYNC_NEW_ACCOUNT,
-                                launchSource = launchSource,
+                                launchSource = command.launchSource,
                             ),
                         )
                     }
@@ -526,7 +589,7 @@ class SyncActivity : DuckDuckGoActivity() {
                     SyncEntryPoint.RECOVER_SYNCED_DATA -> {
                         recoverSyncedDataLauncher.launch(
                             RecoverSyncedDataContract.Input(
-                                launchSource = launchSource,
+                                launchSource = command.launchSource,
                                 isAuthRequired = command.isAuthRequired,
                             ),
                         )
@@ -557,7 +620,7 @@ class SyncActivity : DuckDuckGoActivity() {
 
             is ShowPreviousSessionReady -> {
                 restoreSavedAccountLauncher.launch(
-                    PreviousSessionReadyContract.Input(syncEntryPoint = command.syncEntryPoint),
+                    PreviousSessionReadyContract.Input(syncEntryPoint = command.syncEntryPoint, launchSource = command.launchSource),
                 )
             }
 
@@ -565,7 +628,7 @@ class SyncActivity : DuckDuckGoActivity() {
                 syncWithAnotherDeviceLauncher.launch(
                     ReadSyncCodeContract.Input(
                         syncEntryPoint = SyncEntryPoint.SYNC_NEW_ACCOUNT,
-                        launchSource = launchSource,
+                        launchSource = command.launchSource,
                     ),
                 )
             }
@@ -668,8 +731,20 @@ class SyncActivity : DuckDuckGoActivity() {
         }
     }
 
+    private fun configureNewLoginNotificationsCard() {
+        binding.includeEnabledView.includeNewLoginNotificationsCard.apply {
+            newLoginNotificationsCardEnable.setOnClickListener {
+                viewModel.onEnableNotificationsClicked(shouldShowNotificationPermissionRationale())
+            }
+            newLoginNotificationsCardClose.setOnClickListener { viewModel.onEnableNotificationsCardCloseClicked() }
+        }
+    }
+
+    private fun shouldShowNotificationPermissionRationale(): Boolean =
+        Build.VERSION.SDK_INT >= 33 && ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.POST_NOTIFICATIONS)
+
     private fun configureNewDeviceBanner() {
-        binding.includeNewDeviceBanner.apply {
+        binding.includeEnabledView.includeNewDeviceBanner.apply {
             newDeviceBannerReview.setOnClickListener { viewModel.onNewDeviceBannerReviewClicked() }
             newDeviceBannerClose.setOnClickListener { viewModel.onNewDeviceBannerCloseClicked() }
         }
@@ -764,6 +839,23 @@ class SyncActivity : DuckDuckGoActivity() {
         }
     }
 
+    private fun askOpenNotificationSettings() {
+        TextAlertDialogBuilder(this)
+            .setTitle(R.string.syncNewLoginNotificationsSettingsDialogTitle)
+            .setMessage(R.string.syncNewLoginNotificationsSettingsDialogMessage)
+            .setPositiveButton(R.string.syncNewLoginNotificationsSettingsDialogConfirm)
+            .setNegativeButton(CommonR.string.cancel, SECONDARY)
+            .addEventListener(
+                object : TextAlertDialogBuilder.EventListener() {
+                    override fun onPositiveButtonClicked() {
+                        viewModel.onOpenNotificationSettingsConfirmed()
+                    }
+                },
+            )
+            .setCancellable(true)
+            .show()
+    }
+
     private fun askDeleteServerData() {
         TextAlertDialogBuilder(this)
             .setTitle(R.string.sync_simplified_settings_delete_server_data_dialog_title_v2)
@@ -830,7 +922,7 @@ class SyncActivity : DuckDuckGoActivity() {
             .show(supportFragmentManager, TurnOffSyncBottomSheetDialog.TAG)
     }
 
-    private fun askSetupSyncDeepLink(barcodeSyncUrl: SyncBarcodeUrl) {
+    private fun askSetupSyncDeepLink(barcodeSyncUrl: SyncBarcodeUrl, launchSource: String) {
         TextAlertDialogBuilder(this)
             .setTitle(R.string.sync_simplified_deep_link_confirmation_dialog_title)
             .setMessage(getString(R.string.sync_simplified_deep_link_confirmation_dialog_body, barcodeSyncUrl.deviceName))
@@ -839,7 +931,11 @@ class SyncActivity : DuckDuckGoActivity() {
             .addEventListener(
                 object : TextAlertDialogBuilder.EventListener() {
                     override fun onPositiveButtonClicked() {
-                        viewModel.onUserAgreedToDeepLinkIntoSync(barcodeSyncUrl)
+                        viewModel.onUserAgreedToDeepLinkIntoSync(barcodeSyncUrl, launchSource)
+                    }
+
+                    override fun onNegativeButtonClicked() {
+                        viewModel.onUserDeclinedDeepLinkIntoSync()
                     }
                 },
             )
@@ -852,9 +948,5 @@ class SyncActivity : DuckDuckGoActivity() {
             .setMessage(getString(error.message) + "\n" + error.reason)
             .setPositiveButton(R.string.sync_simplified_error_dialog_primary_button)
             .show()
-    }
-
-    companion object {
-        const val LAUNCH_SOURCE_OTHER = "other"
     }
 }

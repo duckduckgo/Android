@@ -1,0 +1,48 @@
+appId: com.duckduckgo.mobile.android
+name: "Onboarding: segmented Search path, defaults applied"
+tags:
+  - onboardingTest
+---
+- retry:
+    maxRetries: 3
+    commands:
+      - launchApp:
+          clearState: true
+      - runFlow:
+          file: steps/start_segmented.yaml
+          env:
+            OPTION: Search
+      - runFlow: steps/default_browser_prompt.yaml
+      - runFlow: steps/widget_not_now.yaml
+      - runFlow: steps/skip_password_import.yaml
+      - assertVisible:
+          id: "inputScreenTitle"
+      - tapOn: "next"
+      - runFlow:
+          file: steps/address_bar.yaml
+          env:
+            POSITION: top
+      - assertVisible:
+          id: "inputScreenPreviewTitle"
+      - assertVisible:
+          id: "inputModeToggle"
+      - tapOn:
+          id: "suggestion1"
+      - assertVisible:
+          text: ".*That's DuckDuckGo Search!.*"
+      - tapOn: "Got it!"
+      - runFlow:
+          file: steps/assert_address_bar_position.yaml
+          env:
+            POSITION: top
+      # The last in-context dialog of the Search path shows on the next new tab.
+      - tapOn:
+          id: "tabsButton"
+      - tapOn:
+          id: "newTabToolbarButton"
+      - assertVisible: "Chat privately with popular AIs in Duck.ai"
+      - tapOn: "Skip"
+      - runFlow:
+          file: steps/assert_input_mode_toggle.yaml
+          env:
+            VISIBLE: true

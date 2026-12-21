@@ -1,0 +1,21 @@
+appId: com.duckduckgo.mobile.android
+---
+# Checks the trailing switch of a settings list item. ROW_ID: the list item id. CHECKED: true | false
+- runFlow:
+    when:
+      true: ${CHECKED == 'true'}
+    commands:
+      - assertVisible:
+          id: "trailingSwitch"
+          childOf:
+            id: ${ROW_ID}
+          checked: true
+- runFlow:
+    when:
+      true: ${CHECKED == 'false'}
+    commands:
+      - assertVisible:
+          id: "trailingSwitch"
+          childOf:
+            id: ${ROW_ID}
+          checked: false

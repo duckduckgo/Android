@@ -16,9 +16,11 @@
 
 package com.duckduckgo.pir.impl.wideevents
 
+import androidx.core.app.NotificationManagerCompat
 import com.duckduckgo.app.statistics.wideevents.CleanupPolicy
 import com.duckduckgo.app.statistics.wideevents.FlowStatus
 import com.duckduckgo.app.statistics.wideevents.WideEventClient
+import com.duckduckgo.app.statistics.wideevents.WideEventDefinition
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.pir.impl.PirRemoteFeatures
@@ -62,8 +64,8 @@ interface PirInitialScanCompletionWideEvent {
         isPowerSavingEnabled: Boolean,
         isVpnConnected: Boolean,
         batteryOptimizationsEnabled: Boolean,
-        notificationsPermissionGranted: Boolean,
         isTrackerBlockingEnabled: Boolean,
+        isFreeScan: Boolean,
     )
 
     /**
@@ -92,6 +94,7 @@ class PirInitialScanCompletionWideEventImpl @Inject constructor(
     private val pirRepository: PirRepository,
     private val brokerStepsParser: BrokerStepsParser,
     private val dispatchers: DispatcherProvider,
+    private val notificationManagerCompat: NotificationManagerCompat,
 ) : PirInitialScanCompletionWideEvent {
 
     private val mutex = Mutex()
@@ -105,16 +108,16 @@ class PirInitialScanCompletionWideEventImpl @Inject constructor(
         isPowerSavingEnabled: Boolean,
         isVpnConnected: Boolean,
         batteryOptimizationsEnabled: Boolean,
-        notificationsPermissionGranted: Boolean,
         isTrackerBlockingEnabled: Boolean,
+        isFreeScan: Boolean,
     ) {
         if (!isFeatureEnabled()) return
 
         withContext(dispatchers.io()) {
             mutex.withLock {
-                val flowAlreadyOpen = pirDataStore.initialScanCompletionFlowId != 0L
+                var flowId = pirDataStore.initialScanCompletionFlowId
 
-                if (!flowAlreadyOpen) {
+                if (flowId == 0L) {
                     if (executionType != PirExecutionType.MANUAL_INITIAL) return@withLock
                     if (pirDataStore.hasInitialScanEverStarted) return@withLock
 
@@ -129,15 +132,19 @@ class PirInitialScanCompletionWideEventImpl @Inject constructor(
                             KEY_POWER_SAVING to isPowerSavingEnabled.toString(),
                             KEY_BATTERY_OPTIMIZATIONS to batteryOptimizationsEnabled.toString(),
                             KEY_VPN_CONNECTION_STATE to isVpnConnected.toVpnConnectionState(),
-                            KEY_NOTIFICATIONS_PERMISSION_GRANTED to notificationsPermissionGranted.toString(),
+                            KEY_NOTIFICATIONS_PERMISSION_GRANTED to areNotificationsEnabled().toString(),
                             KEY_TRACKER_BLOCKING_STATE to isTrackerBlockingEnabled.toTrackerBlockingState(),
+                            KEY_FREE_SCAN to isFreeScan.toString(),
+                            KEY_SCAN_WEBVIEW_SIZE_STATE to scanWebViewSizeState(),
                         ),
                         cleanupPolicy = CleanupPolicy.OnTimeout(
                             duration = COMPLETION_FLOW_TIMEOUT,
                             flowStatus = FlowStatus.Unknown,
                         ),
+                        definition = WideEventDefinition(version = DEFINITION_VERSION),
                     ).getOrNull() ?: return@withLock
 
+                    flowId = newFlowId
                     pirDataStore.initialScanCompletionFlowId = newFlowId
                     pirDataStore.hasInitialScanEverStarted = true
                     pirDataStore.initialScanCompletionForegroundRunCount = 0
@@ -160,6 +167,18 @@ class PirInitialScanCompletionWideEventImpl @Inject constructor(
                         pirDataStore.initialScanCompletionScheduledRunCount += 1
                     }
                 }
+
+                // flowAppendToPath is the only call that rewrites metadata on every run, so a journey the timeout
+                // closes as Unknown still reports the latest permission state and how many runs it got through
+                wideEventClient.flowAppendToPath(
+                    wideEventId = flowId,
+                    step = executionType.name.lowercase(),
+                    metadata = mapOf(
+                        KEY_NOTIFICATIONS_PERMISSION_GRANTED to areNotificationsEnabled().toString(),
+                        KEY_FOREGROUND_RUN_COUNT to pirDataStore.initialScanCompletionForegroundRunCount.toString(),
+                        KEY_SCHEDULED_RUN_COUNT to pirDataStore.initialScanCompletionScheduledRunCount.toString(),
+                    ),
+                )
             }
         }
     }
@@ -183,6 +202,8 @@ class PirInitialScanCompletionWideEventImpl @Inject constructor(
                     wideEventId = flowId,
                     status = FlowStatus.Success,
                     metadata = mapOf(
+                        // the permission prompt is shown after the scan starts, so the start value is stale for users who grant it
+                        KEY_NOTIFICATIONS_PERMISSION_GRANTED to areNotificationsEnabled().toString(),
                         KEY_TOTAL_SCAN_JOBS_AT_FINISH to scanJobs.size.toString(),
                         KEY_FOREGROUND_RUN_COUNT to pirDataStore.initialScanCompletionForegroundRunCount.toString(),
                         KEY_SCHEDULED_RUN_COUNT to pirDataStore.initialScanCompletionScheduledRunCount.toString(),
@@ -217,15 +238,20 @@ class PirInitialScanCompletionWideEventImpl @Inject constructor(
         pirRemoteFeatures.sendScanWideEvent().isEnabled()
     }
 
+    private fun areNotificationsEnabled(): Boolean = runCatching { notificationManagerCompat.areNotificationsEnabled() }.getOrDefault(false)
+
     private fun Boolean.toVpnConnectionState(): String = if (this) "connected" else "disconnected"
 
     private fun Boolean.toTrackerBlockingState(): String = if (this) "enabled" else "disabled"
+
+    private fun scanWebViewSizeState(): String = if (pirRemoteFeatures.scanWebViewSize().isEnabled()) "enabled" else "disabled"
 
     companion object {
         const val WIDE_EVENT_NAME = "pir-time-to-first-scan-complete"
         const val ENTRY_POINT = "funnel_pir_time_to_first_scan_complete_android"
 
         val COMPLETION_FLOW_TIMEOUT = 14.days
+        val DEFINITION_VERSION = WideEventDefinition.Version(minor = 0, patch = 3)
 
         const val INTERVAL_TOTAL_DURATION = "total_duration_ms_bucketed"
 
@@ -256,6 +282,8 @@ class PirInitialScanCompletionWideEventImpl @Inject constructor(
         const val KEY_VPN_CONNECTION_STATE = "vpn_connection_state"
         const val KEY_NOTIFICATIONS_PERMISSION_GRANTED = "notifications_permission_granted"
         const val KEY_TRACKER_BLOCKING_STATE = "tracker_blocking_state"
+        const val KEY_FREE_SCAN = "free_scan"
+        const val KEY_SCAN_WEBVIEW_SIZE_STATE = "scan_webview_size_state"
 
         const val KEY_TOTAL_SCAN_JOBS_AT_FINISH = "total_scan_jobs_at_finish"
         const val KEY_FOREGROUND_RUN_COUNT = "foreground_run_count"

@@ -20,6 +20,7 @@ import com.duckduckgo.common.utils.ConflatedJob
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.VpnScope
 import com.duckduckgo.mobile.android.vpn.VpnFeaturesRegistry
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.networkprotection.impl.CurrentTimeProvider
 import com.duckduckgo.networkprotection.impl.NetPVpnFeature
 import com.duckduckgo.networkprotection.impl.VpnRemoteFeatures
@@ -139,14 +140,14 @@ class FailureRecoveryHandler @Inject constructor(
 
                 wgTunnel.markTunnelHealthy()
                 wgTunnelConfig.setWgConfig(config)
-                vpnFeaturesRegistry.refreshFeature(NetPVpnFeature.NETP_VPN)
+                vpnFeaturesRegistry.requestReconfiguration(VpnRestartTrigger.FAILURE_RECOVERY)
             } else {
                 networkProtectionPixels.reportFailureRecoveryCompletedWithServerHealthy()
                 if (vpnRemoteFeatures.endpointPortFallback().isEnabled()) {
                     if (shouldTryDifferentPort()) {
                         logcat { "Failure recovery: different port responded, restarting VPN" }
                         wgTunnel.markTunnelHealthy()
-                        vpnFeaturesRegistry.refreshFeature(NetPVpnFeature.NETP_VPN)
+                        vpnFeaturesRegistry.requestReconfiguration(VpnRestartTrigger.FAILURE_RECOVERY)
                     } else {
                         logcat { "Failure recovery: no different port responded, server is healthy" }
                     }

@@ -44,12 +44,14 @@ import com.duckduckgo.sync.impl.ui.pairing.exchangeV2AlreadyPairedError
 import com.duckduckgo.sync.impl.ui.pairing.exchangeV2UpgradeRequiredError
 import com.duckduckgo.sync.impl.ui.pairing.toExchangeV2PairingError
 import com.duckduckgo.sync.impl.ui.qrcode.SyncBarcodeUrl
+import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -65,6 +67,7 @@ class DisplayQrCodeViewModel @AssistedInject constructor(
     private val clipboard: ClipboardInteractor,
     private val switchedAccountDetector: SwitchedAccountDetector,
     private val dispatchers: DispatcherProvider,
+    private val setupEvent: SyncSetupWideEvent,
 ) : ViewModel() {
     private val _commands = Channel<Command>(Channel.BUFFERED)
     internal val commands = _commands.receiveAsFlow()
@@ -78,13 +81,28 @@ class DisplayQrCodeViewModel @AssistedInject constructor(
     private val syncType: ScreenType
         get() = if (isSignedIn) SYNC_EXCHANGE else SYNC_CONNECT
 
+    private val isPageActive = MutableStateFlow(false)
+
     init {
-        viewModelScope.launch(dispatchers.io()) {
-            isSignedIn = accountRepository.getAccountInfo().isSignedIn
-            switchedAccountDetector.onPairingStarted()
-            pixels.fireSyncBarcodeScreenShown(syncType)
-            startV2Presentation()
+        viewModelScope.launch {
+            // collectLatest cancels and joins the previous session before starting the next one, so the old
+            // session's teardown can never land after the new session has started.
+            isPageActive.collectLatest { isActive ->
+                _viewState.value = ViewState()
+                if (isActive) runSession()
+            }
         }
+    }
+
+    fun onPageActiveChanged(isActive: Boolean) {
+        isPageActive.value = isActive
+    }
+
+    private suspend fun runSession() = withContext(dispatchers.io()) {
+        isSignedIn = accountRepository.getAccountInfo().isSignedIn
+        switchedAccountDetector.onPairingStarted()
+        pixels.fireSyncBarcodeScreenShown(syncType)
+        startV2Presentation()
     }
 
     fun onHostConfirmed() {
@@ -112,10 +130,12 @@ class DisplayQrCodeViewModel @AssistedInject constructor(
     }
 
     fun onConnectingCancelled() {
+        setupEvent.onUnifiedUserClosed()
         closeWithoutPairing()
     }
 
     fun onCheckOtherDeviceCancelled() {
+        setupEvent.onUnifiedUserClosed()
         closeWithoutPairing()
     }
 
@@ -146,13 +166,16 @@ class DisplayQrCodeViewModel @AssistedInject constructor(
     }
 
     private suspend fun startV2Presentation() {
+        setupEvent.onUnifiedCodePreparationStarted()
         codeDispatcher.presentV2().collect { outcome ->
+            setupEvent.onUnifiedPairingOutcome(outcome)
             pixels.fireSetupFailed(syncType, launchSource, outcome)
             pixels.fireSetupCancelledIfDenied(syncType, launchSource, outcome)
 
             when (outcome) {
                 is DispatchOutcome.LinkingCodeReady -> {
                     showQrCode(outcome.linkingCode)
+                    setupEvent.onUnifiedCodeScreenShown()
                 }
 
                 is DispatchOutcome.HostConfirmationRequested -> {
@@ -168,7 +191,10 @@ class DisplayQrCodeViewModel @AssistedInject constructor(
                     pixels.fireLoginPixel()
                     switchedAccountDetector.onPaired()
                     pixels.fireSyncSetupFinishedSuccessfully(syncType, launchSource, outcome.path, outcome.myRole, outcome.peerKind)
-                    _commands.send(Command.SetPairingResult(pairingResult()))
+                    val result = pairingResult()
+                    setupEvent.onUnifiedLoginSucceeded(syncEntryPoint)
+                    if (result == SyncPairingResult.Failure) setupEvent.onUnifiedConnectedDeviceMissing(syncEntryPoint)
+                    _commands.send(Command.SetPairingResult(result))
                     _commands.send(Command.Close)
                 }
 

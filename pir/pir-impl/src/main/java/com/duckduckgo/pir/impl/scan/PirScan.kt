@@ -32,6 +32,7 @@ import com.duckduckgo.pir.impl.common.PirJob
 import com.duckduckgo.pir.impl.common.PirJob.RunType
 import com.duckduckgo.pir.impl.common.PirWebViewCountProvider
 import com.duckduckgo.pir.impl.common.PirWebViewDataCleaner
+import com.duckduckgo.pir.impl.common.PirWebViewProfile
 import com.duckduckgo.pir.impl.common.PirWorkDistributor
 import com.duckduckgo.pir.impl.common.RealPirActionsRunner
 import com.duckduckgo.pir.impl.models.Broker
@@ -60,6 +61,7 @@ interface PirScan {
         isFreeScan: Boolean,
         onJobCompleted: suspend () -> Unit = {},
         onScanJobsResolved: suspend (Int) -> Unit = {},
+        onRendererGone: suspend (didCrash: Boolean) -> Unit = {},
     ): Result<Unit>
 
     /**
@@ -136,6 +138,7 @@ class RealPirScan @Inject constructor(
         isFreeScan: Boolean,
         onJobCompleted: suspend () -> Unit,
         onScanJobsResolved: suspend (Int) -> Unit,
+        onRendererGone: suspend (didCrash: Boolean) -> Unit,
     ) = withContext(dispatcherProvider.io()) {
         logcat { "PIR-SCAN: Running scan on the following records: $jobRecords on ${Thread.currentThread().name}" }
         onJobStarted()
@@ -183,6 +186,7 @@ class RealPirScan @Inject constructor(
             runners = runners,
             work = processedJobRecords,
             onStepCompleted = onJobCompleted,
+            onRendererGone = onRendererGone,
         )
 
         completeScan(runType)
@@ -239,7 +243,7 @@ class RealPirScan @Inject constructor(
         logcat { "PIR-SCAN: Debug scan completed for all profiles" }
 
         onJobCompleted()
-        webViewDataCleaner.cleanWebViewData()
+        webViewDataCleaner.cleanWebViewData(PirWebViewProfile.SCAN)
         return@withContext Result.success(Unit)
     }
 
@@ -300,7 +304,7 @@ class RealPirScan @Inject constructor(
         runType: RunType,
     ) {
         logcat { "PIR-SCAN: Scan completed for all runners on all profiles" }
-        webViewDataCleaner.cleanWebViewData()
+        webViewDataCleaner.cleanWebViewData(PirWebViewProfile.SCAN)
         emitScanCompletedPixel(
             runType,
         )
@@ -388,7 +392,7 @@ class RealPirScan @Inject constructor(
         }
         runners.clear()
         onJobStopped()
-        webViewDataCleaner.cleanWebViewData()
+        webViewDataCleaner.cleanWebViewData(PirWebViewProfile.SCAN)
     }
 
     private suspend fun emitScanStartPixel(runType: RunType) {

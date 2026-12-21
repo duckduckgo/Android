@@ -305,13 +305,16 @@
     <string name="attachmentTakePhoto">Fotoğraf Çek</string>
     <string name="attachmentAttachPhoto">Görsel Ekle</string>
     <string name="attachmentAttachFile">Dosya Ekle</string>
+    <string name="attachmentAddImages" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more images to a message">Görsel Ekle</string>
+    <string name="attachmentAddFiles" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more files to a message">Dosya Ekle</string>
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Dosyayı kaldır</string>
-    <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">Konuşma başına en fazla %1$d dosya ekleyebilirsiniz.</string>
-    <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">Dosya, maksimum %1$d MB boyut sınırını aşıyor.</string>
-    <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">Ekli dosyalardan biri, desteklediğimizden daha fazla sayfa içeriyor. Lütfen %1$d veya daha az sayfa içeren dosyalar yükleyin.</string>
-    <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">Ekli dosyalar, toplam boyut sınırını (%1$d MB) aşıyor.</string>
+    <string name="duckChatFileAttachmentLimitPerConversationError" instruction="%1$d is the maximum number of files allowed in a single conversation.">Bir konuşmaya en fazla %1$d dosya ekleyebilirsin.</string>
+    <string name="duckChatFileAttachmentTooLargeError" instruction="%1$d is the maximum file size in MB.">Bu dosya çok büyük. Maksimum dosya boyutu %1$d MB\'dir.</string>
+    <string name="duckChatFileAttachmentTooManyPagesError" instruction="%1$d is the maximum number of pages per file.">Eklenen dosyalardan biri, desteklediğimizden daha fazla sayfa içeriyor. Lütfen %1$d veya daha az sayfa içeren dosyalar ekle.</string>
+    <string name="duckChatFileAttachmentTotalSizeLimitExceededError" instruction="%1$d is the total size limit in MB.">Eklenen dosyaların toplam boyutu %1$dMB sınırını aşıyor.</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">Bu sayfa okunamıyor. Tekrar eklemeyi dene.</string>
     <string name="fileCaptureBrowseDisambiguationTitle">Bir dosya yükle</string>
 
     <!-- Options button -->
@@ -408,4 +411,36 @@
     <string name="newChatHintDocuments" instruction="Tappable suggestion shown on an empty new Duck.ai chat; opens a picker to attach documents for the AI to analyze.">Dosyaları analiz et</string>
     <string name="newChatHintPhoto" instruction="Tappable suggestion shown on an empty new Duck.ai chat; opens the photo library to attach photos and ask the AI about them.">Fotoğraflar hakkında soru sor</string>
     <string name="newChatHintImage" instruction="Tappable suggestion shown on an empty new Duck.ai chat; switches the chat to AI image generation.">Görsel oluştur</string>
+
+    <!-- Duck.ai home-screen widget -->
+    <string name="duckAiWidgetLabel" instruction="Name of the Duck.ai home-screen widget, shown in the Android widget picker">Duck.ai ve Son Sohbetler</string>
+    <string name="duckAiWidgetDescription" instruction="Short description of the Duck.ai home-screen widget, shown in the Android widget picker">Duck.ai ile gizli bir sohbet başlatın veya son sohbetlerinize devam edin.</string>
+    <string name="duckAiWidgetHint" instruction="Placeholder text shown in the prompt bar of the Duck.ai home-screen widget">Gizli sohbet et</string>
+    <string name="duckAiWidgetVoiceAction" instruction="Label of the pill button that starts a voice chat with Duck.ai in the home-screen widget">Ses</string>
+    <string name="duckAiWidgetImageAction" instruction="Label of the pill button that starts creating an image with Duck.ai in the home-screen widget">Görsel</string>
+    <string name="duckAiWidgetCameraAction" instruction="Label of the pill button that opens the camera to start a Duck.ai chat in the home-screen widget">Kamera</string>
+
+    <!-- Onboarding choices -->
+    <string name="duckChatModelProviderOpenAi" translatable="false">ChatGPT</string>
+    <string name="duckChatModelProviderAnthropic" translatable="false">Claude</string>
+    <string name="duckChatModelGemma" translatable="false">Gemma</string>
+    <string name="duckChatOnboardingNewTabTogglePositionDuckAiV2" instruction="Onboarding button. Makes new tabs open in Duck.ai chat mode instead of search">Sekmeleri AI Sohbetiyle Aç</string>
+    <string name="duckChatOnboardingNewTabTogglePositionLastUsed" instruction="Onboarding button. Declines opening new tabs in Duck.ai chat mode">Şimdi Değil</string>
+    <string name="duckChatOnboardingDuckAiStateOn" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Duck.ai\'ı Aç</string>
+    <string name="duckChatOnboardingDuckAiStateOff" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Duck.ai\'ı Kapalı Tut</string>
+
+    <!-- Duck.ai pasted text -->
+    <string name="duckAiPastedTextChipTitle" instruction="Label of a pasted text attachment in the Duck.ai input. Placeholder is the first line of the pasted text, shown in quotation marks. Long text is cut off at the end">\"%1$s\"</string>
+    <string name="duckAiPastedTextRemoveContentDescription">Yapıştırılan metni kaldır</string>
+    <string name="duckAiPastedTextEditTitle" instruction="Title of the sheet where the user edits a pasted text attachment">Metni Düzenle</string>
+    <string name="duckAiPastedTextViewTitle" instruction="Title of the sheet showing a pasted text attachment that cannot be edited">Yapıştırılan Metin</string>
+    <string name="duckAiPastedTextCounter" instruction="Character counter. First placeholder is the characters used, second is the maximum allowed">%1$d/%2$d</string>
+    <plurals name="duckAiPastedTextOverLimit" instruction="Counter in the pasted text sheet when the whole message is too long. First placeholder is the pasted text&apos;s character count, second is how many characters the whole message is over the limit">
+        <item quantity="one">%1$d karakter — Mesaj, sınırı %2$d karakter aşıyor.</item>
+        <item quantity="other">%1$d karakter — Mesaj, sınırı %2$d karakter aşıyor.</item>
+    </plurals>
+    <plurals name="duckAiPromptTooLong" instruction="Error under the Duck.ai input when the message is too long. Placeholder is how many characters the message is over the limit">
+        <item quantity="one">Yapıştırılan metin ve dosyalar dahil, sınır %1$d karakter aşıldı.</item>
+        <item quantity="other">Yapıştırılan metin ve dosyalar dahil, sınır %1$d karakter aşıldı.</item>
+    </plurals>
 </resources>

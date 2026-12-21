@@ -174,7 +174,10 @@ class SubscriptionMessagingInterface @Inject constructor(
             "backToSettingsActivateSuccess",
             "getUserSettings",
             "requestNotificationsPermission",
+            "showNotificationsDeniedDialog",
             "completeStripePayment",
+            "showFeatureInfo",
+            "requestCancellation",
         )
     }
 

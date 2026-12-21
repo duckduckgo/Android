@@ -31,7 +31,7 @@ kotlin {
 }
 
 dependencies {
-    implementation project(path: ':feature-toggles-api')
+    api project(path: ':feature-toggles-api')
     implementation Kotlin.stdlib.jdk7
     implementation KotlinX.coroutines.core
 }

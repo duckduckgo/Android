@@ -19,6 +19,9 @@ package com.duckduckgo.pagetranslation.impl.offer
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.language.DeviceLanguages
+import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import com.duckduckgo.pagetranslation.impl.store.TranslationPreferencesStore
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.binding
@@ -27,18 +30,16 @@ import javax.inject.Inject
 
 interface TranslationOfferRules {
     /**
-     * Decides what to offer for the page described by the parameters.
+     * Decides what to offer for the page described by the parameters: [TranslationOffer.Translate] or [TranslationOffer.None].
      *
      * @param content What the tab currently shows.
      * @param detection Null while detection isn't available yet, e.g. the main frame hasn't finished loading.
      * @param bannerSuppressed True on the reload after Show Original or after a failed translation.
-     * @param availablePairs The manifest's language pairs, each as "<from>-<to>", e.g. "es-en".
      */
     suspend fun decide(
         content: TabContent,
         detection: Detection?,
         bannerSuppressed: Boolean,
-        availablePairs: Set<String>,
     ): TranslationOffer
 }
 
@@ -46,29 +47,39 @@ interface TranslationOfferRules {
 class RealTranslationOfferRules @Inject constructor(
     private val deviceLanguages: DeviceLanguages,
     private val preferencesStore: TranslationPreferencesStore,
+    private val manifestStore: ModelsManifestStore,
+    private val pixels: PageTranslationPixels,
 ) : TranslationOfferRules {
 
     override suspend fun decide(
         content: TabContent,
         detection: Detection?,
         bannerSuppressed: Boolean,
-        availablePairs: Set<String>,
     ): TranslationOffer {
-        if (content != TabContent.WebPage) return TranslationOffer.None
+        if (content != TabContent.WebPage || detection == null) return TranslationOffer.None
 
-        val reliableDetection = detection?.takeIf { it.isReliable } ?: return TranslationOffer.None
-        val detected = reliableDetection.language
         val languages = deviceLanguages.get().map { it.baseLanguage() }
         val preferred = languages.firstOrNull() ?: return TranslationOffer.None
+        if (detection !is Detection.Reliable) {
+            pixels.offerUnreliable()
+            return TranslationOffer.None
+        }
 
+        val detected = detection.language
         if (detected == preferred) return TranslationOffer.None
-        if (pairKey(detected, preferred) !in availablePairs) return TranslationOffer.None
+        val manifest = manifestStore.readManifest()
+        // a pair listed in the manifest is offered even if its language pack isn't installed yet, the download sheet installs it
+        val pair = languages.filter { it != detected }
+            .map { LanguagePair(detected, it) }
+            .firstOrNull { manifest?.getModel(it) != null }
+        if (pair == null) {
+            pixels.offerMissingLanguage(detected)
+            return TranslationOffer.None
+        }
 
         val bannerAllowed = detected !in languages && !bannerSuppressed && (preferencesStore.askToTranslatePages.firstOrNull() ?: true)
-        return if (bannerAllowed) TranslationOffer.BannerAndMenuRow else TranslationOffer.MenuRowOnly
+        return TranslationOffer.Translate(pair, withBanner = bannerAllowed)
     }
-
-    private fun pairKey(from: String, to: String) = "$from-$to"
 
     private fun String.baseLanguage(): String = substringBefore('-').substringBefore('_').lowercase()
 }

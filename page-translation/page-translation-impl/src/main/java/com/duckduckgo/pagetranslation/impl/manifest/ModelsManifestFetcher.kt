@@ -16,7 +16,6 @@
 
 package com.duckduckgo.pagetranslation.impl.manifest
 
-import androidx.work.ListenableWorker.Result
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.pagetranslation.impl.ModelsHttpClient
@@ -32,8 +31,19 @@ import java.net.HttpURLConnection.HTTP_OK
 import javax.inject.Inject
 
 interface ModelsManifestFetcher {
-    /** Revalidates the stored manifest, and asks for a retry when the server can't be reached or fails. */
-    suspend fun fetch(): Result
+    /** Revalidates the stored manifest. */
+    suspend fun fetch(): ManifestFetchResult
+}
+
+sealed interface ManifestFetchResult {
+    data object Available : ManifestFetchResult
+    data class Failed(val reason: Reason, val exception: IOException? = null) : ManifestFetchResult
+
+    enum class Reason(val pixelValue: String) {
+        Fetch("fetch"),
+        Save("save"),
+        Rejected("rejected"),
+    }
 }
 
 @ContributesBinding(AppScope::class)
@@ -42,7 +52,7 @@ class RealModelsManifestFetcher @Inject constructor(
     @ModelsHttpClient private val client: Lazy<OkHttpClient>,
     private val dispatchers: DispatcherProvider,
 ) : ModelsManifestFetcher {
-    override suspend fun fetch(): Result = withContext(dispatchers.io()) {
+    override suspend fun fetch(): ManifestFetchResult = withContext(dispatchers.io()) {
         try {
             val request = Request.Builder().url(MANIFEST_URL)
             store.getEtagForRequest()?.let { request.header(IF_NONE_MATCH_HEADER, it) }
@@ -50,23 +60,29 @@ class RealModelsManifestFetcher @Inject constructor(
             client.value.newCall(request.build()).execute().use { response ->
                 when (response.code) {
                     HTTP_OK -> {
-                        store.replaceIfSupported(response.body?.string().orEmpty(), response.header(ETAG_HEADER))
-
-                        Result.success()
+                        val body = response.body?.string().orEmpty()
+                        save(body, response.header(ETAG_HEADER))
                     }
 
-                    HTTP_NOT_MODIFIED -> Result.success()
+                    HTTP_NOT_MODIFIED -> ManifestFetchResult.Available
 
                     else -> {
                         logcat(ERROR) { "Page translation models manifest request failed" }
-                        Result.retry()
+                        ManifestFetchResult.Failed(ManifestFetchResult.Reason.Fetch)
                     }
                 }
             }
-        } catch (_: IOException) {
+        } catch (e: IOException) {
             logcat(ERROR) { "Could not refresh page translation models manifest" }
-            Result.retry()
+            ManifestFetchResult.Failed(ManifestFetchResult.Reason.Fetch, e)
         }
+    }
+
+    private suspend fun save(body: String, etag: String?): ManifestFetchResult = try {
+        if (store.replaceIfSupported(body, etag)) ManifestFetchResult.Available else ManifestFetchResult.Failed(ManifestFetchResult.Reason.Rejected)
+    } catch (e: IOException) {
+        logcat(ERROR) { "Could not save page translation models manifest" }
+        ManifestFetchResult.Failed(ManifestFetchResult.Reason.Save, e)
     }
 
     companion object {

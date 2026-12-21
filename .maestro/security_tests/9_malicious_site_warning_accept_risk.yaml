@@ -1,0 +1,33 @@
+appId: com.duckduckgo.mobile.android
+androidWebViewHierarchy: devtools
+name: "SecurityTest: Accept Risk opens a malicious site on the first tap"
+tags:
+    - securityTest
+---
+- retry:
+      maxRetries: 3
+      commands:
+            - launchApp:
+                clearState: true
+            - runFlow: ../shared/skip_all_onboarding.yaml
+            # The first launch after a fresh install doesn't start the malicious site dataset downloads; the second does
+            - stopApp
+            - launchApp
+            - tapOn:
+                id: "omnibarTextInput|inputField"
+            - inputText: "https://privacy-test-pages.site/security/badware/"
+            - pressKey: Enter
+            - extendedWaitUntil:
+                visible: "Standard Phishing Test"
+                timeout: 15000
+            - tapOn: "Standard Phishing Test"
+            - extendedWaitUntil:
+                visible: "Warning: This site may be a security.risk"
+                timeout: 15000
+            - tapOn: "Advanced"
+            - tapOn: "Accept Risk and Visit.Site"
+            # One tap must be enough: the warning goes away and the phishing page shows
+            - extendedWaitUntil:
+                visible: "Phishing page"
+                timeout: 15000
+            - assertNotVisible: "Warning: This site may be a security.risk"

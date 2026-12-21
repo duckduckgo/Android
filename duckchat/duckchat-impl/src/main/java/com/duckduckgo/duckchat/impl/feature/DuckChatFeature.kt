@@ -110,6 +110,20 @@ interface DuckChatFeature {
     fun nativeInputNavBar(): Toggle
 
     /**
+     * @return `true` when a long plain-text paste into the native Duck.ai input becomes a pasted-text attachment.
+     * If the remote feature is not present defaults to `internal`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun nativeInputPastedText(): Toggle
+
+    /**
+     * @return `true` when an image or file pasted into the native Duck.ai input becomes an attachment.
+     * If the remote feature is not present defaults to `internal`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun nativeInputPasteAttachments(): Toggle
+
+    /**
      * @return `true` when the Input Screen onboarding wide event should be sent
      * If the remote feature is not present defaults to `internal`
      */
@@ -148,6 +162,9 @@ interface DuckChatFeature {
      */
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun supportsSyncChatsDeletion(): Toggle
+
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
+    fun syncChatsPatchBatching(): Toggle
 
     /**
      * @return `true` when the tab attachment feature (@-mention tabs in chat) is enabled
@@ -249,11 +266,10 @@ interface DuckChatFeature {
     fun sendDuckAiSessionWideEvent(): Toggle
 
     /**
-     * @return `true` when the Duck.ai response wait wide event should be sent
-     * If the remote feature is not present defaults to `internal`
+     * @return `true` when Duck.ai response-ready notifications run. Defaults to `false`.
      */
-    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
-    fun sendDuckAiResponseWaitWideEvent(): Toggle
+    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    fun responseReadyNotifications(): Toggle
 
     /**
      * @return `true` when the updated Duck.ai model and reasoning pickers are enabled: models grouped
@@ -282,25 +298,11 @@ interface DuckChatFeature {
     fun contextualEntryDismissOnTabChange(): Toggle
 
     /**
-     * @return `true` when the "Ask Duck.ai" text selection menu item is enabled.
-     * If the remote feature is not present defaults to `INTERNAL`.
-     */
-    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
-    fun duckAiTextSelectionAction(): Toggle
-
-    /**
      * @return `true` when "Ask Duck.ai" is offered in the system share sheet.
      * If the remote feature is not present defaults to `INTERNAL`.
      */
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun duckAiShareSheetAction(): Toggle
-
-    /**
-     * @return `true` when native Duck.ai usage-limit and high-usage model notices may be shown.
-     * If the remote feature is not present defaults to `internal`.
-     */
-    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
-    fun duckAiUsageWarnings(): Toggle
 
     /**
      * @return `true` when the Duck.ai Terms of Service consent is handled by the native input
@@ -354,4 +356,53 @@ interface DuckChatFeature {
      */
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun duckAiWidgetDynamicColors(): Toggle
+
+    /**
+     * @return `true` when every new Duck.ai chat starts on the tier default model, and a pick only applies to the
+     * next chat in the tab it was made in. When `false`, a pick becomes the model for all future chats.
+     * If the remote feature is not present defaults to `internal`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun resetModelForNewChats(): Toggle
+
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun userDefaultModel(): Toggle
+
+    /**
+     * @return `true` when the native input uses the simplified prompt box. Shares its name with the iOS flag
+     * so both platforms read the same remote config key.
+     * If the remote feature is not present defaults to `false`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    fun unifiedToggleInputSimplifiedPromptBox(): Toggle
+
+    /**
+     * @return `true` when native input errors show as a row in the input footer.
+     * If the remote feature is not present defaults to `internal`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun nativeInputErrorFooter(): Toggle
+
+    /**
+     * @return `true` when "Ask Duck.ai" is offered in the image long-press menu.
+     * If the remote feature is not present defaults to `internal`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun askDuckAiLongPress(): Toggle
+
+    /**
+     * @return `true` when the address bar's Ask Duck.ai suggestion leads with "Ask Duck.ai" above the query and shows the Duck.ai logo,
+     * in full colour when fewer than five suggestions are shown.
+     * If the remote feature is not present defaults to `false`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    fun askDuckAiSuggestionHighlight(): Toggle
+
+    /**
+     * @return `true` when on-device AI is offered: the AI Features setting and the local model Duck.ai can ask to use.
+     * Shares its name with the Windows and macOS flag.
+     * If the remote feature is not present defaults to `true` for internal builds, `false` otherwise.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun localModels(): Toggle
 }

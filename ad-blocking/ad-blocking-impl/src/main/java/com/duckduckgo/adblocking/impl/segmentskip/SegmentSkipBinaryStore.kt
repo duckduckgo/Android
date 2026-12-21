@@ -20,7 +20,6 @@ import android.content.Context
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.SingleIn
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -29,12 +28,15 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import java.io.BufferedOutputStream
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.NoSuchFileException
+import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
 import javax.inject.Inject
 
@@ -47,10 +49,14 @@ enum class SegmentSkipValidationReason(val pixelValue: String) {
 class InvalidSegmentSkipFile(val reason: SegmentSkipValidationReason = SegmentSkipValidationReason.DECODE_ERROR) : Exception()
 
 @SingleIn(AppScope::class)
-class SegmentSkipBinaryStore @Inject constructor(
+class SegmentSkipBinaryStore internal constructor(
     context: Context,
     private val dispatchers: DispatcherProvider,
+    private val deleteInvalidSnapshot: (File) -> Unit,
 ) {
+    @Inject constructor(context: Context, dispatchers: DispatcherProvider) :
+        this(context, dispatchers, { Files.deleteIfExists(it.toPath()) })
+
     private val file = File(context.filesDir, "sponsor-prefixes.bin")
     private val updateMutex = Mutex()
 
@@ -59,7 +65,11 @@ class SegmentSkipBinaryStore @Inject constructor(
     suspend fun revision(): Long = currentSnapshot()?.revision ?: 0L
 
     suspend fun contains(prefix: String): Boolean {
-        val data = currentSnapshot()?.data ?: return false
+        val data = try {
+            currentSnapshot()?.data ?: return false
+        } catch (_: IOException) {
+            return false
+        }
         val value = prefix.toLong(16)
         val bucket = (value ushr 16).toInt()
         val suffix = (value and 0xffff).toInt()
@@ -78,6 +88,7 @@ class SegmentSkipBinaryStore @Inject constructor(
         expected: Long,
         body: InputStream,
         requireFull: Boolean = false,
+        publishIfOwned: suspend (() -> Unit) -> Unit = { it() },
         onPublished: () -> Unit = {},
     ) = updateMutex.withLock {
         val current = loadLocked()?.revision ?: 0L
@@ -109,13 +120,13 @@ class SegmentSkipBinaryStore @Inject constructor(
                 val replacement = readFull(download, checkCancellation)
                 FileOutputStream(download, true).use { it.fd.sync() }
                 checkCancellation()
-                publish(download, replacement, checkCancellation, onPublished)
+                publish(download, replacement, checkCancellation, publishIfOwned, onPublished)
             } else {
                 val snapshot = requireNotNull(loaded).snapshot
                 valid(expected != 0L && snapshot != null)
                 merge(data, header, requireNotNull(snapshot), result, suffixes, checkCancellation)
                 checkCancellation()
-                publish(result, Snapshot(header.revision, header.count, map(result)), checkCancellation, onPublished)
+                publish(result, Snapshot(header.revision, header.count, map(result)), checkCancellation, publishIfOwned, onPublished)
             }
         } finally {
             download.delete()
@@ -138,10 +149,13 @@ class SegmentSkipBinaryStore @Inject constructor(
             }
             try {
                 checkCancellation()
-                if (file.exists()) readFull(file, checkCancellation) else null
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
+                readFull(file, checkCancellation)
+            } catch (_: NoSuchFileException) {
+                null
+            } catch (e: Exception) {
+                if (e !is InvalidSegmentSkipFile && e !is UnsupportedSegmentSkipFormat) throw e
+                checkCancellation()
+                deleteInvalidSnapshot(file)
                 null
             }
         }
@@ -149,11 +163,19 @@ class SegmentSkipBinaryStore @Inject constructor(
         return snapshot
     }
 
-    private suspend fun publish(next: File, replacement: Snapshot, checkCancellation: () -> Unit, onPublished: () -> Unit) {
+    private suspend fun publish(
+        next: File,
+        replacement: Snapshot,
+        checkCancellation: () -> Unit,
+        publishIfOwned: suspend (() -> Unit) -> Unit,
+        onPublished: () -> Unit,
+    ) {
         yield()
-        checkCancellation()
-        check(next.renameTo(file))
-        loaded = Loaded(replacement)
+        publishIfOwned {
+            checkCancellation()
+            check(next.renameTo(file))
+            loaded = Loaded(replacement)
+        }
         onPublished()
     }
 
@@ -275,9 +297,10 @@ class SegmentSkipBinaryStore @Inject constructor(
         return Header(type, revision, ByteArray(4) { data.get(12 + it) }, count.toInt(), inserts.toInt(), deletes.toInt())
     }
 
-    private fun map(file: File): ByteBuffer {
-        valid(file.length() in 1..Int.MAX_VALUE.toLong())
-        return FileInputStream(file).use { it.channel.map(FileChannel.MapMode.READ_ONLY, 0, it.channel.size()).order(ByteOrder.LITTLE_ENDIAN) }
+    private fun map(file: File): ByteBuffer = FileChannel.open(file.toPath(), StandardOpenOption.READ).use { channel ->
+        val size = channel.size()
+        valid(size in 1..Int.MAX_VALUE.toLong())
+        channel.map(FileChannel.MapMode.READ_ONLY, 0, size).order(ByteOrder.LITTLE_ENDIAN)
     }
 
     private fun valid(value: Boolean) { if (!value) throw InvalidSegmentSkipFile() }

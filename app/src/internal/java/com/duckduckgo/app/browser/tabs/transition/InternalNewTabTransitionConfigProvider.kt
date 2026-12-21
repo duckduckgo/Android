@@ -32,4 +32,8 @@ class InternalNewTabTransitionConfigProvider @Inject constructor(
     override suspend fun enabledConfig(): NewTabTransitionConfig? = withContext(dispatchers.io()) {
         if (tabManagerFeatureFlags.newTabTransitions().isEnabled()) store.config else null
     }
+
+    override suspend fun switcherOpenMotion(): SwitcherOpenMotion? = withContext(dispatchers.io()) {
+        if (tabManagerFeatureFlags.tabSwitcherOpenTransition().isEnabled()) store.config.switcherOpenMotion() else null
+    }
 }

@@ -74,10 +74,6 @@ class ContextualNativeInputHostLayoutTest {
 
         val card = root.findViewById<MaterialCardView>(cardId)
         val footer = root.findViewById<NativeInputFooterView>(footerId)
-        // The card can sit in a row with other controls; the dock-level spacing lives on that row.
-        val cardRow = card.ancestorsAndSelf().first { it.parent == footer.parent }
-        val cardRowMargins = cardRow.layoutParams as ViewGroup.MarginLayoutParams
-        val footerMargins = footer.layoutParams as ViewGroup.MarginLayoutParams
 
         assertEquals(1, root.descendants().count { it is NativeInputFooterView })
         assertFalse(footer.isDescendantOf(card))
@@ -87,7 +83,6 @@ class ContextualNativeInputHostLayoutTest {
         assertEquals(NativeInputLayout.Surface.CONTEXTUAL, (card as NativeInputLayout).surface)
         assertEquals(1, card.childCount)
         assertTrue(card.getChildAt(0) is NativeInputModeWidget)
-        assertEquals(cardRowMargins.bottomMargin, footerMargins.bottomMargin)
     }
 
     private fun View.measureAndLayout() {
@@ -109,8 +104,6 @@ class ContextualNativeInputHostLayoutTest {
             currentParent = parentView.parent
         }
     }
-
-    private fun View.ancestorsAndSelf(): Sequence<View> = generateSequence(this) { it.parent as? View }
 
     private fun View.descendants(): Sequence<View> = sequence {
         yield(this@descendants)

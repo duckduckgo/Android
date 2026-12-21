@@ -78,6 +78,7 @@ class DuckAiNativeStorageJsMessageHandlerTest {
             pixels,
             deletionListener,
             BrowserMode.REGULAR,
+            mock(),
         )
     }
     private val handler by lazy { handlerPlugin.getJsMessageHandler() }
@@ -92,6 +93,7 @@ class DuckAiNativeStorageJsMessageHandlerTest {
             pixels,
             deletionListener,
             BrowserMode.FIRE,
+            mock(),
         )
             .getJsMessageHandler()
 
@@ -189,7 +191,7 @@ class DuckAiNativeStorageJsMessageHandlerTest {
     @Test
     fun `getChat replies with chat data when chatId exists`() {
         val chatJson = """{"chatId":"chat-1","messages":[]}"""
-        whenever(chatsDao.getById("chat-1")).thenReturn(DuckAiBridgeChatEntity("chat-1", chatJson))
+        whenever(chatsDao.getById("chat-1")).thenReturn(DuckAiBridgeChatEntity.fromJson("chat-1", chatJson))
 
         handler.process(jsMessage("getChat", """{"chatId":"chat-1"}""", id = "r1"), jsMessaging, null)
 
@@ -232,7 +234,7 @@ class DuckAiNativeStorageJsMessageHandlerTest {
     @Test
     fun `getAllChats replies with chats array`() {
         val chatJson = """{"chatId":"chat-1","messages":[]}"""
-        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity("chat-1", chatJson)))
+        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity.fromJson("chat-1", chatJson)))
 
         handler.process(jsMessage("getAllChats", "{}", id = "r1"), jsMessaging, null)
 
@@ -1018,6 +1020,7 @@ class DuckAiNativeStorageJsMessageHandlerTest {
             pixels,
             deletionListener,
             BrowserMode.REGULAR,
+            mock(),
         ).getJsMessageHandler()
     }
 

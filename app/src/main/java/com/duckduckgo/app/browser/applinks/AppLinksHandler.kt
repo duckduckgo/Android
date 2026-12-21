@@ -17,9 +17,13 @@
 package com.duckduckgo.app.browser.applinks
 
 import android.content.Intent
+import android.content.Intent.URI_ANDROID_APP_SCHEME
+import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
+import androidx.core.net.toUri
 import com.duckduckgo.app.browser.SpecialUrlDetector.UrlType.AppLink
 import com.duckduckgo.app.browser.UriString
+import com.duckduckgo.app.browser.keepNonBrowserActivities
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.common.utils.extractDomain
 import com.duckduckgo.di.scopes.AppScope
@@ -40,6 +44,7 @@ interface AppLinksHandler {
         appLinksEnabled: Boolean,
         shouldHaltWebNavigation: Boolean,
         trustedCallerOverridesDisabledAppLinks: Boolean = false,
+        sourceUrl: String? = null,
         launchAppLink: () -> Unit,
     ): Boolean
 
@@ -84,6 +89,8 @@ data class TrustedCallerIntent(val intent: Intent, val activities: List<ResolveI
 @ContributesBinding(AppScope::class)
 class DuckDuckGoAppLinksHandler @Inject constructor(
     private val androidBrowserConfigFeature: AndroidBrowserConfigFeature,
+    private val appLinkFeature: AppLinkFeature,
+    private val packageManager: PackageManager,
 ) : AppLinksHandler {
 
     var previousUrl: String? = null
@@ -102,18 +109,24 @@ class DuckDuckGoAppLinksHandler @Inject constructor(
         appLinksEnabled: Boolean,
         shouldHaltWebNavigation: Boolean,
         trustedCallerOverridesDisabledAppLinks: Boolean,
+        sourceUrl: String?,
         launchAppLink: () -> Unit,
     ): Boolean {
         if (!isForMainFrame) {
             return false
         }
 
-        val isTrustedCaller = isTrustedCaller(appLink, clientPackage)
         if (!appLinksEnabled && !trustedCallerOverridesDisabledAppLinks) {
             return false
         }
 
+        if (sourceUrl != null && isSameHostReloadOfAppHandledPage(sourceUrl, appLink)) {
+            return false
+        }
+
         val urlString = appLink.uriString
+        val staysOnSourceSite = sourceUrl != null && isSameOrSubdomain(sourceUrl, urlString)
+        val isTrustedCaller = isTrustedCaller(appLink, clientPackage) && !staysOnSourceSite
         val isAlwaysTriggerDomain = isAlwaysTriggerDomain(appLink)
 
         // HTTP navigations shouldn't launch apps unless started with a user gesture. That is unless
@@ -141,6 +154,27 @@ class DuckDuckGoAppLinksHandler @Inject constructor(
         launchAppLink()
         hasTriggeredForDomain = true
         return shouldHaltWebNavigation
+    }
+
+    // A site that navigates to its own host (a bot check reloading the page, for example) would otherwise be handed back to
+    // the app that already handles the page, which may open it in the browser again.
+    private fun isSameHostReloadOfAppHandledPage(sourceUrl: String, appLink: AppLink): Boolean {
+        if (!appLinkFeature.sameHostStaysInBrowser().isEnabled()) return false
+        val sourceHost = sourceUrl.toUri().host ?: return false
+        if (!sourceHost.equals(appLink.uriString.toUri().host, ignoreCase = true)) return false
+        if (isAlwaysTriggerDomain(appLink)) return false
+        val targetPackage = appLink.appIntent?.component?.packageName ?: appLink.appIntent?.`package` ?: return false
+        return targetPackage in nonBrowserPackagesHandling(sourceUrl)
+    }
+
+    private fun nonBrowserPackagesHandling(url: String): Set<String> {
+        return try {
+            val intent = Intent.parseUri(url, URI_ANDROID_APP_SCHEME).addCategory(Intent.CATEGORY_BROWSABLE)
+            val activities = packageManager.queryIntentActivities(intent, PackageManager.GET_RESOLVED_FILTER)
+            keepNonBrowserActivities(activities).mapNotNull { it.activityInfo?.packageName }.toSet()
+        } catch (t: Throwable) {
+            emptySet()
+        }
     }
 
     private fun isSameOrSubdomain(

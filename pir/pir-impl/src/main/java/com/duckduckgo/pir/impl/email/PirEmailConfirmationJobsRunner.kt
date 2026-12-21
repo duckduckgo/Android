@@ -36,6 +36,8 @@ import com.duckduckgo.pir.impl.store.db.EventType.EMAIL_CONFIRMATION_STARTED
 import com.duckduckgo.pir.impl.store.db.PirEventLog
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import logcat.logcat
 import javax.inject.Inject
@@ -53,11 +55,6 @@ interface PirEmailConfirmationJobsRunner {
     suspend fun debugFetchLinkForJob(
         jobRecord: EmailConfirmationJobRecord,
     ): Result<EmailConfirmationJobRecord>
-
-    /**
-     * Stop any job that is in progress if any.
-     */
-    fun stop()
 }
 
 @ContributesBinding(AppScope::class)
@@ -72,43 +69,44 @@ class RealPirEmailConfirmationJobsRunner @Inject constructor(
     private val currentTimeProvider: CurrentTimeProvider,
     private val pirEventsRepository: PirEventsRepository,
 ) : PirEmailConfirmationJobsRunner {
+    // Overlapping runs share PirEmailConfirmation, whose cleanup tears down the other run's WebViews.
+    private val runMutex = Mutex()
     private var startedTimeMs: Long = 0L
     private var totalFetchAttempts: Int = 0
     private var totalEmailConfirmationJobs: Int = 0
 
-    override suspend fun runEligibleJobs(context: Context): Result<Unit> {
-        totalFetchAttempts = 0
-        totalEmailConfirmationJobs = 0
+    override suspend fun runEligibleJobs(context: Context): Result<Unit> = runMutex.withLock {
+        try {
+            totalFetchAttempts = 0
+            totalEmailConfirmationJobs = 0
 
-        startedTimeMs = currentTimeProvider.currentTimeMillis()
-        pirPixelSender.reportEmailConfirmationStarted()
-        pirEventsRepository.saveEventLog(
-            PirEventLog(
-                eventTimeInMillis = startedTimeMs,
-                eventType = EMAIL_CONFIRMATION_STARTED,
-            ),
-        )
+            startedTimeMs = currentTimeProvider.currentTimeMillis()
+            pirPixelSender.reportEmailConfirmationStarted()
+            pirEventsRepository.saveEventLog(
+                PirEventLog(
+                    eventTimeInMillis = startedTimeMs,
+                    eventType = EMAIL_CONFIRMATION_STARTED,
+                ),
+            )
 
-        logcat { "PIR-EMAIL-CONFIRMATION: Starting run." }
-        val activeBrokersMap = pirRepository.getAllActiveBrokerObjects().associateBy { it.name }
+            logcat { "PIR-EMAIL-CONFIRMATION: Starting run." }
+            val activeBrokersMap = pirRepository.getAllActiveBrokerObjects().associateBy { it.name }
 
-        if (activeBrokersMap.isEmpty()) {
-            logcat { "PIR-EMAIL-CONFIRMATION: NO active brokers." }
+            if (activeBrokersMap.isEmpty()) {
+                logcat { "PIR-EMAIL-CONFIRMATION: NO active brokers." }
+            } else {
+                runEmailConfirmationFetch(activeBrokersMap)
+                runEmailConfirmationJobs(context, activeBrokersMap)
+                logcat { "PIR-EMAIL-CONFIRMATION: Completed run." }
+            }
+
             handleJobCompleted()
-            return Result.success(Unit)
+            Result.success(Unit)
+        } catch (e: Throwable) {
+            // Cleanup happens under the lock so a caller still waiting for it cannot tear down this run.
+            emailConfirmation.stop()
+            throw e
         }
-
-        runEmailConfirmationFetch(activeBrokersMap)
-        runEmailConfirmationJobs(context, activeBrokersMap)
-        logcat { "PIR-EMAIL-CONFIRMATION: Completed run." }
-
-        handleJobCompleted()
-        return Result.success(Unit)
-    }
-
-    override fun stop() {
-        logcat { "PIR-EMAIL-CONFIRMATION: Stopping runner." }
-        emailConfirmation.stop()
     }
 
     override suspend fun debugFetchLinkForJob(

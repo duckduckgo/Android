@@ -30,7 +30,12 @@ dependencies {
     implementation project(path: ':browser-api')
     implementation project(path: ':codegen-annotations')
     implementation project(path: ':common-utils')
+    implementation project(path: ':data-store-api')
     implementation project(path: ':di')
+    implementation project(':experiments-api')
+    implementation project(':feature-toggles-api')
+    implementation project(':feature-toggles-internal-api')
+    implementation project(':privacy-config-api')
     implementation project(path: ':referral-api')
     implementation project(path: ':statistics-api')
     implementation "com.squareup.logcat:logcat:_"
@@ -41,7 +46,6 @@ dependencies {
     implementation Square.okHttp3.okHttp
 
     testImplementation project(path: ':common-test')
-    testImplementation project(':data-store-test')
     testImplementation project(':feature-toggles-test')
     testImplementation "androidx.lifecycle:lifecycle-runtime-testing:_"
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"

@@ -186,7 +186,7 @@ class TestGetCommitsByHashes:
 
 # --- extract_asana_task_links ---
 
-STANDARD_PREFIX = "Task/Issue URL:"
+STANDARD_PREFIXES = ["Task/Issue URL:", "Asana:"]
 
 def _fake_commit(hexsha: str, message: str):
     commit = MagicMock()
@@ -197,12 +197,12 @@ def _fake_commit(hexsha: str, message: str):
 class TestExtractAsanaTaskLinks:
     def test_standard_prefix(self):
         commits = [_fake_commit("aaa", "Task/Issue URL: https://app.asana.com/0/123/456")]
-        result = extract_asana_task_links(commits, STANDARD_PREFIX)
+        result = extract_asana_task_links(commits, STANDARD_PREFIXES)
         assert result == [AsanaTaskLink(url="https://app.asana.com/0/123/456", commit_hash="aaa")]
 
     def test_no_url_returns_none(self):
         commits = [_fake_commit("bbb", "Fix a bug\n\nNo link here")]
-        result = extract_asana_task_links(commits, STANDARD_PREFIX)
+        result = extract_asana_task_links(commits, STANDARD_PREFIXES)
         assert result == [AsanaTaskLink(url=None, commit_hash="bbb")]
 
     def test_multiple_commits(self):
@@ -211,7 +211,7 @@ class TestExtractAsanaTaskLinks:
             _fake_commit("c2", "No link"),
             _fake_commit("c3", "Task/Issue URL: https://app.asana.com/0/333/444"),
         ]
-        result = extract_asana_task_links(commits, STANDARD_PREFIX)
+        result = extract_asana_task_links(commits, STANDARD_PREFIXES)
         assert result == [
             AsanaTaskLink(url="https://app.asana.com/0/111/222", commit_hash="c1"),
             AsanaTaskLink(url=None, commit_hash="c2"),
@@ -221,43 +221,43 @@ class TestExtractAsanaTaskLinks:
     def test_url_with_query_params(self):
         url = "https://app.asana.com/1/137249556945/project/12345/task/67890?focus=true"
         commits = [_fake_commit("ddd", f"Task/Issue URL: {url}")]
-        result = extract_asana_task_links(commits, STANDARD_PREFIX)
+        result = extract_asana_task_links(commits, STANDARD_PREFIXES)
         assert result[0].url == url
 
     def test_url_with_trailing_f(self):
         url = "https://app.asana.com/0/123/456/f"
         commits = [_fake_commit("eee", f"Task/Issue URL: {url}")]
-        result = extract_asana_task_links(commits, STANDARD_PREFIX)
+        result = extract_asana_task_links(commits, STANDARD_PREFIXES)
         assert result[0].url == url
 
     def test_new_style_url(self):
         url = "https://app.asana.com/1/137249556945/project/1209107918776641/task/1210066941136479"
         commits = [_fake_commit("fff", f"Task/Issue URL: {url}")]
-        result = extract_asana_task_links(commits, STANDARD_PREFIX)
+        result = extract_asana_task_links(commits, STANDARD_PREFIXES)
         assert result[0].url == url
 
     def test_prefix_on_separate_line_from_url(self):
         message = "Some title\n\nTask/Issue URL:\nhttps://app.asana.com/0/123/456"
         commits = [_fake_commit("ggg", message)]
-        result = extract_asana_task_links(commits, STANDARD_PREFIX)
+        result = extract_asana_task_links(commits, STANDARD_PREFIXES)
         assert result[0].url == "https://app.asana.com/0/123/456"
 
     def test_flexible_whitespace_between_prefix_words(self):
         message = "Task/Issue  URL:  https://app.asana.com/0/123/456"
         commits = [_fake_commit("hhh", message)]
-        result = extract_asana_task_links(commits, STANDARD_PREFIX)
+        result = extract_asana_task_links(commits, STANDARD_PREFIXES)
         assert result[0].url == "https://app.asana.com/0/123/456"
 
     def test_flexible_whitespace_around_slash(self):
         message = "Task / Issue URL: https://app.asana.com/0/123/456"
         commits = [_fake_commit("iii", message)]
-        result = extract_asana_task_links(commits, STANDARD_PREFIX)
+        result = extract_asana_task_links(commits, STANDARD_PREFIXES)
         assert result[0].url == "https://app.asana.com/0/123/456"
 
     def test_spaces_around_slash_and_extra_whitespace(self):
         message = "Task  /  Issue   URL: https://app.asana.com/0/123/456"
         commits = [_fake_commit("jjj", message)]
-        result = extract_asana_task_links(commits, STANDARD_PREFIX)
+        result = extract_asana_task_links(commits, STANDARD_PREFIXES)
         assert result[0].url == "https://app.asana.com/0/123/456"
 
     def test_prefix_in_multiline_commit_message(self):
@@ -269,29 +269,65 @@ class TestExtractAsanaTaskLinks:
             "Task/Issue URL: https://app.asana.com/0/999/888"
         )
         commits = [_fake_commit("kkk", message)]
-        result = extract_asana_task_links(commits, STANDARD_PREFIX)
+        result = extract_asana_task_links(commits, STANDARD_PREFIXES)
         assert result[0].url == "https://app.asana.com/0/999/888"
 
     def test_wrong_domain_not_matched(self):
         commits = [_fake_commit("nnn", "Task/Issue URL: https://app.example.com/0/1/2")]
-        result = extract_asana_task_links(commits, STANDARD_PREFIX)
+        result = extract_asana_task_links(commits, STANDARD_PREFIXES)
         assert result[0].url is None
 
     def test_empty_commit_list(self):
-        result = extract_asana_task_links([], STANDARD_PREFIX)
+        result = extract_asana_task_links([], STANDARD_PREFIXES)
         assert result == []
 
     def test_url_stops_at_whitespace(self):
         message = "Task/Issue URL: https://app.asana.com/0/123/456 some trailing text"
         commits = [_fake_commit("ooo", message)]
-        result = extract_asana_task_links(commits, STANDARD_PREFIX)
+        result = extract_asana_task_links(commits, STANDARD_PREFIXES)
         assert result[0].url == "https://app.asana.com/0/123/456"
 
     def test_prefix_newline_between_words(self):
         message = "Task/Issue\nURL: https://app.asana.com/0/123/456"
         commits = [_fake_commit("ppp", message)]
-        result = extract_asana_task_links(commits, STANDARD_PREFIX)
+        result = extract_asana_task_links(commits, STANDARD_PREFIXES)
         assert result[0].url == "https://app.asana.com/0/123/456"
+
+    def test_asana_prefix(self):
+        url = "https://app.asana.com/1/137249556945/project/1/task/456"
+        commits = [_fake_commit("qqq", f"feat: thing\n\nAsana: {url}\n\n### Description")]
+        result = extract_asana_task_links(commits, STANDARD_PREFIXES)
+        assert result[0].url == url
+
+    def test_empty_asana_line_above_filled_task_issue_url_line(self):
+        message = "Asana:\nTask/Issue URL: https://app.asana.com/0/123/456"
+        commits = [_fake_commit("rrr", message)]
+        result = extract_asana_task_links(commits, STANDARD_PREFIXES)
+        assert result[0].url == "https://app.asana.com/0/123/456"
+
+    def test_both_prefixes_on_one_commit_give_one_link(self):
+        message = "Asana: https://app.asana.com/0/1/111\nTask/Issue URL: https://app.asana.com/0/1/222"
+        commits = [_fake_commit("sss", message)]
+        result = extract_asana_task_links(commits, STANDARD_PREFIXES)
+        assert [link.url for link in result] == ["https://app.asana.com/0/1/111"]
+
+    def test_mixed_prefixes_across_commits(self):
+        commits = [
+            _fake_commit("t1", "Task/Issue URL: https://app.asana.com/0/1/111"),
+            _fake_commit("t2", "Asana: https://app.asana.com/0/1/222"),
+            _fake_commit("t3", "no link"),
+        ]
+        result = extract_asana_task_links(commits, STANDARD_PREFIXES)
+        assert [link.url for link in result] == [
+            "https://app.asana.com/0/1/111",
+            "https://app.asana.com/0/1/222",
+            None,
+        ]
+
+    def test_prefix_not_in_list_is_ignored(self):
+        commits = [_fake_commit("uuu", "Asana: https://app.asana.com/0/1/111")]
+        result = extract_asana_task_links(commits, ["Task/Issue URL:"])
+        assert result[0].url is None
 
 
 # --- resolve_task_id ---
@@ -368,7 +404,7 @@ class TestCollectShippedTaskIds:
             ],
         })
 
-        result = collect_shipped_task_ids(".", "5.295.0", STANDARD_PREFIX)
+        result = collect_shipped_task_ids(".", "5.295.0", STANDARD_PREFIXES)
 
         assert result == {"999"}
 
@@ -384,7 +420,7 @@ class TestCollectShippedTaskIds:
             ("5.294.0", "5.295.0"): [],
         })
 
-        result = collect_shipped_task_ids(".", "5.295.0", STANDARD_PREFIX)
+        result = collect_shipped_task_ids(".", "5.295.0", STANDARD_PREFIXES)
 
         assert result == set()
 
@@ -401,7 +437,7 @@ class TestCollectShippedTaskIds:
         })
 
         # 5.293.0 is before prior_tag, so its range is never walked.
-        result = collect_shipped_task_ids(".", "5.295.0", STANDARD_PREFIX)
+        result = collect_shipped_task_ids(".", "5.295.0", STANDARD_PREFIXES)
 
         mock_commits.assert_called_once_with(".", "5.294.0", "5.295.0")
         assert result == set()
@@ -420,7 +456,7 @@ class TestCollectShippedTaskIds:
             ],
         })
 
-        result = collect_shipped_task_ids(".", "5.283.0", STANDARD_PREFIX)
+        result = collect_shipped_task_ids(".", "5.283.0", STANDARD_PREFIXES)
 
         assert result == {"555"}
 
@@ -434,7 +470,7 @@ class TestCollectShippedTaskIds:
         must not fall back to walking the entire tag history."""
         mock_tags.return_value = ["5.283.0", "5.284.0", "5.285.0"]
 
-        result = collect_shipped_task_ids(".", "not-a-real-tag", STANDARD_PREFIX)
+        result = collect_shipped_task_ids(".", "not-a-real-tag", STANDARD_PREFIXES)
 
         assert result == set()
         mock_prior.assert_not_called()
@@ -447,7 +483,7 @@ class TestCollectShippedTaskIds:
         mock_tags.return_value = ["5.283.0"]
         mock_prior.return_value = None
 
-        result = collect_shipped_task_ids(".", "5.283.0", STANDARD_PREFIX)
+        result = collect_shipped_task_ids(".", "5.283.0", STANDARD_PREFIXES)
 
         assert result == set()
         mock_commits.assert_not_called()
@@ -491,6 +527,7 @@ class TestCollectLgcMainShippedFilter:
         "--end-commit", "HEAD",
         "--android-repo-path", ".",
         "--trigger-phrase", "Task/Issue URL:",
+        "--trigger-phrase", "Asana:",
     ]
 
     def test_filters_out_already_shipped_task(self):
@@ -509,6 +546,22 @@ class TestCollectLgcMainShippedFilter:
 
         assert rc == 0
         assert json.loads(stdout.strip()) == ["111", "333"]
+
+    def test_reads_both_prefixes(self):
+        module = _load_collect_lgc_module()
+        new_commits = [
+            _fake_commit("n1", "Task/Issue URL: https://app.asana.com/0/p/111"),
+            _fake_commit("n2", "Asana: https://app.asana.com/0/p/222"),
+        ]
+
+        rc, stdout = _run_main(
+            module, self.BASE_ARGV,
+            new_commits=new_commits,
+            shipped_task_ids=set(),
+        )
+
+        assert rc == 0
+        assert json.loads(stdout.strip()) == ["111", "222"]
 
     def test_no_overlap_keeps_all_new_tasks(self):
         module = _load_collect_lgc_module()
@@ -542,7 +595,7 @@ class TestCollectLgcMainShippedFilter:
         assert rc == 0
         # When --start-tag is provided, the latest-tag lookup should be skipped.
         mock_latest.assert_not_called()
-        mock_shipped.assert_called_once_with(".", "5.283.1", "Task/Issue URL:")
+        mock_shipped.assert_called_once_with(".", "5.283.1", ["Task/Issue URL:", "Asana:"])
 
     def test_hotfix_task_excluded_even_though_merged_back_to_develop(self):
         """Regression test for the bug this change fixes: a task that shipped in

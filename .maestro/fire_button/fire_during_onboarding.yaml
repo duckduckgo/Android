@@ -28,4 +28,5 @@ tags:
       - assertNotVisible: ".*browsing activity with the Fire Button.*"
       - runFlow: ../shared/browser_screen/click_on_fire_button.yaml
       - runFlow: ../shared/browser_screen/confirm_fire_dialog.yaml
-      - assertVisible: "You've got this!.*"
+      # The End CTA copy depends on the onboarding path: the segmented Search path with AI input offers Duck.ai.
+      - assertVisible: "(You've got this!|Chat privately with popular AIs in Duck.ai).*"

@@ -16,32 +16,21 @@
 
 package com.duckduckgo.remote.messaging.impl.modal.cardslist
 
-import android.graphics.drawable.Drawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.bumptech.glide.Glide
-import com.bumptech.glide.load.DataSource
-import com.bumptech.glide.load.engine.GlideException
-import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
-import com.bumptech.glide.request.RequestListener
-import com.bumptech.glide.request.target.Target
-import com.bumptech.glide.signature.ObjectKey
 import com.duckduckgo.common.ui.view.gone
 import com.duckduckgo.common.ui.view.show
 import com.duckduckgo.remote.messaging.api.CardItem
 import com.duckduckgo.remote.messaging.api.CardItemType
-import com.duckduckgo.remote.messaging.api.Content
 import com.duckduckgo.remote.messaging.impl.databinding.ViewRemoteMessageCardItemBinding
 import com.duckduckgo.remote.messaging.impl.databinding.ViewRemoteMessageFeaturedListItemBinding
 import com.duckduckgo.remote.messaging.impl.databinding.ViewRemoteMessageHeaderBinding
 import com.duckduckgo.remote.messaging.impl.databinding.ViewRemoteMessageSectionTitleItemBinding
 import com.duckduckgo.remote.messaging.impl.mappers.drawable
-import java.io.File
 import javax.inject.Inject
 
 class CardsListAdapter @Inject constructor() : ListAdapter<ModalListItem, CardsListAdapter.RemoteMessageItemHolder>(ModalSurfaceDiffCallback()) {
@@ -229,71 +218,10 @@ class CardsListAdapter @Inject constructor() : ListAdapter<ModalListItem, CardsL
                 }
             }
         }
-
-        fun createGlideListener(
-            listener: ImageLoadListener?,
-            source: ImageLoadSource,
-        ): RequestListener<Drawable>? = listener?.let {
-            object : RequestListener<Drawable> {
-                override fun onLoadFailed(
-                    e: GlideException?,
-                    model: Any?,
-                    target: Target<Drawable>,
-                    isFirstResource: Boolean,
-                ): Boolean {
-                    it.onImageLoadFailed(source)
-                    return false
-                }
-
-                override fun onResourceReady(
-                    resource: Drawable,
-                    model: Any,
-                    target: Target<Drawable>?,
-                    dataSource: DataSource,
-                    isFirstResource: Boolean,
-                ): Boolean {
-                    it.onImageLoadSuccess(source)
-                    return false
-                }
-            }
-        }
-
-        fun loadRemoteImage(
-            imageView: ImageView,
-            imageUrl: String?,
-            imageFilePath: String?,
-            placeholder: Content.Placeholder,
-            listener: RequestListener<Drawable>? = null,
-        ) {
-            if (!imageUrl.isNullOrEmpty()) {
-                val localFile = imageFilePath?.let { File(it) }
-                val imageSource: Any = localFile ?: imageUrl
-                Glide.with(imageView)
-                    .load(imageSource)
-                    .centerCrop()
-                    .error(placeholder.drawable(true))
-                    .apply {
-                        if (localFile != null) {
-                            signature(ObjectKey(localFile.lastModified()))
-                        }
-                        if (listener != null) addListener(listener)
-                    }
-                    .transition(withCrossFade())
-                    .into(imageView)
-            } else {
-                Glide.with(imageView).clear(imageView)
-                imageView.setImageResource(placeholder.drawable(true))
-            }
-        }
     }
 
     fun setListener(listener: CardItemClickListener) {
         this.cardItemClickListener = listener
-    }
-
-    interface ImageLoadListener {
-        fun onImageLoadSuccess(source: ImageLoadSource)
-        fun onImageLoadFailed(source: ImageLoadSource)
     }
 
     private class ModalSurfaceDiffCallback : DiffUtil.ItemCallback<ModalListItem>() {

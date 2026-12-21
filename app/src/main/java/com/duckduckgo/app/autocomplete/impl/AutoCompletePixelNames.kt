@@ -16,13 +16,7 @@
 
 package com.duckduckgo.app.autocomplete.impl
 
-import com.duckduckgo.app.pixels.AppPixelName
 import com.duckduckgo.app.statistics.pixels.Pixel
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin.PixelParameter
-import com.duckduckgo.di.scopes.AppScope
-import dev.zacsweers.metro.ContributesIntoSet
-import javax.inject.Inject
 
 enum class AutoCompletePixelNames(override val pixelName: String) : Pixel.PixelName {
 
@@ -46,19 +40,4 @@ enum class AutoCompletePixelNames(override val pixelName: String) : Pixel.PixelN
     AUTOCOMPLETE_DUCKAI_HISTORY_SEARCH_SELECTION("m_autocomplete_duckai_click_history_search"),
     AUTOCOMPLETE_DUCKAI_HISTORY_SITE_SELECTION("m_autocomplete_duckai_click_history_site"),
     AUTOCOMPLETE_DUCKAI_SWITCH_TO_TAB_SELECTION("m_autocomplete_duckai_click_switch_to_tab"),
-}
-
-@ContributesIntoSet(AppScope::class)
-class AutocompleteParamRemovalPlugin @Inject constructor() : PixelParamRemovalPlugin {
-    override fun names(): List<Pair<String, Set<PixelParameter>>> {
-        return listOf(
-            AutoCompletePixelNames.AUTOCOMPLETE_INSTALLED_APP_SELECTION.pixelName to PixelParameter.removeAtb(),
-            // Prefix: the Duck.ai-surface autocomplete family is Duck.ai telemetry, so it drops ATB.
-            // Covers the 6 names above and the 2 Duck.ai-unique ones (chat_history, search_duckduckgo)
-            // declared in DuckChatPixelName — the interceptor matches outgoing names with startsWith.
-            "m_autocomplete_duckai_click_" to PixelParameter.removeAtb(),
-            AppPixelName.AUTOCOMPLETE_RESULT_DELETE_BUTTON_CLICKED.pixelName to PixelParameter.removeAtb(),
-            AppPixelName.AUTOCOMPLETE_RESULT_DELETE_BUTTON_CLICKED_DAILY.pixelName to PixelParameter.removeAtb(),
-        )
-    }
 }

@@ -51,8 +51,14 @@ class AndroidFileDownloader @Inject constructor(
     }
 
     private fun enqueueToWorker(pending: PendingFileDownload) {
+        val inputData = pending.toInputData()
+        if (inputData == null) {
+            callback.onError(url = pending.url, reason = DownloadFailReason.Other)
+            return
+        }
+
         OneTimeWorkRequestBuilder<FileDownloadWorker>()
-            .setInputData(pending.toInputData())
+            .setInputData(inputData)
             .build()
             .let {
                 workManager.enqueue(it)

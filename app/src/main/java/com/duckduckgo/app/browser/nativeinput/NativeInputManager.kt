@@ -85,8 +85,10 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -108,6 +110,7 @@ class NativeInputCallbacks(
         imagesJson: JSONArray?,
         filesJson: JSONArray?,
         selectionsJson: JSONArray?,
+        pastedJson: JSONArray?,
     ) -> Unit,
     val onChatSuggestionSelected: (String) -> Unit,
     val duckAiEntryPointResolver: (DuckChatEntryPoint) -> DuckChatEntryPoint = { it },
@@ -116,6 +119,8 @@ class NativeInputCallbacks(
     val onChangeModelSubmitted: (modelId: String) -> Unit = {},
     /** User tapped "Start using weekly limit" on the usage card (→ submitStartUsingWeeklyLimitAction). */
     val onStartUsingWeeklyLimit: () -> Unit = {},
+    /** A footer asked the page to open the default model setting (→ submitOpenSettingsAction on the Default AI Model picker). */
+    val onDefaultModelSettingsRequested: () -> Unit = {},
     val onCustomizeResponsesClicked: () -> Unit = {},
     val onChatUrlSuggestionClicked: (AutoCompleteSuggestion) -> Unit = {},
     val onChatHistoryShortcutClicked: () -> Unit = {},
@@ -154,6 +159,9 @@ interface NativeInputManager {
     /** True when the widget is shown and its text field has focus. */
     fun hasInputFocus(): Boolean
 
+    /** Switches the widget already shown to [mode]. No-op when no widget is shown. */
+    fun selectInputMode(mode: InputMode)
+
     fun showNativeInput(
         tabId: String,
         layoutInflater: LayoutInflater,
@@ -161,6 +169,7 @@ interface NativeInputManager {
         tabs: LiveData<List<TabEntity>>,
         currentTabUrl: Flow<String?>,
         query: String = "",
+        onSearchResultsPage: Boolean = false,
         callbacks: NativeInputCallbacks,
         initialInputMode: InputMode? = null,
         launch: DuckChatLaunch = DuckChatLaunch.Open(),
@@ -222,6 +231,7 @@ class RealNativeInputManager @Inject constructor(
     private val duckAiChatStore: DuckAiChatStore,
     private val newChatHintsRenderer: NewChatHintsRenderer,
     private val nativeInputRecalculateContentPaddingOnTabSwitchFeature: NativeInputRecalculateContentPaddingOnTabSwitchFeature,
+    private val appForegroundVisits: AppForegroundVisits,
 ) : NativeInputManager {
     private lateinit var omnibarController: NativeInputOmnibarController
     private lateinit var rootView: ViewGroup
@@ -238,6 +248,9 @@ class RealNativeInputManager @Inject constructor(
     private var newChatHintsView: View? = null
     private var navBarRoot: View? = null
     private var navBarShown: Boolean? = null
+    private var lastOpenedInVisit: Int? = null
+    private var openedOnSearchResultsPage: Boolean = false
+    private var openedWithText: String = ""
 
     // The nav bar is shown once when the browser input opens empty, then latched off the first time the
     // user types. Latched stays off for the session — clearing text or toggling the keyboard won't bring it back.
@@ -261,6 +274,7 @@ class RealNativeInputManager @Inject constructor(
 
     private val tabVisibility = MutableStateFlow(false)
     private val inputFocusJob = ConflatedJob()
+    private val chatIdJob = ConflatedJob()
     private val inputFocusPending = MutableStateFlow(false)
     private var inputFocusUrlType = DuckAiChatUrlType.NotDuckAi
 
@@ -351,6 +365,36 @@ class RealNativeInputManager @Inject constructor(
         voiceSearchAvailability.observeVoiceSearchAvailability()
             .onEach { omnibarWidget()?.let { widget -> updateVoiceButtons(widget) } }
             .launchIn(lifecycleOwner.lifecycleScope)
+        lifecycleOwner.lifecycleScope.launch {
+            appForegroundVisits.current.drop(1).collectLatest { visit ->
+                rootView.awaitWindowFocus()
+                selectTextOnReturn(visit)
+            }
+        }
+    }
+
+    // An input left open when the app went to the background comes back like a fresh open in the new visit: focused with
+    // the keyboard up and its text selected so typing replaces it. On any other page than the results page, an address the
+    // user has edited is left alone, so the next keystroke doesn't replace the edit. Any input still open consumes the visit,
+    // selected or not, so a query searched from it belongs to this visit. It runs once the window has focus again, after
+    // the tab resumed: by then a hidden tab knows it is hidden, and an input removed on resume is gone.
+    private fun selectTextOnReturn(visit: Int) {
+        if (visit != appForegroundVisits.current.value || visit == lastOpenedInVisit) return
+        if (!tabVisibility.value || omnibarController.isDuckAiMode()) return
+        if (omnibarWidget() != null) lastOpenedInVisit = visit
+        val widget = omnibarWidget()?.takeIf { it.text.isNotEmpty() && !it.isChatTabSelected() } ?: return
+        if (!openedOnSearchResultsPage && widget.text != openedWithText) return
+        widget.focusInput(rootView.context as? Activity)
+        widget.selectAllText()
+    }
+
+    override fun selectInputMode(mode: InputMode) {
+        if (!::rootView.isInitialized) return
+        val widget = omnibarWidget() ?: return
+        when (mode) {
+            InputMode.DUCK_AI -> widget.selectChatTab()
+            InputMode.SEARCH -> widget.selectSearchTab()
+        }
     }
 
     override fun isNativeInputShown(): Boolean {
@@ -638,6 +682,7 @@ class RealNativeInputManager @Inject constructor(
         tabs: LiveData<List<TabEntity>>,
         currentTabUrl: Flow<String?>,
         query: String,
+        onSearchResultsPage: Boolean,
         callbacks: NativeInputCallbacks,
         initialInputMode: InputMode?,
         launch: DuckChatLaunch,
@@ -671,6 +716,12 @@ class RealNativeInputManager @Inject constructor(
         val isBottom = omnibarController.isDuckAiMode() || omnibarController.isOmnibarBottom()
         val widgetView = createWidgetView(layoutInflater, isBottom)
         val prefillText = query.ifEmpty { omnibarController.getText() }
+        // Every open counts, an empty one included: a query searched from the empty input belongs to this visit.
+        val visit = appForegroundVisits.current.value
+        val openedInNewVisit = visit != lastOpenedInVisit
+        lastOpenedInVisit = visit
+        openedOnSearchResultsPage = onSearchResultsPage
+        openedWithText = prefillText
         // The nav bar is a first-focus affordance for the empty browser input. It belongs to browser input
         // only (Duck.ai / contextual never show it), is gated behind the nativeInputNavBar flag and the
         // Search & Duck.ai mode, and is only created when the field opens empty — focusing a site (URL
@@ -697,7 +748,9 @@ class RealNativeInputManager @Inject constructor(
             val cacheRestored = callbacks.restoreOmnibarAutocomplete(prefillText)
             widgetFrom(widgetView)?.apply {
                 text = prefillText
-                selectAllText()
+                if (shouldSelectAllPrefill(onSearchResultsPage, openedInNewVisit)) {
+                    selectAllText()
+                }
             }
             // hideNativeInput hid the list directly without touching autoCompleteViewState,
             // so renderIfChanged skips re-showing on reopen. Surface it manually when the
@@ -942,6 +995,7 @@ class RealNativeInputManager @Inject constructor(
                     val imagesJson = widget.getImageAttachmentsJson()
                     val filesJson = widget.getFileAttachmentsJson()
                     val selectionsJson = widget.getTextSelectionsJson()
+                    val pastedJson = widget.getPastedTextsJson()
                     widget.text = ""
                     widget.clearAttachments()
                     callbacks.onDuckAiChatSubmitted(
@@ -952,6 +1006,7 @@ class RealNativeInputManager @Inject constructor(
                         imagesJson,
                         filesJson,
                         selectionsJson,
+                        pastedJson,
                     )
                     widget.clearSelectedTool()
                     widget.onPromptSubmitted()
@@ -992,6 +1047,7 @@ class RealNativeInputManager @Inject constructor(
         )
         widget.onChangeModelSubmitted = { modelId -> callbacks.onChangeModelSubmitted(modelId) }
         widget.onStartUsingWeeklyLimit = { callbacks.onStartUsingWeeklyLimit() }
+        widget.onDefaultModelSettingsRequested = { callbacks.onDefaultModelSettingsRequested() }
         widget.onBack = {
             hideNativeInput()
         }
@@ -1021,6 +1077,7 @@ class RealNativeInputManager @Inject constructor(
 
     private fun removeWidget(): Boolean {
         inputFocusJob.cancel()
+        chatIdJob.cancel()
         consumeInputFocusRequest()
         inputFocusUrlType = DuckAiChatUrlType.NotDuckAi
         newChatHintsView?.let(rootView::removeView)
@@ -1070,7 +1127,7 @@ class RealNativeInputManager @Inject constructor(
     /**
      * One layout serves both positions; the per-position placement that used to live in the two wrapper
      * XMLs is set here from [isBottom]: the row's side paddings, the card's resting margins, the inline nav
-     * buttons' gravity and margins, and the footer's bottom margin. The card's surface is set before attachment,
+     * buttons' gravity and margins. The card's surface is set before attachment,
      * since attaching starts state collection before configure runs. Its shape and horizontal insets stay
      * state-driven (the card's applyOmnibarShape); the leading fire is gated on bottom by the widget itself.
      */
@@ -1080,11 +1137,9 @@ class RealNativeInputManager @Inject constructor(
         // The card sits in the row LinearLayout, nested inside the footer dock, so reach it via the card
         // rather than the root's first child (which is the dock).
         val row = card.parent as View
-        val footer = view.findViewById<View>(R.id.nativeInputFooter)
         val res = view.resources
         val keyline1 = res.getDimensionPixelSize(com.duckduckgo.mobile.android.R.dimen.keyline_1)
         val keyline2 = res.getDimensionPixelSize(com.duckduckgo.mobile.android.R.dimen.keyline_2)
-        footer?.updateLayoutParams<MarginLayoutParams> { bottomMargin = if (isBottom) keyline2 else 0 }
         if (isBottom) {
             row.setPaddingRelative(keyline2, 0, keyline1, 0)
             card.updateLayoutParams<MarginLayoutParams> {
@@ -1201,13 +1256,13 @@ class RealNativeInputManager @Inject constructor(
                     if (chatId == null || !duckAiChatStore.hasMigrated()) {
                         flowOf(chatId)
                     } else {
-                        duckAiChatStore.getChatsFlow().map { chats -> chatId.takeIf { chats.any { it.chatId == chatId && !it.isVoice } } }
+                        duckAiChatStore.getChatFlow(chatId).map { chat -> chatId.takeIf { chat != null && !chat.isVoice } }
                     }
                 }
                 .distinctUntilChanged()
             // Picker tied to whether the current tab is a Duck.ai page that already has a chatId (existing chat) or new chat.
             bindModelPickerEnabledSource(chatIdFlow.map { it == null })
-            chatIdFlow
+            chatIdJob += chatIdFlow
                 .onEach {
                     isOnNewDuckAiChat = it == null
                     updateVoiceButtons(this)
@@ -1648,9 +1703,6 @@ class RealNativeInputManager @Inject constructor(
                     ),
                 )
             }
-            rootView.findViewById<View?>(R.id.browserLayout)?.let {
-                it.setPadding(it.paddingLeft, it.paddingTop, it.paddingRight, 0)
-            }
         }
         // The root is at full height from the moment it attaches, so painting it now would mask the
         // content while the card is still morphing out of the omnibar. Hold it until the morph lands.
@@ -1963,6 +2015,12 @@ internal fun shouldShowNavBar(isBrowserContext: Boolean, interactionLatched: Boo
 internal fun shouldAnimateNavBar(currentShown: Boolean?, targetShown: Boolean): Boolean =
     currentShown != targetShown
 
+// On the results page, the first open of the input in a visit selects the query so typing replaces it, and later opens in
+// the same visit keep the cursor at its end to refine it. Any other page's address is always selected. The page decides,
+// not the text: duck:// and file:// aren't web URLs.
+internal fun shouldSelectAllPrefill(onSearchResultsPage: Boolean, openedInNewVisit: Boolean): Boolean =
+    !onSearchResultsPage || openedInNewVisit
+
 internal fun Uri.isDuckAiSettingsUrl(duckChat: DuckChat): Boolean =
     duckChat.isDuckChatUrl(this) && getQueryParameter("settings") == "open"
 
@@ -1979,5 +2037,39 @@ internal fun classifyDuckAiChatUrl(rawUrl: String?, duckChat: DuckChat): DuckAiC
         (path.isEmpty() || path == "/chat") && uri.getQueryParameter("mode") != "voice-mode" &&
             !uri.isDuckAiSettingsUrl(duckChat) -> DuckAiChatUrlType.NewChat
         else -> DuckAiChatUrlType.OtherDuckAiPage
+    }
+}
+
+// Listens only while attached, on the observer of that attachment, and unbinds from it on detach: an observer taken while
+// detached is merged into the window's on attach, and a listener left there would keep this tab alive.
+private suspend fun View.awaitWindowFocus() {
+    if (hasWindowFocus()) return
+    windowFocus().firstOrNull { it }
+}
+
+private fun View.windowFocus(): Flow<Boolean> = callbackFlow {
+    var observer: ViewTreeObserver? = null
+    val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { trySend(it) }
+    fun unbind() {
+        observer?.takeIf { it.isAlive }?.removeOnWindowFocusChangeListener(focusListener)
+        observer = null
+    }
+    fun bind() {
+        unbind()
+        observer = viewTreeObserver.also { it.addOnWindowFocusChangeListener(focusListener) }
+        trySend(hasWindowFocus())
+    }
+    val attachListener = object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: View) = bind()
+        override fun onViewDetachedFromWindow(v: View) {
+            unbind()
+            trySend(false)
+        }
+    }
+    addOnAttachStateChangeListener(attachListener)
+    if (isAttachedToWindow) bind()
+    awaitClose {
+        removeOnAttachStateChangeListener(attachListener)
+        unbind()
     }
 }

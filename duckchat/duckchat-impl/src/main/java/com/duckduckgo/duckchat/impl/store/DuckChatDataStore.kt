@@ -20,6 +20,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.duckduckgo.app.di.AppCoroutineScope
@@ -35,6 +36,8 @@ import com.duckduckgo.duckchat.impl.store.SharedPreferencesDuckChatDataStore.Key
 import com.duckduckgo.duckchat.impl.store.SharedPreferencesDuckChatDataStore.Keys.DUCK_AI_INPUT_SCREEN_EVER_ENABLED
 import com.duckduckgo.duckchat.impl.store.SharedPreferencesDuckChatDataStore.Keys.DUCK_AI_INPUT_SCREEN_USER_SETTING
 import com.duckduckgo.duckchat.impl.store.SharedPreferencesDuckChatDataStore.Keys.DUCK_AI_LAST_USED_TOGGLE_POSITION
+import com.duckduckgo.duckchat.impl.store.SharedPreferencesDuckChatDataStore.Keys.DUCK_AI_ON_DEVICE_AI_ENABLED
+import com.duckduckgo.duckchat.impl.store.SharedPreferencesDuckChatDataStore.Keys.DUCK_AI_ON_DEVICE_AI_PROMPT_DISMISSED_COUNT
 import com.duckduckgo.duckchat.impl.store.SharedPreferencesDuckChatDataStore.Keys.DUCK_AI_TERMS_ACCEPTED
 import com.duckduckgo.duckchat.impl.store.SharedPreferencesDuckChatDataStore.Keys.DUCK_CHAT_BACKGROUND_TIMESTAMP
 import com.duckduckgo.duckchat.impl.store.SharedPreferencesDuckChatDataStore.Keys.DUCK_CHAT_HISTORY_ENABLED
@@ -135,6 +138,16 @@ interface DuckChatDataStore {
 
     suspend fun isAutomaticPageContextAttachmentEnabled(): Boolean
 
+    suspend fun setOnDeviceAiEnabled(enabled: Boolean)
+
+    fun observeOnDeviceAiEnabled(): Flow<Boolean>
+
+    suspend fun isOnDeviceAiEnabled(): Boolean
+
+    suspend fun onDeviceAiPromptDismissedCount(): Int
+
+    suspend fun incrementOnDeviceAiPromptDismissed()
+
     suspend fun setChatSuggestionsUserSetting(enabled: Boolean)
 
     suspend fun hasUserAcceptedTerms(): Boolean
@@ -209,6 +222,8 @@ class SharedPreferencesDuckChatDataStore @Inject constructor(
         val DUCK_CHAT_BACKGROUND_TIMESTAMP = longPreferencesKey(name = "DUCK_CHAT_BACKGROUND_TIMESTAMP")
         val DUCK_CHAT_HISTORY_ENABLED = booleanPreferencesKey(name = "DUCK_CHAT_HISTORY_ENABLED")
         val DUCK_AI_AUTOMATIC_CONTEXT_ATTACHMENT = booleanPreferencesKey(name = "DUCK_AI_AUTOMATIC_CONTEXT_ATTACHMENT")
+        val DUCK_AI_ON_DEVICE_AI_ENABLED = booleanPreferencesKey(name = "DUCK_AI_ON_DEVICE_AI_ENABLED")
+        val DUCK_AI_ON_DEVICE_AI_PROMPT_DISMISSED_COUNT = intPreferencesKey(name = "DUCK_AI_ON_DEVICE_AI_PROMPT_DISMISSED_COUNT")
         val DUCK_AI_CHAT_SUGGESTIONS_USER_SETTING = booleanPreferencesKey(name = "DUCK_AI_CHAT_SUGGESTIONS_USER_SETTING")
         val DUCK_AI_TERMS_ACCEPTED = booleanPreferencesKey(name = "DUCK_AI_TERMS_ACCEPTED")
         val DUCK_AI_HAS_SUBMITTED_PROMPT = booleanPreferencesKey(name = "DUCK_AI_HAS_SUBMITTED_PROMPT")
@@ -448,6 +463,27 @@ class SharedPreferencesDuckChatDataStore @Inject constructor(
 
     override suspend fun isAutomaticPageContextAttachmentEnabled() =
         store.data.firstOrNull()?.let { it[DUCK_AI_AUTOMATIC_CONTEXT_ATTACHMENT] } ?: false
+
+    override suspend fun setOnDeviceAiEnabled(enabled: Boolean) {
+        store.edit { prefs -> prefs[DUCK_AI_ON_DEVICE_AI_ENABLED] = enabled }
+    }
+
+    override fun observeOnDeviceAiEnabled(): Flow<Boolean> =
+        store.data
+            .map { prefs -> prefs[DUCK_AI_ON_DEVICE_AI_ENABLED] ?: false }
+            .distinctUntilChanged()
+
+    override suspend fun isOnDeviceAiEnabled(): Boolean =
+        store.data.firstOrNull()?.let { it[DUCK_AI_ON_DEVICE_AI_ENABLED] } ?: false
+
+    override suspend fun onDeviceAiPromptDismissedCount(): Int =
+        store.data.firstOrNull()?.let { it[DUCK_AI_ON_DEVICE_AI_PROMPT_DISMISSED_COUNT] } ?: 0
+
+    override suspend fun incrementOnDeviceAiPromptDismissed() {
+        store.edit { prefs ->
+            prefs[DUCK_AI_ON_DEVICE_AI_PROMPT_DISMISSED_COUNT] = (prefs[DUCK_AI_ON_DEVICE_AI_PROMPT_DISMISSED_COUNT] ?: 0) + 1
+        }
+    }
 
     override suspend fun setChatSuggestionsUserSetting(enabled: Boolean) {
         store.edit { prefs -> prefs[DUCK_AI_CHAT_SUGGESTIONS_USER_SETTING] = enabled }

@@ -120,7 +120,7 @@ interface SyncService {
     @GET("$SYNC_PROD_ENVIRONMENT_URL/sync/settings")
     fun settingsSince(@Header("Authorization") token: String, @Query("since") since: String): Call<JSONObject>
 
-    @DELETE("$SYNC_PROD_ENVIRONMENT_URL/sync/ai_chats")
+    @DELETE("$SYNC_PROD_ENVIRONMENT_URL$AI_CHATS_PATH")
     fun deleteAiChats(
         @Header("Authorization") token: String,
         @Query("until") until: String,
@@ -132,7 +132,7 @@ interface SyncService {
         @Body body: JSONObject,
     ): Call<JSONObject>
 
-    @PATCH("$SYNC_PROD_ENVIRONMENT_URL/sync/ai_chats")
+    @PATCH("$SYNC_PROD_ENVIRONMENT_URL$AI_CHATS_PATH")
     fun patchChats(
         @Header("Authorization") token: String,
         @Body body: RequestBody,
@@ -205,6 +205,7 @@ interface SyncService {
 
         const val EXCHANGE_CHANNEL_PATH_PREFIX = "/sync/v2/exchange/"
         const val AUDIT_LOG_PATH = "/sync/account/audit-log"
+        const val AI_CHATS_PATH = "/sync/ai_chats"
     }
 }
 

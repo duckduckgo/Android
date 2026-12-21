@@ -19,7 +19,7 @@ package com.duckduckgo.duckchat.impl.nativeinput
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
-import com.duckduckgo.duckchat.store.impl.DuckAiChat
+import com.duckduckgo.duckchat.impl.models.forNewChat
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -81,24 +81,25 @@ class RealEffectiveModelProvider @Inject constructor(
         val modelChangeMode: Boolean,
         val chatModel: String?,
         val resolved: Boolean,
+        val newChatModelId: String? = null,
     )
 
     // Keyed by chat: two tabs can sit in a model-change window at once, and each keeps its own pick.
     private val recoveryPicks = MutableStateFlow<Map<String?, String>>(emptyMap())
 
     // Observed rather than read once per chatId, so a model the FE writes back later still lands.
-    private val chats: Flow<List<DuckAiChat>?> = duckAiChatStore.getChatsFlow()
-        .map<List<DuckAiChat>, List<DuckAiChat>?> { it }
+    private val chatModels: Flow<Map<String, String>?> = duckAiChatStore.getChatModelsFlow()
+        .map<Map<String, String>, Map<String, String>?> { it }
         .onStart { emit(null) }
 
     private val activeChat: Flow<ActiveChat> = combine(
-        nativeInputStateProvider.state.map { it.chatId to it.modelChangeMode }.distinctUntilChanged(),
-        chats,
-    ) { (chatId, modelChangeMode), chats ->
+        nativeInputStateProvider.state.map { Triple(it.chatId, it.modelChangeMode, it.newChatModelId) }.distinctUntilChanged(),
+        chatModels,
+    ) { (chatId, modelChangeMode, newChatModelId), chatModels ->
         when {
-            chatId == null -> ActiveChat(null, modelChangeMode, null, resolved = true)
-            chats == null -> ActiveChat(chatId, modelChangeMode, null, resolved = false)
-            else -> ActiveChat(chatId, modelChangeMode, chats.firstOrNull { it.chatId == chatId }?.model, resolved = true)
+            chatId == null -> ActiveChat(null, modelChangeMode, null, resolved = true, newChatModelId = newChatModelId)
+            chatModels == null -> ActiveChat(chatId, modelChangeMode, null, resolved = false)
+            else -> ActiveChat(chatId, modelChangeMode, chatModels[chatId], resolved = true)
         }
     }
 
@@ -114,7 +115,8 @@ class RealEffectiveModelProvider @Inject constructor(
             ?.takeIf { it in modelIds }
         EffectiveModel.Resolved(
             chatId = chat.chatId,
-            modelId = recovered ?: chat.chatModel?.takeIf { it in modelIds } ?: modelState.selectedModelId,
+            modelId = recovered ?: chat.chatModel?.takeIf { it in modelIds }
+                ?: modelState.forNewChat(chat.newChatModelId, pickedReasoningMode = null).selectedModelId,
         )
     }.distinctUntilChanged()
 

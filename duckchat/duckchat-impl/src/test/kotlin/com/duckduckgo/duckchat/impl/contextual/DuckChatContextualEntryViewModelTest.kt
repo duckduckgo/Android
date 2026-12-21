@@ -18,18 +18,32 @@ package com.duckduckgo.duckchat.impl.contextual
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
+import com.duckduckgo.browsermode.api.BrowserMode
+import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.api.DuckAiHostProvider
+import com.duckduckgo.duckchat.api.DuckAiPdfMetadata
+import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
+import com.duckduckgo.duckchat.impl.models.AIChatModel
+import com.duckduckgo.duckchat.impl.models.AvailableReasoningMode
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
+import com.duckduckgo.duckchat.impl.models.ModelSource
+import com.duckduckgo.duckchat.impl.models.ModelState
+import com.duckduckgo.duckchat.impl.models.ReasoningEffort
+import com.duckduckgo.duckchat.impl.models.ReasoningMode
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelPageType
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.pixel.InputOutcomeTracker
+import com.duckduckgo.duckchat.impl.pixel.PageContextErrorShown
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.RealTextSelectionPayloadBuilder
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.RealTextSelectionRepository
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPayloadBuilder
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiEntryWideEvent
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
+import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
+import com.duckduckgo.feature.toggles.api.Toggle
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
 import org.json.JSONObject
@@ -37,13 +51,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RuntimeEnvironment
@@ -51,14 +69,25 @@ import org.robolectric.RuntimeEnvironment
 @RunWith(AndroidJUnit4::class)
 class DuckChatContextualEntryViewModelTest {
 
+    @get:Rule
+    val coroutineRule = CoroutineTestRule()
+
     private val store: ContextualEntryPromptStore = mock()
     private val duckChatPixels: DuckChatPixels = mock()
-    private val modelManager: DuckAiModelManager = mock()
+    private val modelStateFlow = MutableStateFlow(ModelState())
+    private val modelManager: DuckAiModelManager = mock { on { modelState } doReturn modelStateFlow }
     private val selectionJourney: DuckAiSelectionJourneyWideEvent = mock()
     private val inputOutcomeTracker: InputOutcomeTracker = mock()
     private val entryWideEvent: DuckAiEntryWideEvent = mock()
+    private val duckChatFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java)
     private val textSelectionRepository = RealTextSelectionRepository(lazy { duckChatPixels }, selectionJourney)
-    private val viewModel = DuckChatContextualEntryViewModel(
+    private val pdfPageContextResolver: PdfPageContextResolver = mock()
+    private val errorStore = FakeNativeInputErrorStore()
+    private val viewModel = createViewModel(BrowserMode.REGULAR).also {
+        duckChatFeature.nativeInputErrorFooter().setRawStoredState(Toggle.State(enable = true))
+    }
+
+    private fun createViewModel(browserMode: BrowserMode) = DuckChatContextualEntryViewModel(
         store,
         duckChatPixels,
         modelManager,
@@ -67,10 +96,96 @@ class DuckChatContextualEntryViewModelTest {
         selectionJourney,
         inputOutcomeTracker,
         entryWideEvent,
+        duckChatFeature,
+        browserMode,
+        pdfPageContextResolver,
+        PageContextAttachErrors(
+            RuntimeEnvironment.getApplication(),
+            errorStore,
+            duckChatPixels,
+            duckChatFeature,
+        ),
     )
 
     private val validContext = """{"title":"Example","url":"https://example.com","content":"some page content"}"""
     private val samplePrompt = NativeInputPrompt("hi", "model-1", "high", "tool-1", null, null)
+    private val sampleImages = JSONArray().put(JSONObject().put("data", "abc").put("format", "png"))
+
+    @Test
+    fun whenOpenedToAskAboutPageAndNoPageArrivesThenCantReadErrorAfterTimeout() {
+        viewModel.start("tab-1", askedAboutPage = true)
+
+        coroutineRule.testScope.testScheduler.advanceTimeBy(4_999)
+        assertNull(errorStore.shownMessage("tab-1"))
+        verify(duckChatPixels, never()).reportContextualPageContextErrorShown(any())
+        coroutineRule.testScope.testScheduler.advanceTimeBy(2)
+
+        assertEquals("This page can't be read. Try adding it again.", errorStore.shownMessage("tab-1"))
+        coroutineRule.testScope.testScheduler.advanceTimeBy(10_000)
+        verify(duckChatPixels, times(1)).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_TIMEOUT)
+    }
+
+    @Test
+    fun whenPageArrivesAfterTheTimeoutThenAttachedAndErrorCleared() {
+        viewModel.start("tab-1", askedAboutPage = true)
+        coroutineRule.testScope.testScheduler.advanceTimeBy(5_001)
+
+        viewModel.onPageContextReceived(validContext)
+
+        assertEquals(validContext, viewModel.viewState.value.attachedContext?.serialized)
+        assertNull(errorStore.shownMessage("tab-1"))
+        verify(duckChatPixels, times(1)).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_TIMEOUT)
+    }
+
+    @Test
+    fun whenOpenedForNewChatAndNoPageArrivesThenNoError() {
+        viewModel.start("tab-1")
+
+        coroutineRule.testScope.testScheduler.advanceTimeBy(10_000)
+
+        assertNull(errorStore.shownMessage("tab-1"))
+        verify(duckChatPixels, never()).reportContextualPageContextErrorShown(any())
+    }
+
+    @Test
+    fun whenOpenedToAskAboutPageAndPageArrivesInTimeThenAttachedWithoutError() {
+        viewModel.start("tab-1", askedAboutPage = true)
+
+        viewModel.onPageContextReceived(validContext)
+        coroutineRule.testScope.testScheduler.advanceTimeBy(10_000)
+
+        assertEquals(validContext, viewModel.viewState.value.attachedContext?.serialized)
+        assertNull(errorStore.shownMessage("tab-1"))
+    }
+
+    @Test
+    fun whenOpenedToAskAboutPageOnTooLargePdfThenFileSizeError() = runTest {
+        whenever(pdfPageContextResolver.getMetadata("tab-1")).thenReturn(
+            DuckAiPdfMetadata("document.pdf", "https://example.com/document.pdf", DuckAiPdfMetadata.Availability.TOO_LARGE),
+        )
+        viewModel.start("tab-1", askedAboutPage = true)
+
+        viewModel.onPageContextReceived(
+            """{"title":"document.pdf","url":"https://example.com/document.pdf","mimeType":"application/pdf","attachable":false}""",
+        )
+
+        assertEquals("This file is too large. The maximum file size is 30MB.", errorStore.shownMessage("tab-1"))
+        assertNull(viewModel.viewState.value.attachedContext)
+        verify(duckChatPixels).reportContextualPageContextErrorShown(PageContextErrorShown.PDF_TOO_LARGE)
+    }
+
+    @Test
+    fun whenAttachRequestedWithoutPageThenPageRequestedAndCantReadErrorAfterTimeout() = runTest {
+        viewModel.start("tab-1")
+
+        viewModel.commands.test {
+            viewModel.onAttachContextRequested()
+            assertEquals(DuckChatContextualEntryViewModel.Command.RequestPageContext, awaitItem())
+        }
+        coroutineRule.testScope.testScheduler.advanceTimeBy(5_001)
+
+        assertEquals("This page can't be read. Try adding it again.", errorStore.shownMessage("tab-1"))
+    }
 
     @Test
     fun whenValidPageContextReceivedThenAttached() {
@@ -134,7 +249,7 @@ class DuckChatContextualEntryViewModelTest {
         viewModel.onContextRemoved()
 
         viewModel.commands.test {
-            viewModel.onSuggestionSubmitted(samplePrompt)
+            viewModel.onSuggestionSubmitted(samplePrompt, "key-takeaways")
             assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
         }
 
@@ -148,7 +263,7 @@ class DuckChatContextualEntryViewModelTest {
         viewModel.start("tab-1")
 
         viewModel.commands.test {
-            viewModel.onSuggestionSubmitted(samplePrompt)
+            viewModel.onSuggestionSubmitted(samplePrompt, "key-takeaways")
             assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
         }
 
@@ -172,6 +287,83 @@ class DuckChatContextualEntryViewModelTest {
     }
 
     @Test
+    fun whenSummarizeSubmittedWithLocalModelsOnThenPromptCarriesSummarizeLocalTask() = runTest {
+        duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
+        viewModel.start("tab-1")
+
+        viewModel.commands.test {
+            viewModel.onSummarizeSubmitted(samplePrompt)
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertEquals("summarize", captor.firstValue.prompt.localTask)
+        assertEquals("summarize-page", captor.firstValue.prompt.suggestionId)
+    }
+
+    @Test
+    fun whenSummarizeSubmittedWithLocalModelsOffThenNoLocalTask() = runTest {
+        duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = false))
+        viewModel.start("tab-1")
+
+        viewModel.commands.test {
+            viewModel.onSummarizeSubmitted(samplePrompt)
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertNull(captor.firstValue.prompt.localTask)
+        assertNull(captor.firstValue.prompt.suggestionId)
+    }
+
+    @Test
+    fun whenSuggestionSubmittedWithLocalModelsOnThenPromptCarriesItsSuggestionIdAndNoLocalTask() = runTest {
+        duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
+        viewModel.start("tab-1")
+
+        viewModel.commands.test {
+            viewModel.onSuggestionSubmitted(samplePrompt, "key-takeaways")
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertEquals("key-takeaways", captor.firstValue.prompt.suggestionId)
+        assertNull(captor.firstValue.prompt.localTask)
+    }
+
+    @Test
+    fun whenSuggestionSubmittedWithLocalModelsOffThenNoSuggestionId() = runTest {
+        duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = false))
+        viewModel.start("tab-1")
+
+        viewModel.commands.test {
+            viewModel.onSuggestionSubmitted(samplePrompt, "key-takeaways")
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertNull(captor.firstValue.prompt.suggestionId)
+    }
+
+    @Test
+    fun whenPromptTypedThenNoLocalTask() = runTest {
+        viewModel.start("tab-1")
+
+        viewModel.commands.test {
+            viewModel.onPromptSubmitted(samplePrompt)
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertEquals(null, captor.firstValue.prompt.localTask)
+    }
+
+    @Test
     fun whenPromptTypedThenTermsConsentIsCarried() = runTest {
         viewModel.start("tab-1")
 
@@ -186,13 +378,101 @@ class DuckChatContextualEntryViewModelTest {
     }
 
     @Test
-    fun whenSuggestionSubmittedThenUnifiedInputPromptSubmittedPixelFired() = runTest {
+    fun whenSuggestionSubmittedWithAttachedImageThenImageIsStoredAndReportedInPixel() = runTest {
+        val images = JSONArray().put(JSONObject().put("data", "abc").put("format", "png"))
+        viewModel.start("tab-1")
+
+        viewModel.commands.test {
+            viewModel.onSuggestionSubmitted(samplePrompt.copy(imagesJson = images), "key-takeaways")
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertEquals(images, captor.firstValue.prompt.imagesJson)
+        verify(duckChatPixels).firePromptSubmitted(
+            selectedTool = eq("none"),
+            modelId = any(),
+            reasoningEffort = any(),
+            hasImageAttachment = eq(true),
+            hasFileAttachment = eq(false),
+            hasPastedText = eq(false),
+            hasText = eq(true),
+            surface = any(),
+            defaultMode = anyOrNull(),
+            tabId = any(),
+            pageType = any(),
+            addressBarEntryPoint = anyOrNull(),
+            modelSource = anyOrNull(),
+            browserMode = any(),
+        )
+    }
+
+    @Test
+    fun whenSuggestionSubmittedThenUnifiedInputPromptSubmittedPixelReportsThePromptsModel() = runTest {
         viewModel.start("tab-1")
         whenever(modelManager.getSelectedModelId()).thenReturn("gpt-5.2")
         whenever(modelManager.getResolvedReasoningEffort()).thenReturn("low")
 
         viewModel.commands.test {
-            viewModel.onSuggestionSubmitted(samplePrompt)
+            viewModel.onSuggestionSubmitted(samplePrompt, "key-takeaways")
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        verify(duckChatPixels).firePromptSubmitted(
+            selectedTool = "none",
+            modelId = "model-1",
+            reasoningEffort = "high",
+            hasImageAttachment = false,
+            hasFileAttachment = false,
+            hasPastedText = false,
+            hasText = true,
+            surface = DuckChatPixelSurface.CONTEXTUAL_CHAT,
+            defaultMode = null,
+            tabId = "tab-1",
+            pageType = DuckChatPixelPageType.CONTEXTUAL,
+            addressBarEntryPoint = null,
+            modelSource = null,
+            browserMode = BrowserMode.REGULAR,
+        )
+    }
+
+    @Test
+    fun whenSuggestionSubmittedInFireModeThenUnifiedInputPromptSubmittedPixelReportsFireMode() = runTest {
+        val viewModel = createViewModel(BrowserMode.FIRE)
+        viewModel.start("tab-1")
+
+        viewModel.commands.test {
+            viewModel.onSuggestionSubmitted(samplePrompt, "key-takeaways")
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        verify(duckChatPixels).firePromptSubmitted(
+            selectedTool = "none",
+            modelId = "model-1",
+            reasoningEffort = "high",
+            hasImageAttachment = false,
+            hasFileAttachment = false,
+            hasPastedText = false,
+            hasText = true,
+            surface = DuckChatPixelSurface.CONTEXTUAL_CHAT,
+            defaultMode = null,
+            tabId = "tab-1",
+            pageType = DuckChatPixelPageType.CONTEXTUAL,
+            addressBarEntryPoint = null,
+            modelSource = null,
+            browserMode = BrowserMode.FIRE,
+        )
+    }
+
+    @Test
+    fun whenSuggestionPromptCarriesNoModelThenPixelReportsTheGlobalSelectionTheRequestFallsBackTo() = runTest {
+        viewModel.start("tab-1")
+        whenever(modelManager.getSelectedModelId()).thenReturn("gpt-5.2")
+        whenever(modelManager.getResolvedReasoningEffort()).thenReturn("low")
+
+        viewModel.commands.test {
+            viewModel.onSuggestionSubmitted(samplePrompt.copy(modelId = null, reasoningEffort = null), "key-takeaways")
             assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
         }
 
@@ -202,17 +482,20 @@ class DuckChatContextualEntryViewModelTest {
             reasoningEffort = "low",
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             hasText = true,
             surface = DuckChatPixelSurface.CONTEXTUAL_CHAT,
             defaultMode = null,
             tabId = "tab-1",
             pageType = DuckChatPixelPageType.CONTEXTUAL,
             addressBarEntryPoint = null,
+            modelSource = null,
+            browserMode = BrowserMode.REGULAR,
         )
     }
 
     @Test
-    fun whenSummarizeSubmittedThenUnifiedInputPromptSubmittedPixelFired() = runTest {
+    fun whenSummarizeSubmittedThenUnifiedInputPromptSubmittedPixelReportsThePromptsModel() = runTest {
         viewModel.start("tab-1")
         viewModel.onPageContextReceived(validContext)
         whenever(modelManager.getSelectedModelId()).thenReturn("gpt-5.2")
@@ -225,16 +508,88 @@ class DuckChatContextualEntryViewModelTest {
 
         verify(duckChatPixels).firePromptSubmitted(
             selectedTool = "none",
-            modelId = "gpt-5.2",
-            reasoningEffort = "low",
+            modelId = "model-1",
+            reasoningEffort = "high",
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             hasText = true,
             surface = DuckChatPixelSurface.CONTEXTUAL_CHAT,
             defaultMode = null,
             tabId = "tab-1",
             pageType = DuckChatPixelPageType.CONTEXTUAL,
             addressBarEntryPoint = null,
+            modelSource = null,
+            browserMode = BrowserMode.REGULAR,
+        )
+    }
+
+    @Test
+    fun whenResetOnAndSummarizeSentOnTheDefaultThenModelSourceIsDefault() = runTest {
+        givenResetOnWithTierDefaultSelected()
+        viewModel.start("tab-1")
+        viewModel.onPageContextReceived(validContext)
+
+        viewModel.onSummarizeSubmitted(NativeInputPrompt("Summarize", "gpt-6-luna", "none", null, null, null))
+
+        verifyUnifiedPixel(modelId = "gpt-6-luna", reasoningEffort = "none", modelSource = ModelSource.DEFAULT)
+    }
+
+    @Test
+    fun whenResetOnAndSuggestionSentOnASheetPickThenModelSourceIsPicked() = runTest {
+        givenResetOnWithTierDefaultSelected()
+        viewModel.start("tab-1")
+
+        viewModel.onSuggestionSubmitted(NativeInputPrompt("hi", "other-model", null, null, null, null), "key-takeaways")
+
+        verifyUnifiedPixel(modelId = "other-model", reasoningEffort = null, modelSource = ModelSource.PICKED)
+    }
+
+    @Test
+    fun whenResetOffAndSummarizeSentThenNoModelSource() = runTest {
+        modelStateFlow.value = tierDefaultState()
+        viewModel.start("tab-1")
+        viewModel.onPageContextReceived(validContext)
+
+        viewModel.onSummarizeSubmitted(NativeInputPrompt("Summarize", "gpt-6-luna", "none", null, null, null))
+
+        verifyUnifiedPixel(modelId = "gpt-6-luna", reasoningEffort = "none", modelSource = null)
+    }
+
+    private fun givenResetOnWithTierDefaultSelected() {
+        duckChatFeature.resetModelForNewChats().setRawStoredState(Toggle.State(enable = true))
+        modelStateFlow.value = tierDefaultState()
+    }
+
+    private fun tierDefaultState(): ModelState {
+        val fast = AvailableReasoningMode(ReasoningMode.FAST, ReasoningEffort.NONE)
+        return ModelState(
+            models = listOf(
+                AIChatModel("gpt-6-luna", "Luna", "Luna", "Luna", listOf("free"), true, supportedReasoningEfforts = listOf(ReasoningEffort.NONE)),
+                AIChatModel("other-model", "Other", "Other", "Other", listOf("free"), true),
+            ),
+            selectedModelId = "gpt-6-luna",
+            selectedReasoningMode = ReasoningMode.FAST,
+            availableReasoningModes = listOf(fast),
+        )
+    }
+
+    private fun verifyUnifiedPixel(modelId: String?, reasoningEffort: String?, modelSource: ModelSource?) {
+        verify(duckChatPixels).firePromptSubmitted(
+            selectedTool = "none",
+            modelId = modelId,
+            reasoningEffort = reasoningEffort,
+            hasImageAttachment = false,
+            hasFileAttachment = false,
+            hasPastedText = false,
+            hasText = true,
+            surface = DuckChatPixelSurface.CONTEXTUAL_CHAT,
+            defaultMode = null,
+            tabId = "tab-1",
+            pageType = DuckChatPixelPageType.CONTEXTUAL,
+            addressBarEntryPoint = null,
+            modelSource = modelSource,
+            browserMode = BrowserMode.REGULAR,
         )
     }
 
@@ -253,12 +608,15 @@ class DuckChatContextualEntryViewModelTest {
             reasoningEffort = any(),
             hasImageAttachment = any(),
             hasFileAttachment = any(),
+            hasPastedText = any(),
             hasText = any(),
             surface = any(),
             defaultMode = anyOrNull(),
             tabId = anyOrNull(),
             pageType = any(),
             addressBarEntryPoint = anyOrNull(),
+            modelSource = anyOrNull(),
+            browserMode = any(),
         )
     }
 
@@ -385,6 +743,105 @@ class DuckChatContextualEntryViewModelTest {
         viewModel.onPageContextReceived(validContext)
 
         assertNull(viewModel.viewState.value.attachedContext)
+    }
+
+    @Test
+    fun whenImageAttachedThenPageContextNotAttached() {
+        viewModel.start("tab-1")
+        viewModel.onImageAttached()
+
+        viewModel.onPageContextReceived(validContext)
+
+        assertNull(viewModel.viewState.value.attachedContext)
+    }
+
+    @Test
+    fun whenSuggestionSubmittedWithImageThenPageContextNotAttached() = runTest {
+        viewModel.start("tab-1")
+        viewModel.onImageAttached()
+        viewModel.onPageContextReceived(validContext)
+
+        viewModel.commands.test {
+            viewModel.onSuggestionSubmitted(samplePrompt.copy(imagesJson = sampleImages), "key-takeaways")
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertNull(captor.firstValue.serializedPageContext)
+    }
+
+    @Test
+    fun whenPageRemovedAndSuggestionSubmittedWithImageFromComposerThenRemovedPageNotReAttached() = runTest {
+        viewModel.start("tab-1")
+        viewModel.onPageContextReceived(validContext)
+        viewModel.onContextRemoved()
+
+        viewModel.commands.test {
+            viewModel.onSuggestionSubmitted(samplePrompt.copy(imagesJson = sampleImages), "key-takeaways")
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertNull(captor.firstValue.serializedPageContext)
+    }
+
+    @Test
+    fun whenAskedAboutImageIsRemovedAndPageSuggestionSubmittedThenPageContextAttached() = runTest {
+        viewModel.start("tab-1")
+        viewModel.onImageAttached()
+        viewModel.onPageContextReceived(validContext)
+
+        viewModel.commands.test {
+            viewModel.onSuggestionSubmitted(samplePrompt, "key-takeaways")
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertEquals(validContext, captor.firstValue.serializedPageContext)
+    }
+
+    @Test
+    fun whenPageRequestedWithImageBeforePageArrivesThenPageAttachedOnArrival() = runTest {
+        viewModel.start("tab-1")
+        viewModel.onImageAttached()
+
+        viewModel.commands.test {
+            viewModel.onAttachContextRequested()
+            assertEquals(DuckChatContextualEntryViewModel.Command.RequestPageContext, awaitItem())
+        }
+        viewModel.onPageContextReceived(validContext)
+        coroutineRule.testScope.testScheduler.advanceTimeBy(5_001)
+
+        assertEquals(validContext, viewModel.viewState.value.attachedContext?.serialized)
+        assertNull(errorStore.shownMessage("tab-1"))
+    }
+
+    @Test
+    fun whenPageRequestedWithTextSelectionBeforePageArrivesThenPageAttachedOnArrival() = runTest {
+        viewModel.start("tab-1")
+        textSelectionRepository.add("tab-1", "selected words", "https://example.com")
+
+        viewModel.commands.test {
+            viewModel.onAttachContextRequested()
+            assertEquals(DuckChatContextualEntryViewModel.Command.RequestPageContext, awaitItem())
+        }
+        viewModel.onPageContextReceived(validContext)
+
+        assertEquals(validContext, viewModel.viewState.value.attachedContext?.serialized)
+    }
+
+    @Test
+    fun whenContextManuallyAttachedWithImageThenPageContextAttached() {
+        viewModel.start("tab-1")
+        viewModel.onImageAttached()
+        viewModel.onPageContextReceived(validContext)
+
+        viewModel.onAttachContextRequested()
+
+        assertEquals(validContext, viewModel.viewState.value.attachedContext?.serialized)
     }
 
     @Test
@@ -588,7 +1045,7 @@ class DuckChatContextualEntryViewModelTest {
     fun whenSuggestionSubmittedThenReportsSuggestedPromptOutcome() = runTest {
         viewModel.start("tab-1")
 
-        viewModel.onSuggestionSubmitted(samplePrompt)
+        viewModel.onSuggestionSubmitted(samplePrompt, "key-takeaways")
 
         verify(inputOutcomeTracker).suggestedPrompt()
     }

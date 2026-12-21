@@ -41,7 +41,6 @@ import kotlin.time.Duration.Companion.seconds
 
 class ImportGoogleBookmarksViewModel @AssistedInject constructor(
     @Assisted private val params: BookmarksImportParams,
-    @Assisted private val isRedesignEnabled: Boolean,
     private val importJourney: ImportGoogleBookmarksJourney,
     private val promotionPlugins: PluginPoint<BookmarksImportScreenPromotionPlugin>,
 ) : ViewModel() {
@@ -105,7 +104,7 @@ class ImportGoogleBookmarksViewModel @AssistedInject constructor(
     }
 
     private suspend fun showSuccess(importedCount: Int) {
-        val promo = if (isRedesignEnabled) findEligiblePromo(importedCount) else null
+        val promo = findEligiblePromo(importedCount)
         _viewState.update { it.copy(viewMode = ViewMode.Success(importedCount, promo)) }
     }
 
@@ -163,18 +162,16 @@ class ImportGoogleBookmarksViewModel @AssistedInject constructor(
     interface Factory {
         fun create(
             params: BookmarksImportParams,
-            isRedesignEnabled: Boolean,
         ): ImportGoogleBookmarksViewModel
 
         class Provider(
             private val assistedFactory: Factory,
             private val params: BookmarksImportParams,
-            private val isRedesignEnabled: Boolean,
         ) : ViewModelProvider.Factory {
 
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return assistedFactory.create(params, isRedesignEnabled) as T
+                return assistedFactory.create(params) as T
             }
         }
     }

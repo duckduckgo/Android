@@ -78,14 +78,14 @@ class OnboardingDialogShownPixelsTest {
 
     @Test
     fun `fires the search experience shown pixel for the input screen`() {
-        testee.fireFor(NewUserOnboardingActivityDialog.InputScreen())
+        testee.fireFor(NewUserOnboardingActivityDialog.InputScreen)
 
         verify(pixel).fire(AppPixelName.PREONBOARDING_CHOOSE_SEARCH_EXPERIENCE_IMPRESSIONS_UNIQUE, type = Unique())
     }
 
     @Test
     fun `fires nothing for the dialogs legacy had no shown pixel for`() {
-        testee.fireFor(NewUserOnboardingActivityDialog.WidgetPrompt)
+        testee.fireFor(NewUserOnboardingActivityDialog.WidgetPrompt())
         testee.fireFor(
             NewUserOnboardingActivityDialog.InputScreenPreview(
                 isSearchDefault = true,
@@ -97,12 +97,12 @@ class OnboardingDialogShownPixelsTest {
         testee.fireFor(NewUserOnboardingActivityDialog.SegmentedComparisonChart(ComparisonChartConfig.SegmentedSearchPath))
         testee.fireFor(
             NewUserOnboardingActivityDialog.PreferenceSelector(
-                titleRes = R.string.searchPathPreferenceSelectorTitle,
+                titleRes = R.string.noAiPathPreferenceSelectorTitle,
                 rows = listOf(
                     ContentConfig.PreferenceSelector.Row(
-                        preference = OnboardingPreference.SEARCH_HISTORY,
+                        preference = OnboardingPreference.SEARCH_ASSIST,
                         iconRes = null,
-                        primaryText = TextConfig.Literal("history"),
+                        primaryText = TextConfig.Literal("search assist"),
                         secondaryText = null,
                         initiallyEnabled = true,
                     ),

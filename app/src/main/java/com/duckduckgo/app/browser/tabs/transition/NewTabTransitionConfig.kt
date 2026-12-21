@@ -37,6 +37,7 @@ data class NewTabTransitionConfig(
     val belowCenter: OriginProfile,
     val rightOfCenter: OriginProfile,
     val slowMotion: Boolean,
+    val switcherOpenDurationMs: Int,
 ) {
     fun profile(origin: NewTabOrigin): OriginProfile = when (origin) {
         NewTabOrigin.BELOW_CENTER -> belowCenter
@@ -57,6 +58,9 @@ data class NewTabTransitionConfig(
             durationMs = profile.durationMs.toLong() * if (slowMotion) SLOW_MOTION_FACTOR else 1,
         )
     }
+
+    fun switcherOpenMotion(): SwitcherOpenMotion =
+        SwitcherOpenMotion(durationMs = switcherOpenDurationMs.toLong() * if (slowMotion) SLOW_MOTION_FACTOR else 1)
 
     private fun Int.toFraction(): Float = this / 100f
 
@@ -81,6 +85,7 @@ data class NewTabTransitionConfig(
                 durationMs = 360,
             ),
             slowMotion = false,
+            switcherOpenDurationMs = 300,
         )
 
         private const val SLOW_MOTION_FACTOR = 4
@@ -97,3 +102,5 @@ data class NewTabMotion(
     val slideLeftFraction: Float,
     val durationMs: Long,
 )
+
+data class SwitcherOpenMotion(val durationMs: Long)

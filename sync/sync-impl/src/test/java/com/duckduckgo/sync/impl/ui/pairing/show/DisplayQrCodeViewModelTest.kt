@@ -16,6 +16,7 @@
 
 package com.duckduckgo.sync.impl.ui.pairing.show
 
+import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
 import com.duckduckgo.app.clipboard.ClipboardInteractor
@@ -53,10 +54,15 @@ import com.duckduckgo.sync.impl.ui.pairing.show.DisplayQrCodeViewModel.Command.S
 import com.duckduckgo.sync.impl.ui.pairing.show.DisplayQrCodeViewModel.DialogType
 import com.duckduckgo.sync.impl.ui.qrcode.SyncBarcodeUrl
 import com.duckduckgo.sync.impl.ui.qrcode.SyncBarcodeUrl.ProtocolVersion.V2
+import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -68,6 +74,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.verifyNoMoreInteractions
@@ -98,6 +105,7 @@ class DisplayQrCodeViewModelTest {
     private val accountRepository = mock<SyncAccountRepository>()
     private val codeDispatcher = mock<SyncCodeDispatcher>()
     private val pixels = mock<SyncPixels>()
+    private val setupEvent = mock<SyncSetupWideEvent>()
     private val qrEncoder = mock<QREncoder>()
     private val clipboard = mock<ClipboardInteractor>()
     private val switchedAccountDetector = mock<SwitchedAccountDetector>()
@@ -109,8 +117,13 @@ class DisplayQrCodeViewModelTest {
         whenever(accountRepository.getAccountInfo()).thenReturn(AccountInfo(isSignedIn = false))
     }
 
-    private fun createTestee(source: String = "other") = DisplayQrCodeViewModel(
-        syncEntryPoint = SyncEntryPoint.SYNC_NEW_ACCOUNT,
+    private fun createTestee(
+        source: String = "other",
+        entryPoint: SyncEntryPoint = SyncEntryPoint.SYNC_NEW_ACCOUNT,
+        isPageActive: Boolean = true,
+    ) = DisplayQrCodeViewModel(
+        setupEvent = setupEvent,
+        syncEntryPoint = entryPoint,
         launchSource = source,
         accountRepository = accountRepository,
         codeDispatcher = codeDispatcher,
@@ -119,7 +132,165 @@ class DisplayQrCodeViewModelTest {
         clipboard = clipboard,
         switchedAccountDetector = switchedAccountDetector,
         dispatchers = coroutineTestRule.testDispatcherProvider,
-    )
+    ).apply { onPageActiveChanged(isPageActive) }
+
+    /**
+     * A presenter session like the real dispatcher's: it runs until its collector is cancelled, and its teardown
+     * waits for [teardown] so a test can hold a session in the middle of stopping.
+     */
+    private inner class FakeSessions(private val teardown: CompletableDeferred<Unit>? = null) {
+        var started = 0
+        var live = 0
+
+        fun flow(code: String = linkingUrl) = kotlinx.coroutines.flow.flow {
+            started++
+            live++
+            try {
+                emit(DispatchOutcome.LinkingCodeReady(code))
+                awaitCancellation()
+            } finally {
+                withContext(NonCancellable) { teardown?.await() }
+                live--
+            }
+        }
+    }
+
+    @Test
+    fun `an inactive page starts no session and fires no screen pixel`() = runTest {
+        createTestee(isPageActive = false)
+
+        verify(codeDispatcher, never()).presentV2()
+        verifyNoInteractions(pixels)
+    }
+
+    @Test
+    fun `each selection of the page starts a session and fires the screen pixel`() = runTest {
+        val sessions = FakeSessions()
+        whenever(codeDispatcher.presentV2()).thenAnswer { sessions.flow() }
+        val testee = createTestee(isPageActive = false)
+
+        testee.onPageActiveChanged(true)
+        testee.onPageActiveChanged(false)
+        testee.onPageActiveChanged(true)
+
+        assertEquals(2, sessions.started)
+        verify(pixels, times(2)).fireSyncBarcodeScreenShown(SYNC_CONNECT)
+    }
+
+    @Test
+    fun `deselecting the page stops the session and clears the code`() = runTest {
+        val sessions = FakeSessions()
+        whenever(codeDispatcher.presentV2()).thenAnswer { sessions.flow() }
+        val testee = createTestee()
+        assertEquals(1, sessions.live)
+
+        testee.onPageActiveChanged(false)
+
+        assertEquals(0, sessions.live)
+        assertEquals(null, testee.viewState.value.bitmap)
+    }
+
+    @Test
+    fun `returning to the page shows the new session's code`() = runTest {
+        val first = SyncBarcodeUrl("first-code", "Device Name", V2).asUrl()
+        val second = SyncBarcodeUrl("second-code", "Device Name", V2).asUrl()
+        val sessions = FakeSessions()
+        whenever(codeDispatcher.presentV2()).thenAnswer { sessions.flow(first) }.thenAnswer { sessions.flow(second) }
+        val testee = createTestee()
+        assertEquals("first-code", testee.viewState.value.bitmap?.displayCode)
+
+        testee.onPageActiveChanged(false)
+        testee.onPageActiveChanged(true)
+
+        assertEquals("second-code", testee.viewState.value.bitmap?.displayCode)
+    }
+
+    @Test
+    fun `switching the page on and off repeatedly leaves exactly one live session`() = runTest {
+        val sessions = FakeSessions()
+        whenever(codeDispatcher.presentV2()).thenAnswer { sessions.flow() }
+        val testee = createTestee()
+
+        repeat(5) {
+            testee.onPageActiveChanged(false)
+            testee.onPageActiveChanged(true)
+        }
+
+        assertEquals(6, sessions.started)
+        assertEquals(1, sessions.live)
+    }
+
+    @Test
+    fun `a new session starts only after the previous session finished stopping`() = runTest {
+        val teardown = CompletableDeferred<Unit>()
+        val sessions = FakeSessions(teardown)
+        whenever(codeDispatcher.presentV2()).thenAnswer { sessions.flow() }
+        val testee = createTestee()
+
+        testee.onPageActiveChanged(false)
+        testee.onPageActiveChanged(true)
+        assertEquals(1, sessions.started)
+
+        teardown.complete(Unit)
+
+        assertEquals(2, sessions.started)
+        assertEquals(1, sessions.live)
+    }
+
+    @Test
+    fun `reasserting the active page keeps the running session`() = runTest {
+        val sessions = FakeSessions()
+        whenever(codeDispatcher.presentV2()).thenAnswer { sessions.flow() }
+        val testee = createTestee()
+
+        testee.onPageActiveChanged(true)
+        testee.onPageActiveChanged(true)
+
+        assertEquals(1, sessions.started)
+        assertEquals(1, sessions.live)
+        assertEquals("encoded-code", testee.viewState.value.bitmap?.displayCode)
+    }
+
+    @Test
+    fun `clearing the view model stops the session`() = runTest {
+        val sessions = FakeSessions()
+        whenever(codeDispatcher.presentV2()).thenAnswer { sessions.flow() }
+        val testee = createTestee()
+        assertEquals(1, sessions.live)
+
+        ViewModelStore().apply { put("presentation", testee) }.clear()
+
+        assertEquals(0, sessions.live)
+    }
+
+    @Test
+    fun `clearing presentation leaves the attempt open for scanning or pasting`() = runTest {
+        val testee = createTestee()
+        ViewModelStore().apply { put("presentation", testee) }.clear()
+        verify(setupEvent, never()).onUnifiedUserClosed()
+    }
+
+    @Test
+    fun `programmatic close after joiner login preserves the attempt for its recovery screen`() = runTest {
+        whenever(codeDispatcher.presentV2()).thenReturn(flowOf(DispatchOutcome.LoggedIn(path = SetupPath.PAIRING)))
+        val testee = createTestee()
+        testee.commands.test {
+            assertTrue(awaitItem() is SetPairingResult)
+            assertEquals(Close, awaitItem())
+            ViewModelStore().apply { put("presentation", testee) }.clear()
+            verify(setupEvent, never()).onUnifiedUserClosed()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `preparing code precedes the rendered code screen`() = runTest {
+        whenever(codeDispatcher.presentV2()).thenReturn(flowOf(DispatchOutcome.LinkingCodeReady(linkingUrl)))
+        createTestee()
+        val order = org.mockito.kotlin.inOrder(setupEvent)
+        order.verify(setupEvent).onUnifiedCodePreparationStarted()
+        order.verify(setupEvent).onUnifiedCodeScreenShown()
+    }
 
     @Test
     fun `when this device is signed in then v2 pixels report the exchange screen`() = runTest {
@@ -394,6 +565,27 @@ class DisplayQrCodeViewModelTest {
             assertIs<Close>(awaitItem())
 
             cancel()
+        }
+    }
+
+    @Test
+    fun `login with a missing device reports both callbacks for every entry point`() = runTest {
+        whenever(codeDispatcher.presentV2()).thenReturn(flowOf(DispatchOutcome.LoggedIn(path = SetupPath.PAIRING)))
+
+        for (entryPoint in SyncEntryPoint.entries) {
+            org.mockito.kotlin.clearInvocations(setupEvent)
+            val testee = createTestee(entryPoint = entryPoint)
+
+            testee.commands.test {
+                assertEquals(SetPairingResult(SyncPairingResult.Failure), awaitItem())
+                assertIs<Close>(awaitItem())
+                org.mockito.kotlin.inOrder(setupEvent) {
+                    verify(setupEvent).onUnifiedLoginSucceeded(entryPoint)
+                    verify(setupEvent).onUnifiedConnectedDeviceMissing(entryPoint)
+                }
+
+                cancel()
+            }
         }
     }
 

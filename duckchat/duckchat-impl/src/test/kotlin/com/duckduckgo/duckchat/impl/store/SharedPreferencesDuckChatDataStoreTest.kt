@@ -564,4 +564,44 @@ class SharedPreferencesDuckChatDataStoreTest {
 
         assertNull(testee.getAddressBarPickerSelectedAt())
     }
+
+    @Test
+    fun `when on-device AI not set then isOnDeviceAiEnabled returns false`() = runTest {
+        assertFalse(testee.isOnDeviceAiEnabled())
+    }
+
+    @Test
+    fun `when setOnDeviceAiEnabled true then isOnDeviceAiEnabled returns true`() = runTest {
+        testee.setOnDeviceAiEnabled(true)
+
+        assertTrue(testee.isOnDeviceAiEnabled())
+    }
+
+    @Test
+    fun `when setOnDeviceAiEnabled then observeOnDeviceAiEnabled receives updates`() = runTest {
+        val results = mutableListOf<Boolean>()
+        val job = launch {
+            testee.observeOnDeviceAiEnabled()
+                .take(2)
+                .toList(results)
+        }
+
+        testee.setOnDeviceAiEnabled(true)
+        job.join()
+
+        assertEquals(listOf(false, true), results)
+    }
+
+    @Test
+    fun `when on-device AI prompt never dismissed then shown count is zero`() = runTest {
+        assertEquals(0, testee.onDeviceAiPromptDismissedCount())
+    }
+
+    @Test
+    fun `when on-device AI prompt dismissed twice then shown count is two`() = runTest {
+        testee.incrementOnDeviceAiPromptDismissed()
+        testee.incrementOnDeviceAiPromptDismissed()
+
+        assertEquals(2, testee.onDeviceAiPromptDismissedCount())
+    }
 }

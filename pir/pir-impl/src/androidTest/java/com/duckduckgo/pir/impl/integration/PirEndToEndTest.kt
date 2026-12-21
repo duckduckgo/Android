@@ -30,6 +30,7 @@ import com.duckduckgo.pir.impl.checker.PirRunMode
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStepActions
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStepActions.OptOutStepActions
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStepActions.ScanStepActions
+import com.duckduckgo.pir.impl.common.PirGatedActionDelayProvider
 import com.duckduckgo.pir.impl.common.PirRunStateHandler
 import com.duckduckgo.pir.impl.common.RealBrokerStepsParser
 import com.duckduckgo.pir.impl.common.RealEmailDataResolver
@@ -132,6 +133,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.time.Duration
 
 /**
  * End-to-end tests for PIR flow using (mostly) real implementations
@@ -257,7 +259,12 @@ class PirEndToEndTest {
 
         fakePixel = FakePixel()
         fakeNetworkProtectionState = FakeNetworkProtectionState()
-        pixelSender = RealPirPixelSender(fakePixel, fakeNetworkProtectionState, FakeFeatureToggleFactory.create(PirRemoteFeatures::class.java))
+        pixelSender = RealPirPixelSender(
+            fakePixel,
+            fakeNetworkProtectionState,
+            FakeFeatureToggleFactory.create(PirRemoteFeatures::class.java),
+            gatedActionDelayProvider(),
+        )
         fakePirWebViewDataCleaner = FakeWebViewDataCleaner()
 
         pirRepository = RealPirRepository(
@@ -305,6 +312,8 @@ class PirEndToEndTest {
             pirSchedulingRepository = pirSchedulingRepository,
             currentTimeProvider = fakeTimeProvider,
             moshi = moshi,
+            pirScanScheduler = NoOpPirScanScheduler,
+            pirRemoteFeatures = FakeFeatureToggleFactory.create(PirRemoteFeatures::class.java),
         )
 
         brokerActionProcessor = RealBrokerActionProcessor(fakePirMessagingInterface, moshi)
@@ -336,7 +345,10 @@ class PirEndToEndTest {
             dispatcherProvider = dispatcherProvider,
         )
 
-        val pirWorkDistributor = RealPirWorkDistributor(FakeFeatureToggleFactory.create(PirRemoteFeatures::class.java))
+        val pirWorkDistributor = RealPirWorkDistributor(
+            pirRemoteFeatures = FakeFeatureToggleFactory.create(PirRemoteFeatures::class.java),
+            gatedActionDelayProvider = gatedActionDelayProvider(),
+        )
 
         pirScan = RealPirScan(
             repository = pirRepository,
@@ -676,6 +688,49 @@ class PirEndToEndTest {
             PirPixel.PIR_SCAN_STAGE_RESULT_MATCHES,
             PirPixel.PIR_SCHEDULED_RUN_COMPLETED,
         )
+
+        val removedOptOutJobs = pirSchedulingRepository.getAllValidOptOutJobRecords()
+        assertTrue("Should have opt-out jobs", removedOptOutJobs.isNotEmpty())
+        removedOptOutJobs.forEach { job ->
+            assertEquals("Opt-out job should be REMOVED after confirmation", OptOutJobStatus.REMOVED, job.status)
+        }
+
+        fakePixel.clear()
+        fakePirMessagingInterface.clearPushedActions()
+
+        println("==================== STEP 9: Maintenance Scan Finds Reappeared Profile ====================")
+
+        // maintenanceScan is 120 hours from scheduling config; the next extract returns the same profile again
+        fakeTimeProvider.advanceByHours(121)
+
+        val maintenanceResult = pirJobsRunner.runEligibleJobs(context, PirExecutionType.SCHEDULED, PirRunMode.SCAN_AND_OPT_OUT)
+        assertTrue("Maintenance scan should succeed", maintenanceResult.isSuccess)
+
+        assertPixelsWereFired(PirPixel.PIR_BROKER_CUSTOM_STATS_OPTOUT_PROFILE_REAPPEARED)
+
+        // The reappeared profile's opt-out runs again in the same run, up to the email confirmation step
+        assertCorrectActionsWerePushedToJsLayer(
+            scanStepActionsFilter = { it },
+            optOutStepActionsFilter = {
+                it.takeWhile { action -> action !is BrokerAction.EmailConfirmation }
+            },
+        )
+        assertPixelsWereFired(
+            PirPixel.PIR_OPTOUT_STAGE_START,
+            PirPixel.PIR_OPTOUT_STAGE_SUBMIT,
+            PirPixel.PIR_OPTOUT_STAGE_PENDING_EMAIL_CONFIRMATION,
+        )
+
+        val reappearedOptOutJobs = pirSchedulingRepository.getAllValidOptOutJobRecords()
+        assertEquals(removedOptOutJobs.size, reappearedOptOutJobs.size)
+        reappearedOptOutJobs.forEach { job ->
+            assertEquals(
+                "Reappeared opt-out job should be re-submitted and wait for email confirmation",
+                OptOutJobStatus.PENDING_EMAIL_CONFIRMATION,
+                job.status,
+            )
+            assertEquals("optOutRemovedDate should be cleared", 0L, job.optOutRemovedDateInMillis)
+        }
     }
 
     @Test
@@ -848,7 +903,7 @@ class PirEndToEndTest {
             JsActionSuccessEventHandler(pirRunStateHandler, fakeTimeProvider),
             BrokerStepCompletedEventHandler(pirRunStateHandler, fakeTimeProvider),
             BrokerActionFailedEventHandler(pirRunStateHandler, fakeTimeProvider),
-            ExecuteBrokerStepActionEventHandler(pirRunStateHandler, fakeTimeProvider),
+            ExecuteBrokerStepActionEventHandler(pirRunStateHandler, fakeTimeProvider, gatedActionDelayProvider()),
             ExecuteBrokerStepEventHandler(fakeTimeProvider, pirRunStateHandler),
             ConditionExpectationSucceededEventHandler(pirRunStateHandler, fakeTimeProvider),
             EmailReceivedEventHandler(pirRunStateHandler, fakeTimeProvider),
@@ -1039,7 +1094,6 @@ class PirEndToEndTest {
             isPowerSavingEnabled: Boolean,
             isVpnConnected: Boolean,
             batteryOptimizationsEnabled: Boolean,
-            notificationsPermissionGranted: Boolean,
             isTrackerBlockingEnabled: Boolean,
             isFreeScan: Boolean,
         ) = Unit
@@ -1050,6 +1104,7 @@ class PirEndToEndTest {
         override suspend fun onOptOutStarted(executionType: PirExecutionType) = Unit
         override suspend fun onOptOutCompleted(executionType: PirExecutionType, totalOptOutJobs: Int) = Unit
         override suspend fun onOptOutSkipped(executionType: PirExecutionType) = Unit
+        override suspend fun onRendererGoneRecovered(executionType: PirExecutionType, didCrash: Boolean) = Unit
         override suspend fun onRunFailed(executionType: PirExecutionType, reason: PirScanWideEvent.FailureReason, didCrash: Boolean?) = Unit
         override suspend fun onRunCancelled(executionType: PirExecutionType, reason: PirScanWideEvent.CancellationReason) = Unit
         override suspend fun onWorkCancelled(reason: PirScanWideEvent.CancellationReason) = Unit
@@ -1067,8 +1122,8 @@ class PirEndToEndTest {
             isPowerSavingEnabled: Boolean,
             isVpnConnected: Boolean,
             batteryOptimizationsEnabled: Boolean,
-            notificationsPermissionGranted: Boolean,
             isTrackerBlockingEnabled: Boolean,
+            isFreeScan: Boolean,
         ) = Unit
 
         override suspend fun onScanCompleted() = Unit
@@ -1098,6 +1153,12 @@ class PirEndToEndTest {
         override fun reset() = Unit
     }
 
+    // The fake JS messaging has no page to wait for, so the production push delays would only make this test sleep.
+    private fun gatedActionDelayProvider() = object : PirGatedActionDelayProvider {
+        override suspend fun getGatedActionDelayMs(): Long = 0L
+        override suspend fun getOptOutFillFormDelayMs(): Long = 0L
+    }
+
     private object NoOpPirScanScheduler : PirScanScheduler {
         override fun scheduleScans() = Unit
         override fun scheduleScanOnlyWork() = Unit
@@ -1106,6 +1167,7 @@ class PirEndToEndTest {
         override fun cancelScheduledScans(context: Context) = Unit
         override fun cancelScheduledScanWorker() = Unit
         override fun cancelScheduledEmailConfirmation() = Unit
+        override fun scheduleEmailConfirmationFollowUps(extractedProfileId: Long, emailExpiry: Duration) = Unit
         override suspend fun isScheduledScanRunning(): Boolean = false
     }
 }

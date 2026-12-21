@@ -19,7 +19,7 @@
     releaseNotesFileBody = "../app/version/release-notes"
     appVersionFilePath = "../app/version/version.properties"
     firebaseFilePath = "#{ENV["HOME"]}/jenkins_static/com.duckduckgo.mobile.android/ddg-upload-firebase.json"
-    releaseNotesLocales= ["en-US", "en-GB", "en-CA"]
+    releaseNotesLocales= ["en-US", "en-CA"]
     releaseNotesMaxLength = 500
     errorMessageCancelled = "Release cancelled 😢"
 
@@ -181,6 +181,10 @@ platform :android do
      skip_upload_images: true,
      validate_only: false
    )
+
+  if ENV["FLAGS_PLAY_UPLOAD_MARKER"]
+    File.write(ENV["FLAGS_PLAY_UPLOAD_MARKER"], "uploaded\n")
+  end
 
   versionCode = google_play_track_version_codes(track: 'internal').max
   apkPath = "duckduckgo.apk"

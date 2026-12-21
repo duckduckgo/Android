@@ -87,7 +87,6 @@ class NoNewBrowserFeatureToggleDetector : Detector(), SourceCodeScanner {
             "AndroidBrowserConfigFeature#self",
             "AndroidBrowserConfigFeature#collectFullWebViewVersion",
             "AndroidBrowserConfigFeature#screenLock",
-            "AndroidBrowserConfigFeature#cachedEntityLookup",
             "AndroidBrowserConfigFeature#stripWebViewImeInsets",
             "AndroidBrowserConfigFeature#errorPagePixel",
             "AndroidBrowserConfigFeature#errorCodePixel",
@@ -127,7 +126,6 @@ class NoNewBrowserFeatureToggleDetector : Detector(), SourceCodeScanner {
             "AndroidBrowserConfigFeature#redirectDuckAiLinksFromCustomTab",
             "AndroidBrowserConfigFeature#webViewSessionPersistence",
             "AndroidBrowserConfigFeature#recreateAwareLifecycle",
-            "AndroidBrowserConfigFeature#useFireAppShortcutTrampoline",
             "AndroidBrowserConfigFeature#customTabEndlessLoopFix",
             "AndroidBrowserConfigFeature#preserveCertificateOnSameOrigin",
         )

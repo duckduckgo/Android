@@ -48,5 +48,19 @@
         "triggers": ["other"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
+    },
+    "m_search_box_widget_added": {
+        "description": "Triggered once per widget instance showing the search box design: a Search Box widget (hosted in the launcher search bar when DuckDuckGo is the default search engine app), or a classic DuckDuckGo widget docked in the launcher search bar with the search box design. Fires when the instance first shows that design, so existing docked widgets count on their first redraw after the update",
+        "owners": ["GerardPaligot"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "m_search_box_widget_deleted": {
+        "description": "Triggered for each widget instance showing the search box design that is removed: a Search Box widget, or a classic DuckDuckGo widget that was docked in the launcher search bar with the search box design. Classic widgets on the home screen or lock screen never fire it",
+        "owners": ["GerardPaligot"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["form_factor"],
+        "parameters": ["appVersion"]
     }
 }

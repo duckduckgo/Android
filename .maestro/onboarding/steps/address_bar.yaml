@@ -1,0 +1,8 @@
+appId: com.duckduckgo.mobile.android
+---
+# POSITION: top | bottom
+- assertVisible:
+    id: "addressBarTitle"
+- tapOn:
+    id: "${POSITION}OmnibarContainer"
+- tapOn: "next"

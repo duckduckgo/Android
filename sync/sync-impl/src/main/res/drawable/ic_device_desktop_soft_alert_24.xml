@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  ~ Copyright (c) 2026 DuckDuckGo
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:pathData="M18.25,3C20.321,3 22,4.679 22,6.75V11.89C22,12.481 21.349,12.84 20.85,12.524C20.632,12.387 20.5,12.148 20.5,11.89V6.75C20.5,5.507 19.493,4.5 18.25,4.5H5.75C4.507,4.5 3.5,5.507 3.5,6.75V13C3.5,13.828 4.172,14.5 5,14.5H10.721C11.273,14.5 11.721,14.948 11.721,15.5C11.721,16.14 11.721,16.955 11.721,17.533C11.721,18.412 11.721,19.259 11.721,20C11.721,20.553 11.273,21 10.721,21H7C6.586,21 6.25,20.664 6.25,20.25C6.25,19.836 6.586,19.5 7,19.5H10.25V17H5.75C3.679,17 2,15.321 2,13.25V6.75C2,4.679 3.679,3 5.75,3H18.25Z"
+      android:fillColor="?attr/daxColorPrimaryIcon"/>
+  <path
+      android:pathData="M13,17.5a4.5,4.5 0,1 0,9 0a4.5,4.5 0,1 0,-9 0Z"
+      android:fillColor="?attr/daxColorDestructive"/>
+</vector>

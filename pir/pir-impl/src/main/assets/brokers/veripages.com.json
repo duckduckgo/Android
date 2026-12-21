@@ -1,7 +1,7 @@
 {
   "name": "Veripages",
   "url": "veripages.com",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "addedDatetime": 1691989200000,
   "optOutUrl": "https://veripages.com/inner/removal-service",
   "steps": [
@@ -276,5 +276,5 @@
     "maintenanceScan": 120,
     "maxAttempts": -1
   },
-  "removedAt": null
+  "removedAt": 1796212838035
 }

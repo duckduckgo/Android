@@ -30,6 +30,20 @@ object SyncActivityWithEmptyParams : GlobalActivityStarter.ActivityParams {
 }
 
 /**
+ * Use this class to launch the Sync settings from an entry point that reports its own source.
+ * Setup flows the user starts there report [source] as their entry point.
+ *
+ * ```kotlin
+ * globalActivityStarter.start(context, SyncActivityWithSource(source = "ai_chat"))
+ * ```
+ *
+ * @property source telemetry tag identifying where the Sync settings were opened from.
+ */
+data class SyncActivityWithSource(
+    val source: String,
+) : GlobalActivityStarter.ActivityParams
+
+/**
  * Use this class to launch the Sync settings and pair with the device whose code the URL carries.
  * This supports scanning a sync setup QR code with the system camera app while we're the default browser.
  * A URL that isn't a valid setup URL only opens the Sync settings.

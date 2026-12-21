@@ -1,0 +1,9 @@
+appId: com.duckduckgo.mobile.android
+---
+# The chat launched by onboarding locks everything but the Fire Button until the chat is deleted.
+- assertVisible: "That's Duck.ai!"
+- tapOn: "Try It"
+- runFlow: ../../shared/browser_screen/confirm_fire_dialog.yaml
+- assertVisible: "You've got this!"
+- tapOn: "High five!"
+- runFlow: leave_native_input.yaml

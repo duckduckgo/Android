@@ -21,7 +21,8 @@ import com.duckduckgo.app.anrs.store.AnrEntity
 import com.duckduckgo.app.anrs.store.ExceptionEntity
 import logcat.asLog
 import okio.ByteString.Companion.encode
-import java.time.LocalDateTime
+import java.time.Instant
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 internal data class ProcessThread(
@@ -36,7 +37,7 @@ internal data class AnrData(
     val file: String?,
     val lineNumber: Int,
     val stackTrace: ArrayList<String>,
-    val timeStamp: String = FORMATTER_SECONDS.format(LocalDateTime.now()),
+    val timeStamp: String = FORMATTER_SECONDS.format(Instant.now()),
     val webView: String,
     val customTab: Boolean,
     val appVersion: String,
@@ -80,7 +81,7 @@ internal fun CrashLogger.Crash.asCrashEntity(
     webView: String,
     customTab: Boolean,
 ): ExceptionEntity {
-    val timestamp = FORMATTER_SECONDS.format(LocalDateTime.now())
+    val timestamp = FORMATTER_SECONDS.format(Instant.now())
     val stacktrace = this.t.asLog().sanitizeStackTrace()
     return ExceptionEntity(
         hash = (stacktrace + timestamp).encode().md5().hex(),
@@ -114,7 +115,7 @@ internal fun Array<StackTraceElement>.asStringArray(): ArrayList<String> {
     return array
 }
 
-private val FORMATTER_SECONDS: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
+private val FORMATTER_SECONDS: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'").withZone(ZoneOffset.UTC)
 
 internal fun String.sanitizeStackTrace(): String {
     // if we fail for whatever reason, we don't include the stack trace

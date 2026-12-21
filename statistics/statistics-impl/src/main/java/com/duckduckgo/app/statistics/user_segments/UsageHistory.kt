@@ -78,7 +78,7 @@ private class RealUsageHistory(
     private suspend fun addUsageInternal(atb: String, key: SegmentKey) = withContext(dispatcherProvider.io()) {
         val segments = LinkedHashSet(getOrderedUsageHistoryInternal(key)).run {
             add(atb)
-            joinToString(",")
+            validAtbsInDayOrder().joinToString(",")
         }
         preferences.edit { putString(key.name, segments) }
     }
@@ -88,8 +88,19 @@ private class RealUsageHistory(
         return@withContext if (sortedCommaSeparatedSegments.isNullOrEmpty()) {
             emptyList()
         } else {
-            sortedCommaSeparatedSegments.split(",")
+            sortedCommaSeparatedSegments.split(",").validAtbsInDayOrder()
         }
+    }
+
+    private fun Collection<String>.validAtbsInDayOrder(): List<String> =
+        mapNotNull { atb -> atb.asNumberOrNull()?.let { day -> atb to day } }
+            .sortedBy { (_, day) -> day }
+            .map { (atb, _) -> atb }
+
+    private fun String.asNumberOrNull(): Int? = try {
+        asNumber()
+    } catch (e: NumberFormatException) {
+        null
     }
 
     override suspend fun addSearchUsage(atb: String) {

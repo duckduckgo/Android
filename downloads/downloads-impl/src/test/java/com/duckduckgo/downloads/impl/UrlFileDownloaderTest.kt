@@ -53,7 +53,7 @@ class UrlFileDownloaderTest {
     @Before
     fun setup() {
         realFileDownloadManager = RealUrlFileDownloadCallManager()
-        whenever(downloadFileService.downloadFile(anyOrNull(), anyString())).thenReturn(call)
+        whenever(downloadFileService.downloadFile(anyOrNull(), anyOrNull(), anyString())).thenReturn(call)
 
         urlFileDownloader = UrlFileDownloader(
             downloadFileService,
@@ -187,7 +187,7 @@ class UrlFileDownloaderTest {
         val pendingFileDownload = buildPendingDownload("https://example.com/file.txt")
         urlFileDownloader.downloadFile(pendingFileDownload, "file.txt", mock<DownloadCallback>())
 
-        verify(downloadFileService).downloadFile(cookie = eq(null), urlString = any())
+        verify(downloadFileService).downloadFile(cookie = eq(null), userAgent = anyOrNull(), urlString = any())
     }
 
     @Test
@@ -197,7 +197,7 @@ class UrlFileDownloaderTest {
         val pendingFileDownload = buildPendingDownload("https://example.com/file.txt")
         urlFileDownloader.downloadFile(pendingFileDownload, "file.txt", mock<DownloadCallback>())
 
-        verify(downloadFileService).downloadFile(cookie = eq(""), urlString = any())
+        verify(downloadFileService).downloadFile(cookie = eq(""), userAgent = anyOrNull(), urlString = any())
     }
 
     @Test
@@ -214,7 +214,7 @@ class UrlFileDownloaderTest {
         val pendingFileDownload = buildPendingDownload("https://example.com/file.txt")
         urlFileDownloader.downloadFile(pendingFileDownload, "file.txt", mock<DownloadCallback>())
 
-        verify(downloadFileService).downloadFile(cookie = eq("session=abc123; token=xyz"), urlString = any())
+        verify(downloadFileService).downloadFile(cookie = eq("session=abc123; token=xyz"), userAgent = anyOrNull(), urlString = any())
     }
 
     @Test
@@ -231,13 +231,34 @@ class UrlFileDownloaderTest {
         val pendingFileDownload = buildPendingDownload("https://example.com/file.txt")
         urlFileDownloader.downloadFile(pendingFileDownload, "file.txt", mock<DownloadCallback>())
 
-        verify(downloadFileService).downloadFile(cookie = eq("session=abc123; token=xyz"), urlString = any())
+        verify(downloadFileService).downloadFile(cookie = eq("session=abc123; token=xyz"), userAgent = anyOrNull(), urlString = any())
+    }
+
+    @Test
+    fun whenPendingDownloadHasUserAgentThenDownloadRequestUsesIt() = runTest {
+        val browserUserAgent = "Mozilla/5.0 (Linux; Android 10; K) Chrome/157.0.0.0 Mobile Safari/537.36"
+
+        val pendingFileDownload = buildPendingDownload("https://example.com/file.txt", userAgent = browserUserAgent)
+        urlFileDownloader.downloadFile(pendingFileDownload, "file.txt", mock<DownloadCallback>())
+
+        verify(downloadFileService).downloadFile(cookie = anyOrNull(), userAgent = eq(browserUserAgent), urlString = any())
+    }
+
+    @Test
+    fun whenPendingDownloadUserAgentHasNonAsciiCharactersThenDownloadRequestKeepsTheDefaultUserAgent() = runTest {
+        val nonAsciiUserAgent = "Mozilla/5.0 (Linux; Android 12; 小米 Build/S1; wv) AppleWebKit/537.36 Chrome/157.0.0.0 Mobile Safari/537.36"
+
+        val pendingFileDownload = buildPendingDownload("https://example.com/file.txt", userAgent = nonAsciiUserAgent)
+        urlFileDownloader.downloadFile(pendingFileDownload, "file.txt", mock<DownloadCallback>())
+
+        verify(downloadFileService).downloadFile(cookie = anyOrNull(), userAgent = eq(null), urlString = any())
     }
 
     private fun buildPendingDownload(
         url: String,
         contentDisposition: String? = null,
         mimeType: String? = null,
+        userAgent: String? = null,
     ): FileDownloader.PendingFileDownload {
         return FileDownloader.PendingFileDownload(
             url = url,
@@ -246,6 +267,7 @@ class UrlFileDownloaderTest {
             subfolder = "folder",
             directory = File("directory"),
             browserMode = BrowserMode.REGULAR,
+            userAgent = userAgent,
         )
     }
 

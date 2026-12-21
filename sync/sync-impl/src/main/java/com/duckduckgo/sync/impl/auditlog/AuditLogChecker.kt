@@ -30,6 +30,7 @@ import logcat.LogPriority.INFO
 import logcat.LogPriority.VERBOSE
 import logcat.LogPriority.WARN
 import logcat.logcat
+import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -49,8 +50,16 @@ sealed interface AuditLogCheckResult {
     data object AlreadyRunning : AuditLogCheckResult
     data object Initialised : AuditLogCheckResult
 
-    /** [logouts] counts every `logout` entry in the check. They are never stored or notified. */
-    data class Checked(val newLogins: Int, val renamedLogins: Int, val logouts: Int = 0) : AuditLogCheckResult
+    /**
+     * [logouts] counts every `logout` entry in the check. They are never stored or notified.
+     * [oldestNewLoginAt] is the earliest `occurredAt` of the [newLogins], or null when there are none.
+     */
+    data class Checked(
+        val newLogins: Int,
+        val renamedLogins: Int,
+        val logouts: Int = 0,
+        val oldestNewLoginAt: Instant? = null,
+    ) : AuditLogCheckResult
 
     /** The account or the stored cursor changed while the check ran, so nothing was written. */
     data object Discarded : AuditLogCheckResult
@@ -80,6 +89,7 @@ class RealAuditLogChecker @Inject constructor(
     private val stateStore: AuditLogCheckStateStore,
     private val entryDecoder: AuditLogEntryDecoder,
     private val pendingLoginsUpdater: PendingLoginsUpdater,
+    private val auditLogPixels: AuditLogPixels,
     private val dispatchers: DispatcherProvider,
 ) : AuditLogChecker {
 
@@ -126,7 +136,7 @@ class RealAuditLogChecker @Inject constructor(
 
     /** Gets the newest cursor (one entry) and stores it, so only entries after now are checked. Adds no logins. */
     private suspend fun initialise(token: String, deviceId: String): AuditLogCheckResult {
-        val after = when (val result = syncApi.getAuditLogLatest(token, limit = 1)) {
+        val after = when (val result = syncApi.getAuditLogLatest(token, limit = 1).also(auditLogPixels::fireFetchErrorIfFailed)) {
             is AuditLogResult.Success -> result.page.after ?: return AuditLogCheckResult.Failed(FailureReason.SERVER)
             else -> return result.toFailure()
         }
@@ -174,7 +184,7 @@ class RealAuditLogChecker @Inject constructor(
         val pages = mutableListOf<List<AuditLogEntry>>()
         var nextCursor = cursor
         while (pages.size < MAX_PAGES_PER_CHECK) {
-            val page = when (val result = syncApi.getAuditLogAfter(token, nextCursor)) {
+            val page = when (val result = syncApi.getAuditLogAfter(token, nextCursor).also(auditLogPixels::fireFetchErrorIfFailed)) {
                 is AuditLogResult.Success -> result.page
                 is AuditLogResult.InvalidCursor -> return FetchResult.CursorRejected
                 else -> return FetchResult.Failed(result.toFailure())
@@ -202,13 +212,15 @@ class RealAuditLogChecker @Inject constructor(
     ): AuditLogCheckResult {
         var added = 0
         var renamed = 0
+        var oldestAddedAt: Instant? = null
         val written = updateIfUnchanged(deviceId, expectedCursor = fromCursor) { state ->
             val applied = update.applyTo(state.pendingLogins)
             added = applied.added
             renamed = applied.renamed
+            oldestAddedAt = applied.oldestAddedAt
             state.copy(cursor = toCursor, pendingLogins = applied.pendingLogins)
         }
-        return if (written) AuditLogCheckResult.Checked(added, renamed, logouts) else AuditLogCheckResult.Discarded
+        return if (written) AuditLogCheckResult.Checked(added, renamed, logouts, oldestAddedAt) else AuditLogCheckResult.Discarded
     }
 
     /**

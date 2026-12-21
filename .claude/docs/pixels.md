@@ -58,6 +58,15 @@ pixel: "burn_error_delete_IOException"
 "duration_ms": "237841"
 ```
 
+### ATB is opt-in
+
+Pixels go out without `atb` by default. `RxPixelSender` attaches it only to pixels whose name starts
+with a prefix from a `PixelRequiringAtbPlugin`, today the ANR and crash pixels in `anrs-impl`.
+Don't strip `atb` from a pixel: it isn't there. To send it, opt the pixel in and get privacy triage
+first. `PixelParamRemovalPlugin` removes only the app version. Removal matches by prefix, so check that
+a new removal prefix doesn't also match an opted-in pixel.
+Breakage reports are the one exception: `BrokenSiteSender` adds `atb` as a parameter, with the user's consent.
+
 ## Privacy Pitfalls
 
 Pixels that look harmless in a diff can still single out a user or reveal what they did. Check every
@@ -131,7 +140,7 @@ and reference `"petal"` from `params_dictionary.json` in the definition's `param
 
 ## Pixel Definition Files
 
-Every pixel fired in code **must** have a corresponding entry in a definition file under `PixelDefinitions/pixels/definitions/`. Without this, the pixel validation CI check will fail.
+Every pixel fired in code **must** have a corresponding entry in a definition file under `PixelDefinitions/pixels/definitions/`.
 
 - Find the appropriate definition file for your feature area (or create a new one)
 - Add an entry keyed by the full pixel name
@@ -149,7 +158,7 @@ For the definition-file schema, the dictionaries, and the local validation comma
 Any PR that **adds a new pixel or modifies the pixel registry** (anything under `PixelDefinitions/pixels` — pixel definitions, wide-event definitions, and the shared params/suffixes dictionaries) must go through privacy triage. The mechanism is a single label:
 
 - **Apply the `privacy review required` label to the PR.** This automatically creates a Privacy Triage task in Asana and adds the PR author as a collaborator; the Privacy Triage DRI follows up there. Applying the label *is* how the triage is created — there is no separate manual step.
-- An agent that opens a pixel PR adds the label right after creating it with `gh pr edit <number> --add-label "privacy review required"` (see `.claude/docs/contributions.md` for how the PR itself is opened; `gh pr create` is not used in this repo), on top of updating the pixel definitions. If it cannot set labels, it says so explicitly so the author applies it.
+- An agent that opens a pixel PR adds the label right after creating it with `gh pr edit <number> --add-label "privacy review required"`, on top of updating the pixel definitions. If it cannot set labels, it says so explicitly so the author applies it.
 - Self-service still applies: you may proceed with implementation without blocking on triage where appropriate, but the label must still be applied so triage happens.
 
 **Modifying an existing pixel that isn't in the registry yet:** first document the old pixel in the registry. If the change is small, note in the PR/code which parts are new; if it's large, split into two commits/PRs (one documenting the already-approved existing pixel, one for the change). If a prior triage is known, record it in the pixel's `privacyReview` property.

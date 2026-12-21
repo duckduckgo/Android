@@ -79,6 +79,9 @@ class RealNativeInputManagerHideDuringLayoutTest {
             override suspend fun create(context: Context, tabId: String): View = View(context)
         },
         FakeFeatureToggleFactory.create(NativeInputRecalculateContentPaddingOnTabSwitchFeature::class.java),
+        object : AppForegroundVisits {
+            override val current = MutableStateFlow(0)
+        },
     )
 
     private val rootView = object : FrameLayout(activity) {
@@ -119,7 +122,7 @@ class RealNativeInputManagerHideDuringLayoutTest {
             callbacks = NativeInputCallbacks(
                 onSearchTextChanged = {},
                 onSearchSubmitted = {},
-                onDuckAiChatSubmitted = { _, _, _, _, _, _, _ -> },
+                onDuckAiChatSubmitted = { _, _, _, _, _, _, _, _ -> },
                 onChatSuggestionSelected = {},
                 onDuckAiQuerySubmitted = { _, _, _ -> },
                 onClearAutocomplete = {},

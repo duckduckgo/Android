@@ -20,15 +20,12 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
-import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.promptscoordinator.impl.di.ModalEvaluatorCompletion
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -38,14 +35,6 @@ interface ModalEvaluatorCompletionStore {
      * Records completion timestamp for any evaluator
      */
     suspend fun recordCompletion()
-
-    /**
-     * Records completion timestamp synchronously, on the calling thread.
-     *
-     * Use when the call site cannot suspend and the cooldown must be visible to subsequent
-     * reads before any IO completes. Persists the timestamp asynchronously so the cooldown survives process stop.
-     */
-    fun recordCompletionSync()
 
     /**
      * Checks if evaluator is blocked by 24-hour window due to a modal being shown.
@@ -64,7 +53,6 @@ interface ModalEvaluatorCompletionStore {
 class ModalEvaluatorCompletionStoreImpl @Inject constructor(
     @ModalEvaluatorCompletion private val store: DataStore<Preferences>,
     private val dispatchers: DispatcherProvider,
-    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ModalEvaluatorCompletionStore {
 
     private val lastCompletionTimestamp = AtomicLong(UNINITIALIZED)
@@ -73,14 +61,6 @@ class ModalEvaluatorCompletionStoreImpl @Inject constructor(
         val now = System.currentTimeMillis()
         lastCompletionTimestamp.set(now)
         withContext(dispatchers.io()) {
-            storeCompletionTimestamp(now)
-        }
-    }
-
-    override fun recordCompletionSync() {
-        val now = System.currentTimeMillis()
-        lastCompletionTimestamp.set(now)
-        appCoroutineScope.launch(dispatchers.io()) {
             storeCompletionTimestamp(now)
         }
     }

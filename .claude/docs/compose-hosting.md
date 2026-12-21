@@ -12,11 +12,8 @@ Phase 2 tech design: https://app.asana.com/1/137249556945/task/1219547140965597
 
 ## Allowed without any configuration
 
-- `design-system` and `design-system-internal`
-- Any module whose name ends in `-internal`. These ship only in the `internal` flavor.
-- Any file under a `src/internal/` source set, in `app` or in a library module.
-
-Write internal tooling, demos and spikes there. Nothing else is needed.
+Internal code needs nothing: the lint message lists what counts, and `ComposeHostingPolicy` decides it. Write
+internal tooling, demos and spikes there.
 
 ---
 

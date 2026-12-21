@@ -250,6 +250,8 @@ sealed class Command {
         val extractedUrl: String,
     ) : Command()
 
+    data object ShowYouTubeShortcutPrompt : Command()
+
     class AddHomeShortcut(
         val title: String,
         val url: String,
@@ -536,6 +538,7 @@ sealed class Command {
     data class DuckAIFullScreenDisabled(val url: String) : Command()
 
     data class ShowDuckAIContextualMode(val tabId: String, val sourceUrl: String?) : Command()
+    data object LaunchDuckAIContextualSheet : Command()
 
     data class StartAddressBarTrackersAnimation(val trackerEntities: List<Entity>?) : Command()
 
@@ -554,6 +557,8 @@ sealed class Command {
     }
 
     data class ShowToast(@param:StringRes val textResId: Int) : Command()
+
+    data class ShowSnackbar(@param:StringRes val textResId: Int) : Command()
 
     data class ShowPdfInTab(
         val url: String,

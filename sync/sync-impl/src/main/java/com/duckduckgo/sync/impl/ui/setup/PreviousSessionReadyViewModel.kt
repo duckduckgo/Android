@@ -30,6 +30,7 @@ import com.duckduckgo.sync.impl.auth.SyncDeviceAuthenticator
 import com.duckduckgo.sync.impl.autorestore.SyncAutoRestoreManager
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationSource
+import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupMode
 import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -59,6 +60,7 @@ class PreviousSessionReadyViewModel @AssistedInject constructor(
 
     fun onScreenShown() {
         syncPixels.fireAutoRestoreSettingsReadyShown(launchSource)
+        syncSetupWideEvent.onUnifiedRestoreOfferShown()
     }
 
     fun onResumeClicked() {
@@ -70,6 +72,9 @@ class PreviousSessionReadyViewModel @AssistedInject constructor(
             syncSetupWideEvent.onSyncRestoreStarted()
             val payload = syncAutoRestoreManager.retrieveRecoveryPayload()
             if (payload != null) {
+                // We switch to recovery only once there is a code to restore with. If the restore can't start, the user can
+                // still continue the setup they tapped, and that attempt keeps its mode.
+                syncSetupWideEvent.onUnifiedSetupModeSelected(SetupMode.RECOVERY)
                 _commands.send(Command.SetResumeResult(payload.recoveryCode))
                 _commands.send(Command.Close)
             } else {
@@ -98,12 +103,10 @@ class PreviousSessionReadyViewModel @AssistedInject constructor(
 
     private suspend fun authenticate(): Boolean {
         val response = deviceAuthenticator.authenticate(AuthenticationSource.SESSION_RESTORE, Request()) { event ->
-            viewModelScope.launch {
-                when (event) {
-                    Event.EnrollmentNeeded -> syncSetupWideEvent.onDeviceAuthNotEnrolled()
-                    Event.EnrollmentShown -> Unit
-                    Event.VerificationShown -> Unit
-                }
+            when (event) {
+                Event.EnrollmentNeeded -> syncSetupWideEvent.onDeviceAuthNotEnrolled()
+                Event.EnrollmentShown -> Unit
+                Event.VerificationShown -> Unit
             }
         }
         return when (response) {

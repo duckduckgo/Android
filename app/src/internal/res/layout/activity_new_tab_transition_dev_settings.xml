@@ -67,6 +67,16 @@
                 app:primaryText="@string/newTabTransitionDevSettingsRightOfCenter"
                 app:secondaryText="@string/newTabTransitionDevSettingsOriginSubtitle" />
 
+            <com.duckduckgo.common.ui.view.listitem.SectionHeaderListItem
+                android:id="@+id/switcherOpenSection"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:primaryText="@string/newTabTransitionDevSettingsSwitcherOpen" />
+
+            <include
+                android:id="@+id/switcherOpenDuration"
+                layout="@layout/item_new_tab_transition_slider" />
+
             <com.duckduckgo.common.ui.view.listitem.OneLineListItem
                 android:id="@+id/slowMotionToggle"
                 android:layout_width="match_parent"

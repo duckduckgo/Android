@@ -45,11 +45,11 @@ class OnboardingDialogShownPixels @Inject constructor(private val pixel: Pixel) 
                 pixel.fire(CustomAiOnboardingPixelName.AI_COMPARISON_SCREEN_SHOW, type = Unique())
             is NewUserOnboardingActivityDialog.AddressBarPosition ->
                 pixel.fire(PREONBOARDING_ADDRESS_BAR_POSITION_SHOWN_UNIQUE, type = Unique())
-            is NewUserOnboardingActivityDialog.InputScreen ->
+            NewUserOnboardingActivityDialog.InputScreen ->
                 pixel.fire(PREONBOARDING_CHOOSE_SEARCH_EXPERIENCE_IMPRESSIONS_UNIQUE, type = Unique())
             is NewUserOnboardingActivityDialog.InputScreenPreview,
             is NewUserOnboardingActivityDialog.QuickSetup,
-            NewUserOnboardingActivityDialog.WidgetPrompt,
+            is NewUserOnboardingActivityDialog.WidgetPrompt,
             NewUserOnboardingActivityDialog.DownloadReason,
             is NewUserOnboardingActivityDialog.SegmentedComparisonChart,
             is NewUserOnboardingActivityDialog.IntroAnimation,

@@ -26,6 +26,13 @@
         <item name="daxRebrandDialogSpacing">true</item>
     </style>
 
+    <!-- True when the dialog buttons brand design update is on. Absent from the base themes, so it resolves to false. -->
+    <attr name="daxRebrandDialogButtons" format="boolean" />
+
+    <style name="ThemeOverlay.Rebrand.DialogButtons" parent="">
+        <item name="daxRebrandDialogButtons">true</item>
+    </style>
+
     <attr name="daxRebrandBottomSheets" format="boolean" />
 
     <style name="ThemeOverlay.Rebrand.BottomSheets" parent="">

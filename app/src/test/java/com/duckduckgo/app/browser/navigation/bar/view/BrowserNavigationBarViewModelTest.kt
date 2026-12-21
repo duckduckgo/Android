@@ -17,8 +17,6 @@
 package com.duckduckgo.app.browser.navigation.bar.view
 
 import app.cash.turbine.test
-import com.duckduckgo.app.browser.menu.BrowserMenuHighlight
-import com.duckduckgo.app.browser.menu.BrowserViewMode
 import com.duckduckgo.app.browser.navigation.bar.view.BrowserNavigationBarViewModel.Command
 import com.duckduckgo.app.browser.navigation.bar.view.BrowserNavigationBarViewModel.EnabledState
 import com.duckduckgo.app.pixels.AppPixelName
@@ -27,15 +25,12 @@ import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.test.CoroutineTestRule
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.mockito.kotlin.any
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -50,22 +45,16 @@ class BrowserNavigationBarViewModelTest {
 
     private val pixelMock: Pixel = mock()
 
-    private val highlightFlow = MutableStateFlow(false)
-
-    private val browserMenuHighlight: BrowserMenuHighlight = mock()
-
     private lateinit var testee: BrowserNavigationBarViewModel
 
     @Before
     fun setUp() {
         whenever(tabRepositoryMock.flowTabs).thenReturn(flowOf(listOf(TabEntity("abc"))))
-        whenever(browserMenuHighlight.shouldShowHighlightForMode(any())).thenReturn(highlightFlow)
 
         testee = BrowserNavigationBarViewModel(
             pixel = pixelMock,
             tabRepository = tabRepositoryMock,
             dispatcherProvider = coroutineTestRule.testDispatcherProvider,
-            browserMenuHighlight = browserMenuHighlight,
             browserMode = BrowserMode.REGULAR,
         )
     }
@@ -184,20 +173,30 @@ class BrowserNavigationBarViewModelTest {
     }
 
     @Test
-    fun `when highlight flow emits, viewState reflects the value`() = runTest {
+    fun `when setMenuHighlighted, viewState reflects the value`() = runTest {
         testee.viewState.test {
-            val initial = awaitItem()
-            Assert.assertEquals(false, initial.showBrowserMenuHighlight)
+            Assert.assertEquals(false, awaitItem().showBrowserMenuHighlight)
 
-            highlightFlow.value = true
+            testee.setMenuHighlighted(true)
+            Assert.assertEquals(true, awaitItem().showBrowserMenuHighlight)
 
-            val updated = awaitItem()
-            Assert.assertEquals(true, updated.showBrowserMenuHighlight)
+            testee.setMenuHighlighted(false)
+            Assert.assertEquals(false, awaitItem().showBrowserMenuHighlight)
 
-            highlightFlow.value = false
-            val updatedFalse = awaitItem()
-            Assert.assertEquals(false, updatedFalse.showBrowserMenuHighlight)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 
+    @Test
+    fun `when setViewMode changes, then the menu highlight is kept`() = runTest {
+        testee.setMenuHighlighted(true)
+
+        testee.viewState.test {
+            Assert.assertTrue(awaitItem().showBrowserMenuHighlight)
+
+            testee.setViewMode(BrowserNavigationBarView.ViewMode.NewTab)
+
+            Assert.assertTrue(awaitItem().showBrowserMenuHighlight)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -264,48 +263,6 @@ class BrowserNavigationBarViewModelTest {
             testee.setViewMode(BrowserNavigationBarView.ViewMode.CustomTab)
             val hidden = awaitItem()
             Assert.assertFalse(hidden.isVisible)
-        }
-    }
-
-    @Test
-    fun `when initialized then highlight is queried for Browser mode`() = runTest {
-        testee.viewState.test {
-            awaitItem()
-            verify(browserMenuHighlight).shouldShowHighlightForMode(eq(BrowserViewMode.Browser))
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `when setViewMode NewTab then highlight is queried for NewTab mode`() = runTest {
-        testee.viewState.test {
-            awaitItem() // initial
-            testee.setViewMode(BrowserNavigationBarView.ViewMode.NewTab)
-            awaitItem()
-            verify(browserMenuHighlight).shouldShowHighlightForMode(eq(BrowserViewMode.NewTab))
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `when setViewMode CustomTab then highlight is queried for CustomTab mode`() = runTest {
-        testee.viewState.test {
-            awaitItem() // initial
-            testee.setViewMode(BrowserNavigationBarView.ViewMode.CustomTab)
-            awaitItem()
-            verify(browserMenuHighlight).shouldShowHighlightForMode(eq(BrowserViewMode.CustomTab))
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `when setViewMode DuckAI then highlight is queried for DuckAi mode`() = runTest {
-        testee.viewState.test {
-            awaitItem() // initial
-            testee.setViewMode(BrowserNavigationBarView.ViewMode.DuckAI)
-            awaitItem()
-            verify(browserMenuHighlight).shouldShowHighlightForMode(eq(BrowserViewMode.DuckAi))
-            cancelAndIgnoreRemainingEvents()
         }
     }
 

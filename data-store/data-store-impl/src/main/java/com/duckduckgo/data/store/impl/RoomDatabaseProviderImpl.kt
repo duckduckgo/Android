@@ -21,6 +21,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import com.duckduckgo.data.store.api.DatabaseProvider
+import com.duckduckgo.data.store.api.DestructiveMigration
 import com.duckduckgo.data.store.api.RoomDatabaseConfig
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -45,12 +46,11 @@ class RoomDatabaseProviderImpl @Inject constructor(
         return roomDatabaseBuilderFactory.createBuilder(context, klass, name)
             .apply {
                 applyMigrations(config.migrations)
-                applyFallbackToDestructiveMigration(config.fallbackToDestructiveMigration)
+                applyDestructiveMigration(config.resolveDestructiveMigration())
                 applyOpenHelperFactory(config.openHelperFactory)
                 applyMultiInstanceInvalidation(config.enableMultiInstanceInvalidation)
                 applyJournalMode(config.journalMode)
                 applyCallbacks(config.callbacks)
-                applyFallbackToDestructiveMigrationFromVersion(config.fallbackToDestructiveMigrationFromVersion)
                 applyExecutors(config.executor)
             }
             .build()
@@ -62,9 +62,24 @@ class RoomDatabaseProviderImpl @Inject constructor(
         }
     }
 
-    private fun RoomDatabase.Builder<*>.applyFallbackToDestructiveMigration(fallback: Boolean) {
-        if (fallback) {
-            fallbackToDestructiveMigration()
+    @Suppress("DEPRECATION")
+    private fun RoomDatabaseConfig.resolveDestructiveMigration(): List<DestructiveMigration> {
+        destructiveMigration?.let { return listOf(it) }
+        return listOfNotNull(
+            DestructiveMigration.Always().takeIf { fallbackToDestructiveMigration },
+            fallbackToDestructiveMigrationFromVersion.takeIf { it.isNotEmpty() }?.let { DestructiveMigration.FromVersions(it) },
+        )
+    }
+
+    private fun RoomDatabase.Builder<*>.applyDestructiveMigration(modes: List<DestructiveMigration>) {
+        modes.forEach { mode ->
+            when (mode) {
+                DestructiveMigration.Disabled -> Unit
+                is DestructiveMigration.Always -> fallbackToDestructiveMigration(mode.dropAllTables)
+                is DestructiveMigration.FromVersions -> if (mode.versions.isNotEmpty()) {
+                    fallbackToDestructiveMigrationFrom(mode.dropAllTables, *mode.versions.toIntArray())
+                }
+            }
         }
     }
 
@@ -84,12 +99,6 @@ class RoomDatabaseProviderImpl @Inject constructor(
 
     private fun RoomDatabase.Builder<*>.applyCallbacks(callbacks: List<RoomDatabase.Callback>) {
         callbacks.forEach { addCallback(it) }
-    }
-
-    private fun RoomDatabase.Builder<*>.applyFallbackToDestructiveMigrationFromVersion(versions: List<Int>) {
-        if (versions.isNotEmpty()) {
-            fallbackToDestructiveMigrationFrom(*versions.toIntArray())
-        }
     }
 
     private fun RoomDatabase.Builder<*>.applyExecutors(executor: com.duckduckgo.data.store.api.DatabaseExecutor) {

@@ -17,28 +17,51 @@
 package com.duckduckgo.pagetranslation.impl
 
 import android.webkit.WebView
+import androidx.core.net.toUri
+import com.duckduckgo.app.browser.DuckDuckGoUrlDetector
 import com.duckduckgo.app.global.model.Site
 import com.duckduckgo.browser.api.JsInjectorPlugin
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.feature.toggles.api.Toggle
-import com.duckduckgo.pagetranslation.impl.translatekit.TranslateKitLoader
+import com.duckduckgo.pagetranslation.impl.session.DocumentSampler
 import dev.zacsweers.metro.ContributesIntoSet
+import java.util.WeakHashMap
 import javax.inject.Inject
 
-@Suppress("unused")
+/** Passes a tab's page starts and loaded documents to its translation. */
 @ContributesIntoSet(AppScope::class)
 class PageTranslationJsInjectorPlugin @Inject constructor(
-    private val translateKitLoader: TranslateKitLoader,
+    private val tabTranslations: WebViewTabTranslations,
+    private val sampler: DocumentSampler,
+    private val duckDuckGoUrlDetector: DuckDuckGoUrlDetector,
+    private val duckChat: DuckChat,
 ) : JsInjectorPlugin {
+    // a page's URL can change while it is sampled (replaceState), so a sample belongs to the page only if no navigation started since
+    private val navigationStarts = WeakHashMap<WebView, Int>()
 
     override fun onPageStarted(
         webView: WebView,
         url: String?,
         isDesktopMode: Boolean?,
         activeExperiments: List<Toggle>,
-    ) = Unit
+    ) {
+        navigationStarts[webView] = (navigationStarts[webView] ?: 0) + 1
+        tabTranslations.get(webView)?.onNavigationStarted()
+    }
 
     override fun onPageFinished(webView: WebView, url: String?, site: Site?) {
-        translateKitLoader.loadIfNeeded()
+        val tab = tabTranslations.get(webView) ?: return
+        if (url == null || url != webView.url || !isTranslatable(url)) return
+
+        val starts = navigationStarts[webView]
+        sampler.sample(webView) {
+            if (tabTranslations.get(webView) === tab && navigationStarts[webView] == starts) {
+                tab.onDocumentLoaded(it.timeOrigin, it.text)
+            }
+        }
     }
+
+    private fun isTranslatable(url: String): Boolean =
+        !duckDuckGoUrlDetector.isDuckDuckGoQueryUrl(url) && !duckChat.isDuckChatUrl(url.toUri())
 }

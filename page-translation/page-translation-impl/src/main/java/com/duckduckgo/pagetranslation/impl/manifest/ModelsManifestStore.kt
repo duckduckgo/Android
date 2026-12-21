@@ -25,6 +25,11 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.Companion.LEXICAL_SHORTLIST_FILE
+import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.Companion.MODEL_FILE
+import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.Companion.SOURCE_VOCAB_FILE
+import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.Companion.TARGET_VOCAB_FILE
+import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.Companion.VOCAB_FILE
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.TranslationModel
 import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.JsonDataException
@@ -55,7 +60,7 @@ interface ModelsManifestStore {
     suspend fun getEtagForRequest(): String?
 
     /** Replaces the stored manifest and its ETag, unless the body isn't a manifest this app supports. */
-    suspend fun replaceIfSupported(body: String, etag: String?)
+    suspend fun replaceIfSupported(body: String, etag: String?): Boolean
 }
 
 @SingleIn(AppScope::class)
@@ -102,10 +107,10 @@ class RealModelsManifestStore internal constructor(
         null
     }
 
-    override suspend fun replaceIfSupported(body: String, etag: String?): Unit = withContext(dispatchers.io()) {
+    override suspend fun replaceIfSupported(body: String, etag: String?): Boolean = withContext(dispatchers.io()) {
         if (parse(body) == null) {
             logcat(ERROR) { "Rejected page translation models manifest" }
-            return@withContext
+            return@withContext false
         }
 
         // preserve the previous file and ETag if the update fails
@@ -125,6 +130,7 @@ class RealModelsManifestStore internal constructor(
                 prefs[ETAG] = etag
             }
         }
+        true
     }
 
     private fun getManifestFile(isAlternateFile: Boolean): File {
@@ -167,8 +173,8 @@ class RealModelsManifestStore internal constructor(
 
         val LANGUAGE_CODE = Regex("[a-z]{2,3}")
         val VALID_FILE_SETS = setOf(
-            setOf("model", "lexicalShortlist", "vocab"),
-            setOf("model", "lexicalShortlist", "srcVocab", "trgVocab"),
+            setOf(MODEL_FILE, LEXICAL_SHORTLIST_FILE, VOCAB_FILE),
+            setOf(MODEL_FILE, LEXICAL_SHORTLIST_FILE, SOURCE_VOCAB_FILE, TARGET_VOCAB_FILE),
         )
         val KNOWN_FILE_KEYS = VALID_FILE_SETS.flatten().toSet()
 
