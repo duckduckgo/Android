@@ -19,6 +19,8 @@ package com.duckduckgo.autofill.impl.service
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.BlendMode
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.util.Size
 import android.widget.inline.InlinePresentationSpec
@@ -34,6 +36,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
+import org.robolectric.util.ReflectionHelpers
 import com.duckduckgo.mobile.android.R as CommonR
 
 @RunWith(AndroidJUnit4::class)
@@ -48,15 +51,18 @@ class RealAutofillServiceViewProviderTest {
 
     @Test
     fun whenDaxLogoIsEnabledThenInlineSuggestionUsesFullColourDax() {
-        assertEquals(CommonR.drawable.ic_dax_icon, inlineIconResId(daxLogoEnabled = true))
+        val icon = inlineIcon(daxLogoEnabled = true)
+
+        assertEquals(CommonR.drawable.ic_dax_icon, icon.resId)
+        assertEquals(BlendMode.DST, ReflectionHelpers.callInstanceMethod<BlendMode>(icon, "getTintBlendMode"))
     }
 
     @Test
     fun whenDaxLogoIsDisabledThenInlineSuggestionUsesProvidedIcon() {
-        assertEquals(legacyIcon, inlineIconResId(daxLogoEnabled = false))
+        assertEquals(legacyIcon, inlineIcon(daxLogoEnabled = false).resId)
     }
 
-    private fun inlineIconResId(daxLogoEnabled: Boolean): Int {
+    private fun inlineIcon(daxLogoEnabled: Boolean): Icon {
         whenever(appBuildConfig.sdkInt).thenReturn(Build.VERSION.SDK_INT)
         whenever(brandToggles.daxLogo()).thenReturn(daxLogo)
         whenever(daxLogo.isEnabled()).thenReturn(daxLogoEnabled)
@@ -65,6 +71,6 @@ class RealAutofillServiceViewProviderTest {
             .build()
         val pendingIntent = PendingIntent.getActivity(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
         val presentation = requireNotNull(testee.createInlinePresentation(context, pendingIntent, "Saved login", "Example", legacyIcon, spec))
-        return presentation.slice.items.single { it.format == "image" }.icon.resId
+        return presentation.slice.items.single { it.format == "image" }.icon
     }
 }
