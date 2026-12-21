@@ -1,0 +1,1050 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  ~ Copyright (c) 2022 DuckDuckGo
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<!-- smartling.entity_escaping = false -->
+<!-- smartling.instruction_attributes = instruction -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="duckDuckGoLogoDescription">لوگوی DuckDuckGo</string>
+    <string name="duckDuckGoProtectionPrivacyPeaceTagLine">حفاظت. حریم خصوصی. آرامش خاطر.</string>
+    <string name="yes">بله</string>
+    <string name="no">خیر</string>
+    <string name="open">باز کردن</string>
+    <string name="cancel">لغو</string>
+
+    <!--Duck.ai contextual fire-->
+    <string name="duckAiChatDeletedSnackbar">گفتگو حذف شد</string>
+
+    <!-- Onboarding Activity -->
+    <string name="onboardingDefaultBrowserDescription">به تنظیمات بروید تا هر بار با DuckDuckGo جستجو و مرور کنید.</string>
+    <string name="onboardingDefaultBrowserTitle">DuckDuckGo را مرورگر پیش‌فرض خود کنید</string>
+
+    <!-- Default Browser -->
+    <string name="cannotLaunchDefaultAppSettings">صفحهٔ تنظیمات برنامهٔ پیش‌فرض باز نشد</string>
+    <string name="setAsDefaultBrowser">تنظیم به‌عنوان مرورگر پیش‌فرض</string>
+    <string name="defaultBrowserMaybeLater">شاید بعداً</string>
+    <string name="defaultBrowserDescriptionNoDefault">هر بار با آرامش خاطر پیوندها را باز کنید.</string>
+    <string name="defaultBrowserInstructions">DuckDuckGo را انتخاب کنید و روی <font color='#678fff'>همیشه</font> ضربه بزنید.</string>
+
+    <!-- Browser Activity -->
+    <string name="browserPopupMenu">منوی مرورگر</string>
+    <string name="refresh">بازخوانی</string>
+    <string name="back">بازگشت</string>
+    <string name="forward">جلو</string>
+
+    <string name="omnibarInputHint">جستجو یا وارد کردن نشانی</string>
+    <string name="clearButtonContentDescription">پاک کردن ورودی جستجو</string>
+    <string name="no_compatible_third_party_app_installed">هیچ برنامهٔ سازگاری نصب نیست</string>
+
+    <string name="addFavoriteMenuTitle">افزودن به علاقه‌مندی‌ها</string>
+    <string name="removeFavoriteMenuTitle">حذف از علاقه‌مندی‌ها</string>
+    <string name="favoriteAddedMessage">به علاقه‌مندی‌ها افزوده شد</string>
+    <string name="bookmarkAddedMessage">به نشانک‌ها افزوده شد</string>
+    <string name="downloadsMenuTitle">دانلودها</string>
+    <string name="favoriteDeleteConfirmationMessage">از علاقه‌مندی‌ها حذف شد</string>
+    <string name="fireproofDeleteConfirmationMessage">محافظت آتش‌ناپذیری حذف شد</string>
+    <string name="privacyProtectionEnabledConfirmationMessage" instruction="Placeholder is a website">حفاظت از حریم خصوصی برای %1$s فعال شد</string>
+    <string name="privacyProtectionDisabledConfirmationMessage" instruction="Placeholder is a website">حفاظت از حریم خصوصی برای %1$s غیرفعال شد</string>
+    <string name="undoSnackbarAction">واگرد</string>
+    <!-- Trackers blocked animation-->
+    <plurals name="trackersBlockedAnimationMessage" tools:ignore="ImpliedQuantity">
+        <item quantity="one" instruction="This sentence is preceded by a number greater than zero, i.e. 1 Tracker Blocked">ردیاب مسدود شد</item>
+        <item quantity="other" instruction="This sentence is preceded by a number greater than zero, i.e. 5 Trackers Blocked">ردیاب مسدود شد</item>
+    </plurals>
+
+    <!-- Downloading files -->
+    <string name="downloadImage">دانلود تصویر</string>
+    <string name="permissionRequiredToDownload">برای دانلود، مجوز حافظه لازم است</string>
+
+    <!-- Sharing options -->
+    <string name="options">گزینه‌ها</string>
+    <string name="shareLink">اشتراک‌گذاری پیوند</string>
+    <string name="copyUrl">کپی نشانی پیوند</string>
+    <string name="urlCopiedToClipboard">نشانی در کلیپ‌بورد کپی شد</string>
+
+    <!-- Find in page -->
+    <string name="nextSearchTermDescription">یافتن مورد بعدی</string>
+    <string name="previousSearchTermDescription">یافتن مورد قبلی</string>
+    <string name="closeFindInPageButtonDescription">بستن نمای جستجو در صفحه</string>
+    <string name="findInPageHint">جستجو در صفحه</string>
+
+    <!-- AutoComplete Suggestions -->
+    <string name="editQueryBeforeSubmitting">ویرایش عبارت پیش از جستجو</string>
+    <string name="autocompleteRemoveItemTitle">پیشنهاد جستجو حذف شود؟</string>
+    <string name="autocompleteRemoveItemCancel">لغو</string>
+    <string name="autocompleteRemoveItemRemove">حذف</string>
+    <string name="autocompleteSwitchToTab" instruction="Placeholder is a website">رفتن به زبانه · %1$s</string>
+
+    <!-- Opening external apps -->
+    <string name="openExternalApp">باز کردن برنامهٔ خارجی</string>
+    <string name="launchingExternalApp">باز کردن در برنامهٔ دیگر</string>
+    <string name="confirmOpenExternalApp">آیا می‌خواهید از DuckDuckGo خارج شوید تا این محتوا را ببینید؟</string>
+    <string name="unableToOpenLink">این نوع پیوند باز نمی‌شود</string>
+
+    <!-- Tabs -->
+    <string name="tabActivityTitle">زبانه‌ها</string>
+    <string name="tabsMenuItem">زبانه‌ها</string>
+    <string name="newTabMenuItem">زبانهٔ جدید</string>
+    <string name="openInNewTab">باز کردن در زبانهٔ جدید</string>
+    <string name="openInNewBackgroundTab">باز کردن در زبانهٔ پس‌زمینه</string>
+    <string name="openImageInNewTab">باز کردن تصویر در زبانهٔ پس‌زمینه</string>
+    <string name="faviconContentDescription">فاوآیکون</string>
+    <string name="closeContentDescription">بستن</string>
+    <string name="closeAllTabsMenuItem">بستن همهٔ زبانه‌ها</string>
+    <string name="closeTab">بستن زبانه</string>
+    <string name="tabClosed">زبانه بسته شد</string>
+    <string name="tabClosedUndo">واگرد</string>
+    <string name="downloadsMenuItemTitle">دانلودها</string>
+    <string name="tabSwitcherListViewMenu">نمای فهرستی</string>
+    <string name="tabSwitcherGridViewMenu">نمای شبکه‌ای</string>
+
+    <!--Tab Switcher Animation-->
+    <string name="trackersBlockedInTheLast7days" instruction="Placeholder is the number of trackers blocked > 1">&lt;b&gt;%1$s ردیاب مسدود شد &lt;/b&gt; در ۷ روز گذشته</string>
+    <string name="trackersBlocked" instruction="Placeholder is the number of trackers blocked">&lt;b&gt;%1$s ردیاب مسدود شد &lt;/b&gt;</string>
+    <string name="inTheLast7Days">در ۷ روز گذشته</string>
+
+    <!-- Fire -->
+    <string name="fireMenu">پاک کردن داده‌ها</string>
+    <string name="fireClearAll">حذف زبانه‌ها و داده‌ها</string>
+    <string name="fireCancel">لغو</string>
+    <string name="fireDataCleared">داده‌ها پاک شدند</string>
+
+    <!-- Settings Activity -->
+    <string name="settingsActivityTitle">تنظیمات</string>
+    <string name="settingsMenuItemTitle">تنظیمات</string>
+    <string name="settingsHeadingProtections">حفاظت‌ها</string>
+    <string name="settingsHeadingAppearance">ظاهر</string>
+    <string name="settingsWhatsNew">تازه‌ها</string>
+    <string name="settingsHeadingAbout">درباره</string>
+    <string name="settingsAboutDuckduckgo">دربارهٔ DuckDuckGo</string>
+    <string name="settingsVersion">نسخه</string>
+    <string name="leaveFeedback">اشتراک‌گذاری بازخورد</string>
+    <string name="leaveFeedbackNew">ارسال بازخورد</string>
+    <string name="settingsEmailProtectionTitle">حفاظت ایمیل</string>
+    <string name="settingsHeadingNextSteps">گام‌های بعدی</string>
+    <string name="settingsNextStepsHideItem">پنهان کردن</string>
+    <string name="settingsLightTheme">روشن</string>
+    <string name="settingsTheme">پوسته</string>
+    <string name="settingsDarkTheme">تیره</string>
+    <string name="settingsSystemTheme">پیش‌فرض سیستم</string>
+    <string name="settingsThemeDialogSave">تنظیم پوسته</string>
+    <string name="settingsTitleAppLinks">باز کردن پیوندها در برنامه‌ها</string>
+    <string name="settingsTitleAppLinksDialog">باز کردن پیوندها در برنامه‌ها</string>
+    <string name="settingsAppLinksAskEveryTime">هر بار بپرس</string>
+    <string name="settingsAppLinksAlways">همیشه</string>
+    <string name="settingsAppLinksNever">هرگز</string>
+    <string name="settingsTitleNotifications">اعلان‌ها</string>
+    <string name="settingsSubtitleNotificationsDisabled">غیرفعال</string>
+    <string name="settingsSubtitleNotificationsEnabled">فعال</string>
+    <string name="settingsDefaultBrowserTitle">مرورگر پیش‌فرض</string>
+    <string name="settingsPrivateSearchTitle">جستجوی خصوصی</string>
+    <string name="settingsGeneral" instruction="List item for general settings">عمومی</string>
+    <string name="settingsWebTrackingProtectionTitle">حفاظت از ردیابی وب</string>
+    <string name="settingsHeadingMainSettings">سایر تنظیمات</string>
+    <string name="settingsPermissionsSetting">مجوزها</string>
+    <string name="settingsSyncSetting">همگام‌سازی و پشتیبان‌گیری</string>
+    <string name="settingsDataClearing">پاک کردن داده‌ها</string>
+    <string name="settingsAddWidget">افزودن ویجت به صفحهٔ اصلی</string>
+    <string name="settingsAddressBarPosition">تنظیم جایگاه نوار نشانی</string>
+    <string name="settingsEnableVoiceSearch">فعال کردن جستجوی صوتی خصوصی</string>
+    <string name="settingsDDGOnOtherPlatforms">DuckDuckGo در سایر پلتفرم‌ها</string>
+    <string name="settingsDuckAi">قابلیت‌های هوش مصنوعی</string>
+
+    <!-- Private Search -->
+    <string name="privateSearchActivityTitle">جستجوی خصوصی</string>
+    <string name="privateSearchDescription">جستجوی خصوصی DuckDuckGo موتور جستجوی پیش‌فرض شماست، بنابراین می‌توانید بدون اینکه ردیابی شوید در وب جستجو کنید.</string>
+    <string name="privateSearchMoreSearchSettingsPrimaryText">تنظیمات بیشتر جستجو</string>
+    <string name="privateSearchMoreSearchSettingsSecondaryText">زبان جستجو، منطقه و موارد دیگر را سفارشی کنید</string>
+    <string name="privateSearchMoreSearchSettingsTitle">تنظیمات بیشتر جستجو</string>
+    <string name="privateSearchAutocompleteToggle">پیشنهادهای جستجو</string>
+    <string name="privateSearchAutocompleteHint">هنگام تایپ، پیشنهادهای جستجو را نمایش بده، از جمله نشانک‌های شما. همهٔ جستجوها خصوصی هستند.</string>
+    <string name="privateSearchAutocompleteRecentlyVisitedSitesToggle">سایت‌های اخیراً بازدیدشده</string>
+    <string name="privateSearchAutocompleteRecentlyVisitedSitesHint">سایت‌های اخیراً بازدیدشده را در پیشنهادهای جستجو نمایش بده. این سایت‌ها خصوصی هستند، فقط روی دستگاه شما ذخیره می‌شوند و می‌توان آن‌ها را با دکمهٔ آتش پاک کرد.</string>
+    <string name="privateSearchChatSuggestionsToggle">پیشنهادهای گفتگو</string>
+    <string name="privateSearchAutocompleteHintWithChatSuggestions">هنگام تایپ در نوار جستجو، پیشنهادهایی از تاریخچه، نشانک‌ها و (به‌صورت اختیاری) تاریخچهٔ گفتگوی Duck.ai نمایش بده. همهٔ جستجوها خصوصی هستند.</string>
+
+    <!-- General Settings -->
+    <string name="generalSettingsActivityTitle" instruction="Title of the general settings screen">عمومی</string>
+
+    <!-- Web Tracking Protection -->
+    <string name="webTrackingProtectionActivityTitle">حفاظت از ردیابی وب</string>
+    <string name="webTrackingProtectionLearnMoreTitle">حفاظت از ردیابی وب</string>
+    <string name="webTrackingProtectionTitle">حفاظت از ردیابی وب</string>
+    <string name="webTrackingProtectionExplanationDescription"><![CDATA[مرورگر DuckDuckGo حفاظت‌های ردیابی را فراهم می‌کند که همیشه فعال هستند.\n<a href="">بیشتر بدانید</a>]]></string>
+    <string name="webTrackingProtectionExplanationTitle">چگونه از شما محافظت می‌کنیم</string>
+    <string name="webTrackingProtectionThirdPartyTrackersTitle">مسدودسازی ردیاب‌های شخص ثالث</string>
+    <string name="webTrackingProtectionThirdPartyTrackersDescription">با جلوگیری از بارگذاری ردیاب‌های شخص ثالث، به مسدود کردن کوکی‌های شخص ثالثی که شما را از سایتی به سایت دیگر ردیابی می‌کنند کمک می‌کند.</string>
+    <string name="webTrackingProtectionTargetedAdsTitle">مسدودسازی تبلیغات هدفمند</string>
+    <string name="webTrackingProtectionTargetedAdsDescription">ردیاب‌های مزاحم را پیش از بارگذاری مسدود می‌کند و در نتیجه تبلیغاتی را که به ردیابی وابسته‌اند از بین می‌برد.</string>
+    <string name="webTrackingProtectionFingerprintTrackingTitle">جلوگیری از ردیابی اثر انگشت</string>
+    <string name="webTrackingProtectionFingerprintTrackingDescription">به جلوگیری از به دست آوردن شناسه‌های منحصربه‌فرد مرورگر و دستگاه شما توسط شرکت‌های ردیاب کمک می‌کند؛ شناسه‌هایی که برای دنبال کردن شما در وب استفاده می‌شوند.</string>
+    <string name="webTrackingProtectionLinkTrackingTitle">مسدودسازی ردیابی پیوند</string>
+    <string name="webTrackingProtectionLinkTrackingDescription">پارامترهای ردیابی موجود در پیوندها را حذف می‌کند تا از ردیابی رفتار شما در سایت‌ها توسط اشخاص ثالث جلوگیری شود.</string>
+    <string name="webTrackingProtectionReferrerTrackingTitle">محافظت در برابر ردیابی ارجاع‌دهنده</string>
+    <string name="webTrackingProtectionReferrerTrackingDescription">به مسدود کردن شناسایی آخرین وب‌سایتی که بازدید کرده‌اید توسط شرکت‌ها کمک می‌کند.</string>
+    <string name="webTrackingProtectionFirstPartyCookiesTitle">انقضای کوکی‌های شخص اول</string>
+    <string name="webTrackingProtectionFirstPartyCookiesDescription">کوکی‌های شخص اول را پس از ۳۰ روز به‌طور خودکار منقضی می‌کند تا مطمئن شود که سایت‌ها هنگام خروج از حساب نمی‌توانند شما را به‌طور نامحدود ردیابی کنند.</string>
+    <string name="webTrackingProtectionDnsCnameCloakingTitle">محافظت در برابر پوشش DNS CNAME</string>
+    <string name="webTrackingProtectionDnsCnameCloakingDescription">به مسدود کردن ردیاب‌های شخص ثالثی که می‌کوشند خود را در قالب یک وب‌سایت با استفاده از DNS پنهان کنند کمک می‌کند.</string>
+    <string name="webTrackingProtectionGoogleAmpTrackingTitle">مسدودسازی ردیابی AMP گوگل</string>
+    <string name="webTrackingProtectionGoogleAmpTrackingDescription">پیوندهای AMP گوگل را با سایت اصلی ناشر جایگزین می‌کند.</string>
+    <string name="webTrackingProtectionGoogleSigninPopupsTitle">مسدودسازی پنجره‌های ورود گوگل</string>
+    <string name="webTrackingProtectionGoogleSigninPopupsDescription">پنجره‌های ورود گوگل را در سایت‌هایی که متعلق به گوگل نیستند مسدود می‌کند.</string>
+    <string name="webTrackingProtectionGlobalPrivacyControlTitle">کنترل حریم خصوصی جهانی</string>
+    <string name="webTrackingProtectionGlobalPrivacyControlDescription">از طرف شما حق انصراف را با اعلام به سایت‌ها برای نفروختن یا به اشتراک نگذاشتن اطلاعات شخصی شما ابراز می‌کند.</string>
+
+    <!-- Get Desktop Browser -->
+    <string name="getDesktopBrowserSettingItemTitle">دریافت مرورگر رومیزی</string>
+    <string name="getDesktopBrowserSettingItemSubtitleTitle">DuckDuckGo برای Mac و Windows</string>
+    <string name="getDesktopBrowserHideItem">پنهان کردن</string>
+
+    <!-- Cookie Pop-Up Protection -->
+    <string name="cookiePopupProtectionTitle">حفاظت در برابر پنجره‌های کوکی</string>
+
+    <!-- Fire Button -->
+    <string name="dataClearingActivityTitle">پاک کردن داده‌ها</string>
+    <string name="dataClearingDescription">حذف داده‌های شما می‌تواند به محافظت از حریم خصوصی شما در فضای آنلاین کمک کند. برای حذف دستی داده‌ها از دکمهٔ آتش استفاده کنید، یا حذف خودکار را تنظیم کنید.</string>
+    <plurals name="dataClearingExcludedSites" tools:ignore="ImpliedQuantity">
+        <item quantity="one">۱ سایت از پاک‌سازی مستثنا شده است</item>
+        <item quantity="other" instruction="Placeholder is the number of sites excluded">%1$d سایت از پاک‌سازی مستثنا شده‌اند</item>
+    </plurals>
+    <string name="dataClearingAutomaticClearingOn">روشن</string>
+    <string name="dataClearingAutomaticClearingOff">خاموش</string>
+    <string name="dataClearingClearBrowsingData">پاک کردن داده‌های مرور</string>
+    <string name="dataClearingAutomaticDataClearing">حذف خودکار داده‌ها</string>
+    <string name="dataClearingAutomaticallyClearDataToggle">حذف خودکار داده‌ها</string>
+    <string name="dataClearingAutomaticTabsOptionDescription">بستن همهٔ زبانه‌های باز</string>
+    <string name="dataClearingAutomaticDataOptionDescription">حذف همهٔ داده‌های سایت‌ها، از جمله سایت‌های بازدیدشده. ممکن است شما را از حساب‌های کاربری خارج کند.</string>
+    <string name="dataClearingAutomaticChatsOptionDescription">حذف همهٔ گفتگوها، از جمله گفتگوهای سنجاق‌شده</string>
+
+    <!-- Fire Dialog Granular Options -->
+    <string name="dataClearingOptionTabs">زبانه‌ها</string>
+    <string name="dataClearingOptionData">کوکی‌ها و داده‌های سایت</string>
+    <string name="dataClearingDuckAiChats">گفتگوهای Duck.ai</string>
+
+    <!-- Single tab burning -->
+    <string name="singleTabFireDialogTitle">زبانه‌ها و داده‌های سایت حذف شوند؟</string>
+    <string name="singleTabFireDialogTitleWithChats">زبانه‌ها، داده‌های سایت و گفتگوها حذف شوند؟</string>
+    <string name="singleTabFireDialogDeleteAll">حذف همه</string>
+    <string name="singleTabFireDialogDeleteThisTab">حذف این زبانه</string>
+    <string name="singleTabFireDialogDeleteChat">حذف گفتگو</string>
+    <string name="singleTabFireDialogDeleteChats">حذف گفتگوها</string>
+    <string name="singleTabFireDialogTitleDuckAi">این گفتگو حذف شود؟</string>
+    <string name="singleTabFireDialogSubtitleSiteData">حذف داده‌های سایت می‌تواند شما را از حساب‌های کاربری خارج کند.</string>
+    <string name="singleTabFireDialogSubtitleDownloads">این کار دانلودهای در حال انجام را لغو می‌کند.</string>
+    <string name="singleTabFireDialogSubtitleChatsNotDeletedTapSettings" instruction="Shown under the Fire Button confirmation title. %1$s is an icon of the settings button at the top of this sheet, which opens Settings > Data Clearing, where the user can choose to also delete Duck.ai chats">گفتگوهای Duck.ai حذف نمی‌شوند. برای تغییر، روی %1$s ضربه بزنید.</string>
+    <plurals name="tabsClearedSnackbarMessage">
+        <item quantity="one" instruction="Placeholder is the number of tabs deleted, e.g. 1 tab and its data deleted">%1$d زبانه و داده‌های آن حذف شد</item>
+        <item quantity="other" instruction="Placeholder is the number of tabs deleted, e.g. 3 tabs and their data deleted">%1$d زبانه و داده‌های آن‌ها حذف شد</item>
+    </plurals>
+    <string name="singleTabFireDialogClearNotSupportedSnackbar">داده‌های سایت حذف نشد. لطفاً WebView را به‌روزرسانی کنید.</string>
+    <string name="singleTabFireDialogClearErrorSnackbar">داده‌های سایت به‌دلیل خطا حذف نشد.</string>
+
+    <!-- Permissions -->
+    <string name="permissionsActivityTitle">مجوزها</string>
+    <string name="permissionsGeneralPermissionsTitle" instruction="Section header on the Permissions settings screen, above the Notifications and Open Links in Apps settings">مجوزهای عمومی</string>
+
+    <!-- Appearance -->
+    <string name="appearanceActivityTitle">ظاهر</string>
+    <string name="settingsShowFullUrlTitle">نمایش نشانی کامل سایت</string>
+
+    <!-- Settings - Automatically clearing data -->
+    <string name="settingsAutomaticallyClearingDialogSave">ذخیره</string>
+    <string name="settingsAutomaticallyClearWhatDialogTitle">پاک‌سازی خودکار…</string>
+    <string name="settingsAutomaticallyClearWhatOptionNone">هیچ‌کدام</string>
+    <string name="settingsAutomaticallyClearWhatOptionTabs">زبانه‌ها</string>
+    <string name="settingsAutomaticallyClearWhatOptionTabsAndData">زبانه‌ها و داده‌ها</string>
+    <string name="settingsAutomaticallyClearWhatOptionTabsAndDataAndChats">زبانه‌ها، داده‌ها و گفتگوهای Duck.ai</string>
+
+    <string name="settingsAutomaticallyClearWhen">حذف در…</string>
+    <string name="settingsAutomaticallyClearWhenDialogTitle">حذف در…</string>
+    <string name="settingsAutomaticallyClearWhenAppExitOnly">فقط هنگام خروج از برنامه</string>
+    <string name="settingsAutomaticallyClearWhenAppExit5Seconds">خروج از برنامه، ۵ ثانیه بی‌فعالیت</string>
+    <string name="settingsAutomaticallyClearWhenAppExit5Minutes">خروج از برنامه، ۵ دقیقه بی‌فعالیت</string>
+    <string name="settingsAutomaticallyClearWhenAppExit15Minutes">خروج از برنامه، ۱۵ دقیقه بی‌فعالیت</string>
+    <string name="settingsAutomaticallyClearWhenAppExit30Minutes">خروج از برنامه، ۳۰ دقیقه بی‌فعالیت</string>
+    <string name="settingsAutomaticallyClearWhenAppExit60Minutes">خروج از برنامه، ۱ ساعت بی‌فعالیت</string>
+    <string name="settingsDeleteAllIncludesAiChatsTitle" instruction="Title of a switch in Settings > Data Clearing. Delete All is the button in the Fire Button confirmation that deletes all tabs and site data; translate it exactly as that button is translated. When the switch is on, that button also deletes Duck.ai chats">«حذف همه» شامل گفتگوهای Duck.ai هم شود</string>
+    <string name="settingsDeleteAllIncludesAiChatsMessage" instruction="Description under the Delete All Includes Duck.ai Chats switch in Settings > Data Clearing. Delete All is the button in the Fire Button confirmation that deletes all tabs and site data; translate it exactly as that button is translated">در صورت روشن بودن، انتخاب «حذف همه» با دکمهٔ آتش، گفتگوهای Duck.ai شما را نیز حذف می‌کند، از جمله گفتگوهای سنجاق‌شده.</string>
+    <!-- About Activity -->
+    <string name="aboutActivityTitle">دربارهٔ DuckDuckGo</string>
+    <string name="aboutActivityTitleNew">درباره</string>
+    <string name="aboutHeaderNewTagLine">حفاظت. حریم خصوصی. آرامش خاطر.</string>
+    <string name="aboutDescriptionBrandUpdate2025">به سمت اردک خوش آمدید!\n\nDuckDuckGo شرکت مستقل حفاظت آنلاین برای هر کسی است که می‌خواهد کنترل اطلاعات شخصی خود را بازپس بگیرد.\n\nما معتقدیم بهترین راه برای محافظت از اطلاعات شخصی شما در برابر هکرها، کلاهبرداران و شرکت‌های مزاحم حریم خصوصی این است که اصلاً اجازهٔ جمع‌آوری آن‌ها را ندهیم. به همین دلیل است که میلیون‌ها نفر <annotation type="chart_comparison">DuckDuckGo را به‌جای Chrome و سایر مرورگرها انتخاب می‌کنند</annotation> تا در فضای آنلاین جستجو و مرور کنند. موتور جستجوی داخلی ما شبیه Google است اما هرگز جستجوهای شما را ردیابی نمی‌کند. و حفاظت‌های مرور ما، مانند مسدودسازی ردیاب‌های تبلیغاتی و مسدودسازی کوکی‌ها، به جلوگیری از جمع‌آوری داده‌های شما توسط شرکت‌های دیگر کمک می‌کند. اوه، و مرورگر ما رایگان است — ما از <annotation type="privacy_respecting_ads">تبلیغات جستجوی محترم حریم خصوصی</annotation> درآمد کسب می‌کنیم، نه از طریق سوءاستفاده از داده‌های شما.\n\nعلاوه بر این، ما همچنین <annotation type="ppro_help_page">اشتراک DuckDuckGo</annotation> را در مرورگر خود ارائه می‌دهیم. مشترکان حفاظت حریم خصوصی بیشتری با یک <annotation type="vpn_help_page">VPN</annotation> سریع و ساده دریافت می‌کنند که به ایمن‌سازی فعالیت آنلاین شما کمک می‌کند، دسترسی به مدل‌های پیشرفتهٔ هوش مصنوعی در سرویس گفتگوی خصوصی AI ما یعنی Duck.ai، سرویسی که اطلاعات شخصی شما را از سایت‌های یابندهٔ افراد پیدا و حذف می‌کند، و سرویسی که در صورت سرقت هویت شما آن را بازیابی می‌کند.\n\nکنترل اطلاعات شخصی خود را با مرورگری که برای حفاظت از داده‌ها طراحی شده، نه جمع‌آوری داده‌ها، بازپس بگیرید.</string>
+    <string name="no_suggestions">پیشنهادی نیست</string>
+
+    <!-- Broken Site Activity -->
+
+
+    <string name="brokenSiteProtectionsOn">حفاظت‌ها برای این سایت <b>فعال</b> هستند</string>
+    <string name="brokenSiteProtectionsOff">حفاظت‌ها برای این سایت <b>غیرفعال</b> هستند</string>
+    <string name="brokenSiteProtectionsOnBannerMessage">غیرفعال کردن حفاظت‌ها می‌تواند کمک کند.</string>
+
+    <!-- Widget -->
+    <string name="searchWidgetTextHint">جستجو در DuckDuckGo</string>
+
+    <!-- Favorites widget -->
+    <string name="addFavoriteMenuTitleHighlighted">👋 افزودن علاقه‌مندی</string>
+    <string name="widgetConfigurationTitleText">انتخاب پوسته</string>
+    <string name="widgetConfigurationSystemThemeOption">پیش‌فرض سیستم</string>
+    <string name="widgetConfigurationLightThemeOption">روشن</string>
+    <string name="widgetConfigurationDarkThemeOption">تیره</string>
+    <string name="widgetConfigurationAddWidgetOption">افزودن ویجت</string>
+    <string name="searchWidgetEmtpyFavoritesHint">هنوز علاقه‌مندی‌ای اضافه نشده</string>
+    <string name="searchWidgetEmtpyFavoritesCta">افزودن علاقه‌مندی</string>
+    <string name="widgetConfigurationActivityTitle">پیکربندی ویجت</string>
+    <string name="favoritesWidgetLabel">جستجو و علاقه‌مندی‌ها</string>
+    <string name="searchWidgetLabel">جستجو و Duck.ai</string>
+
+    <!-- Home Screen Shortcuts -->
+
+    <string name="shortcutAddedText" instruction="Placeholder is the name of a website">موفق! %1$s به صفحهٔ اصلی شما اضافه شد.</string>
+
+    <!-- User Survey -->
+    <string name="surveyCtaTitle">به بهبود برنامه کمک کنید!</string>
+    <string name="surveyCtaDescription">در نظرسنجی کوتاه ما شرکت کنید و بازخورد خود را به اشتراک بگذارید.</string>
+    <string name="surveyCtaLaunchButton">شرکت در نظرسنجی</string>
+    <string name="surveyCtaDismissButton">نه، ممنون</string>
+    <string name="surveyActivityTitle">نظرسنجی کاربران</string>
+    <string name="surveyTitle">نظرسنجی DuckDuckGo</string>
+    <string name="surveyDismissContentDescription">رد کردن نظرسنجی</string>
+    <string name="surveyLoadingErrorTitle">وای نه!</string>
+    <string name="surveyLoadingErrorText">نظرسنجی ما در حال حاضر بارگذاری نمی‌شود.\nلطفاً بعداً دوباره تلاش کنید.</string>
+
+    <!-- Add widget -->
+    <string name="addWidgetInstructionsActivityTitle">افزودن ویجت</string>
+    <string name="addWidgetInstruction1Label">۱</string>
+    <string name="addWidgetInstruction1">صفحهٔ اصلی را نگه دارید، سپس منوی ویجت‌ها را باز کنید.</string>
+    <string name="addWidgetInstruction2Label">۲</string>
+    <string name="addWidgetInstruction2">ویجت DuckDuckGo را پیدا کنید.</string>
+    <string name="addWidgetInstruction3Label">۳</string>
+    <string name="addWidgetInstruction3">ویجت را به صفحهٔ اصلی بکشید.</string>
+    <string name="addWidgetInstructionsButtonGoHome">رفتن به صفحهٔ اصلی</string>
+    <string name="addWidgetInstructionsButtonClose">بستن</string>
+
+    <!-- App Enjoyment / Rating / Feedback -->
+    <string name="appEnjoymentDialogTitle">از DuckDuckGo لذت می‌برید؟</string>
+    <string name="appEnjoymentDialogMessage">خیلی دوست داریم بدانیم نظر شما چیست.</string>
+    <string name="appEnjoymentDialogPositiveButton">دوستش دارم</string>
+    <string name="appEnjoymentDialogNegativeButton">نیاز به بهبود دارد</string>
+
+    <string name="rateAppDialogTitle">به برنامه امتیاز دهید</string>
+    <string name="rateAppDialogMessage">بازخورد شما مهم است. لطفاً با یک نظر، محبت خود را به اشتراک بگذارید.</string>
+    <string name="rateAppDialogPositiveButton">امتیاز دادن</string>
+
+    <string name="giveFeedbackDialogTitle">متأسفیم که این‌طور است</string>
+    <string name="giveFeedbackDialogMessage">به ما بگویید چطور می‌توانیم برنامه را برای شما بهتر کنیم.</string>
+    <string name="giveFeedbackDialogPositiveButton">اشتراک‌گذاری بازخورد</string>
+
+    <string name="noThanks">نه، ممنون</string>
+
+    <!-- Notification Channel Names -->
+    <string name="notificationChannelTutorials">آموزش‌ها</string>
+
+    <!-- Clear Notification -->
+    <string name="clearNotificationTitle">پاک‌سازی داده‌ها روی دستی تنظیم شد</string>
+    <string name="clearNotificationDescription">DuckDuckGo را طوری سفارشی کنید که پس از هر نشست، داده‌های مرور را به‌طور خودکار پاک کند.</string>
+
+    <!-- Privacy Protection Notification -->
+    <string name="privacyProtectionNotificationDefaultTitle">ما از حریم خصوصی شما محافظت می‌کنیم</string>
+    <string name="privacyProtectionNotificationReportTitle">گزارش حریم خصوصی شما</string>
+    <string name="privacyProtectionNotificationDefaultDescription">استفاده از برنامهٔ DuckDuckGo با مسدود کردن ردیاب‌ها و رمزنگاری اتصال‌ها از داده‌های شما محافظت می‌کند.</string>
+    <string name="privacyProtectionNotificationUpgadeDescription" instruction="Placeholder is a the number of connections we have protected">شما با ایمن‌سازی %1$d اتصال رمزنگاری‌نشده در حین استفاده از DuckDuckGo از داده‌های خود محافظت کردید.</string>
+    <string name="privacyProtectionNotificationTrackerDescription" instruction="Placeholder is the numer of trackers blocked">شما با مسدود کردن %1$d ردیاب در حین استفاده از DuckDuckGo از داده‌های خود محافظت کردید.</string>
+    <string name="privacyProtectionNotificationBothDescription" instruction="%1$d is the number of trackers blocked and %2$d is the number of unencrypted connections">شما با مسدود کردن %1$d ردیاب و ایمن‌سازی %2$d اتصال رمزنگاری‌نشده در حین استفاده از DuckDuckGo از داده‌های خود محافظت کردید.</string>
+    <string name="privacyProtectionNotificationLaunchButton">ادامهٔ مرور</string>
+
+    <!-- Authentication -->
+    <string name="authenticationDialogTitle">ورود</string>
+    <string name="authenticationDialogMessage" instruction="Placeholder is the name of a website">%1$s به نام کاربری و گذرواژه نیاز دارد.</string>
+    <string name="authenticationDialogPositiveButton">ورود</string>
+    <string name="authenticationDialogNegativeButton">لغو</string>
+    <string name="authenticationDialogUsernameHint">نام کاربری</string>
+    <string name="authenticationDialogPasswordHint">گذرواژه</string>
+
+    <!-- User-facing label for when a user selects text and might want to search for that text -->
+    <string name="systemTextSearchMessage">جستجو در DuckDuckGo</string>
+
+    <!-- Webview Recovery -->
+    <string name="crashedWebViewErrorMessage">"صفحهٔ وب نمایش داده نشد."</string>
+    <string name="crashedWebViewErrorAction">"بارگذاری مجدد"</string>
+
+    <!-- System Search-->
+    <string name="systemSearchAppNotFound">برنامه پیدا نشد</string>
+    <string name="systemSearchOnboardingThanks">ممنون که DuckDuckGo را انتخاب کردید!\nاستفاده از مرورگر ما به محافظت از شما در برابر هکرها، کلاهبرداران و شرکت‌های حریص داده کمک می‌کند.</string>
+    <string name="systemSearchOnboardingFeaturesIntroText">برنامهٔ DuckDuckGo همچنین:</string>
+    <string name="systemSearchOnboardingFeatureOneText">ردیاب‌های ناامن را مسدود می‌کند.</string>
+    <string name="systemSearchOnboardingFeatureTwoText">رمزنگاری را روی وب‌سایت‌ها اعمال می‌کند.</string>
+    <string name="systemSearchOnboardingFeatureThreeText">با یک لمس داده‌ها را پاک می‌کند.</string>
+    <string name="systemSearchOnboardingButtonMore">نمایش بیشتر</string>
+    <string name="systemSearchOnboardingButtonLess">پنهان کردن</string>
+    <string name="systemSearchOnboardingButtonOk">متوجه شدم</string>
+
+    <!-- Dax Dialog -->
+    <string name="daxDialogHighFive">دست بالا!</string>
+    <string name="daxDialogGotIt">فهمیدم</string>
+
+    <!-- AppTP Retention Experiment Dax Dialog -->
+    <string name="daxDialogAppTpRetentionText"><![CDATA[شما اکنون ردیاب‌ها را در سراسر وب مسدود می‌کنید 🎉<br/><br/>من می‌توانم ردیاب‌های پنهان‌شده در سایر برنامه‌های شما را هم مسدود کنم، حتی وقتی از گوشی استفاده نمی‌کنید.]]></string>
+    <string name="daxDialogAppTpRetentionPrimaryButtonText">فعال کردن حفاظت از ردیابی برنامه‌ها</string>
+    <string name="daxDialogAppTpRetentionSecondaryButtonText">الان نه</string>
+
+    <!-- New Onboarding Experience -->
+    <string name="onboardingWelcomeTitle">"به DuckDuckGo خوش آمدید!"</string>
+    <string name="onboardingDaxText"><![CDATA[اینترنت می‌تواند کمی ترسناک باشد.<br/><br/>نگران نباشید! جستجو و مرور خصوصی آسان‌تر از آن است که فکر می‌کنید.]]></string>
+    <string name="onboardingLetsDoItButton">بیایید شروع کنیم!</string>
+    <string name="daxNonSerpCtaText"><![CDATA[همان‌طور که ضربه می‌زنید و اسکرول می‌کنید، من ردیاب‌های آزاردهنده را مسدود می‌کنم. <br/><br/>ادامه دهید — به مرور کردن ادامه دهید!]]></string>
+    <string name="daxMainNetworkCtaText" instruction="%1$s is the name of a company, %2$s is the website where the tracking is happening, %3$s is the name of the company showing in %1$s">توجه! من نمی‌توانم جلوی %1$s را از دیدن فعالیت شما در %2$s بگیرم &lt;br/&gt;&lt;br/&gt;اما با من مرور کنید، و من می‌توانم با مسدود کردن ردیاب‌هایشان در سایت‌های بسیار دیگر، آنچه %3$s دربارهٔ شما می‌داند را به‌طور کلی کاهش دهم.</string>
+    <string name="daxMainNetworkOwnedCtaText" instruction="%1$s is the name of a company, %2$s is the website where the tracking is happening, %3$s is the name of the company showing in %1$s">توجه! چون %1$s مالک %2$s است، نمی‌توانم جلوی آن‌ها را از دیدن فعالیت شما در اینجا بگیرم.&lt;br/&gt;&lt;br/&gt;اما با من مرور کنید، و من می‌توانم با مسدود کردن ردیاب‌هایشان در سایت‌های بسیار دیگر، آنچه %3$s دربارهٔ شما می‌داند را به‌طور کلی کاهش دهم.</string>
+
+    <!-- Download Confirmation -->
+    <string name="downloadConfirmationSaveFileTitle" instruction="Placeholder is the name of a file">ذخیرهٔ %1$s</string>
+    <string name="downloadConfirmationKeepBothFilesText">نگه داشتن هر دو</string>
+    <string name="downloadConfirmationReplaceOldFileText">جایگزینی</string>
+    <string name="downloadConfirmationOpenFileText">باز کردن</string>
+    <string name="downloadConfirmationUnableToOpenFileText">فایل باز نشد</string>
+    <string name="downloadConfirmationUnableToDeleteFileText">فایل قدیمی حذف نشد</string>
+
+    <!-- Change Icon Activity -->
+    <string name="changeIconActivityTitle">آیکون برنامه</string>
+    <string name="changeIconCtaLabel">آیکون برنامه</string>
+    <string name="changeIconCtaAccept">اعمال</string>
+    <string name="changeIconCtaCancel">لغو</string>
+    <string name="changeIconDialogTitle">آیکون جدید اعمال شود؟</string>
+    <string name="changeIconDialogMessage">برنامه ممکن است برای اعمال تغییرات بسته شود. پس از تحسین آیکون جدید زیبای خود، برگردید.</string>
+
+    <!-- New dashboard / menu buttons -->
+    <string name="manageAllowlist">سایت‌های بدون حفاظت</string>
+    <string name="reportBrokenSite">گزارش سایت خراب</string>
+
+    <!-- Dialogs -->
+    <string name="dialogAddTitle">افزودن</string>
+    <string name="dialogEditTitle">ویرایش</string>
+    <string name="dialogSaveAction">ذخیره</string>
+
+    <!-- Allowlist -->
+    <string name="allowlistActivityTitle">سایت‌های بدون حفاظت</string>
+    <string name="allowlistEntryOverflowContentDescription" instruction="Placeholder is a website">گزینه‌های بیشتر برای سایت بدون حفاظت %1$s</string>
+    <string name="allowlistEntryDeleteConfirmMessage" instruction="Placeholder is a website">آیا مطمئنید که می‌خواهید &lt;b>%1$s&lt;/b> را از سایت‌های بدون حفاظت حذف کنید؟</string>
+    <string name="allowlistExplanation">این سایت‌ها توسط حفاظت از حریم خصوصی تقویت نمی‌شوند.</string>
+    <string name="allowlistNoEntries">حفاظت از حریم خصوصی برای همهٔ سایت‌ها فعال است</string>
+    <string name="allowlistDomainHint">www.example.com</string>
+    <string name="allowlistFormatError">لطفاً دامنه‌ای مانند <b>example.com</b> وارد کنید و دوباره تلاش کنید</string>
+
+    <!-- Settings -->
+    <string name="settingsPrivacyProtectionAllowlist">سایت‌های بدون حفاظت</string>
+
+    <!-- Fireproof websites -->
+    <string name="fireproofWebsitesActivityTitle">سایت‌های آتش‌ناپذیر</string>
+    <string name="settingsFireproofWebsites">سایت‌های آتش‌ناپذیر</string>
+    <string name="fireproofWebsiteMenuTitleAdd">آتش‌ناپذیر کردن این سایت</string>
+    <string name="fireproofWebsiteSnackbarConfirmation" instruction="Placeholder is a website">&lt;b>%1$s&lt;/b> اکنون آتش‌ناپذیر است</string>
+    <string name="fireproofWebsiteSnackbarAction">واگرد</string>
+    <string name="fireproofWebsiteDeleteConfirmMessage" instruction="Placeholder is a website">آیا مطمئنید که می‌خواهید &lt;b>%1$s&lt;/b> را حذف کنید؟</string>
+    <string name="fireproofWebsiteFeatureDescription">وب‌سایت‌ها برای اینکه شما وارد حساب کاربری خود بمانید به کوکی‌ها وابسته‌اند. وقتی سایتی را آتش‌ناپذیر می‌کنید، کوکی‌ها پاک نمی‌شوند و شما وارد حساب کاربری خود می‌مانید، حتی پس از استفاده از دکمهٔ آتش. ما همچنان ردیاب‌های شخص ثالث موجود در سایت‌های آتش‌ناپذیر را مسدود می‌کنیم.</string>
+    <string name="fireproofWebsiteOverflowContentDescription" instruction="Placeholder is a website">گزینه‌های بیشتر برای سایت آتش‌ناپذیر %1$s</string>
+    <string name="fireproofWebsiteLoginDialogTitle" instruction="Placeholder is a website">آیا می‌خواهید %1$s را آتش‌ناپذیر کنید؟</string>
+    <string name="fireproofWebsiteLoginDialogDescription">آتش‌ناپذیر کردن این سایت، شما را پس از استفاده از دکمهٔ آتش وارد حساب کاربری نگه می‌دارد.</string>
+    <string name="fireproofWebsiteLoginDialogPositive">آتش‌ناپذیر کن</string>
+    <string name="fireproofWebsiteLoginDialogNegative">الان نه</string>
+    <string name="fireproofWebsiteItemsSectionTitle">سایت‌های آتش‌ناپذیر</string>
+    <string name="fireproofWebsiteEmptyListHint">هنوز هیچ سایت آتش‌ناپذیری وجود ندارد</string>
+    <string name="fireproofWebsiteSettingSelectionTitle">آتش‌ناپذیر کردن سایت‌ها هنگام ورود</string>
+    <string name="fireproofWebsiteRemoveAllConfirmation">آتش‌ناپذیری برای همهٔ سایت‌ها حذف شد</string>
+    <string name="fireproofWebsiteRemovalConfirmation" instruction="Placeholder is a website">آتش‌ناپذیری برای &lt;b>%1$s&lt;/b> حذف شد</string>
+    <string name="fireproofWebsiteSettingsSelectionDialogAskEveryTime">هر بار بپرس</string>
+    <string name="fireproofWebsiteSettingsSelectionDialogAlways">همیشه</string>
+    <string name="fireproofWebsiteSettingsSelectionDialogNever">هرگز</string>
+    <string name="disableLoginDetectionDialogTitle">یادآور آتش‌ناپذیری هنگام ورود به سایت‌ها غیرفعال شود؟</string>
+    <string name="disableLoginDetectionDialogDescription">می‌توانید این ترجیح را هر زمان از تنظیمات تغییر دهید.</string>
+    <string name="disableLoginDetectionDialogPositive">غیرفعال کردن</string>
+    <string name="disableLoginDetectionDialogNegative">لغو</string>
+    <string name="automaticFireproofWebsiteLoginDialogTitle">سایت‌ها هنگام ورود به‌طور خودکار آتش‌ناپذیر شوند؟</string>
+    <string name="automaticFireproofWebsiteLoginDialogDescription">آتش‌ناپذیر کردن سایت‌ها شما را پس از استفاده از دکمهٔ آتش وارد حساب کاربری نگه می‌دارد. همیشه می‌توانید این را بعداً از تنظیمات تغییر دهید. </string>
+    <string name="automaticFireproofWebsiteLoginDialogFirstOption">همیشه آتش‌ناپذیر</string>
+    <string name="automaticFireproofWebsiteLoginDialogSecondOption">این سایت را آتش‌ناپذیر کن</string>
+    <string name="automaticFireproofWebsiteLoginDialogThirdOption">الان نه</string>
+
+
+    <!-- Fire Animation settings -->
+    <string name="settingsFireAnimation">انیمیشن دکمهٔ آتش</string>
+    <string name="settingsHeroFireAnimation">شعلهٔ سوزان</string>
+    <string name="settingsHeroFireAnimationClassic">شعلهٔ کلاسیک</string>
+    <string name="settingsHeroWaterAnimation">گرداب</string>
+    <string name="settingsHeroAbstractAnimation">جریان هوا</string>
+    <string name="settingsNoneAnimation">هیچ‌کدام</string>
+    <string name="settingsSelectFireAnimationDialog">انیمیشن دکمهٔ آتش</string>
+    <string name="settingsSelectFireAnimationDialogSave">ذخیره</string>
+
+    <!-- Dos Attack error-->
+    <string name="dosErrorMessage">اتصال قطع شد. این وب‌سایت ممکن است برای دستگاه شما مضر باشد.</string>
+
+    <!-- Precise Location -->
+    <string name="preciseLocationSystemDialogTitle">موقعیت مکانی دستگاه برای DuckDuckGo Privacy Browser فعال شود؟</string>
+    <string name="preciseLocationSystemDialogSubtitle" instruction="%1$s and %2$s are both the name of the website requesting the location">%1$s درخواست موقعیت مکانی دستگاه شما را دارد. ابتدا باید به برنامه اجازه دهید موقعیت مکانی دستگاه شما را بفرستد، سپس %2$s می‌تواند درخواست مجوز کند.</string>
+    <string name="preciseLocationSystemDialogAllow">فعال کردن</string>
+    <string name="preciseLocationSystemDialogDeny">شاید بعداً</string>
+    <string name="preciseLocationSystemDialogNeverAllow">برای این سایت دیگر نپرس</string>
+    <string name="preciseLocationSiteDialogTitle" instruction="Placeholder is the name of a website">به %1$s مجوز دسترسی به موقعیت مکانی داده شود؟</string>
+    <string name="preciseLocationSiteDialogSubtitle">می‌توانید مجوزهای دسترسی به موقعیت مکانی را که به سایت‌های جداگانه اعطا کرده‌اید از تنظیمات مدیریت کنید.</string>
+    <string name="preciseLocationDDGDialogSubtitle">ما از موقعیت مکانی ناشناس شما فقط برای ارائهٔ نتایج بهتر و نزدیک‌تر به شما استفاده می‌کنیم. می‌توانید مجوزهای دسترسی به موقعیت مکانی را که به سایت‌های جداگانه اعطا کرده‌اید از تنظیمات مدیریت کنید.</string>
+    <string name="preciseLocationSiteDialogAllowAlways">همیشه</string>
+    <string name="preciseLocationSiteDialogAllowOnce">فقط برای این نشست</string>
+    <string name="preciseLocationSiteDialogDenyAlways">همیشه رد کن</string>
+    <string name="preciseLocationSiteDialogDenyOnce">برای این نشست رد کن</string>
+    <string name="preciseLocationFeatureDescription">سایت‌هایی که بازدید می‌کنید ممکن است بخواهند موقعیت مکانی دستگاه شما را بدانند. آن‌ها تا زمانی که به‌صراحت اجازه ندهید نمی‌توانند به آن دسترسی داشته باشند. DuckDuckGo از موقعیت مکانی شما فقط به‌صورت ناشناس برای ارائهٔ نتایج جستجوی محلی استفاده می‌کند.</string>
+    <string name="preciseLocationToggleText">سایت‌ها می‌توانند موقعیت مکانی من را بخواهند</string>
+    <string name="preciseLocationEmptyListHint">هیچ وب‌سایتی مجوز دسترسی به موقعیت مکانی ندارد</string>
+    <string name="preciseLocationNoSystemPermission">برای مدیریت مجوزهای دسترسی به موقعیت مکانی که به سایت‌های جداگانه اعطا کرده‌اید، موقعیت مکانی را برای این برنامه در تنظیمات Android فعال کنید.</string>
+    <string name="preciseLocationActivityTitle">موقعیت مکانی</string>
+    <string name="preciseLocationDeleteConfirmMessage" instruction="Placeholder is the name of a website">آیا مطمئنید که می‌خواهید &lt;b>%1$s&lt;/b> را حذف کنید؟</string>
+    <string name="preciseLocationDeleteContentDescription" instruction="Placeholder is the domain of a website">گزینه‌های بیشتر برای مجوزهای موقعیت مکانی در دامنهٔ %1$s</string>
+    <string name="preciseLocationAllowedSitesSectionTitle">اعطا شده</string>
+    <string name="preciseLocationDeniedSitesSectionTitle">رد شده</string>
+    <string name="preciseLocationSnackbarMessage" instruction="Placeholder is the name of a website">شما قبلاً به %1$s مجوز دسترسی به موقعیت مکانی دستگاه خود را داده‌اید.</string>
+
+    <!--Fire button education-->
+    <string name="daxClearDataCtaText">داده‌های شخصی می‌توانند در مرورگر شما جمع شوند. اَه. از دکمهٔ آتش استفاده کنید تا همه را بسوزانید و از بین ببرید. همین حالا امتحان کنید! &#128071;</string>
+
+    <!--  Global Privacy Control-->
+    <string name="globalPrivacyControlActivityTitle">کنترل حریم خصوصی جهانی (GPC)</string>
+    <string name="globalPrivacyControlDescription"><![CDATA[DuckDuckGo به‌طور خودکار بسیاری از ردیاب‌ها را مسدود می‌کند. با کنترل حریم خصوصی جهانی (GPC)، همچنین می‌توانید از وب‌سایت‌های شرکت‌کننده بخواهید فروش یا به اشتراک گذاشتن داده‌های شخصی شما با سایر شرکت‌ها را محدود کنند. <u><a href="">بیشتر بدانید</a><u/>]]></string>
+    <string name="globalPrivacyControlSetting">کنترل حریم خصوصی جهانی (GPC)</string>
+    <string name="globalPrivacyControlToggle">کنترل حریم خصوصی جهانی (GPC)</string>
+    <string name="disabled">غیرفعال</string>
+    <string name="enabled">فعال</string>
+
+    <!-- Opening app links -->
+    <string name="settingTitleOpenLinksInAssociatedApps">باز کردن پیوندها در برنامه‌های مرتبط</string>
+    <string name="settingSubtitleOpenLinksInAssociatedApps">برای جلوگیری از باز شدن خودکار پیوندها در سایر برنامه‌های نصب‌شده، غیرفعال کنید.</string>
+    <string name="appLinkDialogTitle">در برنامهٔ دیگری باز شود؟</string>
+    <string name="appLinkSnackBarAction">باز کردن در برنامه</string>
+    <string name="appLinkMultipleSnackBarAction">انتخاب برنامه</string>
+    <string name="appLinkSnackBarMessage" instruction="Placeholder is the name of an app">می‌توانید این پیوند را در %1$s باز کنید.</string>
+    <string name="appLinkMultipleSnackBarMessage">می‌توانید این پیوند را در برنامه‌های دیگر باز کنید.</string>
+    <string name="appLinkIntentChooserTitle">باز کردن با</string>
+
+    <!-- Email Autofill -->
+    <string name="aliasToClipboardMessage">نشانی جدید در کلیپ‌بورد شما کپی شد</string>
+
+    <!-- Autofill -->
+    <string name="autofillSnackbarAction" instruction="Label for a button that lets the user view the details for a login credential">مشاهده</string>
+
+    <!-- Waitlist Notification -->
+    <string name="waitlistNotificationDialogDescription">آیا می‌خواهید وقتی نوبت شما شد، اعلانی برایتان بفرستیم؟</string>
+    <string name="waitlistNotificationDialogNoThanks">نه، ممنون</string>
+    <string name="waitlistNotificationDialogNotifyMe">به من اطلاع بده</string>
+
+    <!-- Email Protection -->
+    <string name="emailProtectionActivityTitle">حفاظت ایمیل</string>
+    <string name="emailNotSupported">این دستگاه پشتیبانی نمی‌شود</string>
+    <string name="emailNotSupportedExplanation">حفاظت ایمیل به شما امکان می‌دهد نشانی‌های ایمیل خصوصی ایجاد کنید که ردیاب‌های ایمیل را حذف می‌کنند. ما نیاز داریم این نشانی‌هایی را که ایجاد می‌کنید به‌صورت محلی روی دستگاه شما رمزنگاری و ذخیره کنیم. از آنجا که دستگاه شما از ذخیره‌سازی رمزنگاری‌شده پشتیبانی نمی‌کند، حفاظت ایمیل در دسترس نیست.</string>
+
+    <!-- Accessibility-->
+    <string name="settingsAccessibility">دسترسی‌پذیری</string>
+    <string name="accessibilityActivityTitle">دسترسی‌پذیری</string>
+    <string name="accessibilityFontSizeTitle">اندازهٔ متن</string>
+    <string name="accessibilityFontSizeHint">نوار لغزنده را بکشید تا بتوانید این متن را به‌راحتی بخوانید. وب‌سایت‌هایی که در DuckDuckGo مشاهده می‌کنید با آن تطبیق می‌یابند.</string>
+    <string name="accessibilityForceZoomTitle">اعمال بزرگ‌نمایی دستی صفحه</string>
+    <string name="accessibilityForceZoomSubtitle">در هر سایتی، حتی سایت‌هایی که در غیر این صورت مانع آن می‌شوند، با دو انگشت بزرگ‌نمایی کنید</string>
+    <string name="accessibilityTextSizeOverrideTitle">مدیریت اندازهٔ متن</string>
+    <string name="accessibilityTextSizeOverrideSubtitle">متن وب‌سایت‌هایی که در DuckDuckGo مشاهده می‌کنید با تنظیمات زیر تطبیق می‌یابد</string>
+
+    <!-- Privacy Policy -->
+    <string name="settingsPrivacyPolicyDuckduckgo">سیاست حریم خصوصی</string>
+
+    <!-- Home Screen Widget -->
+    <string name="homeScreenWidgetAdded" instruction="Placeholder is the name of the widget">ویجت %1$s به صفحهٔ اصلی اضافه شد</string>
+
+    <!-- MacOs Settings -->
+
+    <!-- Downloads -->
+    <string name="downloadsMenuItem">دانلودها</string>
+    <string name="downloadsDownloadFinishedActionName">باز کردن</string>
+
+    <!-- App Tracking Protection -->
+    <string name="atp_SettingsTitle">حفاظت از ردیابی برنامه‌ها</string>
+    <string name="atp_SettingsDeviceShieldNeverEnabled">مسدودسازی ردیاب‌های برنامه‌ها روی دستگاه شما</string>
+    <string name="atp_SettingsDeviceShieldEnabled">فعال</string>
+    <string name="atp_SettingsDeviceShieldDisabled">غیرفعال</string>
+
+    <!-- Autoconsent -->
+    <!-- smartling.character_limit = 82 -->
+    <string name="autoconsentDialogTitle"><![CDATA[<b>می‌خواهید پنجره‌های کوکی را برایتان مدیریت کنم؟</b>]]></string>
+    <!-- smartling.character_limit = 160 -->
+    <string name="autoconsentDialogDescription">می‌توانم تلاش کنم خصوصی‌ترین تنظیمات موجود را انتخاب کنم و پنجره‌هایی مانند این‌ها را پنهان کنم.</string>
+    <!-- smartling.character_limit = 42 -->
+    <string name="autoconsentPrimaryCta">پنجره‌ها را برایم مدیریت کن</string>
+    <!-- smartling.character_limit = 42 -->
+    <string name="autoconsentSecondaryCta">نه، خودم مدیریت می‌کنم</string>
+
+    <string name="autoconsentCosmeticNoticeAnimationText">پنجره پنهان شد</string>
+    <string name="autoconsentManagedNoticeAnimationText">کوکی‌ها مدیریت شدند</string>
+
+    <!-- Notify Me View on Downloads -->
+
+    <!-- Windows Settings -->
+
+    <!-- Full screen message-->
+    <string name="fullScreenMessage">برای خروج از حالت تمام‌صفحه، از بالا به پایین بکشید و دکمهٔ بازگشت را بزنید</string>
+
+    <!-- Tab Switcher -->
+    <string name="closeAppTabsConfirmationDialogTitle" instruction="Dialog title for deleting all open tabs">همهٔ زبانه‌ها بسته شوند؟</string>
+    <string name="closeAppTabsConfirmationDialogDescription">آیا مطمئنید که می‌خواهید همهٔ زبانه‌ها را ببندید؟</string>
+    <string name="closeAppTabsConfirmationDialogCancel">لغو</string>
+    <string name="closeAppTabsConfirmationDialogClose">بستن</string>
+
+    <string name="selectTabsMenuItem">انتخاب زبانه‌ها</string>
+    <string name="selectAllTabsMenuItem">انتخاب همه</string>
+    <string name="deselectAllTabsMenuItem">لغو انتخاب همه</string>
+    <string name="tabSelectionTitle" tools:ignore="MissingInstruction">%1$d انتخاب‌شده</string>
+    <string name="tabSelectedIndicator">نشانگر زبانهٔ انتخاب‌شده</string>
+    <string name="tabNotSelectedIndicator">نشانگر زبانهٔ انتخاب‌نشده</string>
+
+    <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">%1$d پیوند از DuckDuckGo</string>
+    <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
+        <item quantity="one">اشتراک‌گذاری پیوند</item>
+        <item quantity="other">اشتراک‌گذاری %1$d پیوند</item>
+    </plurals>
+
+    <plurals name="tabSwitcherBookmarkDialogTitle" tools:ignore="ImpliedQuantity,MissingInstruction">
+        <item quantity="one">زبانه نشانک شود؟</item>
+        <item quantity="other">%1$d زبانه نشانک شوند؟</item>
+    </plurals>
+    <plurals name="tabSwitcherBookmarkToast" tools:ignore="ImpliedQuantity,MissingInstruction">
+        <item quantity="one">%1$d نشانک اضافه شد</item>
+        <item quantity="other">%1$d نشانک اضافه شد</item>
+    </plurals>
+    <string name="tabSwitcherBookmarkDialogPositiveButton">نشانک</string>
+    <plurals name="bookmarkTabsMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
+        <item quantity="one">نشانک کردن زبانه</item>
+        <item quantity="other">نشانک کردن %1$d زبانه</item>
+    </plurals>
+    <string name="tabSwitcherBookmarkDialogDescription">نشانک‌های موجود تکراری نمی‌شوند.</string>
+
+    <plurals name="tabSwitcherCloseAllTabsDialogTitle" tools:ignore="ImpliedQuantity,MissingInstruction">
+        <item quantity="one">زبانه بسته شود؟</item>
+        <item quantity="other">همهٔ %1$d زبانه بسته شوند؟</item>
+    </plurals>
+    <plurals name="tabSwitcherCloseOtherTabsDialogTitle" tools:ignore="ImpliedQuantity,MissingInstruction">
+        <item quantity="one">زبانهٔ دیگر بسته شود؟</item>
+        <item quantity="other">%1$d زبانهٔ دیگر بسته شوند؟</item>
+    </plurals>
+    <plurals name="tabSwitcherCloseTabsDialogTitle" tools:ignore="ImpliedQuantity,MissingInstruction">
+        <item quantity="one">زبانه بسته شود؟</item>
+        <item quantity="other">%1$d زبانه بسته شوند؟</item>
+    </plurals>
+    <plurals name="tabSwitcherCloseAllTabsDialogDescription" tools:ignore="ImpliedQuantity,MissingInstruction">
+        <item quantity="one">آیا مطمئنید که می‌خواهید این زبانه را ببندید؟</item>
+        <item quantity="other">آیا مطمئنید که می‌خواهید همهٔ زبانه‌ها را ببندید؟</item>
+    </plurals>
+    <plurals name="tabSwitcherCloseTabsDialogDescription" tools:ignore="ImpliedQuantity,MissingInstruction">
+        <item quantity="one">آیا مطمئنید که می‌خواهید این زبانه را ببندید؟</item>
+        <item quantity="other">آیا مطمئنید که می‌خواهید این زبانه‌ها را ببندید؟</item>
+    </plurals>
+    <plurals name="closeTabsConfirmationDialogCloseTabs" tools:ignore="ImpliedQuantity,MissingInstruction">
+        <item quantity="one">بستن زبانه</item>
+        <item quantity="other">بستن زبانه‌ها</item>
+    </plurals>
+    <plurals name="closeTabsMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
+        <item quantity="one">بستن زبانه</item>
+        <item quantity="other">بستن %1$d زبانه</item>
+    </plurals>
+    <string name="closeOtherTabsMenuItem">بستن سایر زبانه‌ها</string>
+    <plurals name="tabSwitcherCloseTabsSnackbar" tools:ignore="ImpliedQuantity,MissingInstruction">
+        <item quantity="one">زبانه بسته شد</item>
+        <item quantity="other">%1$d زبانه بسته شد</item>
+    </plurals>
+
+    <plurals name="tabSwitcherTitle" tools:ignore="ImpliedQuantity,MissingInstruction">
+        <item quantity="one">۱ زبانه</item>
+        <item quantity="other">%1$d زبانه</item>
+    </plurals>
+
+    <!-- Private voice search -->
+    <string name="accessibilityVoiceSearchSubtitle">افزودن گزینهٔ جستجوی صوتی خصوصی به نوار نشانی. صدا ذخیره یا با کسی به اشتراک گذاشته نمی‌شود، از جمله DuckDuckGo.</string>
+    <string name="accessibilityVoiceSearchTitle">جستجوی صوتی خصوصی</string>
+
+    <!-- Uploading an image from the camera or choosing to use existing image -->
+    <string name="imageCaptureCameraUnavailable">دسترسی به دوربین ممکن نشد</string>
+    <string name="imageCaptureCameraGalleryDisambiguationTitle">بارگذاری تصویر</string>
+    <string name="imageCaptureCameraGalleryDisambiguationGalleryOption">انتخاب فایل</string>
+    <string name="imageCaptureCameraGalleryDisambiguationCameraOption">گرفتن عکس</string>
+    <string name="imageCaptureCameraPermissionDeniedTitle">به DuckDuckGo اجازه دهید درخواست دسترسی به دوربین را در این دستگاه بدهد</string>
+    <string name="imageCaptureCameraPermissionDeniedMessage">سایت‌ها تنها در صورتی می‌توانند از دوربین شما استفاده کنند که به DuckDuckGo اجازه دهید درخواست دسترسی بدهد.</string>
+    <string name="imageCaptureCameraPermissionDeniedPositiveButton">باز کردن تنظیمات</string>
+    <string name="imageCaptureCameraPermissionDeniedNegativeButton">لغو</string>
+
+    <!-- Autofill -->
+    <string name="settingsPasswordsAndAutofillLoginsSetting">گذرواژه‌ها و پرکردن خودکار</string>
+    <string name="autofillLoginSavedSnackbarMessage">گذرواژه ذخیره شد</string>
+    <string name="autofillLoginUpdatedSnackbarMessage">گذرواژه به‌روزرسانی شد</string>
+
+    <!-- SSL Error -->
+    <string name="sslErrorTitle">هشدار: این سایت ممکن است ناامن باشد</string>
+    <string name="sslErrorHeadline" instruction="Placeholder is domain with certificate issues">گواهی این سایت نامعتبر است. ممکن است به سروری متصل شوید که خود را %1$s جا می‌زند و این می‌تواند اطلاعات محرمانهٔ شما را در معرض خطر قرار دهد.</string>
+    <string name="sslErrorLeaveCTA">ترک این سایت</string>
+    <string name="sslErrorAdvancedCTA">پیشرفته</string>
+    <string name="sslErrorExpandedHeadline">DuckDuckGo هنگامی که یک وب‌سایت گواهی نامعتبر دارد به شما هشدار می‌دهد.</string>
+    <string name="sslErrorExpandedCTA"><![CDATA[<u>پذیرش خطر و بازدید از سایت</u>]]></string>
+    <string name="sslErrorExpiredMessage" instruction="Placeholder is domain with certificate issues">گواهی امنیتی %1$s منقضی شده است. ممکن است وب‌سایت به‌درستی پیکربندی نشده باشد، مهاجمی به اتصال شما نفوذ کرده باشد، یا ساعت سیستم شما نادرست باشد.</string>
+    <string name="sslErrorWrongHostMessage" instruction="Placeholder is domain with certificate issues">گواهی امنیتی %1$s با *.%2$s مطابقت ندارد. ممکن است وب‌سایت به‌درستی پیکربندی نشده باشد، مهاجمی به اتصال شما نفوذ کرده باشد، یا ساعت سیستم شما نادرست باشد.</string>
+    <string name="sslErrorUntrustedMessage" instruction="Placeholder is domain with certificate issues">گواهی امنیتی %1$s توسط سیستم‌عامل دستگاه شما مورد اعتماد نیست. ممکن است وب‌سایت به‌درستی پیکربندی نشده باشد، مهاجمی به اتصال شما نفوذ کرده باشد، یا ساعت سیستم شما نادرست باشد.</string>
+
+    <!-- Extended Onboarding-->
+    <string name="preOnboardingDaxDialog1ButtonBrandDesign">بیایید شروع کنیم!</string>
+    <string name="preOnboardingDaxDialog1SecondaryButton">قبلاً اینجا بوده‌ام</string>
+    <string name="preOnboardingDaxDialog2Title">حفاظت‌ها فعال شدند!</string>
+    <string name="preOnboardingDaxDialog2Button">مرورگر خود را انتخاب کنید</string>
+    <string name="preOnboardingDaxDialog3Title"><![CDATA[فهمیدم! از سایر نکته‌ها صرف‌نظر می‌کنم.]]></string>
+    <string name="preOnboardingDaxDialog3Text"><![CDATA[به یاد داشته باشید: می‌توانید همهٔ زبانه‌ها، تاریخچه و داده‌های مرور خود را با دو ضربه روی <b>دکمهٔ آتش</b> 🔥 حذف کنید]]></string>
+    <string name="preOnboardingDaxDialog3SecondaryButton">نمایش آموزش</string>
+    <string name="preOnboardingComparisonChartItem1">جستجوی خصوصی به‌صورت پیش‌فرض</string>
+    <string name="preOnboardingComparisonChartItem2">مسدودسازی ردیاب‌های شخص ثالث</string>
+    <string name="preOnboardingComparisonChartItem3">مسدودسازی پنجره‌های کوکی</string>
+    <string name="preOnboardingComparisonChartItem4">مسدودسازی تبلیغات هدفمند</string>
+    <string name="preOnboardingComparisonChartItem5">حذف داده‌های مرور با یک دکمه</string>
+    <string name="preOnboardingComparisonChartDuckAi">استفادهٔ خصوصی از ChatGPT با Duck.ai داخلی</string>
+    <string name="preOnboardingComparisonChartAdAndCookiePopupBlocker">مسدودسازی تبلیغات هدفمند و پنجره‌های کوکی</string>
+    <string name="preOnboardingComparisonChartYoutubeAdBlocker">پخش ویدیوهای YouTube بدون تبلیغات</string>
+    <string name="preOnboardingDaxDialog3Button">شروع مرور</string>
+    <string name="preOnboardingAddressBarTitle">نوار نشانی شما را کجا قرار دهم؟</string>
+    <string name="preOnboardingAddressBarOkButton">بعدی</string>
+    <string name="preOnboardingAddressBarPositionTop">بالا</string>
+    <string name="preOnboardingAddressBarPositionBottom">پایین</string>
+    <string name="preOnboardingAddressBarPositionSplit">تقسیم‌شده</string>
+    <string name="highlightsPreOnboardingAddressBarOption1Title">بالا (پیش‌فرض)</string>
+    <string name="highlightsPreOnboardingAddressBarOption1Description">آسان برای دیدن</string>
+    <string name="highlightsPreOnboardingAddressBarOption2Title">پایین</string>
+    <string name="highlightsPreOnboardingAddressBarOption2Description">آسان برای دسترسی</string>
+    <string name="onboardingSearchDaxDialogTitle">یک جستجو انجام دهید!</string>
+    <string name="onboardingSearchDaxDialogDescription">جستجوهای DuckDuckGo شما همیشه خصوصی هستند.</string>
+    <string name="onboardingSearchQueryOption1">چطور به انگلیسی بگوییم اردک</string>
+    <string name="onboardingSearchQueryOption1English">چطور به اسپانیایی بگوییم اردک</string>
+    <string name="onboardingSearchDaxDialogOption2">بازیگران آواتار</string>
+    <string name="onboardingSearchDaxDialogOption2US">بازیگران ماکتی داگز</string>
+    <string name="onboardingSearchDaxDialogOption3">آب‌وهوای محلی</string>
+    <string name="onboardingSearchDaxDialogOption4">غافلگیرم کن!</string>
+    <string name="onboardingSearchQueryOption4">جوجه اردک‌ها</string>
+    <string name="onboardingSitesDaxDialogTitle">یک سایت را امتحان کنید!</string>
+    <string name="onboardingSitesDaxDialogDescription">من ردیاب‌ها را مسدود می‌کنم تا نتوانند شما را جاسوسی کنند.</string>
+    <string name="onboardingSitesDaxDialogOption1">espn.com</string>
+    <string name="onboardingSitesDaxDialogOption2">yahoo.com</string>
+    <string name="onboardingSitesDaxDialogOption3">ebay.com</string>
+    <string name="onboardingSitesDaxDialogOption4">غافلگیرم کن!</string>
+    <string name="onboardingSerpDaxDialogDescription"><![CDATA[این <b>جستجوی DuckDuckGo</b> است! خصوصی. سریع. تبلیغات کمتر.]]></string>
+    <string name="onboardingSerpDaxDialogBrandDesignTitle">این جستجوی DuckDuckGo است!</string>
+    <string name="onboardingSerpDaxDialogBrandDesignDescription">خصوصی. سریع. تبلیغات کمتر.</string>
+    <string name="onboardingSerpDaxDialogButton">فهمیدم!</string>
+    <string name="onboardingSitesSuggestionsDaxDialogTitle">حالا یک سایت را امتحان کنید!</string>
+    <plurals name="onboardingTrackersBlockedDialogDescription">
+        <item quantity="one" instruction="Placeholder is a number. This sentence is preceded by the name of a company, i.e. Facebook and 1 other..."><![CDATA[&#160;و <b>%1$d مورد دیگر</b> در تلاش برای ردیابی شما در اینجا بودند. من مسدودشان کردم!<br/><br/>☝️ برای اطلاعات بیشتر روی سپر ضربه بزنید.️]]></item>
+        <item quantity="other" instruction="Placeholder is a number. This sentence is preceded by the name of a company, i.e. Facebook and 3 others..."><![CDATA[&#160;و <b>%1$d مورد دیگر</b> در تلاش برای ردیابی شما در اینجا بودند. من مسدودشان کردم!<br/><br/>☝️ برای اطلاعات بیشتر روی سپر ضربه بزنید.️]]></item>
+    </plurals>
+    <plurals name="onboardingTrackersBlockedZeroDialogDescription" tools:ignore="ImpliedQuantity">
+        <item quantity="one" instruction="This sentence is preceded by the name of a company, i.e. Facebook was trying to track..."><![CDATA[&#160;در تلاش برای ردیابی شما در اینجا بود. من مسدودشان کردم!<br/><br/>☝️ برای اطلاعات بیشتر روی سپر ضربه بزنید.️]]></item>
+        <item quantity="other" instruction="This sentence is preceded by the name of several companies, i.e. Facebook and Google were trying to track..."><![CDATA[&#160;در تلاش برای ردیابی شما در اینجا بودند. من مسدودشان کردم!<br/><br/>☝️ برای اطلاعات بیشتر روی سپر ضربه بزنید.️]]></item>
+    </plurals>
+    <string name="onboardingTrackersBlockedDaxDialogButton">فهمیدم!</string>
+    <string name="onboardingFireButtonDaxDialogDescription"><![CDATA[فعالیت مرور خود را فوراً با <b>دکمهٔ آتش</b> پاک کنید.<br/><br/>امتحانش کنید!️ &#128293;]]></string>
+    <string name="onboardingFireButtonDaxDialogOkButton">امتحانش کن</string>
+    <string name="onboardingFireButtonDaxDialogCancelButton">رد کردن</string>
+    <string name="onboardingEndDaxDialogTitle">از عهده‌اش برمی‌آیید!"</string>
+    <string name="onboardingEndDaxDialogDescription">به یاد داشته باشید: هر بار که با من مرور می‌کنید، یک تبلیغ ترسناک بال‌هایش را از دست می‌دهد.</string>
+    <string name="onboardingInContextEndDaxDialogDescription">به یاد داشته باشید: هر بار که با من مرور می‌کنید، یک تبلیغ ترسناک بال‌هایش را از دست می‌دهد. 👌</string>
+    <string name="onboardingEndDaxDialogButton">دست بالا!</string>
+    <string name="onboardingPrivacyProDaxDialogTitle">آه، قبل از اینکه فراموش کنم…</string>
+    <string name="onboardingPrivacyProDaxDialogDescription"><![CDATA[DuckDuckGo همچنین یک <b>اشتراک پرداختی اختیاری</b> با یک <b>VPN</b> امن و <b>هوش مصنوعی پیشرفته و خصوصی</b> دارد.]]></string>
+    <string name="onboardingPrivacyProDaxDialogOkButton">بیشتر بدانید</string>
+    <string name="onboardingPrivacyProDaxDialogFreeTrialOkButton">رایگان امتحان کنید!</string>
+    <string name="onboardingPrivacyProDaxDialogFreeTrialOkButtonBrandDesign">رایگان امتحانش کنید!</string>
+    <string name="onboardingPrivacyProDaxDialogCancelButton">رد کردن</string>
+    <string name="onboardingSkippedPrivacyProDaxDialogTitle">آیا می‌دانستید؟</string>
+
+    <!-- Input Screen Onboarding step -->
+    <string name="preOnboardingInputScreenTitle">دسترسی آسان به گفتگوی خصوصی AI می‌خواهید؟</string>
+    <string name="preOnboardingInputScreenTitleUpdated">دسترسی آسان به گفتگوی خصوصی AI در نوار نشانی می‌خواهید؟</string>
+    <string name="preOnboardingInputScreenButton">بعدی</string>
+    <string name="preOnboardingInputScreenDescription"><![CDATA[قابلیت‌های AI خصوصی و اختیاری هستند. می‌توانید در <b>تنظیمات > قابلیت‌های هوش مصنوعی</b> تغییراتی ایجاد کنید.]]></string>
+
+    <!--Onboarding Reinstall Quick Setup-->
+    <string name="preOnboardingReinstallQuickSetupTitle">خوش برگشتید!&lt;br/&gt;می‌خواهید چیزی را سفارشی کنید؟</string>
+    <string name="preOnboardingReinstallSetDefaultLabel">تنظیم DuckDuckGo به‌عنوان پیش‌فرض</string>
+    <string name="preOnboardingReinstallAddHomeScreenWidgetLabel">افزودن ویجت به صفحهٔ اصلی</string>
+    <string name="preOnboardingReinstallAddressBarLabel">جایگاه نوار نشانی</string>
+    <string name="preOnboardingReinstallAddressBarSearchOptionsLabel">گزینه‌های جستجوی نوار نشانی</string>
+    <string name="preOnboardingReinstallStartBrowsing">شروع مرور</string>
+
+    <!-- Quick setup bottom sheets -->
+    <string name="quickSetupAddressBarPositionTitle">نوار نشانی خود را کجا می‌خواهید؟</string>
+    <string name="quickSetupAddressBarPositionCaption"><![CDATA[می‌توانید در <b>تنظیمات > ظاهر</b> تغییراتی ایجاد کنید.]]></string>
+    <string name="quickSetupSearchOptionsTitle">جستجو و گفتگوی AI را در نوار نشانی می‌خواهید؟</string>
+    <string name="quickSetupBottomSheetDone">انجام شد</string>
+    <string name="quickSetupInputScreenSearchOnly">فقط جستجو</string>
+    <string name="quickSetupInputScreenSearchAndDuckAi">جستجو و Duck.ai</string>
+    <string name="quickSetupRemoveHomeScreenWidgetTitle">نحوهٔ حذف ویجت صفحهٔ اصلی</string>
+    <string name="quickSetupRemoveHomeScreenWidgetStep1">به صفحهٔ اصلی خود بروید</string>
+    <string name="quickSetupRemoveHomeScreenWidgetStep2">ویجت را لمس کرده و نگه دارید</string>
+    <string name="quickSetupRemoveHomeScreenWidgetStep3">برای حذف، ضربه بزنید یا بکشید</string>
+
+    <!-- Appearance settings -->
+    <string name="settingsAddressBarPositionTitle">نوار نشانی</string>
+    <string name="settingsAddressBarPositionHeaderTitle">جایگاه نوار نشانی</string>
+    <string name="settingsAddressBarPositionTop">بالا</string>
+    <string name="settingsAddressBarPositionBottom">پایین</string>
+    <string name="settingsAddressBarPositionSplit">تقسیم‌شده</string>
+
+    <!-- Show on App Launch Option -->
+    <string name="showOnAppLaunchOptionTitle">نمایش هنگام اجرای برنامه</string>
+    <string name="showOnAppLaunchOptionLastUsedTab">آخرین زبانهٔ استفاده‌شده</string>
+    <string name="showOnAppLaunchOptionOpenNewTab">صفحهٔ زبانهٔ جدید</string>
+    <string name="showOnAppLaunchOptionSpecificPage">صفحهٔ مشخص</string>
+
+    <!-- Privacy Dashboard -->
+    <string name="brokenSiteSubmittedReportMessage">ممنون! گزارش شما به بهتر شدن DuckDuckGo برای همه کمک می‌کند!</string>
+
+    <!--    Default Browser Bottom Sheet Dialog -->
+    <string name="defaultBrowserBottomSheetDialogTitle">بگذارید DuckDuckGo از بخش بیشتری از فعالیت آنلاین شما محافظت کند</string>
+    <string name="defaultBrowserBottomSheetDialogSubTitle">مرورگر پیش‌فرض خود را تغییر دهید تا پیوندها در DuckDuckGo باز شوند.</string>
+    <string name="defaultBrowserBottomSheetDialogGhostButton" instruction="This text appears on a button">الان نه</string>
+
+    <!-- Default Browser message -->
+    <string name="newTabPageDefaultBrowserMessageHeading">DuckDuckGo مرورگر پیش‌فرض شما نیست. حفاظت بیشتری دریافت کنید.</string>
+    <string name="newTabPageDefaultBrowserMessagePrimaryCta" instruction="This text appears on a button">تنظیم به‌عنوان پیش‌فرض</string>
+    <string name="newTabPageDefaultBrowserMessageSecondaryCta" instruction="This text appears on a button">دیگر نپرس</string>
+
+    <!-- Threat protection -->
+    <string name="maliciousSiteTitle">هشدار: این سایت ممکن است یک خطر امنیتی باشد</string>
+    <string name="maliciousSiteMalwareHeadline"><![CDATA[DuckDuckGo این صفحه را مسدود کرد، زیرا ممکن است بدافزاری را توزیع کند که برای به خطر انداختن دستگاه شما یا سرقت اطلاعات شخصی شما طراحی شده باشد.\n<a href="">بیشتر بدانید</a>]]></string>
+    <string name="maliciousSitePhishingHeadline"><![CDATA[این وب‌سایت ممکن است خود را به‌جای یک سایت مشروع جا بزند تا شما را فریب دهد و اطلاعات شخصی مانند گذرواژه یا شمارهٔ کارت اعتباری را در اختیارش بگذارید.\n<a href="">بیشتر بدانید</a>]]></string>
+    <string name="maliciousSiteScamHeadline"><![CDATA[DuckDuckGo این صفحه را مسدود کرد، زیرا ممکن است در تلاش باشد شما را فریب دهد یا وادار به انتقال پول، خرید کالاهای تقلبی یا نصب بدافزار تحت بهانه‌های دروغین کند.\n<a href="">بیشتر بدانید</a>]]></string>
+    <string name="maliciousSiteLeaveCTA">ترک این سایت</string>
+    <string name="maliciousSiteAdvancedCTA">پیشرفته</string>
+    <string name="maliciousSiteExpandedHeadline"><![CDATA[اگر باور دارید این وب‌سایت امن است، می‌توانید <a href="">یک خطا را گزارش دهید</a>. همچنان می‌توانید با مسئولیت خودتان از وب‌سایت بازدید کنید.]]></string>
+    <string name="maliciousSiteExpandedCTA"><![CDATA[<u>پذیرش خطر و بازدید از سایت</u>]]></string>
+    <string name="maliciousSiteReportErrorTitle">گزارش سایتی که به‌اشتباه به‌عنوان مخرب علامت‌گذاری شده</string>
+    <string name="maliciousSiteLearnMoreTitle">بیشتر بدانید</string>
+    <string name="maliciousSiteSettingTitle">هشدارهای ایمنی سایت</string>
+    <string name="maliciousSiteToggleHint">به من در مورد سایت‌هایی که برای فیشینگ یا بدافزار علامت‌گذاری شده‌اند هشدار بده</string>
+    <string name="maliciousSiteSettingLearnMore"><annotation type="learn_more_link">بیشتر بدانید</annotation></string>
+    <string name="maliciousSiteSettingDisabled">غیرفعال کردن این قابلیت می‌تواند اطلاعات شما را در معرض خطر قرار دهد.</string>
+    <string name="threatProtectionTitle">حفاظت از تهدیدها</string>
+    <string name="threatProtectionDescription">حفاظت‌های تقویت‌شدهٔ DuckDuckGo تهدیدهای رایج را متوقف می‌کنند و در عین حال اتصال شما را ایمن نگه می‌دارند.</string>
+    <string name="smarterEncryptionTitle">رمزنگاری هوشمندتر</string>
+    <string name="smarterEncryptionDescription"><![CDATA[به‌طور خودکار پیوندها را در صورت امکان به HTTPS ارتقا می‌دهد.<br><a href="">بیشتر بدانید</a>]]></string>
+    <string name="scamBlockerTitle">مسدودکنندهٔ کلاهبرداری</string>
+    <string name="scamBlockerDescription">هشدار در سایت‌هایی که برای کلاهبرداری، فیشینگ و بدافزار علامت‌گذاری شده‌اند.</string>
+    <string name="threatProtectionLearnMoreTitle">بیشتر بدانید</string>
+
+    <!-- Experiment: Improve prompts for "homescreen widget" -->
+    <string name="experimentHomeScreenWidgetBottomSheetDialogTitle">ویجت صفحهٔ اصلی ما را امتحان کنید!</string>
+    <string name="experimentHomeScreenWidgetBottomSheetDialogSubTitle">ویجت جستجوی ما را برای دسترسی سریع و آسان به صفحهٔ اصلی خود اضافه کنید.</string>
+    <string name="experimentHomeScreenWidgetBottomSheetDialogGhostButton">الان نه</string>
+
+    <!-- Change under remote feature flag: Widget as a Protection -->
+    <string name="settingsAddHomeWidgetTitle">ویجت صفحهٔ اصلی</string>
+
+    <!-- Section in main app settings -->
+    <string name="settingsHeadingCompleteSetup">تکمیل راه‌اندازی</string>
+
+    <!--TabSwitcher Trackers Animation-->
+    <string name="trackerBlockedInTheLast7days" instruction="Placeholder is 1 tracker blocked" >&lt;b&gt;%1$s ردیاب مسدود شد &lt;/b&gt; در ۷ روز گذشته</string>
+    <string name="tabSwitcherAnimationTileRemovalDialogTitle" instruction="A title for a dialog that shows when a user clicks a tile that shows them their current blocked tracker count">شمارندهٔ ردیاب پنهان شود؟</string>
+    <string name="tabSwitcherAnimationTileRemovalDialogBody" instruction="A message for a dialog that shows when a user clicks a tile that shows them their current blocked tracker count">می‌توانید این را از تنظیمات > ظاهر دوباره روشن کنید.</string>
+    <string name="tabSwitcherAnimationTileRemovalDialogPositiveButton">پنهان کردن</string>
+    <string name="tabSwitcherAnimationTileRemovalDialogNegativeButton">نگه داشتن</string>
+
+    <!-- Trackers blocked animation-->
+    <string name="settingsTrackersBlockedAnimationHeaderTitle">انیمیشن ردیاب‌های مسدودشده</string>
+    <string name="showTrackerCountInAddressBar">نمایش در نوار نشانی</string>
+    <string name="showWeeklyTrackerCountInTabSwitcher">نمایش در مدیر زبانه‌ها</string>
+
+    <!-- Widgets -->
+    <string name="searchOnlyWidgetLabel" instruction="Label for the search-only widget">فقط جستجو</string>
+    <string name="searchOnlyWidgetDescription" instruction="Description for the search-only widget">راه‌اندازی سریع یک جستجوی خصوصی با DuckDuckGo.</string>
+    <string name="searchWidgetDescription" instruction="Description for the search widget, which may include Duck.ai and voice search">به‌صورت خصوصی با DuckDuckGo جستجو کنید یا از Duck.ai بپرسید. جستجوی صوتی و Duck.ai در صورت فعال بودن در دسترس هستند.</string>
+    <string name="searchAndFavoritesWidgetDescription" instruction="Description for the search and favorites widget">با یک لمس به‌صورت خصوصی جستجو کنید یا از سایت‌های موردعلاقهٔ خود بازدید کنید. جستجوی صوتی و Duck.ai در صورت فعال بودن در دسترس هستند.</string>
+    <string name="duckAiOnlyPinShortcutLabel" instruction="Label for the Duck.ai pinned shortcut. Should be Duck.ai in all languages">Duck.ai</string>
+
+    <!-- Sync Restore (onboarding) -->
+    <string name="syncRestoreDialogTitle">بیایید از همان‌جا که رها کردید ادامه دهیم</string>
+    <string name="syncRestoreDialogDescription">می‌خواهید نشانک‌ها، گذرواژه‌ها و موارد دیگر را از همگام‌سازی قبلی DuckDuckGo بازیابی کنید؟</string>
+    <string name="syncRestoreDialogPrimaryCta">بازیابی موارد من</string>
+    <string name="syncRestoreDialogSecondaryCta">رد کردن</string>
+
+    <!-- Sync Restore (brand-design onboarding) -->
+    <string name="syncRestoreDialogBrandDesignTitle">بیایید در DuckDuckGo از همان‌جا که رها کردید ادامه دهیم.</string>
+    <string name="syncRestoreDialogBrandDesignBody1">نشانک‌ها، گذرواژه‌ها و موارد ذخیره‌شدهٔ شما آماده هستند.</string>
+
+    <!-- PDF download tooltip -->
+    <string name="pdfDownloadTooltipText">دانلود PDF</string>
+
+    <!-- Sharing options -->
+    <string name="copyLinkText">کپی متن پیوند</string>
+    <string name="linkTextCopied">متن پیوند کپی شد</string>
+    <string name="linkTextCopyFailed">متن پیوند کپی نشد</string>
+
+    <string name="preOnboardingWelcomeDialogTitle">سلام.</string>
+    <string name="preOnboardingWelcomeDialogBody1">آمادهٔ یک مرورگر سریع‌تر هستید که کنترل را به شما می‌دهد؟</string>
+    <string name="preOnboardingWelcomeDialogBody2">هوش مصنوعی همیشه اختیاری است و حفاظت از حریم خصوصی همیشه فعال است.</string>
+
+    <string name="onboardingStepIndicatorText" instruction="a counter above our instructions in onboarding that tells a user what step they are on, for example, 1 of 5">%1$d از %2$d</string>
+    <string name="onboardingSearchDaxDialogOption1Quoted" instruction="translate 'duck' too.">چطور به انگلیسی بگوییم «اردک»</string>
+    <string name="onboardingSearchDaxDialogOption1EnglishQuoted" instruction="translate 'duck' too. Don't add question mark">چطور به اسپانیایی بگوییم «اردک»</string>
+
+    <string name="onboardingDuckAiFireButtonDaxDialogTitle">این Duck.ai است!</string>
+    <string name="onboardingDuckAiFireButtonDaxDialogDescription"><![CDATA[گفتگوهای خصوصی AI که می‌توانید هر زمان با <b>دکمهٔ آتش</b> حذف کنید. امتحانش کنید! 🔥]]></string>
+    <string name="onboardingDuckAiEndCtaTitle">از عهده‌اش برمی‌آیید!</string>
+    <string name="onboardingDuckAiEndCtaDescription"><![CDATA[از نوار نشانی برای جستجو و بازدید از سایت‌ها استفاده کنید یا برای گفتگوی خصوصی AI به Duck.ai تغییر دهید.<br/><br/>می‌توانید از Duck.ai از هر جایی که نماد گفتگو را می‌بینید استفاده کنید]]></string>
+    <string name="onboardingDuckAiEndCtaButton">دست بالا!</string>
+
+    <!-- Input Mode Demo Onboarding step -->
+    <string name="preOnboardingInputModeDemoTitle">آمادهٔ شروع هستید؟&lt;br/&gt;یک جستجو یا گفتگوی AI را امتحان کنید!</string>
+    <string name="preOnboardingInputModeDemoSearchHint">جستجوی خصوصی</string>
+    <string name="preOnboardingInputModeDemoChatHint">هر چیزی را به‌صورت خصوصی بپرسید</string>
+    <string name="preOnboardingInputModeDemoChatSuggestion1">بازار سهام را طوری توضیح بده که انگار ۱۰ ساله‌ام</string>
+    <string name="preOnboardingInputModeDemoChatSuggestion2">یک روز عالی در لندن برنامه‌ریزی کن</string>
+    <string name="preOnboardingInputModeDemoChatSuggestion3">غافلگیرم کن!</string>
+    <string name="preOnboardingInputModeDemoChatSuggestion3Prompt">۱۰ واقعیت شگفت‌انگیز از علم، طبیعت و تاریخ چیست؟</string>
+
+    <!-- Custom AI onboarding flow -->
+    <!-- Pre-onboarding: initial screens -->
+    <string name="preOnboardingWelcomeDialogBodyCustomAi">آماده‌اید در یک مرورگر که به‌طور فعال از شما محافظت می‌کند، به‌صورت خصوصی و رایگان با ChatGPT، Claude و سایر هوش‌های مصنوعی گفتگو کنید؟</string>
+    <string name="preOnboardingDaxDialog3ButtonCustomAi">شروع گفتگوی AI</string>
+    <!-- Pre-onboarding: AI comparison chart screen. -->
+    <string name="preOnboardingDaxDialogAiTitle">حفاظت‌های AI فعال شدند!</string>
+    <string name="preOnboardingAiComparisonChartPopularAis">هوش‌های مصنوعی محبوب</string>
+    <string name="preOnboardingAiComparisonChartItem1">همهٔ گفتگوها ناشناس می‌شوند</string>
+    <string name="preOnboardingAiComparisonChartItem2">برای دسترسی به همهٔ قابلیت‌های AI به حساب کاربری نیاز نیست</string>
+    <string name="preOnboardingAiComparisonChartItem3">هرگز از گفتگوهای شما برای آموزش AI استفاده نمی‌شود</string>
+    <string name="preOnboardingAiComparisonChartItem4">دسترسی به ChatGPT، Claude و موارد دیگر، همه در یک مکان</string>
+    <string name="preOnboardingAiComparisonChartButton">Duck.ai را امتحان کنید!</string>
+    <!-- Pre-onboarding: input demo screen -->
+    <string name="preOnboardingInputModeDemoTitleCustomAi">حالا یک گفتگوی خصوصی AI را امتحان کنید!</string>
+    <!-- Pre-onboarding: browser comparison screen -->
+    <string name="preOnboardingDaxDialog2TitleCustomAi">می‌خواهید DuckDuckGo را مرورگر پیش‌فرض خود کنید؟</string>
+
+    <!-- Pre-onboarding: widget prompt -->
+    <string name="preOnboardingWidgetPromptTitle">ویجت صفحهٔ اصلی ما را امتحان کنید.</string>
+    <string name="preOnboardingWidgetPromptBody">ویجت جستجوی ما را برای دسترسی سریع و آسان به صفحهٔ اصلی خود اضافه کنید.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">ویجت جستجو و Duck.ai ما را برای دسترسی سریع و آسان به صفحهٔ اصلی خود اضافه کنید.</string>
+    <string name="preOnboardingWidgetPromptPrimaryCta">افزودن ویجت</string>
+    <string name="preOnboardingWidgetPromptSecondaryCta">رد کردن</string>
+
+    <!-- Pre-onboarding: import passwords -->
+    <string name="preOnboardingImportYourPasswordsTitle">گذرواژه‌های خود را وارد کنید</string>
+    <string name="preOnboardingImportYourPasswordsUnlockBody">من آن‌ها را از Google یا یک مدیر گذرواژهٔ دیگر منتقل می‌کنم. ممکن است لازم باشد گوشی خود را باز کنید یا وارد حساب کاربری شوید.</string>
+    <string name="preOnboardingImportYourPasswordsPrimaryCta">وارد کردن گذرواژه‌ها</string>
+    <string name="preOnboardingImportCompleteTitle">وارد کردن کامل شد</string>
+    <string name="preOnboardingImportCompleteCta">ادامه</string>
+    <string name="preOnboardingImportCompleteParsingTitle">در حال وارد کردن گذرواژه‌ها</string>
+    <string name="preOnboardingImportCompleteParsingBody">این کار فقط یک لحظه طول می‌کشد.</string>
+    <string name="preOnboardingImportCompleteFailedTitle">وارد کردن ناموفق بود</string>
+    <string name="preOnboardingImportCompleteFailed">وارد کردن گذرواژه‌ها ناموفق بود</string>
+    <string name="preOnboardingImportCompleteImported" instruction="Placeholder is the number of passwords that were imported.">گذرواژه‌های واردشده: %1$s</string>
+    <string name="preOnboardingImportCompleteSkipped" instruction="Placeholder is the number of passwords that were not imported.">ردشده (تکراری یا نامعتبر): %1$s</string>
+    <string name="preOnboardingImportErrorTitle">مشکلی پیش آمد</string>
+    <string name="preOnboardingImportErrorBody">لطفاً دوباره تلاش کنید.</string>
+    <string name="preOnboardingImportErrorRetry">تلاش دوباره</string>
+
+    <!-- Pre-onboarding: add to home screen -->
+
+    <!-- In-context onboarding. -->
+    <string name="onboardingPrivacyProCustomAiFlowDaxDialogDescription">ما همچنین یک اشتراک پرداختی با مدل‌های پیشرفتهٔ هوش مصنوعی با محدودیت‌های گفتگوی بالاتر از GPT و Claude، یک VPN امن و موارد دیگر ارائه می‌دهیم.</string>
+
+    <!-- Segmented onboarding -->
+    <string name="preferenceChangeInSettingsCaption">همیشه می‌توانید بعداً از تنظیمات تغییر دهید.</string>
+
+    <string name="downloadReasonTitle" instruction="Onboarding screen title. The user picks the main reason they installed the app">کارها را به روش خود تنظیم کنید</string>
+    <string name="downloadReasonBody">یک گزینه را انتخاب کنید که بیشتر برایتان جذاب است، و ما سریع راه‌اندازی‌تان می‌کنیم.</string>
+    <string name="downloadReasonOptionSearch" instruction="Option label on an onboarding screen. The line break is intentional, keep both lines short">جستجو و\nمرور خصوصی</string>
+    <string name="downloadReasonOptionAiChat" instruction="Option label on an onboarding screen. The line break is intentional, keep both lines short">گفتگو با AI\nبه‌صورت خصوصی</string>
+    <string name="downloadReasonOptionNoAi" instruction="Option label on an onboarding screen. The line break is intentional, keep both lines short">غیرفعال کردن\nقابلیت‌های AI</string>
+    <string name="downloadReasonOptionBlockAds" instruction="Option label on an onboarding screen. The line break is intentional, keep both lines short">مسدودسازی تبلیغات\nو پنجره‌ها</string>
+    <string name="downloadReasonPrimaryCta">بعدی</string>
+
+    <string name="searchPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo protections with other browsers"><![CDATA[جای درستی هستید!<br/>حفاظت‌ها فعال شدند.]]></string>
+
+    <string name="searchPathInputPreviewTitle" instruction="Shown above the address bar, inviting the user to type a first search">حالا یک جستجوی خصوصی انجام دهید!</string>
+
+    <string name="searchPathWithToggleEnabledContextualEndTitle">به‌صورت خصوصی با هوش‌های مصنوعی محبوب در Duck.ai گفتگو کنید</string>
+    <string name="searchPathWithToggleEnabledContextualEndDescription">گفتگوها ناشناس می‌شوند، نیازی به حساب کاربری نیست. و رایگان است!</string>
+    <string name="searchPathWithToggleEnabledContextualEndPrimaryCta">Duck.ai را امتحان کنید</string>
+    <string name="searchPathWithToggleEnabledContextualEndSecondaryCta">رد کردن</string>
+
+    <string name="aiPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo protections with other browsers"><![CDATA[جای درستی هستید!<br/>حفاظت‌ها فعال شدند.]]></string>
+    <string name="aiPathComparisonChartItem5" instruction="Row in a chart comparing DuckDuckGo with other browsers">جستجوی خصوصی در وب با مسدودسازی ردیاب‌ها</string>
+    <string name="aiPathModelChoiceTitle" instruction="Title above a list of AI models such as ChatGPT and Claude">یک AI را برای امتحان انتخاب کنید</string>
+    <string name="aiPathModelChoiceBody" instruction="Swap means switching to a different AI model. Duck.ai is the name of the AI chat feature">با Duck.ai، می‌توانید هر زمان آن را عوض کنید.</string>
+    <string name="aiPathTogglePositionTitle" instruction="Asks whether new tabs should open in AI chat mode instead of search mode">می‌خواهید زبانه‌های جدید در حالت گفتگوی AI باز شوند؟</string>
+    <string name="aiPathTogglePositionPictogramCaptionV2" instruction="Search is the name of the search mode of a toggle in the address bar">می‌توانید با یک ضربه به جستجو بروید.</string>
+    <string name="aiPathWithToggleEnabledContextualEndDescription" instruction="Search is the name of the search mode of a toggle in the address bar">یک گفتگوی خصوصی AI را با Duck.ai شروع کنید یا برای مرور محافظت‌شده به جستجو بروید.</string>
+
+    <string name="noAiPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo with other browsers"><![CDATA[جای درستی هستید!<br/>قابلیت‌های AI غیرفعال شدند.]]></string>
+    <string name="noAiPathComparisonChartNoSearchAssist" instruction="Row in a chart comparing DuckDuckGo with other browsers">بدون پاسخ‌های مبتنی بر AI در جستجو</string>
+    <string name="noAiPathComparisonChartNoAiImages" instruction="Row in a chart comparing DuckDuckGo with other browsers">پنهان کردن تصاویر تولیدشده با AI در جستجو</string>
+    <string name="noAiPathPreferenceSelectorTitle">جستجو بدون AI</string>
+    <string name="noAiPathPreferenceSearchAssistPrimary" instruction="Search Assist is the name of a DuckDuckGo search feature">دستیار جستجو</string>
+    <string name="noAiPathPreferenceSearchAssistSecondary">درج پاسخ‌های تولیدشده با AI در نتایج جستجو</string>
+    <string name="noAiPathPreferenceHideAiGeneratedImagesPrimary">پنهان کردن تصاویر تولیدشده با AI</string>
+    <string name="noAiPathPreferenceHideAiGeneratedImagesSecondary">فیلتر کردن سایت‌های اسپم شناخته‌شدهٔ AI از نتایج جستجوی تصویر</string>
+    <string name="noAiPathDuckAiStateTitle">می‌خواهید گزینهٔ گفتگوی خصوصی با هوش‌های مصنوعی محبوب را داشته باشید؟</string>
+    <string name="noAiPathDuckAiStateBody">در Duck.ai، گفتگوهای شما توسط ما ناشناس می‌شوند و هرگز برای آموزش AI استفاده نمی‌شوند.</string>
+
+    <string name="blockAdsPathPreferenceSelectorTitle" instruction="Title of an onboarding screen with ad blocking settings">اینترنت، بدون سروصدا.</string>
+
+    <string name="blockAdsPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo protections with other browsers"><![CDATA[جای درستی هستید!<br/>مسدودسازی تبلیغات فعال شد.]]></string>
+
+    <string name="input_screen_user_pref_without_ai_updated">فقط جستجو</string>
+    <string name="input_screen_user_pref_with_ai_updated">جابه‌جایی بین\nجستجو و Duck.ai</string>
+
+    <!-- App feedback -->
+    <string name="thanksForTheFeedback">ممنون از بازخورد شما!</string>
+
+    <!-- Fire mode -->
+    <string name="openInFireTab">باز کردن در زبانهٔ آتش</string>
+    <string name="openInBackgroundTab">باز کردن در پس‌زمینه</string>
+    <string name="browserModeToggleFireDescription">رفتن به زبانه‌های حالت آتش</string>
+    <string name="browserModeToggleRegularDescription">رفتن به زبانه‌های معمولی</string>
+    <string name="browserModeToggleTabCountInfinite">∞</string>
+    <string name="fireTabMenuItem">زبانهٔ آتش</string>
+    <string name="fireTabNewTabPageTitle">زبانهٔ آتش</string>
+    <string name="fireTabsEmptyStateTitle">زبانه‌های آتش</string>
+    <string name="fireTabsFeatureNoHistory">مرور بدون ذخیرهٔ تاریخچهٔ محلی</string>
+    <string name="fireTabsFeatureDifferentAccount">ورود به یک سایت با یک حساب کاربری دیگر</string>
+    <string name="fireTabsFeatureTroubleshoot">عیب‌یابی وب‌سایت‌ها</string>
+    <string name="fireTabsExplainer">زبانه‌های آتش از سایر داده‌های مرور جدا هستند. داده‌های آن‌ها هنگام بستن همهٔ آن‌ها از بین می‌رود. آن‌ها همان حفاظت ردیابی زبانه‌های دیگر را به شما می‌دهند.</string>
+    <string name="fireTabsNewTabButton">زبانهٔ آتش جدید</string>
+    <string name="fireTabsPromoTabSwitcherText"><![CDATA[<b>جدید!</b> زبانه‌های آتش را امتحان کنید تا بدون ذخیرهٔ تاریخچهٔ محلی مرور کنید.]]></string>
+    <string name="singleTabFireDialogTitleFireMode">زبانه‌های آتش و داده‌های آن‌ها حذف شوند؟</string>
+
+    <string name="downloadsCannotOpenFileErrorMessage">فایل باز نشد. برنامهٔ سازگار را بررسی کنید.</string>
+
+    <!-- Error pages -->
+    <string name="webViewErrorTitle" instruction="Title shown on the error pages">DuckDuckGo نمی‌تواند این صفحه را بارگذاری کند</string>
+    <string name="webViewErrorNoConnection" instruction="Message shown when the page fails to load because the device has no internet connection">به نظر می‌رسد اتصال اینترنت آفلاین است.</string>
+    <string name="webViewErrorConnectionRefused" instruction="Message shown when the website's server actively refused the connection">سرور اتصال را رد کرد.</string>
+    <string name="webViewErrorBadUrl" instruction="Message shown when the hostname of the website could not be resolved">سروری با نام میزبان مشخص‌شده پیدا نشد.</string>
+    <string name="webViewErrorSslProtocol" instruction="Message shown when the website's SSL certificate is invalid. Placeholder is the website's address"><![CDATA[گواهی این سرور نامعتبر است. ممکن است به سروری متصل شوید که خود را <b>%1$s</b> جا می‌زند و این می‌تواند اطلاعات محرمانهٔ شما را در معرض خطر قرار دهد.]]></string>
+    <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">منظورتان <annotation type="redirect_link">^1</annotation> بود؟</string>
+    <string name="webViewErrorTimeout" instruction="Message shown when a website is taking too long to load">بارگذاری این صفحه بیش از حد طول می‌کشد.</string>
+
+    <!-- YouTube shortcut prompt and notification -->
+    <string name="youTubeShortcutPromptTitle" instruction="Title of a bottom sheet asking the user to add a Home screen shortcut that opens YouTube in the DuckDuckGo browser, where YouTube ads are blocked">افزودن یک میان‌بر به YouTube بدون تبلیغات</string>
+    <string name="youTubeShortcutPromptDescription">میان‌بر صفحهٔ اصلی ما شما را مستقیم به YouTube می‌برد تا در DuckDuckGo بدون تبلیغات تماشا کنید.</string>
+    <string name="youTubeShortcutPromptAddButton" instruction="Button that adds a shortcut to the device's Home screen. The shortcut opens YouTube in DuckDuckGo">افزودن میان‌بر به صفحهٔ اصلی</string>
+    <string name="youTubeShortcutPromptNoThanks" instruction="Button that closes the YouTube shortcut prompt without adding a shortcut">نه، ممنون</string>
+    <string name="youTubeShortcutNotificationTitle" instruction="Title of a push notification offering a Home screen shortcut that opens YouTube in DuckDuckGo, where YouTube ads are blocked">از تبلیغات YouTube خسته شده‌اید؟</string>
+    <string name="youTubeShortcutNotificationDescription">یک میان‌بر به صفحهٔ اصلی اضافه کنید تا YouTube را در DuckDuckGo بدون تبلیغات تماشا کنید.</string>
+</resources>
