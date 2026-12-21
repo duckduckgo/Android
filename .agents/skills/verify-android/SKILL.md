@@ -15,6 +15,12 @@ Driving and evidence use the `android` CLI and `adb`: `android layout` for the e
 `screencap` and `screenrecord` for evidence, and Chrome DevTools inside WebViews. Every state a recipe
 needs is reached through the UI, the way a user gets there.
 
+A PR's on-device evidence is a proof (Prove) run with `prove.py compare` against `$V build --base origin/develop`:
+FAIL before and PASS after for a fix, the same proof both times. Driving `verify.sh` by hand is for exploring
+and reproducing, never the evidence: nobody can rerun it. Write the repro as the proof as soon as you have it.
+A feature with no map, or a device where `$V reset` isn't allowed, means the proof reaches its state through
+the UI itself; neither is a reason to skip it.
+
 Prerequisites (macOS or Linux): the `android` CLI on `PATH` (`verify.sh` adds `~/.local/bin`; see Gotchas), JDK 21,
 the Android SDK, `node` 22+, `jq`, `python3`, `local.properties` with `sdk.dir`, and submodules
 (`git submodule update --init --recursive`).
@@ -197,8 +203,8 @@ details. For a compare it shows both runs side by side, `before-after.png`, and 
 ones first. It loads nothing from elsewhere and runs no script. The artifacts viewer renders `report.md`
 without `<video>`, so link `index.html` when a video matters.
 
-**Publishing it in a PR.** When dstack's auto skill opens the PR, it runs the proof with `--evidence-dir` set to
-the evidence directory it allocated, uploads that directory and writes `## Verification` from the attempt or
+**Publishing it in a PR.** Under dstack's auto skill, run the compare with `--evidence-dir` set to the
+evidence directory auto allocated; auto uploads that directory and you write `## Verification` from the
 compare folder, so neither `publish` nor `pr-summary` is needed. The PR body's header lines follow `AGENTS.md` (PR body header), with
 `Evidence URL` set to the run's served `index.html`.
 
@@ -275,6 +281,7 @@ $V checked trailingSwitch 2          # "Start-up tracing" must stay false
 
 ## Evidence by hand
 
+For exploring and reproducing only; a PR's evidence is a proof (see the top of this file).
 Driving a recipe by hand, each feature is one video plus screenshots of its key states, all in
 `<evidence root>/<run-id>/<device>/` (`doctor` prints it), or in `VERIFY_EVIDENCE_DIR` when the caller set it.
 A proof's captures go to its attempt folder instead (Evidence and report).
