@@ -127,6 +127,9 @@ class NativeInputLayoutCoordinator(
         return offset
     }
 
+    fun setChatSuggestionsShown(shown: Boolean) {
+    }
+
     fun configureAutocompleteLayout(widgetView: View, isBottom: Boolean) {
         val autoCompleteList = rootView.findViewById<View?>(R.id.autoCompleteSuggestionsList) ?: return
         val focusedView = rootView.findViewById<View?>(R.id.focusedView)

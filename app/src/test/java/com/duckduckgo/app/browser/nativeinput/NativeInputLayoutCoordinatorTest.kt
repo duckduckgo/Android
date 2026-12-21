@@ -24,6 +24,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.updateLayoutParams
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -385,6 +386,72 @@ class NativeInputLayoutCoordinatorTest {
         assertEquals(WIDGET_HEIGHT_PX, tab.autoCompleteList.paddingBottom)
     }
 
+    @Test
+    fun whenChatSuggestionsShownOnNtpWithReturnHatchThenListStartsBelowHatch() {
+        val tab = TopWidgetNtpTab(givenTabPager())
+        val coordinator = NativeInputLayoutCoordinator(tab.root, mock(), recalculateContentPaddingOnTabSwitch = true)
+        coordinator.configureAutocompleteLayout(tab.widget, isBottom = false)
+
+        coordinator.setChatSuggestionsShown(true)
+        idle()
+
+        assertEquals(WIDGET_HEIGHT_PX + HATCH_HEIGHT_PX + HATCH_GAP_PX, tab.autoCompleteList.top)
+    }
+
+    @Test
+    fun whenReturnHatchIsDismissedWhileChatSuggestionsShownThenListReturnsBelowWidget() {
+        val tab = TopWidgetNtpTab(givenTabPager())
+        val coordinator = NativeInputLayoutCoordinator(tab.root, mock(), recalculateContentPaddingOnTabSwitch = true)
+        coordinator.configureAutocompleteLayout(tab.widget, isBottom = false)
+        coordinator.setChatSuggestionsShown(true)
+        idle()
+
+        tab.hatch.visibility = View.GONE
+        idle()
+
+        assertEquals(0, tab.autoCompleteList.top)
+        assertEquals(WIDGET_HEIGHT_PX, tab.autoCompleteList.paddingTop)
+    }
+
+    @Test
+    fun whenChatSuggestionsHiddenThenListCoversNtpBelowWidget() {
+        val tab = TopWidgetNtpTab(givenTabPager())
+        val coordinator = NativeInputLayoutCoordinator(tab.root, mock(), recalculateContentPaddingOnTabSwitch = true)
+        coordinator.configureAutocompleteLayout(tab.widget, isBottom = false)
+        coordinator.setChatSuggestionsShown(true)
+        idle()
+
+        coordinator.setChatSuggestionsShown(false)
+        idle()
+
+        assertEquals(0, tab.autoCompleteList.top)
+        assertEquals(WIDGET_HEIGHT_PX, tab.autoCompleteList.paddingTop)
+    }
+
+    private class TopWidgetNtpTab(pager: FrameLayout) {
+        val hatch = View(pager.context).apply { id = R.id.newTabReturnHatchView }
+        val autoCompleteList = FrameLayout(pager.context).apply { id = R.id.autoCompleteSuggestionsList }
+        val widget = FrameLayout(pager.context)
+        private val stubbedResources: Resources = spy(pager.context.resources).also {
+            doReturn(HATCH_GAP_PX).whenever(it).getDimensionPixelSize(CommonR.dimen.keyline_4)
+        }
+        val root = object : FrameLayout(pager.context) {
+            override fun getResources(): Resources = stubbedResources
+        }.apply {
+            addView(
+                LinearLayout(pager.context).apply {
+                    id = R.id.newTabPage
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, WIDGET_HEIGHT_PX, 0, 0)
+                    addView(hatch, LinearLayout.LayoutParams(MATCH_PARENT, HATCH_HEIGHT_PX))
+                },
+                FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT),
+            )
+            addView(autoCompleteList, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            addView(widget, FrameLayout.LayoutParams(MATCH_PARENT, WIDGET_HEIGHT_PX, Gravity.TOP))
+        }.also { pager.addView(it) }
+    }
+
     private class BottomWidgetTab(context: Context) {
         val browserLayout = FrameLayout(context).apply { id = R.id.browserLayout }
         val autoCompleteList = FrameLayout(context).apply { id = R.id.autoCompleteSuggestionsList }
@@ -419,6 +486,8 @@ class NativeInputLayoutCoordinatorTest {
         private const val CARD_HEIGHT_PX = 60
         private const val HINTS_SPACING_PX = 8
         private const val WIDGET_HEIGHT_PX = 80
+        private const val HATCH_HEIGHT_PX = 192
+        private const val HATCH_GAP_PX = 16
         private const val RESIZED_WIDGET_HEIGHT_PX = 120
         private const val OTHER_SESSION_PADDING_PX = 123
         private const val OMNIBAR_HEIGHT_PX = 168
