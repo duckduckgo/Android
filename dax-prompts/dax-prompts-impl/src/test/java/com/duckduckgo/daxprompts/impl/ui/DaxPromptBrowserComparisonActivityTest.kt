@@ -114,6 +114,8 @@ class DaxPromptBrowserComparisonActivityTest {
             )
             assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, activity.requestedOrientation)
 
+            verify(application.viewModel).onPromptShown()
+
             assertTrue(activity.findViewById<View>(R.id.daxPromptBrowserComparisonCloseButton).performClick())
             verify(application.viewModel).onCloseButtonClicked()
 
