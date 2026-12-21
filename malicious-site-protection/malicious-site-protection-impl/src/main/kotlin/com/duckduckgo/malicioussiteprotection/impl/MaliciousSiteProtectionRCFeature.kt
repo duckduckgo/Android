@@ -36,7 +36,6 @@ import javax.inject.Inject
 interface MaliciousSiteProtectionRCFeature {
     fun isFeatureEnabled(): Boolean
     fun scamProtectionEnabled(): Boolean
-    fun stripWWWPrefix(): Boolean
     fun isCachingEnabled(): Boolean
     fun readUpdateSettings(): UpdateSettings?
 
@@ -59,7 +58,6 @@ class RealMaliciousSiteProtectionRCFeature @Inject constructor(
 ) : MaliciousSiteProtectionRCFeature, PrivacyConfigCallbackPlugin {
     private var isFeatureEnabled = false
     private var scamProtection = false
-    private var shouldStripWWWPrefix = false
     private var enableCaching = false
 
     init {
@@ -101,10 +99,6 @@ class RealMaliciousSiteProtectionRCFeature @Inject constructor(
         return scamProtection
     }
 
-    override fun stripWWWPrefix(): Boolean {
-        return shouldStripWWWPrefix
-    }
-
     override fun isCachingEnabled(): Boolean {
         return enableCaching
     }
@@ -113,7 +107,6 @@ class RealMaliciousSiteProtectionRCFeature @Inject constructor(
         appCoroutineScope.launch(dispatchers.io()) {
             isFeatureEnabled = isProtectionEnabled()
             scamProtection = isFeatureEnabled && maliciousSiteProtectionFeature.scamProtection().isEnabled()
-            shouldStripWWWPrefix = maliciousSiteProtectionFeature.stripWWWPrefix().isEnabled()
             enableCaching = maliciousSiteProtectionFeature.enableCaching().isEnabled()
         }
     }
