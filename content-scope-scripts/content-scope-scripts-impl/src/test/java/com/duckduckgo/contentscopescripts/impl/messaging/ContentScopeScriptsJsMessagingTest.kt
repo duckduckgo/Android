@@ -45,12 +45,12 @@ import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
@@ -943,7 +943,7 @@ class ContentScopeScriptsJsMessagingTest {
     @Test
     fun `when optimization is enabled then a restricted feature is handled inline and an unrestricted one is queued`() =
         runTest {
-            val messaging = givenQueuedMessaging(MixedPluginPoint(), main = Dispatchers.Unconfined)
+            val messaging = givenQueuedMessaging(MixedPluginPoint(), main = UnconfinedTestDispatcher(testScheduler))
             messaging.register(mockWebView, callback)
             givenUrl("https://example.com")
 
@@ -981,7 +981,7 @@ class ContentScopeScriptsJsMessagingTest {
     @Test
     fun `when optimization is enabled then a restricted feature's url is read on the JavaBridge call`() =
         runTest {
-            val messaging = givenQueuedMessaging(PrivilegedPluginPoint(), main = Dispatchers.Unconfined)
+            val messaging = givenQueuedMessaging(PrivilegedPluginPoint(), main = UnconfinedTestDispatcher(testScheduler))
             messaging.register(mockWebView, callback)
             givenUrl("https://duckduckgo.com/subscriptions")
 
