@@ -36,7 +36,9 @@ import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.runCurrent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -62,6 +64,23 @@ class DaxPromptBrowserComparisonActivityTest {
     @Test
     fun whenBrandDesignEnabledThenBrandLayoutWiresButtonsAndBack() {
         checkLayoutAndActions(brandDesign = true)
+    }
+
+    @Test
+    fun whenBrandDesignEnabledAndCloseClickedThenActivityFinishes() {
+        val application = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as TestApplication
+        application.toggles.browserComparisonPrompt().setRawStoredState(State(enable = true))
+        application.useRealCommandFlow = true
+
+        Robolectric.buildActivity(DaxPromptBrowserComparisonActivity::class.java).setup().use { controller ->
+            val activity = controller.get()
+            assertFalse(activity.isFinishing)
+
+            assertTrue(activity.findViewById<View>(R.id.daxPromptBrowserComparisonCloseButton).performClick())
+            coroutineTestRule.testScope.runCurrent()
+
+            assertTrue(activity.isFinishing)
+        }
     }
 
     @Test
@@ -139,6 +158,7 @@ class DaxPromptBrowserComparisonActivityTest {
         AndroidInjector<DaxPromptBrowserComparisonActivity> {
 
         val toggles = FakeFeatureToggleFactory.create(AppBrandDesignUpdateToggles::class.java)
+        var useRealCommandFlow = false
         lateinit var viewModel: DaxPromptBrowserComparisonViewModel
             private set
 
@@ -165,7 +185,9 @@ class DaxPromptBrowserComparisonActivityTest {
                             appBrandDesignUpdateToggles = toggles,
                         ),
                     ).also {
-                        doReturn(emptyFlow<DaxPromptBrowserComparisonViewModel.Command>()).whenever(it).commands()
+                        if (!useRealCommandFlow) {
+                            doReturn(emptyFlow<DaxPromptBrowserComparisonViewModel.Command>()).whenever(it).commands()
+                        }
                         viewModel = it
                     }
                 }
