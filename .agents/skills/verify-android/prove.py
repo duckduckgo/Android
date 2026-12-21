@@ -27,9 +27,11 @@ proof.json, report.md, index.html, and per device the video, screenshots, ui.log
 Without --evidence-dir or --decision-log the attempt folders go in ~/.cache/ddg-verify-android/evidence/
 (VERIFY_EVIDENCE_ROOT overrides it), outside the checkout.
 """
+import contextlib
 import datetime
 import functools
 import importlib.util
+import io
 import json
 import os
 import re
@@ -1048,6 +1050,55 @@ def selftest_feature_map(folder):
     return problems
 
 
+def selftest_compare_draft(folder):
+    """compare on an unmapped feature with every device call stubbed: only after/ drafts the map and records it."""
+    global verify, Android, Recording, STATE
+    real = verify, Android, Recording, STATE
+    serial = "verify-selftest-stub"
+
+    class StubAndroid(Android):
+        def _adb(self, *args):
+            return "Pixel 7" if "ro.product.model" in args else "36"
+
+    class StubRecording:
+        def __init__(self, name):
+            pass
+
+        def stop(self):
+            return []
+
+    STATE = folder / "stub-state"
+    (STATE / "dev" / serial).mkdir(parents=True)
+    (STATE / "dev" / serial / "installed.json").write_text(json.dumps({"sha256": "0" * 64, "head": "0" * 40}))
+    proof = folder / "stub_unmapped.py"
+    proof.write_text('"""A stubbed proof of an unmapped feature."""\nFEATURE = "verify-selftest-unmapped"\n\n\n'
+                     'def run(android):\n    android.check("ran", True)\n')
+    verify = lambda *args, check=True: subprocess.CompletedProcess(args, 0, "stub install\n", "")
+    Android, Recording = StubAndroid, StubRecording
+    saved = os.environ.get("VERIFY_SERIAL")
+    os.environ["VERIFY_SERIAL"] = serial
+    problems = []
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            compare(proof, folder / "stub-compare")
+        [run] = (folder / "stub-compare").iterdir()
+        for side, drafted in (("before", False), ("after", True)):
+            m = json.loads((run / side / "proof.json").read_text())
+            if (run / side / DRAFT).is_file() != drafted or ("feature_map_draft" in m) != drafted:
+                problems.append(f"{side}/ {'lacks' if drafted else 'has'} the draft or its manifest entry")
+            if any(DRAFT in p for p in m["problems"]) != drafted:
+                problems.append(f"{side}/'s Problems line {'misses' if drafted else 'points at'} the draft")
+    except Exception as e:
+        problems.append(f"the stubbed compare raised {e!r}")
+    finally:
+        verify, Android, Recording, STATE = real
+        if saved is None:
+            os.environ.pop("VERIFY_SERIAL", None)
+        else:
+            os.environ["VERIFY_SERIAL"] = saved
+    return problems
+
+
 def selftest(offline=False, evidence_dir=None):
     """Runs the offline cases (pr-summary, evidence folders, images and pages), then the tests/ proofs and a stale build,
     and checks each verdict. Exit 0 when all behave."""
@@ -1105,6 +1156,8 @@ def selftest(offline=False, evidence_dir=None):
         mapped = selftest_feature_map(folder)
         results.append(("a missing or undeclared feature map is flagged, and the draft has the README's shape and the run's commands",
                         mapped, "; ".join(mapped)))
+        drafted = selftest_compare_draft(folder)
+        results.append(("compare drafts the feature map only from its after run", drafted, "; ".join(drafted)))
         if not offline:
             root = Path(evidence_dir).resolve() if evidence_dir else folder / "attempts"
             cases = [
