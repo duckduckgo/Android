@@ -1,6 +1,6 @@
 {
     "m_content_scope_scripts_inbound_queue_full": {
-        "description": "One feature's bounded queue of inbound contentScopeScripts JS messages was full, so a message was dropped without being routed to a handler, and rejected by the bridge if the page expected a reply. Reported once per overflow episode, at most once per day, and indicates the optimizeContentScopeMessaging kill-switch may need to be pulled. The parameters tell a flood (messages arriving faster than they are handled) apart from a stall (the consumer stuck on one message).",
+        "description": "One feature's bounded queue of inbound contentScopeScripts JS messages stayed full for the whole admission wait, so a message was dropped without being routed to a handler. The bridge does not reject a dropped request: the page gets no reply and waits until its own timeout, if it has one. Reported on the first drop of an overflow episode, at most once per day, and indicates the optimizeContentScopeMessaging kill-switch may need to be pulled. Since builds that wait for a slot, a drop means the queue made no progress for the whole wait: handling_stage handler with handling_time says how long the consumer had been stuck on one message, and none means the consumer was not running. Compare by appVersion, because older builds dropped as soon as the queue was full.",
         "owners": ["anikiki"],
         "triggers": ["exception"],
         "suffixes": ["form_factor"],
@@ -29,13 +29,13 @@
             {
                 "key": "handling_stage",
                 "type": "string",
-                "description": "Where the in-progress message was: waiting for the sending document's url on the main thread, or inside its handler.",
+                "description": "Whether the queue's consumer was inside a handler when the message was dropped. url was only sent by builds that read the sending document's url on the queue.",
                 "enum": ["url", "handler", "none"]
             },
             {
                 "key": "handling_time",
                 "type": "string",
-                "description": "How long the in-progress message had spent in the reported stage when the queue overflowed, bucketed.",
+                "description": "How long the in-progress message had spent in the reported stage when the message was dropped, bucketed.",
                 "enum": ["under_1s", "1s_to_10s", "10s_to_60s", "over_60s", "none"]
             }
         ]

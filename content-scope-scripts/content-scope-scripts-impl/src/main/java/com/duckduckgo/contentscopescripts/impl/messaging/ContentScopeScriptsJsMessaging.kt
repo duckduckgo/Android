@@ -45,9 +45,6 @@ import com.squareup.moshi.Moshi
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -58,12 +55,15 @@ import logcat.logcat
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit.SECONDS
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Named
 
 // Per feature lane. Backstop against unbounded growth, not a tuning parameter: observed depth on real pages is 0-1.
 internal const val MAX_QUEUED_MESSAGES = 512
+
+internal const val LANE_ADMISSION_TIMEOUT_SECONDS = 1L
 
 @ContributesBinding(ActivityScope::class)
 @Named("ContentScopeScripts")
@@ -100,8 +100,8 @@ class ContentScopeScriptsJsMessaging @Inject constructor(
      * most one, so that a handler keeps seeing its feature's messages one at a time and in the order the page sent them.
      * Order is kept within a feature only. Handlers that forward to the JsMessageCallback hand off to coroutines, which
      * never kept order across features, and native readers of a feature's state observe it rather than reacting to
-     * another feature's message. So features get separate lanes, and a slow handler or a pending url read only holds up
-     * its own feature. The consumer stops once the lane drains, which keeps it from outliving the WebView.
+     * another feature's message. So features get separate lanes, and a slow handler only holds up its own feature. The
+     * consumer stops once the lane drains, which keeps it from outliving the WebView.
      *
      * Bounded because enqueueing removed the backpressure the synchronous JavaBridge call used to provide: the page's JS
      * thread no longer waits for a message to be handled, so nothing else limits how many can pile up behind a slow
@@ -114,17 +114,19 @@ class ContentScopeScriptsJsMessaging @Inject constructor(
         val consumerActive = AtomicBoolean(false)
 
         /**
-         * One overflow episode reports once, rather than every message that arrives while the lane stays full. Reset when
-         * the consumer drains, so a later episode is still visible.
+         * Set when a message waited for a slot and was dropped. Until the consumer drains the lane, a message that finds
+         * it full is dropped without waiting, so a stuck handler blocks the process-wide JavaBridge thread once per
+         * episode rather than once per message, and the episode is reported once. Reset when the consumer drains, so a
+         * later episode waits and is reported again.
          */
-        val overflowReported = AtomicBoolean(false)
+        val stuck = AtomicBoolean(false)
 
         /**
-         * The message the consumer is working on, kept so an overflow can say whether the lane filled because the consumer
-         * was stuck on one message or because messages arrived faster than they could be handled.
+         * When the consumer started on its current message, kept so a drop can say whether the lane filled because the
+         * consumer was stuck on one message or because messages arrived faster than they could be handled.
          */
         @Volatile
-        var inFlight: InFlight? = null
+        var handlingSinceMillis: Long? = null
     }
 
     // Keyed by registered feature only: feature names come from the page, so anything else shares one lane rather than
@@ -132,26 +134,9 @@ class ContentScopeScriptsJsMessaging @Inject constructor(
     // appends every feature's flag to the same list, so those messages must stay one at a time across features.
     private val lanes = ConcurrentHashMap<String, Lane>()
 
-    private class InFlight(
-        val stage: InFlightStage,
-        val startedAtMillis: Long,
-    )
-
-    private enum class InFlightStage(val paramValue: String) {
-        URL("url"),
-        HANDLER("handler"),
-    }
-
-    /**
-     * A message, the registration it arrived under, and — for domain restricted features only — the url of the document
-     * that sent it. The url read is scheduled when the message arrives rather than when it is handled, so it is not
-     * ordered behind everything else already queued: it decides whether a privileged feature may act on the message, and
-     * a page can navigate while its message is still waiting.
-     */
     private class QueuedMessage(
         val registration: Registration,
         val jsMessage: JsMessage,
-        val url: Deferred<String?>?,
     )
 
     /**
@@ -230,26 +215,37 @@ class ContentScopeScriptsJsMessaging @Inject constructor(
         if (context != jsMessage.context) return NO_IMMEDIATE_ERROR
         val registration = this.registration ?: return NO_IMMEDIATE_ERROR
 
-        val url =
-            if (allowedDomains.isNotEmpty() || jsMessage.featureName in domainRestrictedFeatures) {
-                appCoroutineScope.async(dispatcherProvider.main(), start = CoroutineStart.LAZY) {
-                    runCatching { registration.webView.url }.getOrNull()
-                }
-            } else {
-                null
-            }
+        if (jsMessage.method != ADD_DEBUG_FLAG_METHOD && jsMessage.featureName in domainRestrictedFeatures) {
+            processLegacy(message, secret)
+            return NO_IMMEDIATE_ERROR
+        }
+
         val lane = laneFor(jsMessage)
-        if (!lane.queue.offer(QueuedMessage(registration, jsMessage, url))) {
-            url?.cancel()
-            reportOverflow(lane)
+        if (!admit(lane, QueuedMessage(registration, jsMessage))) {
             logcat(WARN) { "Inbound queue full, dropping ${jsMessage.featureName}.${jsMessage.method}" }
-            // The JavaScript transport rejects the pending request on the bridge return, without posting a main-thread reply.
+            // The C-S-S transport ignores this return value, so a dropped request is not rejected: it hangs until the
+            // page's own timeout, if it has one.
             return if (jsMessage.id == null) NO_IMMEDIATE_ERROR else QUEUE_FULL_ERROR_CODE
         }
-        // Start at admission so the URL read samples the sending document without adding work for rejected messages.
-        url?.start()
         ensureQueueConsumerRunning(lane)
         return NO_IMMEDIATE_ERROR
+    }
+
+    private fun admit(
+        lane: Lane,
+        message: QueuedMessage,
+    ): Boolean {
+        if (lane.queue.offer(message)) return true
+        if (lane.stuck.get()) return false
+        val admitted =
+            try {
+                lane.queue.offer(message, LANE_ADMISSION_TIMEOUT_SECONDS, SECONDS)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                false
+            }
+        if (!admitted && lane.stuck.compareAndSet(false, true)) reportDrop(lane)
+        return admitted
     }
 
     private fun laneFor(jsMessage: JsMessage): Lane {
@@ -266,14 +262,13 @@ class ContentScopeScriptsJsMessaging @Inject constructor(
      * Reported so the kill-switch decision doesn't depend on a logcat nobody is reading on a release build: a drop is
      * something the synchronous JavaBridge call could not do.
      */
-    private fun reportOverflow(lane: Lane) {
-        if (!lane.overflowReported.compareAndSet(false, true)) return
-        val current = lane.inFlight
-        val handlingTime = current?.let { handlingTimeBucket(currentTimeProvider.elapsedRealtime() - it.startedAtMillis) }
+    private fun reportDrop(lane: Lane) {
+        val handlingSince = lane.handlingSinceMillis
+        val handlingTime = handlingSince?.let { handlingTimeBucket(currentTimeProvider.elapsedRealtime() - it) }
         val parameters =
             mapOf(
                 PARAM_FEATURE to lane.reportedFeature,
-                PARAM_HANDLING_STAGE to (current?.stage?.paramValue ?: NONE),
+                PARAM_HANDLING_STAGE to (handlingSince?.let { HANDLER } ?: NONE),
                 PARAM_HANDLING_TIME to (handlingTime ?: NONE),
             )
         pixel.fire(INBOUND_QUEUE_FULL, parameters = parameters, type = Daily())
@@ -317,23 +312,22 @@ class ContentScopeScriptsJsMessaging @Inject constructor(
                     while (true) {
                         ensureActive()
                         val queued = lane.queue.poll() ?: break
-                        val stage = if (queued.url == null) InFlightStage.HANDLER else InFlightStage.URL
-                        lane.inFlight = InFlight(stage, currentTimeProvider.elapsedRealtime())
+                        lane.handlingSinceMillis = currentTimeProvider.elapsedRealtime()
                         try {
-                            handle(queued, lane)
+                            handle(queued)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
                             logcat(ERROR) { "Exception is ${e.asLog()}" }
                         } finally {
-                            lane.inFlight = null
+                            lane.handlingSinceMillis = null
                         }
                     }
                 } finally {
                     lane.consumerActive.set(false)
                 }
                 if (lane.queue.isEmpty()) {
-                    lane.overflowReported.set(false)
+                    lane.stuck.set(false)
                     return@launch
                 }
                 if (!lane.consumerActive.compareAndSet(false, true)) return@launch
@@ -341,24 +335,11 @@ class ContentScopeScriptsJsMessaging @Inject constructor(
         }
     }
 
-    private suspend fun handle(
-        queued: QueuedMessage,
-        lane: Lane,
-    ) {
-        if (queued.registration !== this.registration) {
-            queued.url?.cancel()
-            return
-        }
+    private fun handle(queued: QueuedMessage) {
+        if (queued.registration !== this.registration) return
         val jsMessage = queued.jsMessage
         val webView = queued.registration.webView
         val jsMessageCallback = queued.registration.jsMessageCallback
-        val host = queued.url?.let { url ->
-            val resolvedHost = url.await()?.toUri()?.host
-            lane.inFlight = InFlight(InFlightStage.HANDLER, currentTimeProvider.elapsedRealtime())
-            resolvedHost
-        }
-
-        if (allowedDomains.isNotEmpty() && !isUrlAllowed(allowedDomains, host)) return
 
         if (jsMessage.featureName == "webEvents" && jsMessage.method == "webEvent") {
             val nativeData = JSONObject()
@@ -380,7 +361,7 @@ class ContentScopeScriptsJsMessaging @Inject constructor(
             handlersByFeatureAndMethod[jsMessage.featureName]
                 ?.get(jsMessage.method)
                 ?.firstNotNullOfOrNull { plugin ->
-                    plugin.getJsMessageHandler().takeIf { isUrlAllowed(it.allowedDomains, host) }
+                    plugin.getJsMessageHandler().takeIf { it.allowedDomains.isEmpty() }
                 }
 
         if (handler == null) {
@@ -390,7 +371,8 @@ class ContentScopeScriptsJsMessaging @Inject constructor(
         handler.process(jsMessage, this, jsMessageCallback)
     }
 
-    // Used when optimizeContentScopeMessaging is disabled; delete with the flag.
+    // Every message takes this path when optimizeContentScopeMessaging is disabled, and domain restricted features take it
+    // when it is enabled.
     private fun processLegacy(
         message: String,
         secret: String,
@@ -458,10 +440,8 @@ class ContentScopeScriptsJsMessaging @Inject constructor(
 
     private fun drainQueue() {
         lanes.values.forEach { lane ->
-            val discarded = mutableListOf<QueuedMessage>()
-            lane.queue.drainTo(discarded)
-            discarded.forEach { it.url?.cancel() }
-            lane.overflowReported.set(false)
+            lane.queue.clear()
+            lane.stuck.set(false)
         }
     }
 
@@ -551,6 +531,7 @@ class ContentScopeScriptsJsMessaging @Inject constructor(
         private const val PARAM_HANDLING_STAGE = "handling_stage"
         private const val PARAM_HANDLING_TIME = "handling_time"
         private const val NONE = "none"
+        private const val HANDLER = "handler"
         private const val OTHER = "other"
 
         // Must match the feature enum of m_content_scope_scripts_inbound_queue_full.

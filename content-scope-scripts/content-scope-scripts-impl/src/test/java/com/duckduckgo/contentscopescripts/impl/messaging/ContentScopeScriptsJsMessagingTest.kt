@@ -45,16 +45,14 @@ import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
-import logcat.LogPriority
-import logcat.LogcatLogger
 import org.json.JSONObject
 import org.junit.Before
 import org.junit.Rule
@@ -77,7 +75,6 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit.SECONDS
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -453,16 +450,17 @@ class ContentScopeScriptsJsMessagingTest {
         }
 
     @Test
-    fun `when message has no params then it is handled with empty params`() =
+    fun `when a queued message has no params then it is handled with empty params`() =
         runTest {
-            givenInterfaceIsRegistered()
+            val messaging = givenMessaging(LaneOnlyPluginPoint())
+            messaging.register(mockWebView, callback)
 
             val message =
                 """
                 {"context":"contentScopeScripts","featureName":"webCompat","id":"myId","method":"webShare"}
                 """.trimIndent()
 
-            contentScopeScriptsJsMessaging.process(message, contentScopeScriptsJsMessaging.secret)
+            messaging.process(message, messaging.secret)
 
             assertEquals(1, callback.counter)
             assertEquals(0, callback.lastData?.length())
@@ -700,11 +698,10 @@ class ContentScopeScriptsJsMessagingTest {
     @Test
     fun `when messages queue up behind the consumer then they are handled in arrival order`() =
         runTest {
-            val messaging = givenQueuedMessaging(handlers)
+            val messaging = givenQueuedMessaging(WebEventsPluginPoint())
             messaging.register(mockWebView, callback)
-            givenUrl("https://example.com")
 
-            listOf("first", "second", "third").forEach { messaging.process(webShareMessage(it), messaging.secret) }
+            listOf("first", "second", "third").forEach { messaging.process(webEventMessage(it), messaging.secret) }
             advanceUntilIdle()
 
             assertEquals(listOf("first", "second", "third"), callback.ids)
@@ -713,10 +710,9 @@ class ContentScopeScriptsJsMessagingTest {
     @Test
     fun `when registering again then messages queued for the previous webView are dropped`() =
         runTest {
-            val messaging = givenQueuedMessaging(handlers)
+            val messaging = givenQueuedMessaging(WebEventsPluginPoint())
             messaging.register(mockWebView, callback)
-            givenUrl("https://example.com")
-            messaging.process(webShareMessage("stale"), messaging.secret)
+            messaging.process(webEventMessage("stale"), messaging.secret)
 
             messaging.register(mockWebView, callback)
             advanceUntilIdle()
@@ -775,10 +771,9 @@ class ContentScopeScriptsJsMessagingTest {
     @Test
     fun `when registering again then a message queued for the previous registration reaches neither callback`() =
         runTest {
-            val messaging = givenQueuedMessaging(handlers)
+            val messaging = givenQueuedMessaging(WebEventsPluginPoint())
             messaging.register(mockWebView, callback)
-            givenUrl("https://example.com")
-            messaging.process(webShareMessage("stale"), messaging.secret)
+            messaging.process(webEventMessage("stale"), messaging.secret)
 
             messaging.register(mock(), webEventsCallback)
             advanceUntilIdle()
@@ -849,27 +844,6 @@ class ContentScopeScriptsJsMessagingTest {
         }
 
     @Test
-    fun `when the queue overflows while the url read is waiting on the main thread then the url stage is reported`() =
-        runTest {
-            val stalledMain = StandardTestDispatcher(TestCoroutineScheduler())
-            val messaging = givenQueuedMessaging(handlers, main = stalledMain)
-            messaging.register(mockWebView, callback)
-
-            messaging.process(webShareMessage("first"), messaging.secret)
-            advanceUntilIdle()
-            repeat(MAX_QUEUED_MESSAGES + 1) { messaging.process(webShareMessage("e$it"), messaging.secret) }
-
-            assertEquals(
-                mapOf(
-                    "feature" to "webCompat",
-                    "handling_stage" to "url",
-                    "handling_time" to "under_1s",
-                ),
-                firedOverflowParameters(),
-            )
-        }
-
-    @Test
     fun `when the queue overflows with a feature that is not reported by name then it is reported as other`() =
         runTest {
             val messaging = givenQueuedMessaging(WebEventsPluginPoint())
@@ -881,31 +855,10 @@ class ContentScopeScriptsJsMessagingTest {
         }
 
     @Test
-    fun `when a feature's url read is waiting on the main thread then another feature's messages are still handled`() =
-        runTest {
-            val stalledMain = StandardTestDispatcher(TestCoroutineScheduler())
-            val messaging = givenQueuedMessaging(MixedPluginPoint(), main = stalledMain)
-            messaging.register(mockWebView, callback)
-            whenever(mockWebView.url).thenReturn("https://example.com")
-
-            messaging.process(webShareMessage("waitsForUrl"), messaging.secret)
-            messaging.process(webEventMessage("independent"), messaging.secret)
-            advanceUntilIdle()
-
-            assertEquals(listOf("independent"), callback.ids)
-
-            stalledMain.scheduler.advanceUntilIdle()
-            advanceUntilIdle()
-
-            assertEquals(listOf("independent", "waitsForUrl"), callback.ids)
-        }
-
-    @Test
     fun `when one feature's queue is full then other features' messages are still handled`() =
         runTest {
-            val messaging = givenQueuedMessaging(MixedPluginPoint())
+            val messaging = givenQueuedMessaging(LaneOnlyPluginPoint())
             messaging.register(mockWebView, callback)
-            whenever(mockWebView.url).thenReturn("https://example.com")
 
             repeat(MAX_QUEUED_MESSAGES + 8) { messaging.process(webEventMessage("e$it"), messaging.secret) }
             messaging.process(webShareMessage("other"), messaging.secret)
@@ -913,67 +866,6 @@ class ContentScopeScriptsJsMessagingTest {
 
             assertEquals(MAX_QUEUED_MESSAGES, callback.handledBy.count { it == "webEvents" })
             assertEquals(listOf("webCompat"), callback.handledBy.filter { it == "webCompat" })
-        }
-
-    @Test
-    fun `when a request overflows its queue then the JavaBridge returns an error without scheduling a reply`() =
-        runTest {
-            val stalledMain = StandardTestDispatcher(TestCoroutineScheduler())
-            var mainDispatches = 0
-            val main = object : CoroutineDispatcher() {
-                override fun dispatch(context: CoroutineContext, block: Runnable) {
-                    mainDispatches++
-                    stalledMain.dispatch(context, block)
-                }
-            }
-            val messaging = givenQueuedMessaging(handlers, main = main)
-            messaging.register(mockWebView, callback)
-            whenever(mockWebView.url).thenReturn("https://example.com")
-
-            val bridge = argumentCaptor<ContentScopeScriptsJsMessaging.JavascriptBridge>()
-            verify(mockWebView).addJavascriptInterface(bridge.capture(), eq("javascriptInterface"))
-
-            repeat(MAX_QUEUED_MESSAGES) {
-                assertEquals(0, bridge.firstValue.process(webShareMessage("e$it"), messaging.secret))
-            }
-            assertEquals(MAX_QUEUED_MESSAGES, mainDispatches)
-            assertEquals(-32000, bridge.firstValue.process(webShareMessage("overflow"), messaging.secret))
-            val notification = JSONObject(webShareMessage("unused"))
-            notification.remove("id")
-            assertEquals(0, bridge.firstValue.process(notification.toString(), messaging.secret))
-
-            assertEquals(MAX_QUEUED_MESSAGES, mainDispatches)
-            verify(jsMessageHelper, never()).sendJsResponse(any(), any(), any(), any())
-            stalledMain.scheduler.advanceUntilIdle()
-            advanceUntilIdle()
-            assertEquals(MAX_QUEUED_MESSAGES, callback.counter)
-        }
-
-    @Test
-    fun `when the URL was slow but the handler just began then overflow reports the handler age`() =
-        runTest {
-            val stalledMain = StandardTestDispatcher(TestCoroutineScheduler())
-            val messaging = givenQueuedMessaging(handlers, main = stalledMain)
-            whenever(mockWebView.url).thenReturn("https://example.com")
-            messaging.register(
-                mockWebView,
-                object : JsMessageCallback() {
-                    override fun process(featureName: String, method: String, id: String?, data: JSONObject?) {
-                        if (id == "first") {
-                            repeat(MAX_QUEUED_MESSAGES + 1) { messaging.process(webShareMessage("queued$it"), messaging.secret) }
-                        }
-                    }
-                },
-            )
-
-            messaging.process(webShareMessage("first"), messaging.secret)
-            advanceUntilIdle()
-            timeProvider.elapsed = 15_000
-            stalledMain.scheduler.advanceUntilIdle()
-            advanceUntilIdle()
-
-            assertEquals("handler", firedOverflowParameters()["handling_stage"])
-            assertEquals("under_1s", firedOverflowParameters()["handling_time"])
         }
 
     @Test
@@ -1049,42 +941,169 @@ class ContentScopeScriptsJsMessagingTest {
         }
 
     @Test
-    fun `when the consumer drains during warning logging then overflow reports the stage at rejection`() =
+    fun `when optimization is enabled then a restricted feature is handled inline and an unrestricted one is queued`() =
         runTest {
-            val stalledMain = StandardTestDispatcher(TestCoroutineScheduler())
-            val messaging = givenQueuedMessaging(handlers, main = stalledMain)
-            whenever(mockWebView.url).thenReturn("https://example.com")
+            val messaging = givenQueuedMessaging(MixedPluginPoint(), main = Dispatchers.Unconfined)
             messaging.register(mockWebView, callback)
-            messaging.process(webShareMessage("waiting-for-url"), messaging.secret)
+            givenUrl("https://example.com")
+
+            messaging.process(webEventMessage("queued"), messaging.secret)
+            messaging.process(webShareMessage("inline"), messaging.secret)
+
+            assertEquals(listOf("inline"), callback.ids)
             advanceUntilIdle()
-            repeat(MAX_QUEUED_MESSAGES) { messaging.process(webShareMessage("queued$it"), messaging.secret) }
-            timeProvider.elapsed = 15_000
-            assertEquals(emptyList<String>(), callback.ids)
-
-            // Pause the producer between the failed offer and reporting, then let the consumer catch up.
-            assertFalse(LogcatLogger.isInstalled)
-            LogcatLogger.install(object : LogcatLogger {
-                override fun isLoggable(priority: LogPriority): Boolean = priority == LogPriority.WARN
-                override fun log(priority: LogPriority, tag: String, message: String) {
-                    if (message.startsWith("Inbound queue full")) {
-                        stalledMain.scheduler.advanceUntilIdle()
-                        advanceUntilIdle()
-                    }
-                }
-            })
-            try {
-                messaging.process(webShareMessage("overflow"), messaging.secret)
-            } finally {
-                LogcatLogger.uninstall()
-            }
-
-            assertEquals(MAX_QUEUED_MESSAGES + 1, callback.ids.size)
-            val actual = firedOverflowParameters()
-            assertEquals(
-                mapOf("feature" to "webCompat", "handling_stage" to "url", "handling_time" to "10s_to_60s"),
-                actual,
-            )
+            assertEquals(listOf("inline", "queued"), callback.ids)
         }
+
+    @Test
+    fun `when optimization is enabled and url reports a pending navigation to an allowed domain then the restricted handler does not run`() =
+        runTest {
+            givenInterfaceIsRegistered()
+            givenUrl("https://example.com", committedUrl = "https://third-party.test/")
+
+            contentScopeScriptsJsMessaging.process(webShareMessage("pending"), contentScopeScriptsJsMessaging.secret)
+
+            assertEquals(0, callback.counter)
+        }
+
+    @Test
+    fun `when optimization is enabled and the origin check is disabled then the url alone decides for a restricted feature`() =
+        runTest {
+            contentScopeScriptsFeature.bridgeOriginCheck().setRawStoredState(State(enable = false))
+            givenInterfaceIsRegistered()
+            givenUrl("https://example.com", committedUrl = "https://third-party.test/")
+
+            contentScopeScriptsJsMessaging.process(webShareMessage("pending"), contentScopeScriptsJsMessaging.secret)
+
+            assertEquals(1, callback.counter)
+        }
+
+    @Test
+    fun `when optimization is enabled then a restricted feature's url is read on the JavaBridge call`() =
+        runTest {
+            val messaging = givenQueuedMessaging(PrivilegedPluginPoint(), main = Dispatchers.Unconfined)
+            messaging.register(mockWebView, callback)
+            givenUrl("https://duckduckgo.com/subscriptions")
+
+            messaging.process(authAccessTokenMessage("token"), messaging.secret)
+
+            assertEquals(1, callback.counter)
+            verify(mockWebView).copyBackForwardList()
+        }
+
+    @Test
+    fun `when a full lane frees a slot during the admission wait then the message is admitted without a pixel`() =
+        withThreadPool { pool ->
+            val firstStarted = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val handled = CountDownLatch(MAX_QUEUED_MESSAGES + 2)
+            val messaging =
+                givenThreadedMessaging(
+                    SlowHandlerPluginPoint {
+                        firstStarted.countDown()
+                        release.await(5, SECONDS)
+                        handled.countDown()
+                    },
+                    pool,
+                )
+            messaging.register(mockWebView, callback)
+            messaging.process(subscriptionsMessage(), messaging.secret)
+            assertTrue(firstStarted.await(5, SECONDS))
+            repeat(MAX_QUEUED_MESSAGES) { messaging.process(subscriptionsMessage(), messaging.secret) }
+
+            pool.execute {
+                Thread.sleep(200)
+                release.countDown()
+            }
+            val waited = measureMillis { assertEquals(0, bridgeOf(messaging).process(subscriptionsMessage(), messaging.secret)) }
+
+            assertTrue("waited $waited ms", waited in 150 until LANE_ADMISSION_TIMEOUT_SECONDS * 1_000)
+            assertTrue(handled.await(5, SECONDS))
+            verify(pixel, never()).fire(eq(INBOUND_QUEUE_FULL), any(), any(), any())
+        }
+
+    @Test
+    fun `when a lane stays full for the admission wait then the request is dropped with an error and later ones are dropped straight away`() =
+        runTest {
+            val messaging = givenQueuedMessaging(WebEventsPluginPoint())
+            messaging.register(mockWebView, webEventsCallback)
+            val bridge = bridgeOf(messaging)
+            repeat(MAX_QUEUED_MESSAGES) { assertEquals(0, bridge.process(webEventMessage("e$it"), messaging.secret)) }
+
+            val firstDrop = measureMillis { assertEquals(-32000, bridge.process(webEventMessage("overflow"), messaging.secret)) }
+            val notification = JSONObject(webEventMessage("unused")).apply { remove("id") }.toString()
+            val stuckDrop = measureMillis { assertEquals(0, bridge.process(notification, messaging.secret)) }
+            val stuckRequestDrop = measureMillis { assertEquals(-32000, bridge.process(webEventMessage("again"), messaging.secret)) }
+
+            assertTrue("first drop waited $firstDrop ms", firstDrop >= LANE_ADMISSION_TIMEOUT_SECONDS * 1_000)
+            assertTrue("stuck drops waited $stuckDrop and $stuckRequestDrop ms", stuckDrop < 500 && stuckRequestDrop < 500)
+            verify(pixel, times(1)).fire(eq(INBOUND_QUEUE_FULL), any(), any(), eq(Daily()))
+            verify(jsMessageHelper, never()).sendJsResponse(any(), any(), any(), any())
+            advanceUntilIdle()
+            assertEquals(MAX_QUEUED_MESSAGES, webEventsCallback.counter)
+        }
+
+    @Test
+    fun `when a stuck lane has a free slot then a message is admitted without waiting`() =
+        runTest {
+            lateinit var messaging: ContentScopeScriptsJsMessaging
+            var handled = 0
+            var waited = -1L
+            messaging =
+                givenQueuedMessaging(
+                    SlowHandlerPluginPoint {
+                        if (handled++ == 0) {
+                            waited = measureMillis { assertEquals(0, bridgeOf(messaging).process(subscriptionsMessage(), messaging.secret)) }
+                        }
+                    },
+                )
+            messaging.register(mockWebView, callback)
+            repeat(MAX_QUEUED_MESSAGES + 1) { messaging.process(subscriptionsMessage(), messaging.secret) }
+
+            advanceUntilIdle()
+
+            assertTrue("waited $waited ms", waited in 0 until 500)
+            assertEquals(MAX_QUEUED_MESSAGES + 1, handled)
+        }
+
+    @Test
+    fun `when a stuck lane drains then the next overflow waits again`() =
+        runTest {
+            val messaging = givenQueuedMessaging(WebEventsPluginPoint())
+            messaging.register(mockWebView, webEventsCallback)
+            repeat(MAX_QUEUED_MESSAGES + 1) { messaging.process(webEventMessage("first$it"), messaging.secret) }
+            advanceUntilIdle()
+            repeat(MAX_QUEUED_MESSAGES) { messaging.process(webEventMessage("second$it"), messaging.secret) }
+
+            val waited = measureMillis { messaging.process(webEventMessage("overflow"), messaging.secret) }
+
+            assertTrue("waited $waited ms", waited >= LANE_ADMISSION_TIMEOUT_SECONDS * 1_000)
+        }
+
+    @Test
+    fun `when a lane is full but another lane is stuck then the full lane still waits`() =
+        runTest {
+            val messaging = givenQueuedMessaging(LaneOnlyPluginPoint())
+            messaging.register(mockWebView, callback)
+            repeat(MAX_QUEUED_MESSAGES + 1) { messaging.process(webEventMessage("e$it"), messaging.secret) }
+            repeat(MAX_QUEUED_MESSAGES) { messaging.process(webShareMessage("w$it"), messaging.secret) }
+
+            val waited = measureMillis { messaging.process(webShareMessage("overflow"), messaging.secret) }
+
+            assertTrue("waited $waited ms", waited >= LANE_ADMISSION_TIMEOUT_SECONDS * 1_000)
+        }
+
+    private fun bridgeOf(messaging: ContentScopeScriptsJsMessaging): ContentScopeScriptsJsMessaging.JavascriptBridge {
+        val bridge = argumentCaptor<ContentScopeScriptsJsMessaging.JavascriptBridge>()
+        verify(mockWebView).addJavascriptInterface(bridge.capture(), eq("javascriptInterface"))
+        return bridge.lastValue
+    }
+
+    private inline fun measureMillis(block: () -> Unit): Long {
+        val start = System.nanoTime()
+        block()
+        return (System.nanoTime() - start) / 1_000_000
+    }
 
     private fun firedOverflowParameters(): Map<String, String> {
         val captor = argumentCaptor<Map<String, String>>()
@@ -1303,6 +1322,11 @@ class ContentScopeScriptsJsMessagingTest {
                     override val methods: List<String> = listOf("webShare")
                 }
         }
+    }
+
+    private class LaneOnlyPluginPoint : PluginPoint<ContentScopeJsMessageHandlersPlugin> {
+        override fun getPlugins(): Collection<ContentScopeJsMessageHandlersPlugin> =
+            listOf(TwoHandlersPluginPoint.Plugin(emptyList(), "webCompat"), WebEventsPluginPoint().WebEventsPlugin())
     }
 
     private class MixedPluginPoint : PluginPoint<ContentScopeJsMessageHandlersPlugin> {
