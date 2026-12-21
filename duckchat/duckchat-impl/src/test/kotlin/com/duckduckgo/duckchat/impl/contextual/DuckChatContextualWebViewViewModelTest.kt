@@ -32,10 +32,13 @@ import com.duckduckgo.duckchat.impl.helper.NativeAction
 import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper
 import com.duckduckgo.duckchat.impl.history.ChatHistoryItem
 import com.duckduckgo.duckchat.impl.history.ChatHistoryRepository
+import com.duckduckgo.duckchat.impl.models.AIChatAttachmentUsage
 import com.duckduckgo.duckchat.impl.models.ChatType
+import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.promo.messaging.PromoCampaignJSHelper
 import com.duckduckgo.duckchat.impl.store.DuckChatContextualDataStore
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.RealLimitsHandler
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelection
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiEntryWideEvent
@@ -99,6 +102,7 @@ class DuckChatContextualWebViewViewModelTest {
     private val chatHistoryRepository: ChatHistoryRepository = mock()
     private val contextualEntryPromptStore: ContextualEntryPromptStore = mock()
     private val textSelectionRepository: TextSelectionRepository = mock()
+    private val limitsHandler = RealLimitsHandler()
     private val recentChatsFlow = MutableStateFlow<List<ChatHistoryItem>>(emptyList())
     private val promoRecordEvents = MutableSharedFlow<SubscriptionEventData>()
     private val promoCampaignJSHelper: PromoCampaignJSHelper = mock()
@@ -441,6 +445,35 @@ class DuckChatContextualWebViewViewModelTest {
         coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
 
         verify(selectionJourney).onJourneyEnded("tab-1", SelectionTerminalReason.SESSION_EXPIRED)
+    }
+
+    @Test
+    fun `onSheetOpened after the session timed out stops counting the old chat's attachments`() = runTest {
+        contextualDataStore.persistTabChatUrl("tab-1", "https://duckduckgo.com/?ia=chat&chatID=abc", BrowserMode.REGULAR)
+        contextualDataStore.persistTabClosedTimestamp("tab-1", 0L, BrowserMode.REGULAR)
+        sessionTimeoutProvider.timeoutMs = 1_000L
+        timeProvider.nowMs = 5_000L
+        limitsHandler.setUsage(ChatStateStore.contextualKey("tab-1"), AIChatAttachmentUsage(imagesUsed = 5))
+
+        testee.onSheetOpened("tab-1")
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(0, limitsHandler.usageFor(ChatStateStore.contextualKey("tab-1")).value.imagesUsed)
+    }
+
+    @Test
+    fun `entry prompt on sheet reopen stops counting the old chat's attachments`() = runTest {
+        (duckChat as FakeDuckChat).nextUrl = "https://duckduckgo.com/?ia=chat"
+        testee.onSheetOpened("tab-1")
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+        limitsHandler.setUsage(ChatStateStore.contextualKey("tab-1"), AIChatAttachmentUsage(imagesUsed = 5))
+        val prompt = NativeInputPrompt("hello", "model-1", "high", null, null, null)
+        whenever(contextualEntryPromptStore.consume("tab-1")).thenReturn(ContextualEntryPrompt("tab-1", prompt, null))
+
+        testee.onSheetReopened()
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(0, limitsHandler.usageFor(ChatStateStore.contextualKey("tab-1")).value.imagesUsed)
     }
 
     @Test
@@ -844,6 +877,18 @@ class DuckChatContextualWebViewViewModelTest {
         testee.onNewChatRequestedFromPopup()
 
         verify(textSelectionRepository).consume("tab-1")
+    }
+
+    @Test
+    fun `onNewChatRequestedFromPopup resets the sheet chat's attachment usage but not the tab's`() = runTest {
+        limitsHandler.setUsage("tab-1", AIChatAttachmentUsage(imagesUsed = 2))
+        limitsHandler.setUsage(ChatStateStore.contextualKey("tab-1"), AIChatAttachmentUsage(imagesUsed = 5))
+        testee.onSheetOpened("tab-1")
+
+        testee.onNewChatRequestedFromPopup()
+
+        assertEquals(0, limitsHandler.usageFor(ChatStateStore.contextualKey("tab-1")).value.imagesUsed)
+        assertEquals(2, limitsHandler.usageFor("tab-1").value.imagesUsed)
     }
 
     @Test
@@ -1285,6 +1330,7 @@ class DuckChatContextualWebViewViewModelTest {
         browserMode = BrowserMode.REGULAR,
         entryWideEvent = entryWideEvent,
         promoCampaignJSHelper = promoCampaignJSHelper,
+        limitsHandler = limitsHandler,
     )
 
     private class FakeDuckChat : com.duckduckgo.duckchat.api.DuckChat {
