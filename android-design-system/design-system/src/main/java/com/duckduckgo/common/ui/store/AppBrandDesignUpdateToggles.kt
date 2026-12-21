@@ -94,6 +94,10 @@ interface AppBrandDesignUpdateToggles {
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun whatsNew(): Toggle
 
+    /**
+     * Switches the Duck.ai "Return to" icon on the New Tab Page and the inline autofill suggestion logo.
+     * The other new logos come from internal-flavor drawable overrides independently of this toggle.
+     */
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun daxLogo(): Toggle
 }
