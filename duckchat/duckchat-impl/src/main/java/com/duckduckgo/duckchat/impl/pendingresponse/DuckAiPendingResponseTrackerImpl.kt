@@ -62,7 +62,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -458,7 +458,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
     private suspend fun canNotify(tabId: String, browserMode: BrowserMode): Boolean {
         return browserMode == BrowserMode.REGULAR &&
             !voiceSessionStateManager.isVoiceSessionActive(tabId) &&
-            dataClearingSettings.automaticallyCleared().first().none { it is ClearableData.DuckChats }
+            dataClearingSettings.automaticallyCleared().firstOrNull().orEmpty().none { it is ClearableData.DuckChats }
     }
 
     private sealed class Action {

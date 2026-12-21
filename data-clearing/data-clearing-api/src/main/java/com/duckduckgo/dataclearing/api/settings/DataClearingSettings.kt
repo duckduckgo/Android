@@ -19,6 +19,9 @@ package com.duckduckgo.dataclearing.api.settings
 import com.duckduckgo.dataclearing.api.plugin.ClearableData
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * Reads the user's automatic data clearing settings.
+ */
 interface DataClearingSettings {
     /**
      * What automatic data clearing clears when it next runs, as the [ClearableData] it passes to plugins.
