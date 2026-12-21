@@ -80,12 +80,13 @@ import kotlinx.coroutines.launch
 import logcat.LogPriority.VERBOSE
 import logcat.logcat
 import javax.inject.Inject
+import kotlin.time.Duration
 
 @InjectWith(ActivityScope::class)
 @ContributeToActivityStarter(AutofillPasswordsManagementScreen::class)
 @ContributeToActivityStarter(AutofillPasswordsManagementScreenWithSuggestions::class)
 @ContributeToActivityStarter(AutofillPasswordsManagementViewCredential::class)
-class AutofillManagementActivity : DuckDuckGoActivity(), PasswordsScreenPromotionPlugin.Callback {
+class AutofillManagementActivity : DuckDuckGoActivity(), PasswordsScreenPromotionPlugin.Callback, SuppressesAuthDuringTrips {
 
     val binding: ActivityAutofillSettingsLegacyBinding by viewBinding()
     private val viewModel: AutofillPasswordsManagementViewModel by bindViewModel()
@@ -415,6 +416,14 @@ class AutofillManagementActivity : DuckDuckGoActivity(), PasswordsScreenPromotio
 
     override fun onPromotionDismissed() {
         viewModel.onPromoDismissed()
+    }
+
+    override suspend fun withSuppressedAuth(block: suspend () -> Unit) {
+        withSuppressedAuth(MAX_AUTH_SUPPRESSION, block)
+    }
+
+    override suspend fun withSuppressedAuth(maxDuration: Duration, block: suspend () -> Unit) {
+        viewModel.withSuppressedAuth(maxDuration, block, isChangingConfigurations = ::isChangingConfigurations)
     }
 
     companion object {

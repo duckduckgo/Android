@@ -16,22 +16,32 @@
 
 package com.duckduckgo.sync.impl.auth
 
+import com.duckduckgo.autofill.api.IN_APP_AUTOFILL_AUTH_SCOPE_ID
+import com.duckduckgo.autofill.api.PASSWORDS_AUTH_SCOPE_ID
 import com.duckduckgo.deviceauth.api.AuthScope
 import com.duckduckgo.deviceauth.api.AuthScopeConfigurationPlugin
 import com.duckduckgo.deviceauth.api.DeviceAuthenticator.EnrollText
 import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Request
 import com.duckduckgo.deviceauth.api.DeviceAuthenticator.VerifyText
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.sync.api.SYNC_AUTH_SCOPE_ID
 import com.duckduckgo.sync.impl.R
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.binding
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
 
-val SyncAuthScope = AuthScope("sync")
+val SyncAuthScope = AuthScope(SYNC_AUTH_SCOPE_ID)
 
 @ContributesIntoSet(AppScope::class, binding = binding<AuthScopeConfigurationPlugin>())
 class SyncAuthScopeConfigurationPlugin @Inject constructor() : AuthScopeConfigurationPlugin {
-    override val configuration = AuthScope.Configuration(SyncAuthScope)
+    override val configuration = AuthScope.Configuration(
+        scope = SyncAuthScope,
+        trustedScopes = mapOf(
+            AuthScope(PASSWORDS_AUTH_SCOPE_ID) to 15.seconds,
+            AuthScope(IN_APP_AUTOFILL_AUTH_SCOPE_ID) to 15.seconds,
+        ),
+    )
 }
 
 val SyncAuthRequest = Request(

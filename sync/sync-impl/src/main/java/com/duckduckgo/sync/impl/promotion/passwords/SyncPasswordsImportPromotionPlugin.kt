@@ -134,11 +134,11 @@ class SyncPasswordsImportPromotionView @JvmOverloads constructor(
     }
 
     private fun launchSyncSetup() {
-        globalActivityStarter.start(
-            context,
-            SyncActivityStartSyncFlow(source = "promotion_passwords_import"),
-        )
-        callback?.dismissHost()
+        val host = callback
+        context.openSyncAndAwaitReturn(globalActivityStarter, SyncActivityStartSyncFlow(source = "promotion_passwords_import")) { trip ->
+            host?.withSuppressedAuth(trip) ?: trip()
+        }
+        host?.dismissHost()
     }
 }
 

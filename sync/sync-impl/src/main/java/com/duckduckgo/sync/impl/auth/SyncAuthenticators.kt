@@ -37,7 +37,18 @@ interface SyncAuthenticators {
 }
 
 interface SyncAuthenticator {
+    /** Authenticates in Sync's scope with [DeviceAuthenticator.authenticate] and reports the outcome for [source]. */
     suspend fun authenticate(
+        source: AuthenticationSource,
+        request: Request = SyncAuthRequest,
+        onEvent: (Event) -> Unit = {},
+    ): Response
+
+    /**
+     * Authenticates in Sync's scope with [DeviceAuthenticator.requireAuthentication], so the user is prompted even if an
+     * earlier verification, in Sync or in a scope Sync trusts, would otherwise be reused. Reports the outcome for [source].
+     */
+    suspend fun requireAuthentication(
         source: AuthenticationSource,
         request: Request = SyncAuthRequest,
         onEvent: (Event) -> Unit = {},
@@ -68,8 +79,20 @@ private class RealSyncAuthenticator(
         source: AuthenticationSource,
         request: Request,
         onEvent: (Event) -> Unit,
+    ): Response = track(source, onEvent) { trackedOnEvent -> authenticator.authenticate(request, trackedOnEvent) }
+
+    override suspend fun requireAuthentication(
+        source: AuthenticationSource,
+        request: Request,
+        onEvent: (Event) -> Unit,
+    ): Response = track(source, onEvent) { trackedOnEvent -> authenticator.requireAuthentication(request, trackedOnEvent) }
+
+    private suspend fun track(
+        source: AuthenticationSource,
+        onEvent: (Event) -> Unit,
+        authenticate: suspend (onEvent: (Event) -> Unit) -> Response,
     ): Response {
-        val response = authenticator.authenticate(request) { event ->
+        val response = authenticate { event ->
             if (event == Event.VerificationShown) {
                 syncSetupWideEvent.onUnifiedDeviceAuthShown()
             }

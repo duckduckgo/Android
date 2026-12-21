@@ -16,6 +16,8 @@
 
 package com.duckduckgo.sync.impl.auth
 
+import com.duckduckgo.autofill.api.IN_APP_AUTOFILL_AUTH_SCOPE_ID
+import com.duckduckgo.autofill.api.PASSWORDS_AUTH_SCOPE_ID
 import com.duckduckgo.deviceauth.api.AuthScope
 import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Event
 import com.duckduckgo.deviceauth.api.DeviceAuthenticator.FailureReason
@@ -24,6 +26,7 @@ import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Response
 import com.duckduckgo.deviceauth.api.DeviceAuthenticator.VerifyText
 import com.duckduckgo.deviceauth.test.FakeDeviceAuthenticator
 import com.duckduckgo.deviceauth.test.FakeDeviceSecurity
+import com.duckduckgo.sync.api.SYNC_AUTH_SCOPE_ID
 import com.duckduckgo.sync.impl.R
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationResult
@@ -73,15 +76,20 @@ class RealSyncAuthenticatorsTest {
     }
 
     @Test
-    fun `sync scope reuses a verification for 15 seconds, open or not, and never after background or restart`() {
-        val configuration = SyncAuthScopeConfigurationPlugin().configuration
+    fun `sync reuses its own, Passwords and in-app autofill verifications for 15 seconds and never after background or restart`() {
+        val expected = AuthScope.Configuration(
+            scope = AuthScope(SYNC_AUTH_SCOPE_ID),
+            trustedScopes = mapOf(
+                AuthScope(PASSWORDS_AUTH_SCOPE_ID) to 15.seconds,
+                AuthScope(IN_APP_AUTOFILL_AUTH_SCOPE_ID) to 15.seconds,
+            ),
+            maxAge = 15.seconds,
+            maxAgeWhileHeld = 15.seconds,
+            maxAgeAfterBackground = Duration.ZERO,
+            maxAgeAfterRestart = Duration.ZERO,
+        )
 
-        assertEquals(AuthScope("sync"), configuration.scope)
-        assertEquals(15.seconds, configuration.maxAge)
-        assertEquals(15.seconds, configuration.maxAgeWhileHeld)
-        assertEquals(Duration.ZERO, configuration.maxAgeAfterBackground)
-        assertEquals(Duration.ZERO, configuration.maxAgeAfterRestart)
-        assertEquals(emptyMap<AuthScope, Duration>(), configuration.trustedScopes)
+        assertEquals(expected, SyncAuthScopeConfigurationPlugin().configuration)
     }
 
     @Test
@@ -176,6 +184,19 @@ class RealSyncAuthenticatorsTest {
 
         assertEquals(listOf(FakeDeviceAuthenticator.Call(request, required = false)), authenticator.calls)
         assertEquals(listOf(Event.VerificationShown), events)
+    }
+
+    @Test
+    fun `when a new verification is required then forward it as required and report the outcome`() = runTest {
+        authenticator.events = listOf(Event.VerificationShown)
+
+        val response = syncAuthenticator.requireAuthentication(AuthenticationSource.DEEP_LINK)
+
+        assertEquals(Response.Allowed.UserVerified, response)
+        assertEquals(listOf(FakeDeviceAuthenticator.Call(SyncAuthRequest, required = true)), authenticator.calls)
+        verify(syncPixels).fireSetupAuthenticationResult(AuthenticationResult.SUCCEEDED, AuthenticationSource.DEEP_LINK)
+        verify(syncSetupWideEvent).onUnifiedDeviceAuthShown()
+        verify(syncSetupWideEvent).onUnifiedDeviceAuthFinished(Response.Allowed.UserVerified)
     }
 
     @Test

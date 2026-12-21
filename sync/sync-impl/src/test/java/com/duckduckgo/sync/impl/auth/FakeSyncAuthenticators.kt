@@ -48,6 +48,9 @@ class FakeSyncAuthenticator : SyncAuthenticator {
     private val _sources = mutableListOf<AuthenticationSource>()
     val sources: List<AuthenticationSource> get() = _sources.toList()
 
+    private val _requiresNewVerification = mutableListOf<Boolean>()
+    val requiresNewVerification: List<Boolean> get() = _requiresNewVerification.toList()
+
     private val isResponseSuspended = MutableStateFlow(false)
 
     fun suspendResponse() {
@@ -62,8 +65,22 @@ class FakeSyncAuthenticator : SyncAuthenticator {
         source: AuthenticationSource,
         request: Request,
         onEvent: (Event) -> Unit,
+    ): Response = respond(source, request, requireNewVerification = false, onEvent)
+
+    override suspend fun requireAuthentication(
+        source: AuthenticationSource,
+        request: Request,
+        onEvent: (Event) -> Unit,
+    ): Response = respond(source, request, requireNewVerification = true, onEvent)
+
+    private suspend fun respond(
+        source: AuthenticationSource,
+        request: Request,
+        requireNewVerification: Boolean,
+        onEvent: (Event) -> Unit,
     ): Response {
         _sources += source
+        _requiresNewVerification += requireNewVerification
         _requests += request
         isResponseSuspended.first { !it }
         events.forEach(onEvent)
