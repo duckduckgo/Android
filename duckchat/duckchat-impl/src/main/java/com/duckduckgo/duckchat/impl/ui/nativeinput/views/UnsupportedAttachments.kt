@@ -17,6 +17,7 @@
 package com.duckduckgo.duckchat.impl.ui.nativeinput.views
 
 import androidx.annotation.StringRes
+import com.duckduckgo.duckchat.impl.DuckChatConstants.PDF_MIME_TYPE
 import com.duckduckgo.duckchat.impl.R
 import com.duckduckgo.duckchat.impl.models.AIChatModel
 import com.duckduckgo.duckchat.impl.ui.AttachmentViewModel.AttachmentState
@@ -47,5 +48,3 @@ private fun AIChatModel.acceptsFileType(mimeType: String): Boolean = supportedFi
     accepted.equals(mimeType, ignoreCase = true) ||
         (accepted.endsWith("/*") && mimeType.startsWith(accepted.removeSuffix("*"), ignoreCase = true))
 }
-
-private const val PDF_MIME_TYPE = "application/pdf"
