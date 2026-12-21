@@ -25,6 +25,7 @@ import dev.zacsweers.metro.ContributesBinding
 import javax.inject.Inject
 
 interface YouTubeShortcutExperimentMetrics {
+    suspend fun onPromptShown()
     suspend fun onPromptCtaTapped()
     suspend fun onShortcutAdded()
     suspend fun onShortcutUsed()
@@ -35,6 +36,8 @@ interface YouTubeShortcutExperimentMetrics {
 class RealYouTubeShortcutExperimentMetrics @Inject constructor(
     private val toggles: YouTubeShortcutToggles,
 ) : YouTubeShortcutExperimentMetrics {
+
+    override suspend fun onPromptShown() = send(PROMPT_SHOWN, FUNNEL_WINDOWS)
 
     override suspend fun onPromptCtaTapped() = send(PROMPT_CTA_TAPPED, FUNNEL_WINDOWS)
 
@@ -55,6 +58,7 @@ class RealYouTubeShortcutExperimentMetrics @Inject constructor(
     }
 
     companion object {
+        const val PROMPT_SHOWN = "prompt_shown"
         const val PROMPT_CTA_TAPPED = "prompt_cta_tapped"
         const val SHORTCUT_ADDED = "shortcut_added"
         const val SHORTCUT_USED = "shortcut_used"

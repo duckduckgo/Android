@@ -10314,6 +10314,8 @@ class BrowserTabViewModelTest {
             testee.pageFinished(mockWebView, WebViewNavigationState(mockStack, 100), "https://m.youtube.com")
 
             assertCommandIssued<Command.ShowYouTubeShortcutPrompt>()
+            appCoroutineTestScope.advanceUntilIdle()
+            verify(mockYouTubeShortcutExperimentMetrics).onPromptShown()
         }
 
     @Test
@@ -10325,6 +10327,8 @@ class BrowserTabViewModelTest {
             testee.pageFinished(mockWebView, WebViewNavigationState(mockStack, 100), "https://example.com")
 
             assertCommandNotIssued<Command.ShowYouTubeShortcutPrompt>()
+            appCoroutineTestScope.advanceUntilIdle()
+            verify(mockYouTubeShortcutExperimentMetrics, never()).onPromptShown()
         }
 
     @Test

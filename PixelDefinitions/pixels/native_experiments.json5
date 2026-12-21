@@ -30,6 +30,10 @@
         "youTubeShortcutPromptExperiment": {
             "cohorts": ["control", "treatment"],
             "metrics": {
+                "prompt_shown": {
+                    "description": "Any prompt arbitrated by the Modal Coordinator, or the add-shortcut prompt, was shown to the user. Sent for the d1-7 and d5-7 windows",
+                    "enum": ["1"]
+                },
                 "prompt_cta_tapped": {
                     "description": "User tapped the primary button of any prompt arbitrated by the Modal Coordinator, or of the add-shortcut prompt. Sent for the d1-7 and d5-7 windows",
                     "enum": ["1"]

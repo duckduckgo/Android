@@ -4122,6 +4122,7 @@ class BrowserTabViewModel @Inject constructor(
         viewModelScope.launch {
             if (youTubeShortcutPrompt.claimPromptFor(url)) {
                 command.value = ShowYouTubeShortcutPrompt
+                appCoroutineScope.launch { youTubeShortcutExperimentMetrics.onPromptShown() }
             }
         }
     }

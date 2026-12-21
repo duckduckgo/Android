@@ -63,6 +63,7 @@ class ModalEvaluatorCoordinatorTest {
     private val mockPromptsCoordinator: PromptsCoordinator = mock()
     private val mockPromptExposureReporter: PromptExposureReporter = mock()
     private val mockCustomTabDetector: CustomTabDetector = mock()
+    private val mockYouTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics = mock()
     private val application: Application = ApplicationProvider.getApplicationContext()
     private val clock = FakeCurrentTimeProvider()
     private val arrivalClassifier = ForegroundArrivalClassifier(clock)
@@ -85,6 +86,7 @@ class ModalEvaluatorCoordinatorTest {
             customTabDetector = mockCustomTabDetector,
             foregroundArrivalClassifier = arrivalClassifier,
             promptsCoordinatorFeature = feature,
+            youTubeShortcutExperimentMetrics = mockYouTubeShortcutExperimentMetrics,
         )
         application.registerActivityLifecycleCallbacks(arrivalClassifier)
     }
@@ -168,6 +170,28 @@ class ModalEvaluatorCoordinatorTest {
         bringAppToForeground()
 
         verify(mockPromptExposureReporter).reportPromptShown("shown")
+    }
+
+    @Test
+    fun whenModalShownThenPromptShownMetricIsSent() = runTest {
+        whenever(mockCompletionStore.isBlockedBy24HourWindow()).thenReturn(false)
+        val shown = createMockEvaluator("shown", 1, ModalEvaluator.EvaluationResult.ModalShown)
+        whenever(mockPluginPoint.getPlugins()).thenReturn(listOf(shown))
+
+        bringAppToForeground()
+
+        verify(mockYouTubeShortcutExperimentMetrics).onPromptShown()
+    }
+
+    @Test
+    fun whenNoModalShownThenPromptShownMetricIsNotSent() = runTest {
+        whenever(mockCompletionStore.isBlockedBy24HourWindow()).thenReturn(false)
+        val skipped = createMockEvaluator("skipped", 1, ModalEvaluator.EvaluationResult.Skipped)
+        whenever(mockPluginPoint.getPlugins()).thenReturn(listOf(skipped))
+
+        bringAppToForeground()
+
+        verify(mockYouTubeShortcutExperimentMetrics, never()).onPromptShown()
     }
 
     @Test

@@ -50,6 +50,13 @@ class RealYouTubeShortcutExperimentMetricsTest {
     }
 
     @Test
+    fun whenPromptShownThenSendsPromptShownMetricInFunnelWindows() = runTest {
+        testee.onPromptShown()
+
+        assertSentMetric("prompt_shown", FUNNEL_WINDOWS)
+    }
+
+    @Test
     fun whenShortcutAddedThenSendsShortcutAddedMetricInFunnelWindows() = runTest {
         testee.onShortcutAdded()
 
