@@ -18,13 +18,13 @@ package com.duckduckgo.url
 
 /**
  * A normalized host: lowercased, Punycode, `www.` stripped, so `WWW.Example.com` equals `example.com`.
- * The host String is not exposed. `toString` is for logs only.
+ * IP literals and `localhost` are hosts too. The host String is not exposed. `toString` is for logs only.
  */
-interface DaxDomain {
+interface DaxHost {
 
     /** Lowercase hex SHA-256 of the normalized host. */
-    fun hash(): String
+    fun sha256(): String
 
-    /** True if [child] is this domain or a subdomain of it. */
-    fun sameOrSubdomain(child: DaxDomain): Boolean
+    /** True if this host is [parent] or a subdomain of it. */
+    fun isSameOrSubdomainOf(parent: DaxHost): Boolean
 }

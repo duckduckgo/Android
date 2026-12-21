@@ -16,18 +16,18 @@
 
 package com.duckduckgo.url
 
-/** Creates [DaxUrl] and [DaxDomain] instances. */
-interface DaxUrlProvider {
+/** Creates [DaxUrl] and [DaxHost] instances. */
+interface DaxUrlFactory {
 
-    /** Parses [url] into a [DaxUrl]. Never fails: a String without a host gives a [DaxUrl] whose [DaxUrl.domain] is null. */
-    fun getUrl(url: String): DaxUrl
+    /** Parses [url] into a [DaxUrl]. Never fails: a String without a host gives a [DaxUrl] whose [DaxUrl.host] is null. */
+    fun parseUrl(url: String): DaxUrl
 
-    /** Parses [host] into a [DaxDomain], or null when it has no resolvable host. */
-    fun getDomain(host: String): DaxDomain?
+    /** Parses [host] into a [DaxHost], or null when it has no resolvable host. */
+    fun parseHost(host: String): DaxHost?
 
     /**
      * The threat-feed canonical form of [url].
      * Returns [url] unchanged when it can't be canonicalized.
      */
-    fun canonicalize(url: DaxUrl): DaxUrl
+    fun canonicalizeForThreatFeed(url: DaxUrl): DaxUrl
 }

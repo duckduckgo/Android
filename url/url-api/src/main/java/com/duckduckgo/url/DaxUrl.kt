@@ -22,24 +22,18 @@ package com.duckduckgo.url
  */
 interface DaxUrl {
 
-    /** The normalized [DaxDomain] of this URL, or null when it has no resolvable host. */
-    val domain: DaxDomain?
+    /** The normalized [DaxHost] of this URL, or null when it has no resolvable host. */
+    val host: DaxHost?
 
     /** The scheme of this URL; [DaxScheme.Other] when it is neither HTTP nor HTTPS, or missing. */
     val scheme: DaxScheme
 
-    /** The decoded path, or null when there is none (e.g. opaque URLs). */
-    val path: String?
-
-    /** The decoded query component (everything after `?`), or null when there is none. */
-    val query: String?
-
     /** True if [regex] matches anywhere in the URL (`find`, not a full match). */
     fun contains(regex: Regex): Boolean
 
-    /** True if this URL's [domain] is [parent] or a subdomain of it; false when there is no [domain]. */
-    fun isSameOrSubdomainOf(parent: DaxDomain): Boolean
+    /** True if this URL's [host] is [parent] or a subdomain of it; false when there is no [host]. */
+    fun isSameOrSubdomainOf(parent: DaxHost): Boolean
 
-    /** True if this URL's [domain] is [parent]'s domain or a subdomain of it; false when either has no [domain]. */
+    /** True if this URL's [host] is [parent]'s host or a subdomain of it; false when either has no [host]. */
     fun isSameOrSubdomainOf(parent: DaxUrl): Boolean
 }
