@@ -137,8 +137,12 @@ def entry(android, entry_id):
     android.tap(f"id:{entry_id}")
 
 
+DUCKAI_TARGET = re.compile(r"visible  attached  https://([\w-]+\.)?duck\.ai[/?:\s]")
+
+
 def duckai_attached(android, timeout=30):
-    return android.poll(lambda: "visible  attached  https://duck.ai" in android.web_targets(), bool, timeout)
+    """Covers duck.ai and a dev instance such as euw-serp-dev-testing8.duck.ai."""
+    return android.poll(lambda: DUCKAI_TARGET.search(android.web_targets() + "\n"), bool, timeout)
 
 
 def new_chat(android):
