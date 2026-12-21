@@ -159,9 +159,22 @@ class DuckChatContextualEntryViewModelTest {
 
         viewModel.onPageContextReceived(validContext)
         viewModel.onPageContextReceived(validContext)
-
         verify(duckChatPixels, times(1)).reportContextualEntryPageContextAttached()
+        viewModel.onContextRemoved()
+        viewModel.onAttachContextRequested()
+
+        verify(duckChatPixels, times(2)).reportContextualEntryPageContextAttached()
         verify(duckChatPixels, never()).reportContextualPageContextLateAttached()
+    }
+
+    @Test
+    fun whenPageAutoAttachesForNewChatThenNoEntryAttachPixel() {
+        viewModel.start("tab-1")
+
+        viewModel.onPageContextReceived(validContext)
+
+        assertEquals(validContext, viewModel.viewState.value.attachedContext?.serialized)
+        verify(duckChatPixels, never()).reportContextualEntryPageContextAttached()
     }
 
     @Test

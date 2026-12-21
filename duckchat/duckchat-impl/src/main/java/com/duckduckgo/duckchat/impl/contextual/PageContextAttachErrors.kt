@@ -25,10 +25,11 @@ import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorSco
 import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorStore
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.pixel.PageContextErrorShown
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -48,8 +49,10 @@ class PageContextAttachErrors @Inject constructor(
      * [REQUEST_TIMEOUT] whatever the page is doing, but the footer only shows once the main page has stayed
      * loaded for [REQUEST_TIMEOUT], so a slow page isn't reported to the user as unreadable.
      */
+    @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun awaitRequestedPage(tabId: String, mainPageLoading: Flow<Boolean>) = coroutineScope {
         if (tabId.isBlank()) return@coroutineScope
+        timedOutTabs.remove(tabId)
         val timeout = launch {
             delay(REQUEST_TIMEOUT)
             reportTimedOut(tabId)
@@ -59,7 +62,7 @@ class PageContextAttachErrors @Inject constructor(
                 delay(REQUEST_TIMEOUT)
                 emit(Unit)
             }
-        }.first()
+        }.firstOrNull() ?: return@coroutineScope
         timeout.join()
         store.show(scope(tabId), unreadableError())
     }

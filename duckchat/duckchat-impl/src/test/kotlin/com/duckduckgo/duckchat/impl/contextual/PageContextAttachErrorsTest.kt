@@ -130,6 +130,20 @@ class PageContextAttachErrorsTest {
     }
 
     @Test
+    fun whenRetryAfterTimeoutSucceedsWithinTimeoutThenNoLateAttachedPixel() = runTest {
+        val first = launch { attachErrors.awaitRequestedPage("tab-1", flowOf(false)) }
+        advanceTimeBy(5_001)
+        first.cancel()
+
+        val retry = launch { attachErrors.awaitRequestedPage("tab-1", flowOf(false)) }
+        advanceTimeBy(1_000)
+        retry.cancel()
+        attachErrors.onPageAttached("tab-1")
+
+        verify(duckChatPixels, never()).reportContextualPageContextLateAttached()
+    }
+
+    @Test
     fun whenRequestAbandonedAfterTimeoutThenLaterAttachIsNotLate() = runTest {
         val wait = launch { attachErrors.awaitRequestedPage("tab-1", flowOf(false)) }
         advanceTimeBy(5_001)
