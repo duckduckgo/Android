@@ -49,6 +49,7 @@ class RealYouTubeShortcutExperimentMetrics @Inject constructor(
         ).send()
     }
 
+    // The experiment toggle is declared in :app, which this module cannot depend on, so it is resolved by name.
     private suspend fun experimentToggle(): Toggle? =
         inventory.getAllTogglesForParent(PARENT_FEATURE_NAME).firstOrNull { it.featureName().name == EXPERIMENT_FEATURE_NAME }
 

@@ -47,7 +47,7 @@
                     "enum": ["1"]
                 },
                 "notifications_disabled": {
-                    "description": "App notifications found turned off, detected on app resume, in the d1-3 window. Guardrail for the day-1 notification",
+                    "description": "App notifications changed from on to off (system setting or any app channel), detected on app resume, in the d1-3 window. Guardrail for the day-1 notification",
                     "enum": ["1"]
                 }
             }

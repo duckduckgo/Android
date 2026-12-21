@@ -108,7 +108,7 @@ class SurveyViewModel @Inject constructor(
         viewModelScope.launch {
             withContext(dispatchers.io() + NonCancellable) {
                 surveyRepository.updateSurvey(survey)
-                if (survey.surveyId in DefaultBrowserChangedSurveyManager.SURVEY_IDS) {
+                if (survey.surveyId == DefaultBrowserChangedSurveyManager.SURVEY_ID_IN_APP) {
                     youTubeShortcutExperimentMetrics.onPromptCtaTapped()
                 }
             }

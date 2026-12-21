@@ -223,10 +223,10 @@ class SurveyViewModelTest {
     }
 
     @Test
-    fun whenPushDefaultBrowserChangedSurveyCompletedThenPromptCtaTappedMetricSent() = runTest {
+    fun whenPushDefaultBrowserChangedSurveyCompletedThenPromptCtaTappedMetricNotSent() = runTest {
         testee.start(Survey(SURVEY_ID_PUSH, "https://survey.com", null, SCHEDULED), SurveySource.PUSH)
         testee.onSurveyCompleted()
-        verify(mockYouTubeShortcutExperimentMetrics).onPromptCtaTapped()
+        verify(mockYouTubeShortcutExperimentMetrics, never()).onPromptCtaTapped()
     }
 
     @Test
