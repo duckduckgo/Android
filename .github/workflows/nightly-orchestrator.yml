@@ -321,18 +321,30 @@ jobs:
           FIELD_VALUE: ${{ vars.GH_ANDROID_RELEASE_BOARD_RELEASE_STATUS_FIELD_CONTAINED_IN_LGC_VALUE_ID }}
         run: |
           body=$(jq -n --arg field "$FIELD_ID" --arg value "$FIELD_VALUE" '{data: {custom_fields: {($field): $value}}}')
+          headers=$(mktemp)
+          response=$(mktemp)
           failures=()
           for task_id in $(echo "$TASK_IDS" | jq -r 'unique | .[]'); do
             echo "Updating custom fields on task $task_id"
-            response=$(curl -s -X PUT "https://app.asana.com/api/1.0/tasks/${task_id}" \
-              -H "Authorization: Bearer ${ASANA_TOKEN}" \
-              -H "Content-Type: application/json" \
-              -d "$body")
-            errors=$(echo "$response" | jq -c '.errors // empty' 2>/dev/null || echo "invalid response")
+            for attempt in 1 2 3; do
+              status=$(curl -s -o "$response" -D "$headers" -w '%{http_code}' -X PUT "https://app.asana.com/api/1.0/tasks/${task_id}" \
+                -H "Authorization: Bearer ${ASANA_TOKEN}" \
+                -H "Content-Type: application/json" \
+                -d "$body")
+              if [ "$status" != "429" ] || [ "$attempt" -eq 3 ]; then
+                break
+              fi
+              retry_after=$(grep -i '^retry-after:' "$headers" | tr -dc '0-9' || true)
+              echo "Rate limited on task $task_id, retrying in ${retry_after:-5}s"
+              sleep "${retry_after:-5}"
+            done
+            errors=$(jq -c '.errors // empty' "$response" 2>/dev/null || echo "invalid response")
             if [ -n "$errors" ]; then
               echo "::error::Failed to tag task $task_id: $errors"
               failures+=("$task_id")
             fi
+            # Spread requests out to stay under Asana's rate limit.
+            sleep 0.5
           done
           if [ ${#failures[@]} -gt 0 ]; then
             echo "::error::Failed to tag ${#failures[@]} task(s): ${failures[*]}"
