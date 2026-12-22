@@ -16,27 +16,68 @@
 
 package com.duckduckgo.widget
 
-import com.duckduckgo.app.pixels.AppPixelName
+import android.content.SharedPreferences
+import androidx.core.content.edit
 import com.duckduckgo.app.statistics.pixels.Pixel
+import com.duckduckgo.app.widget.ui.WidgetCapabilities
+import com.duckduckgo.data.store.api.SharedPreferencesProvider
 import com.duckduckgo.widget.api.HomeScreenWidgetLifecycle
 import javax.inject.Inject
 
 class SearchWidgetLifecycleDelegate @Inject constructor(
     private val homeScreenWidgetLifecycle: HomeScreenWidgetLifecycle,
     private val pixel: Pixel,
+    private val widgetCapabilities: WidgetCapabilities,
+    private val sharedPreferencesProvider: SharedPreferencesProvider,
 ) {
 
-    fun handleOnWidgetEnabled(widgetSpecificAddedPixel: AppPixelName) {
+    // Kept out of AppInstallStore, whose file is copied by device transfer: the new phone would start with the old phone's widgets.
+    private val preferences: SharedPreferences by lazy { sharedPreferencesProvider.getSharedPreferences(FILENAME) }
+
+    /**
+     * Call synchronously from `onEnabled`, so that the state is saved before [handleOnWidgetUpdated] reads it.
+     * Android also calls `onEnabled` after every reboot while a widget is placed.
+     */
+    fun handleOnWidgetEnabled(type: SearchWidgetType) {
         handleOnWidgetEnabled()
-        pixel.fire(widgetSpecificAddedPixel)
+        if (isInstalled(type) != true) {
+            setInstalled(type, true)
+            pixel.fire(type.addedPixel)
+        }
     }
 
-    fun handleOnWidgetDisabled(widgetSpecificDeletedPixel: AppPixelName) {
+    /**
+     * Records a widget placed before this state existed, without a pixel. Android updates placed widgets after an app
+     * update, and a new widget is always enabled before its first update, so a missing state here means an older widget.
+     */
+    fun handleOnWidgetUpdated(type: SearchWidgetType) {
+        if (isInstalled(type) == null) {
+            setInstalled(type, true)
+        }
+    }
+
+    fun handleOnWidgetDisabled(type: SearchWidgetType) {
         handleOnWidgetDisabled()
-        pixel.fire(widgetSpecificDeletedPixel)
+        if (isInstalled(type) != false && !widgetCapabilities.hasInstalledWidgets(type.providers)) {
+            setInstalled(type, false)
+            pixel.fire(type.deletedPixel)
+        }
     }
 
     fun handleOnWidgetEnabled() = homeScreenWidgetLifecycle.onWidgetEnabled()
 
     fun handleOnWidgetDisabled() = homeScreenWidgetLifecycle.onWidgetDisabled()
+
+    /** Null when no state was ever saved for [type]. */
+    private fun isInstalled(type: SearchWidgetType): Boolean? =
+        if (preferences.contains(type.installedKey)) preferences.getBoolean(type.installedKey, false) else null
+
+    private fun setInstalled(
+        type: SearchWidgetType,
+        installed: Boolean,
+    ) = preferences.edit { putBoolean(type.installedKey, installed) }
+
+    private companion object {
+        const val FILENAME = "com.duckduckgo.widget.installed_types"
+    }
 }

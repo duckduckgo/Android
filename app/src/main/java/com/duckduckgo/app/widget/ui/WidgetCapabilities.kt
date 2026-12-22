@@ -17,12 +17,15 @@
 package com.duckduckgo.app.widget.ui
 
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import javax.inject.Inject
 
 interface WidgetCapabilities {
     val supportsAutomaticWidgetAdd: Boolean
     val hasInstalledWidgets: Boolean
+    fun hasInstalledWidgets(providers: List<Class<out AppWidgetProvider>>): Boolean
 }
 
 class AppWidgetCapabilities @Inject constructor(
@@ -37,6 +40,11 @@ class AppWidgetCapabilities @Inject constructor(
 
     override val hasInstalledWidgets: Boolean
         get() = context.hasInstalledWidgets
+
+    override fun hasInstalledWidgets(providers: List<Class<out AppWidgetProvider>>): Boolean {
+        val manager = AppWidgetManager.getInstance(context) ?: return false
+        return providers.any { manager.getAppWidgetIds(ComponentName(context, it)).isNotEmpty() }
+    }
 }
 
 val Context.hasInstalledWidgets: Boolean

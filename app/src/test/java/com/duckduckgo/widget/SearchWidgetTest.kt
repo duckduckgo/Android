@@ -26,6 +26,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.pixels.AppPixelName.SEARCH_BOX_WIDGET_ADDED
 import com.duckduckgo.app.pixels.AppPixelName.SEARCH_BOX_WIDGET_DELETED
+import com.duckduckgo.app.pixels.AppPixelName.SEARCH_WIDGET_ADDED
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.test.api.InMemorySharedPreferences
@@ -75,6 +76,7 @@ class SearchWidgetTest {
             pixel,
             sharedPreferencesProvider,
         )
+        testee.searchWidgetLifecycleDelegate = SearchWidgetLifecycleDelegate(mock(), pixel, mock(), sharedPreferencesProvider)
         testee.appCoroutineScope = coroutineTestRule.testScope
     }
 
@@ -165,6 +167,26 @@ class SearchWidgetTest {
         verify(pixel, never()).fire(SEARCH_BOX_WIDGET_DELETED)
     }
 
+    @Test
+    fun whenEnabledAndUpdatedInOneBroadcastThenAddedPixelFiresOnce() {
+        givenHost(AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, flagEnabled = false)
+
+        testee.onEnabled(context)
+        testee.onUpdate(context, appWidgetManager, intArrayOf(APP_WIDGET_ID))
+
+        verify(pixel).fire(SEARCH_WIDGET_ADDED)
+    }
+
+    @Test
+    fun whenUpdatedBeforeAnyStateIsSavedThenLaterEnableFiresNoAddedPixel() {
+        givenHost(AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, flagEnabled = false)
+
+        testee.onUpdate(context, appWidgetManager, intArrayOf(APP_WIDGET_ID))
+        testee.onEnabled(context)
+
+        verify(pixel, never()).fire(SEARCH_WIDGET_ADDED)
+    }
+
     private fun render(
         hostCategory: Int,
         flagEnabled: Boolean,
@@ -191,6 +213,7 @@ class SearchWidgetTest {
     private fun SearchWidget.copyDependenciesFrom(other: SearchWidget) {
         searchWidgetConfigurator = other.searchWidgetConfigurator
         searchBoxWidgetRenderer = other.searchBoxWidgetRenderer
+        searchWidgetLifecycleDelegate = other.searchWidgetLifecycleDelegate
         appCoroutineScope = other.appCoroutineScope
     }
 
