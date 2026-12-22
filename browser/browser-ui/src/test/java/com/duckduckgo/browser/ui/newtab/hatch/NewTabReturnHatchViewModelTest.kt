@@ -30,6 +30,7 @@ import com.duckduckgo.browser.ui.R
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.common.ui.store.AppBrandDesignUpdateToggles
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.DuckChatInputModeState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
@@ -89,6 +90,11 @@ class NewTabReturnHatchViewModelTest {
         ioDispatcher = coroutinesTestRule.testDispatcher,
     )
 
+    private val fakeAppBrandDesignUpdateToggles = FakeFeatureToggleFactory.create(
+        AppBrandDesignUpdateToggles::class.java,
+        ioDispatcher = coroutinesTestRule.testDispatcher,
+    )
+
     private lateinit var testee: NewTabReturnHatchViewModel
 
     @Before
@@ -111,6 +117,7 @@ class NewTabReturnHatchViewModelTest {
             ntpAfterIdleManager = mockNtpAfterIdleManager,
             afterInactivitySettingsDataProvider = mockAfterInactivitySettingsDataProvider,
             newTabReturnHatchFeature = fakeNewTabReturnHatchFeature,
+            appBrandDesignUpdateToggles = fakeAppBrandDesignUpdateToggles,
             escapeHatchTargetResolver = mockResolver,
             pixel = mockPixel,
         )
@@ -412,14 +419,32 @@ class NewTabReturnHatchViewModelTest {
     }
 
     @Test
-    fun whenLastAccessedTabIsDuckChatUrlThenIsDuckChatIsTrue() = runTest {
+    fun whenLastAccessedTabIsDuckChatUrlAndDaxLogoEnabledThenShowFullColourDuckAiIcon() = runTest {
         val url = "https://duck.ai/chat"
         val tab = TabEntity(tabId = "tab1", url = url, title = "Duck.ai")
         whenever(mockDuckChat.isDuckChatUrl(Uri.parse(url))).thenReturn(true)
+        fakeAppBrandDesignUpdateToggles.daxLogo().setRawStoredState(Toggle.State(enable = true))
 
         testee.viewState.test {
             returnFromIdleWith(tab)
-            assertTrue(expectMostRecentItem().isDuckChat)
+            val state = expectMostRecentItem()
+            assertTrue(state.isDuckChat)
+            assertTrue(state.showFullColourDuckAiIcon)
+        }
+    }
+
+    @Test
+    fun whenLastAccessedTabIsDuckChatUrlAndDaxLogoDisabledThenDoNotShowFullColourDuckAiIcon() = runTest {
+        val url = "https://duck.ai/chat"
+        val tab = TabEntity(tabId = "tab1", url = url, title = "Duck.ai")
+        whenever(mockDuckChat.isDuckChatUrl(Uri.parse(url))).thenReturn(true)
+        fakeAppBrandDesignUpdateToggles.daxLogo().setRawStoredState(Toggle.State(enable = false))
+
+        testee.viewState.test {
+            returnFromIdleWith(tab)
+            val state = expectMostRecentItem()
+            assertTrue(state.isDuckChat)
+            assertFalse(state.showFullColourDuckAiIcon)
         }
     }
 

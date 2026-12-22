@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="comparison_chart_ddg_card_background">#00000000</color>
+    <dimen name="comparison_chart_ddg_card_corner_radius">13.7dp</dimen>
+    <dimen name="comparison_chart_ddg_icon_size">40dp</dimen>
+</resources>
