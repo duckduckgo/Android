@@ -84,6 +84,19 @@ class NativeInputControlsVisibilityTest {
     }
 
     @Test
+    fun `attach button shown without upload support or tools when it offers Add Tabs`() {
+        assertTrue(
+            shouldShowAttachButton(
+                supportsUpload = false,
+                isContextual = false,
+                isEditMode = false,
+                pluginControlsVisible = true,
+                offersTabPicker = true,
+            ),
+        )
+    }
+
+    @Test
     fun `attach button hidden in edit mode even when the merged menu holds tools`() {
         assertFalse(
             shouldShowAttachButton(

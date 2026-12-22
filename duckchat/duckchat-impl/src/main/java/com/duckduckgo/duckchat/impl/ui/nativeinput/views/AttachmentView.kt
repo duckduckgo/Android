@@ -237,6 +237,7 @@ class AttachmentView(
             isEditMode = isEditMode,
             pluginControlsVisible = lastNativeInputState?.shouldShowPluginControls(isEditing = isEditMode) == true,
             hasMergedTools = isMergedMenu && visibleTools.isNotEmpty(),
+            offersTabPicker = viewModel?.offersTabPicker() == true,
         )
         isVisible = show
         (parent as? View)?.isVisible = show
@@ -742,7 +743,8 @@ internal fun shouldShowAttachButton(
     isEditMode: Boolean,
     pluginControlsVisible: Boolean,
     hasMergedTools: Boolean = false,
-): Boolean = !isEditMode && (supportsUpload || isContextual || hasMergedTools) && pluginControlsVisible
+    offersTabPicker: Boolean = false,
+): Boolean = !isEditMode && (supportsUpload || isContextual || hasMergedTools || offersTabPicker) && pluginControlsVisible
 
 /**
  * Adopted attachments are counted against the conversation limits, so an edit of a message already at
