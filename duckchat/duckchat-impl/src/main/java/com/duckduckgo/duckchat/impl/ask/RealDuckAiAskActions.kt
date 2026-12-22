@@ -118,14 +118,18 @@ class RealDuckAiAskActions @Inject constructor(
         return when {
             tabs.isEmpty() -> AskAboutTabsResult.NothingAttachable
             tabs.size > limit -> AskAboutTabsResult.TooMany
-            // The chat would open in the mode that is active now, which drops tabs looked up in this one.
-            browserModeStateHolder.currentMode.value != browserMode -> AskAboutTabsResult.NothingAttachable
+            !isModeStillActive() -> AskAboutTabsResult.NothingAttachable
             else -> {
                 openChat(pendingAttachments.put(PendingChatAttachment.Tabs(tabs, browserMode)), entryPoint)
                 AskAboutTabsResult.Opened
             }
         }
     }
+
+    // Mode-transition check: the user can switch modes while the tabs are looked up, and the chat would then open in the new
+    // mode, which drops tabs looked up in this one.
+    @Suppress("DenyListedApi")
+    private fun isModeStillActive(): Boolean = browserModeStateHolder.currentMode.value == browserMode
 
     // One tab past the limit is enough to tell the selection is too big, so the pages of the rest are not read.
     private suspend fun attachableTabs(
