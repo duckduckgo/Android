@@ -70,6 +70,9 @@ interface AppBrandDesignUpdateToggles {
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun infoPanels(): Toggle
 
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun browserComparisonPrompt(): Toggle
+
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun dialogSpacing(): Toggle
 
@@ -90,4 +93,11 @@ interface AppBrandDesignUpdateToggles {
     /** Swaps the What's New modal for its brand design view. Read once when the modal opens; not a theme overlay. */
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun whatsNew(): Toggle
+
+    /**
+     * Switches the Duck.ai "Return to" icon on the New Tab Page and the inline autofill suggestion logo.
+     * The other new logos come from internal-flavor drawable overrides independently of this toggle.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun daxLogo(): Toggle
 }

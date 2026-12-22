@@ -59,9 +59,10 @@ class ComparisonChartBinder(
             width = config.headerLeftIconSizeDp.toPx(context).toInt()
             height = config.headerLeftIconSizeDp.toPx(context).toInt()
         }
+        val rightIconSize = context.resources.getDimensionPixelOffset(CommonR.dimen.comparison_chart_ddg_icon_size)
         binding.comparisonChartHeaderRightIcon.updateLayoutParams {
-            width = 31.5f.toPx(context).toInt()
-            height = 31.5f.toPx(context).toInt()
+            width = rightIconSize
+            height = rightIconSize
         }
         if (Build.VERSION.SDK_INT >= 28) {
             binding.comparisonChartHeaderLeftIconCard.addBottomShadow()

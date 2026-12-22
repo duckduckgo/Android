@@ -46,7 +46,7 @@ sealed class OnboardingBackground(
         maxHeightDp = 404,
     )
     data object Horizon : OnboardingBackground(
-        backgroundRes = R.drawable.onboarding_background_horizon,
+        backgroundRes = CommonR.drawable.onboarding_background_horizon,
         maxHeightDp = 216,
     )
     data object Island : OnboardingBackground(
