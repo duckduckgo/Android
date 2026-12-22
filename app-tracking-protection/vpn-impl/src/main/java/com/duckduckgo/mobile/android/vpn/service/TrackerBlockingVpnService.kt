@@ -179,6 +179,7 @@ class TrackerBlockingVpnService : VpnService(), CoroutineScope by MainScope(), V
                 startVpn(operation.alwaysOnTriggered, operation.startId, operation.coalescedRequests, operation.trigger, operation.mergedTriggers)
             }
             is VpnOperation.Stop -> stopVpn(operation.reason, operation.startId)
+            VpnOperation.RefreshAlwaysOnState -> refreshAlwaysOnState()
             VpnOperation.Destroy -> vpnNetworkStack.onDestroyVpn()
         }
     }
@@ -296,6 +297,7 @@ class TrackerBlockingVpnService : VpnService(), CoroutineScope by MainScope(), V
                     ),
                 )
             }
+            ACTION_REFRESH_ALWAYS_ON_STATE -> vpnOperations.submit(VpnOperation.RefreshAlwaysOnState)
             else -> logcat(ERROR) { "Unknown intent action: $action" }
         }
 
@@ -839,6 +841,21 @@ class TrackerBlockingVpnService : VpnService(), CoroutineScope by MainScope(), V
         return vpnNotification != emptyNotification
     }
 
+    private fun refreshAlwaysOnState() {
+        runCatching {
+            val lastState = vpnServiceStateStatsDao.getLastStateStats() ?: return
+            if (lastState.state != ENABLED) return
+
+            val currentState = createVpnState(state = ENABLED)
+            if (currentState.alwaysOnState != lastState.alwaysOnState) {
+                logcat { "VPN log: always-on state changed to ${currentState.alwaysOnState}" }
+                vpnServiceStateStatsDao.insert(currentState)
+            }
+        }.onFailure {
+            logcat(WARN) { "VPN log: failed to refresh always-on state: ${it.asLog()}" }
+        }
+    }
+
     private fun reportVpnAlwaysOnState() {
         @SuppressLint("NewApi") // IDE doesn't get we use appBuildConfig
         if (appBuildConfig.sdkInt >= 29) {
@@ -896,6 +913,12 @@ class TrackerBlockingVpnService : VpnService(), CoroutineScope by MainScope(), V
             return serviceIntent(context).also {
                 it.action = ACTION_RESTART_VPN
                 it.putExtra(ACTION_RESTART_VPN_TRIGGER_EXTRA, trigger.value)
+            }
+        }
+
+        private fun refreshAlwaysOnStateIntent(context: Context): Intent {
+            return serviceIntent(context).also {
+                it.action = ACTION_REFRESH_ALWAYS_ON_STATE
             }
         }
 
@@ -967,6 +990,19 @@ class TrackerBlockingVpnService : VpnService(), CoroutineScope by MainScope(), V
             }
         }
 
+        internal fun refreshAlwaysOnState(context: Context) {
+            val applicationContext = context.applicationContext
+
+            if (!isServiceRunning(applicationContext)) return
+
+            // plain startService: the service is already in the foreground, and this action never calls startForeground
+            runCatching {
+                applicationContext.startService(refreshAlwaysOnStateIntent(applicationContext))
+            }.onFailure {
+                logcat(WARN) { "VPN log: failed to request an always-on state refresh: ${it.asLog()}" }
+            }
+        }
+
         internal fun stopService(context: Context) {
             val applicationContext = context.applicationContext
 
@@ -1026,6 +1062,7 @@ class TrackerBlockingVpnService : VpnService(), CoroutineScope by MainScope(), V
         private const val ACTION_STOP_VPN = "ACTION_STOP_VPN"
         private const val ACTION_RESTART_VPN = "ACTION_RESTART_VPN"
         private const val ACTION_SNOOZE_VPN = "ACTION_SNOOZE_VPN"
+        private const val ACTION_REFRESH_ALWAYS_ON_STATE = "ACTION_REFRESH_ALWAYS_ON_STATE"
         private const val ACTION_SNOOZE_VPN_EXTRA = "triggerAtMillis"
         private const val ACTION_RESTART_VPN_TRIGGER_EXTRA = "restartTrigger"
         private const val ACTION_ALWAYS_ON_START = "android.net.VpnService"

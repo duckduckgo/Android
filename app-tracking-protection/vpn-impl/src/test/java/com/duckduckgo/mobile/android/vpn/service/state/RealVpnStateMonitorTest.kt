@@ -17,7 +17,9 @@
 package com.duckduckgo.mobile.android.vpn.service.state
 
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.mobile.android.vpn.VpnFeature
 import com.duckduckgo.mobile.android.vpn.VpnFeaturesRegistry
+import com.duckduckgo.mobile.android.vpn.VpnServiceWrapper
 import com.duckduckgo.mobile.android.vpn.dao.HeartBeatEntity
 import com.duckduckgo.mobile.android.vpn.dao.VpnHeartBeatDao
 import com.duckduckgo.mobile.android.vpn.dao.VpnServiceStateStatsDao
@@ -26,6 +28,8 @@ import com.duckduckgo.mobile.android.vpn.model.VpnServiceState.DISABLED
 import com.duckduckgo.mobile.android.vpn.model.VpnServiceState.ENABLED
 import com.duckduckgo.mobile.android.vpn.model.VpnServiceStateStats
 import com.duckduckgo.mobile.android.vpn.model.VpnStoppingReason.SELF_STOP
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert
 import org.junit.Before
@@ -33,6 +37,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 class RealVpnStateMonitorTest {
@@ -47,6 +53,9 @@ class RealVpnStateMonitorTest {
 
     @Mock
     private lateinit var vpnFeaturesRegistry: VpnFeaturesRegistry
+
+    private val vpnServiceWrapper: VpnServiceWrapper = mock()
+
     private lateinit var testee: RealVpnStateMonitor
 
     @Before
@@ -57,6 +66,7 @@ class RealVpnStateMonitorTest {
             vpnServiceStateDao,
             vpnFeaturesRegistry,
             coroutineRule.testDispatcherProvider,
+            vpnServiceWrapper,
         )
     }
 
@@ -99,5 +109,16 @@ class RealVpnStateMonitorTest {
         )
 
         Assert.assertFalse(testee.vpnLastDisabledByAndroid())
+    }
+
+    @Test
+    fun whenStateFlowIsCollectedThenAlwaysOnStateRefreshIsRequested() = runTest {
+        val feature = VpnFeature { "test" }
+        whenever(vpnServiceStateDao.getStateStats()).thenReturn(flowOf(VpnServiceStateStats(state = ENABLED)))
+        whenever(vpnFeaturesRegistry.isFeatureRunning(feature)).thenReturn(true)
+
+        testee.getStateFlow(feature).first()
+
+        verify(vpnServiceWrapper).refreshAlwaysOnState()
     }
 }

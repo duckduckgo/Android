@@ -172,6 +172,10 @@ open class VpnServiceWrapper @Inject constructor(
         TrackerBlockingVpnService.snoozeService(context, triggerAtMillis)
     }
 
+    open fun refreshAlwaysOnState() {
+        TrackerBlockingVpnService.refreshAlwaysOnState(context)
+    }
+
     open fun isServiceRunning(): Boolean {
         return TrackerBlockingVpnService.isServiceRunning(context)
     }
