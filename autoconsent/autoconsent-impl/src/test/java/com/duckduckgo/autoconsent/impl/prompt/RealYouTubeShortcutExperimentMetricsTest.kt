@@ -57,7 +57,7 @@ class RealYouTubeShortcutExperimentMetricsTest {
 
         val d1To7 = ConversionWindow(lowerWindow = 1, upperWindow = 7)
         val bothWindows = listOf(d1To7, ConversionWindow(lowerWindow = 5, upperWindow = 7))
-        val expected = listOf("1", "2", "3", "4").associateWith { bothWindows }
+        val expected = mapOf("1" to bothWindows, "2" to bothWindows, "3" to bothWindows, "4" to listOf(d1To7))
         val sent = fakeMetricsPixelExtension.sentMetrics
         assertEquals(expected.size, sent.size)
         assertTrue(sent.all { it.metric == "prompt_cta_tapped" && it.type == MetricType.COUNT_WHEN_IN_WINDOW && it.toggle == experimentToggle })

@@ -54,10 +54,13 @@ class RealYouTubeShortcutExperimentMetricsTest {
     }
 
     @Test
-    fun whenPromptCtaTappedThenCountsTowardsOneToFourInBothWindows() = runTest {
+    fun whenPromptCtaTappedThenCountsTowardsOneToFourInD1To7AndOneToThreeInD5To7() = runTest {
         testee.onPromptCtaTapped()
 
-        assertSentCounts("prompt_cta_tapped", listOf("1", "2", "3", "4").associateWith { BOTH_WINDOWS })
+        assertSentCounts(
+            "prompt_cta_tapped",
+            mapOf("1" to BOTH_WINDOWS, "2" to BOTH_WINDOWS, "3" to BOTH_WINDOWS, "4" to listOf(D1_7)),
+        )
     }
 
     @Test

@@ -60,6 +60,13 @@ class RealYouTubeShortcutExperimentMetrics @Inject constructor(
 
         private val D1_7 = ConversionWindow(lowerWindow = 1, upperWindow = 7)
         private val D5_7 = ConversionWindow(lowerWindow = 5, upperWindow = 7)
-        val THRESHOLDS = listOf("1", "2", "3", "4").associateWith { listOf(D1_7, D5_7) }
+
+        // The coordinator shows at most one modal a day, so a 4th prompt within d5-7 could only be the YouTube one.
+        val THRESHOLDS = mapOf(
+            "1" to listOf(D1_7, D5_7),
+            "2" to listOf(D1_7, D5_7),
+            "3" to listOf(D1_7, D5_7),
+            "4" to listOf(D1_7),
+        )
     }
 }

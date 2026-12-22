@@ -37,9 +37,9 @@ class RealYouTubeShortcutExperimentMetrics @Inject constructor(
     private val toggles: YouTubeShortcutToggles,
 ) : YouTubeShortcutExperimentMetrics {
 
-    override suspend fun onPromptShown() = send(PROMPT_SHOWN, MetricType.COUNT_WHEN_IN_WINDOW, PROMPT_SHOWN_THRESHOLDS)
+    override suspend fun onPromptShown() = send(PROMPT_SHOWN, MetricType.COUNT_WHEN_IN_WINDOW, PROMPT_THRESHOLDS)
 
-    override suspend fun onPromptCtaTapped() = send(PROMPT_CTA_TAPPED, MetricType.COUNT_WHEN_IN_WINDOW, PROMPT_CTA_TAPPED_THRESHOLDS)
+    override suspend fun onPromptCtaTapped() = send(PROMPT_CTA_TAPPED, MetricType.COUNT_WHEN_IN_WINDOW, PROMPT_THRESHOLDS)
 
     override suspend fun onShortcutAdded() = send(SHORTCUT_ADDED, MetricType.COUNT_WHEN_IN_WINDOW, SHORTCUT_ADDED_THRESHOLDS)
 
@@ -65,13 +65,13 @@ class RealYouTubeShortcutExperimentMetrics @Inject constructor(
         private val D5_7 = ConversionWindow(lowerWindow = 5, upperWindow = 7)
         private val D1_3 = ConversionWindow(lowerWindow = 1, upperWindow = 3)
 
-        private val PROMPT_SHOWN_THRESHOLDS = mapOf(
+        // The coordinator shows at most one modal a day, so a 4th prompt within d5-7 could only be the YouTube one.
+        private val PROMPT_THRESHOLDS = mapOf(
             "1" to listOf(D1_7, D5_7),
             "2" to listOf(D1_7, D5_7),
             "3" to listOf(D1_7, D5_7),
             "4" to listOf(D1_7),
         )
-        private val PROMPT_CTA_TAPPED_THRESHOLDS = listOf("1", "2", "3", "4").associateWith { listOf(D1_7, D5_7) }
         private val SHORTCUT_ADDED_THRESHOLDS = listOf("1", "2", "3", "4").associateWith { listOf(D1_7, D5_7) }
         private val SHORTCUT_USED_THRESHOLDS = mapOf(
             "1" to listOf(D1_7, D5_7),
