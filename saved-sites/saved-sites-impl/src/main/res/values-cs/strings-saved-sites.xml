@@ -93,7 +93,7 @@
     <string name="deleteBookmark" instruction="%1$s is the bookmark name">"Smazat záložku %1$s?"</string>
     <string name="addToFavorites">Přidat do oblíbených</string>
     <string name="editBookmark">Upravit záložku</string>
-    <string name="importBookmarksDescription">Pokud máš záložky uložené v jiném prohlížeči, \nmůžeš je importovat do DuckDuckGo.</string>
+    <string name="importBookmarksDescription">Pokud máš záložky uložené v jiném prohlížeči, můžeš je importovat do DuckDuckGo.</string>
     <string name="importBookmarks">Importovat záložky</string>
     <string name="noResultsFor" instruction="%1$s is the search term">Žádné výsledky pro dotaz „%1$s“</string>
     <string name="removeFromFavorites">Smazat z oblíbených</string>
