@@ -73,7 +73,7 @@ class RealYouTubeShortcutExperimentMetricsTest {
 
         assertSentCounts(
             "shortcut_used",
-            mapOf("1" to BOTH_WINDOWS, "2" to BOTH_WINDOWS, "3" to BOTH_WINDOWS, "5" to BOTH_WINDOWS, "10" to listOf(D1_7)),
+            mapOf("1" to BOTH_WINDOWS, "2" to BOTH_WINDOWS, "3" to BOTH_WINDOWS, "5" to BOTH_WINDOWS, "7" to listOf(D1_7), "10" to listOf(D1_7)),
         )
     }
 

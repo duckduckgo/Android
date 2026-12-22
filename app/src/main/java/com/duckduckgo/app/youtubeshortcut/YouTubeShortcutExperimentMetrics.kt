@@ -78,6 +78,7 @@ class RealYouTubeShortcutExperimentMetrics @Inject constructor(
             "2" to listOf(D1_7, D5_7),
             "3" to listOf(D1_7, D5_7),
             "5" to listOf(D1_7, D5_7),
+            "7" to listOf(D1_7),
             "10" to listOf(D1_7),
         )
         private val NOTIFICATIONS_DISABLED_WINDOWS = mapOf("1" to listOf(D1_3))

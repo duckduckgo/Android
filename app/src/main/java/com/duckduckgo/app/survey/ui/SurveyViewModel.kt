@@ -27,7 +27,6 @@ import com.duckduckgo.app.survey.api.SurveyRepository
 import com.duckduckgo.app.survey.model.Survey
 import com.duckduckgo.app.survey.ui.SurveyActivity.Companion.SurveySource
 import com.duckduckgo.app.usage.app.AppDaysUsedRepository
-import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutExperimentMetrics
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.utils.DispatcherProvider
@@ -46,7 +45,6 @@ class SurveyViewModel @Inject constructor(
     private val dispatchers: DispatcherProvider,
     private val appDaysUsedRepository: AppDaysUsedRepository,
     private val surveyRepository: SurveyRepository,
-    private val youTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics,
 ) : ViewModel() {
 
     sealed class Command {
@@ -108,9 +106,6 @@ class SurveyViewModel @Inject constructor(
         viewModelScope.launch {
             withContext(dispatchers.io() + NonCancellable) {
                 surveyRepository.updateSurvey(survey)
-                if (survey.surveyId == DefaultBrowserChangedSurveyManager.SURVEY_ID_IN_APP) {
-                    youTubeShortcutExperimentMetrics.onPromptCtaTapped()
-                }
             }
             if (survey.surveyId !in DefaultBrowserChangedSurveyManager.SURVEY_IDS) {
                 withContext(dispatchers.main()) {

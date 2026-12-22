@@ -71,8 +71,10 @@ class CardsListRemoteMessageViewModel @Inject constructor(
     val viewState: Flow<ViewState?> = _viewState.asStateFlow()
 
     private var lastRemoteMessageSeen: RemoteMessage? = null
+    private var launchedFromSettings = false
 
-    fun init(messageId: String?) {
+    fun init(messageId: String?, launchedFromSettings: Boolean) {
+        this.launchedFromSettings = launchedFromSettings
         if (messageId == null) {
             viewModelScope.launch {
                 _command.send(Command.DismissMessage)
@@ -129,7 +131,8 @@ class CardsListRemoteMessageViewModel @Inject constructor(
                 val command = commandActionMapper.asCommand(it)
                 _command.send(command)
                 remoteMessagingModel.onPrimaryActionClicked(message)
-                youTubeShortcutExperimentMetrics.onPromptCtaTapped()
+                // A message reopened from Settings was not shown by the Modal Coordinator, so it is not a prompt.
+                if (!launchedFromSettings) youTubeShortcutExperimentMetrics.onPromptCtaTapped()
             }
         }
     }
