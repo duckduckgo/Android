@@ -29,22 +29,24 @@ import org.mockito.kotlin.whenever
 import org.robolectric.ParameterizedRobolectricTestRunner
 
 @RunWith(ParameterizedRobolectricTestRunner::class)
-class DomainCanonicalizationReferenceTest(private val testCase: TestCase) {
+class DomainCanonicalizationReferenceTest(private val testCase: TestCase, private val memoize: Boolean) {
 
     companion object {
         private val moshi = Moshi.Builder().build()
         private val adapter: JsonAdapter<ReferenceTest> = moshi.adapter(ReferenceTest::class.java)
 
         @JvmStatic
-        @ParameterizedRobolectricTestRunner.Parameters(name = "Test case: {index} - {0}")
-        fun testData(): List<TestCase> {
+        @ParameterizedRobolectricTestRunner.Parameters(name = "Test case: {index} - {0}, memoize={1}")
+        fun testData(): List<Array<Any>> {
             val test = adapter.fromJson(
                 FileUtilities.loadText(
                     DomainCanonicalizationReferenceTest::class.java.classLoader!!,
                     "reference_tests/canonicalization/canonicalization_tests.json",
                 ),
             )
-            return test?.domainTests?.tests?.filterNot { it.exceptPlatforms.contains("android-browser") } ?: emptyList()
+            return test?.domainTests?.tests?.filterNot { it.exceptPlatforms.contains("android-browser") }
+                .orEmpty()
+                .flatMap { case -> listOf(true, false).map { memoize -> arrayOf<Any>(case, memoize) } }
         }
     }
 
@@ -54,7 +56,7 @@ class DomainCanonicalizationReferenceTest(private val testCase: TestCase) {
 
     @Before
     fun setup() {
-        whenever(toggle.isEnabled()).thenReturn(true)
+        whenever(toggle.isEnabled()).thenReturn(memoize)
         whenever(feature.useUnifiedUrl()).thenReturn(toggle)
         factory = RealDaxUrlFactory(lazy { feature }, UrlCanonicalizer())
     }
