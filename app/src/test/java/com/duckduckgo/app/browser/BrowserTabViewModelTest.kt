@@ -277,6 +277,7 @@ import com.duckduckgo.app.trackerdetection.model.TrackerStatus
 import com.duckduckgo.app.trackerdetection.model.TrackerType
 import com.duckduckgo.app.trackerdetection.model.TrackingEvent
 import com.duckduckgo.app.usage.search.SearchCountDao
+import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutExperimentMetrics
 import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutPrompt
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.autoconsent.api.AutoconsentResult
@@ -517,6 +518,8 @@ class BrowserTabViewModelTest {
     private val mockYouTubeShortcutPrompt: YouTubeShortcutPrompt = mock {
         onBlocking { claimPromptFor(any()) } doReturn false
     }
+    private val mockYouTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics = mock()
+    private val appCoroutineTestScope = TestScope()
 
     private val mockDismissedCtaDao: DismissedCtaDao = mock()
 
@@ -1063,7 +1066,7 @@ class BrowserTabViewModelTest {
                 fileDownloader = mockFileDownloader,
                 fireproofDialogsEventHandler = fireproofDialogsEventHandler,
                 emailManager = mockEmailManager,
-                appCoroutineScope = TestScope(),
+                appCoroutineScope = appCoroutineTestScope,
                 appLinksHandler = mockAppLinksHandler,
                 contentBlocking = mockContentBlocking,
                 accessibilitySettingsDataStore = accessibilitySettingsDataStore,
@@ -1175,6 +1178,7 @@ class BrowserTabViewModelTest {
                     override fun timing(): SuggestQueryTiming? = suggestQueryTiming
                 },
                 youTubeShortcutPrompt = mockYouTubeShortcutPrompt,
+                youTubeShortcutExperimentMetrics = mockYouTubeShortcutExperimentMetrics,
                 duckAiAskActions = mockDuckAiAskActions,
                 warningPageCallbackGuardFeature = fakeWarningPageCallbackGuardFeature,
             )
@@ -6386,6 +6390,15 @@ class BrowserTabViewModelTest {
     }
 
     @Test
+    fun whenUserClickedSubscriptionPromoModalCtaThenPromptCtaTappedMetricSent() {
+        val cta = SubscriptionPromoModalCta(isFreeTrialCopy = false, flow = SubscriptionPromoFlow.NUDGE)
+        setCta(cta)
+        testee.onUserClickCtaOkButton(cta)
+        appCoroutineTestScope.advanceUntilIdle()
+        runBlocking { verify(mockYouTubeShortcutExperimentMetrics).onPromptCtaTapped() }
+    }
+
+    @Test
     fun whenUserClickedPromoModalSubscriptionPromoCtaThenLaunchSubscriptionWithPromoModalOrigin() {
         val cta = SubscriptionPromoModalCta(isFreeTrialCopy = false, flow = SubscriptionPromoFlow.NUDGE)
         setCta(cta)
@@ -10301,6 +10314,8 @@ class BrowserTabViewModelTest {
             testee.pageFinished(mockWebView, WebViewNavigationState(mockStack, 100), "https://m.youtube.com")
 
             assertCommandIssued<Command.ShowYouTubeShortcutPrompt>()
+            appCoroutineTestScope.advanceUntilIdle()
+            verify(mockYouTubeShortcutExperimentMetrics).onPromptShown()
         }
 
     @Test
@@ -10312,6 +10327,8 @@ class BrowserTabViewModelTest {
             testee.pageFinished(mockWebView, WebViewNavigationState(mockStack, 100), "https://example.com")
 
             assertCommandNotIssued<Command.ShowYouTubeShortcutPrompt>()
+            appCoroutineTestScope.advanceUntilIdle()
+            verify(mockYouTubeShortcutExperimentMetrics, never()).onPromptShown()
         }
 
     @Test
@@ -10328,6 +10345,17 @@ class BrowserTabViewModelTest {
                 assertEquals("https://m.youtube.com", this.url)
                 assertEquals("YouTube", this.title)
             }
+        }
+
+    @Test
+    fun whenYouTubeShortcutAddClickedThenPromptCtaTappedMetricSent() =
+        runTest {
+            loadUrl("https://m.youtube.com/watch?v=abc", "YouTube")
+
+            testee.onYouTubeShortcutAddClicked()
+            appCoroutineTestScope.advanceUntilIdle()
+
+            verify(mockYouTubeShortcutExperimentMetrics).onPromptCtaTapped()
         }
 
     @Test

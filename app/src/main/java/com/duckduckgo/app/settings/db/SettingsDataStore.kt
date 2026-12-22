@@ -128,6 +128,7 @@ interface SettingsDataStore {
     fun isCurrentlySelected(fireAnimation: FireAnimation): Boolean
 
     fun hasBackgroundTimestampRecorded(): Boolean
+    fun hasAppNotificationsStatus(): Boolean
 
     fun clearAppBackgroundTimestamp()
 }
@@ -327,6 +328,8 @@ class SettingsSharedPreferences @Inject constructor(
         set(value) = preferences.edit { putBoolean(KEY_NEXT_STEPS_SECTION_HIDDEN, value) }
 
     override fun hasBackgroundTimestampRecorded(): Boolean = preferences.contains(KEY_APP_BACKGROUNDED_TIMESTAMP)
+
+    override fun hasAppNotificationsStatus(): Boolean = preferences.contains(KEY_APP_NOTIFICATIONS_ENABLED)
 
     override fun clearAppBackgroundTimestamp() = preferences.edit { remove(KEY_APP_BACKGROUNDED_TIMESTAMP) }
 

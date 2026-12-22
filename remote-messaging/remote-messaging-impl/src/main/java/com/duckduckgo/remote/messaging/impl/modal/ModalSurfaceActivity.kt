@@ -66,14 +66,19 @@ class ModalSurfaceActivity :
         super.onCreate(savedInstanceState)
         enableTransparentEdgeToEdge()
         setContentView(binding.root)
+        launchedFromSettings = intent.getActivityParams(ModalSurfaceActivityFromMessageId::class.java)?.launchedFromSettings ?: false
         when (modalSurfaceViewSelector.select()) {
             ModalSurfaceView.Legacy -> legacyView = (binding.legacyCardsListStub.inflate() as CardsListRemoteMessageView)
-                .also { it.applyEdgeToEdgeInsets(edgeToEdgeHandler) }
+                .also {
+                    it.launchedFromSettings = launchedFromSettings
+                    it.applyEdgeToEdgeInsets(edgeToEdgeHandler)
+                }
             ModalSurfaceView.Brand -> brandView = (binding.brandCardsListStub.inflate() as BrandCardsListRemoteMessageView)
-                .also { it.applyEdgeToEdgeInsets(edgeToEdgeHandler) }
+                .also {
+                    it.launchedFromSettings = launchedFromSettings
+                    it.applyEdgeToEdgeInsets(edgeToEdgeHandler)
+                }
         }
-
-        launchedFromSettings = intent.getActivityParams(ModalSurfaceActivityFromMessageId::class.java)?.launchedFromSettings ?: false
 
         if (!launchedFromSettings && SDK_INT >= 34) {
             overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, R.anim.slide_to_bottom)

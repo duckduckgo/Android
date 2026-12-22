@@ -336,6 +336,7 @@ import com.duckduckgo.app.trackerdetection.model.TrackingEvent
 import com.duckduckgo.app.usage.search.SearchCountDao
 import com.duckduckgo.app.youtubeshortcut.RealYouTubeShortcutPrompt.Companion.SHORTCUT_TITLE
 import com.duckduckgo.app.youtubeshortcut.RealYouTubeShortcutPrompt.Companion.SHORTCUT_URL
+import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutExperimentMetrics
 import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutPrompt
 import com.duckduckgo.autoconsent.api.AutoconsentResult
 import com.duckduckgo.autoconsent.impl.pixels.AutoConsentPixel
@@ -651,6 +652,7 @@ class BrowserTabViewModel @Inject constructor(
     private val trackerStatsWriter: TrackerStatsWriter,
     private val suggestQueryTimingProvider: SuggestQueryTimingProvider,
     private val youTubeShortcutPrompt: YouTubeShortcutPrompt,
+    private val youTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics,
     private val duckAiAskActions: DuckAiAskActions,
     private val warningPageCallbackGuardFeature: WarningPageCallbackGuardFeature,
 ) : ViewModel(),
@@ -4120,11 +4122,13 @@ class BrowserTabViewModel @Inject constructor(
         viewModelScope.launch {
             if (youTubeShortcutPrompt.claimPromptFor(url)) {
                 command.value = ShowYouTubeShortcutPrompt
+                appCoroutineScope.launch { youTubeShortcutExperimentMetrics.onPromptShown() }
             }
         }
     }
 
     fun onYouTubeShortcutAddClicked() {
+        appCoroutineScope.launch { youTubeShortcutExperimentMetrics.onPromptCtaTapped() }
         viewModelScope.launch {
             val favicon = url?.let { faviconManager.loadFromDisk(tabId = tabId, url = it) }
             command.value = AddHomeShortcut(SHORTCUT_TITLE, SHORTCUT_URL, favicon)
@@ -4327,6 +4331,7 @@ class BrowserTabViewModel @Inject constructor(
                     null
                 }
                 is SubscriptionPromoModalCta -> {
+                    appCoroutineScope.launch { youTubeShortcutExperimentMetrics.onPromptCtaTapped() }
                     viewModelScope.launch {
                         command.value = LaunchSubscription("https://duckduckgo.com/pro?origin=${cta.flow.origin}".toUri())
                     }

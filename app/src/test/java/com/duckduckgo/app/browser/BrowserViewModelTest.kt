@@ -40,6 +40,7 @@ import com.duckduckgo.app.statistics.pixels.Pixel.PixelParameter
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
+import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutExperimentMetrics
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.BrowserModeStateHolder
@@ -123,6 +124,7 @@ class BrowserViewModelTest {
     private val mockFireModeAvailability: FireModeAvailability = mock()
     private val mockDuckAiSessionCallback: DuckAiSessionCallback = mock()
     private val mockDuckChat: DuckChat = mock()
+    private val mockYouTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics = mock()
 
     // The activity's frozen BrowserMode value injected into BrowserViewModel; defaults to REGULAR.
     private var browserMode = BrowserMode.REGULAR
@@ -450,6 +452,26 @@ class BrowserViewModelTest {
         whenever(mockOmnibarEntryConverter.convertQueryToUrl(url)).thenReturn(url)
         testee.onOpenShortcut(url)
         verify(mockPixel).fire(AppPixelName.SHORTCUT_OPENED)
+    }
+
+    @Test
+    fun whenOpenShortcutThenShortcutUsedMetricSent() = runTest {
+        val url = "example.com"
+        whenever(mockOmnibarEntryConverter.convertQueryToUrl(url)).thenReturn(url)
+        testee.onOpenShortcut(url)
+        verify(mockYouTubeShortcutExperimentMetrics).onShortcutUsed()
+    }
+
+    @Test
+    fun whenUserSelectedAppIsEnjoyedThenPromptCtaTappedMetricSent() = runTest {
+        testee.onUserSelectedAppIsEnjoyed(PromptCount.first())
+        verify(mockYouTubeShortcutExperimentMetrics).onPromptCtaTapped()
+    }
+
+    @Test
+    fun whenUserSelectedAppIsNotEnjoyedThenPromptCtaTappedMetricNotSent() = runTest {
+        testee.onUserSelectedAppIsNotEnjoyed(PromptCount.first())
+        verify(mockYouTubeShortcutExperimentMetrics, never()).onPromptCtaTapped()
     }
 
     @Test
@@ -999,6 +1021,7 @@ class BrowserViewModelTest {
             browserMode = browserMode,
             duckAiSessionCallback = mockDuckAiSessionCallback,
             duckChat = mockDuckChat,
+            youTubeShortcutExperimentMetrics = mockYouTubeShortcutExperimentMetrics,
         )
     }
 
@@ -1025,6 +1048,7 @@ class BrowserViewModelTest {
             browserMode = browserMode,
             duckAiSessionCallback = mockDuckAiSessionCallback,
             duckChat = mockDuckChat,
+            youTubeShortcutExperimentMetrics = mockYouTubeShortcutExperimentMetrics,
         )
     }
 
