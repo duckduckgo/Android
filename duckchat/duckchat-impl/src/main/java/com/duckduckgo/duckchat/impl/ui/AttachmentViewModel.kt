@@ -709,15 +709,20 @@ class AttachmentViewModel @Inject constructor(
     /** Whether the attach menu offers Add Tabs: this input takes tab attachments and they are turned on. */
     fun offersTabPicker(): Boolean = tabAttachmentsTabId != null && duckChatFeature.chatTabAttachments().isEnabled()
 
-    /** What the tab picker shows, or null when this input doesn't offer it. The input's own tab is listed first. */
+    /**
+     * What the tab picker shows, or null when this input doesn't offer it. The input's own tab is listed first. Attached tabs that
+     * can't be attached any more are listed last, so they still count toward the limit and can be unticked.
+     */
     suspend fun tabPickerContent(): TabPickerContent? {
         if (!offersTabPicker()) return null
         val inputTabId = tabAttachmentsTabId ?: return null
         val candidates = withContext(dispatchers.io()) { tabAttachmentResolver.attachableTabs(browserMode) }
+        val attached = tabAttachmentRepository.attachments(inputTabId).value
+        val candidateIds = candidates.mapTo(HashSet()) { it.tabId }
         return TabPickerContent(
-            candidates = candidates.sortedByDescending { it.tabId == inputTabId },
+            candidates = candidates.sortedByDescending { it.tabId == inputTabId } + attached.filter { it.tabId !in candidateIds },
             currentTabId = inputTabId,
-            attachedTabIds = tabAttachmentRepository.attachments(inputTabId).value.mapTo(HashSet()) { it.tabId },
+            attachedTabIds = attached.mapTo(HashSet()) { it.tabId },
             limit = tabAttachmentRepository.limit(),
         )
     }

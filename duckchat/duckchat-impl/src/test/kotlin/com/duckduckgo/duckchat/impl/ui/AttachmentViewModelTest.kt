@@ -716,6 +716,22 @@ class AttachmentViewModelTest {
     }
 
     @Test
+    fun whenAnAttachedTabIsNoLongerAttachableThenTheTabPickerListsItLastSoItCanBeUnticked() = runTest {
+        givenInputOnCachedWebPage()
+        givenOpenTabs(INPUT_TAB to 1L, "tab-gone" to 2L)
+        givenTab("tab-gone", "https://example.com/gone")
+        viewModel.attachTab(tabAttachment("tab-gone"), TabAttachmentSource.ATTACH_MENU)
+
+        val content = viewModel.tabPickerContent()!!
+        assertEquals(listOf(INPUT_TAB, "tab-gone"), content.candidates.map { it.tabId })
+        assertEquals(setOf("tab-gone"), content.attachedTabIds)
+
+        viewModel.onTabPickerConfirmed(content.candidates, selectedTabIds = emptySet())
+
+        assertTrue(viewModel.attachmentState.value.tabAttachments.isEmpty())
+    }
+
+    @Test
     fun whenTabAttachmentsDisabledThenTabPickerIsNotOffered() = runTest {
         givenInputOnCachedWebPage()
         duckChatFeature.chatTabAttachments().setRawStoredState(Toggle.State(enable = false))
