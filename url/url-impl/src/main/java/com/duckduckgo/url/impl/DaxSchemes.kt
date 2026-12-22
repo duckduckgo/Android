@@ -23,9 +23,3 @@ internal fun daxSchemeOf(scheme: String?): DaxScheme = when (scheme?.lowercase()
     "https" -> DaxScheme.Https
     else -> DaxScheme.Other
 }
-
-internal fun DaxScheme.serialized(): String? = when (this) {
-    DaxScheme.Http -> "http"
-    DaxScheme.Https -> "https"
-    DaxScheme.Other -> null
-}

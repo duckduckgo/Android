@@ -30,26 +30,33 @@ import java.net.IDN
  * Both modes produce identical results; only the repeated work differs. [raw] is kept module-internal,
  * never on the public [DaxUrl] surface.
  *
- * The cheap accessors (path/query) read from [uri] directly rather than caching their own value:
+ * The cheap accessors (rawScheme/rawHost/path/query) read from [uri] directly rather than caching their own value:
  * `android.net.Uri` caches its parsed components after first access.
+ *
+ * [canonicalHost] is set only by [UrlCanonicalizer] and used as is, empty meaning no host. Deriving [host] from a canonical [raw]
+ * would strip `www.` a second time, so the hashed host could differ from the one feed regexes match on.
  */
 internal class RealDaxUrl(
     internal val raw: String,
     internal val memoize: Boolean,
+    private val canonicalHost: String? = null,
 ) : DaxUrl {
 
     private val uri: Uri by held(memoize) { raw.toUri() }
 
     override val host: DaxHost? by held(memoize) {
-        uri.withScheme().host
-            ?.lowercase()
-            ?.let { runCatching { IDN.toASCII(it) }.getOrDefault(it) }
-            ?.removePrefix("www.")
+        (canonicalHost ?: normalizedHost())
             ?.takeIf { it.isNotBlank() }
             ?.let(::RealDaxHost)
     }
 
     override val scheme: DaxScheme by held(memoize) { daxSchemeOf(uri.scheme) }
+
+    internal val rawScheme: String?
+        get() = uri.scheme
+
+    internal val rawHost: String?
+        get() = uri.host
 
     internal val path: String?
         get() = uri.path
@@ -66,4 +73,10 @@ internal class RealDaxUrl(
     override fun equals(other: Any?): Boolean = other is RealDaxUrl && other.raw == raw
 
     override fun hashCode(): Int = raw.hashCode()
+
+    private fun normalizedHost(): String? =
+        uri.withScheme().host
+            ?.lowercase()
+            ?.let { runCatching { IDN.toASCII(it) }.getOrDefault(it) }
+            ?.removePrefix("www.")
 }

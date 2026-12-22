@@ -50,7 +50,8 @@ class FakeDaxUrlFactory : DaxUrlFactory {
     override fun canonicalizeForThreatFeed(url: DaxUrl): DaxUrl = FakeUrlCanonicalizer.canonicalize(url)
 }
 
-private val PERCENT_ESCAPE = Regex("%([0-9a-fA-F]{2})")
+private val PERCENT_ESCAPE = Regex("(%[0-9a-fA-F]{2})+")
+private val PORT = Regex(":\\d*$")
 
 /**
  * Mirrors what `Uri` does when it reports a component: `getHost`/`getPath`/`getQuery` all hand back
@@ -58,38 +59,34 @@ private val PERCENT_ESCAPE = Regex("%([0-9a-fA-F]{2})")
  * produce the same bytes as the real implementation if the fake decodes on the way in too.
  */
 private fun String.percentDecoded(): String =
-    PERCENT_ESCAPE.replace(this) { it.groupValues[1].toInt(16).toChar().toString() }
+    PERCENT_ESCAPE.replace(this) { escapes ->
+        escapes.value.split('%').drop(1).map { it.toInt(16).toByte() }.toByteArray().toString(Charsets.UTF_8)
+    }
 
-internal class FakeDaxUrl(private val raw: String) : DaxUrl {
+internal class FakeDaxUrl(
+    private val raw: String,
+    private val canonicalHost: String? = null,
+) : DaxUrl {
 
-    /** [raw] with any scheme removed, i.e. everything from the authority onwards. */
-    private val authorityAndBelow: String = raw.substringAfter("://", raw)
+    private val uri = FakeUri(raw)
 
-    private val authority: String = authorityAndBelow
-        .takeWhile { it != '/' && it != '?' && it != '#' }
-        .substringAfterLast('@')
-
-    override val host: DaxHost? = authority
-        .substringBeforeLast(':', authority)
-        .takeIf { it.isNotBlank() }
-        ?.percentDecoded()
-        ?.lowercase()
-        ?.let { runCatching { IDN.toASCII(it) }.getOrDefault(it) }
-        ?.removePrefix("www.")
+    override val host: DaxHost? = (canonicalHost ?: normalizedHost())
         ?.takeIf { it.isNotBlank() }
         ?.let { FakeDaxHost(it) }
 
-    override val scheme: DaxScheme = when (raw.substringBefore("://", "").lowercase()) {
+    override val scheme: DaxScheme = when (uri.scheme?.lowercase()) {
         "http" -> DaxScheme.Http
         "https" -> DaxScheme.Https
         else -> DaxScheme.Other
     }
 
-    internal val path: String?
-        get() = authorityAndBelow.dropWhile { it != '/' }.takeWhile { it != '?' && it != '#' }.takeIf { it.isNotEmpty() }?.percentDecoded()
+    internal val rawScheme: String? = uri.scheme
 
-    internal val query: String?
-        get() = raw.substringAfter('?', "").substringBefore('#').takeIf { it.isNotEmpty() }?.percentDecoded()
+    internal val rawHost: String? = uri.host
+
+    internal val path: String? = uri.path
+
+    internal val query: String? = uri.query
 
     override fun contains(regex: Regex): Boolean = regex.containsMatchIn(raw)
 
@@ -100,6 +97,42 @@ internal class FakeDaxUrl(private val raw: String) : DaxUrl {
     override fun equals(other: Any?): Boolean = other is FakeDaxUrl && other.raw == raw
 
     override fun hashCode(): Int = raw.hashCode()
+
+    private fun normalizedHost(): String? =
+        (if (uri.scheme == null) FakeUri("http://$raw") else uri).host
+            ?.lowercase()
+            ?.let { runCatching { IDN.toASCII(it) }.getOrDefault(it) }
+            ?.removePrefix("www.")
+}
+
+/** Splits [text] into the components `android.net.Uri` reports for it. */
+private class FakeUri(text: String) {
+
+    val scheme: String? = if (':' in text) text.substringBefore(':') else null
+
+    private val afterScheme: String = if (scheme == null) text else text.substringAfter(':')
+
+    private val authority: String? = afterScheme
+        .takeIf { it.startsWith("//") }
+        ?.drop(2)
+        ?.takeWhile { it !in "/\\?#" }
+
+    val host: String? = authority
+        ?.substringAfterLast('@')
+        ?.replace(PORT, "")
+        ?.percentDecoded()
+
+    val path: String? = afterScheme
+        .takeIf { scheme == null || it.startsWith("/") }
+        ?.drop(authority?.let { it.length + 2 } ?: 0)
+        ?.takeWhile { it != '?' && it != '#' }
+        ?.percentDecoded()
+
+    val query: String? = afterScheme
+        .substringBefore('#')
+        .takeIf { '?' in it }
+        ?.substringAfter('?')
+        ?.percentDecoded()
 }
 
 internal class FakeDaxHost(internal val host: String) : DaxHost {
@@ -131,20 +164,17 @@ internal object FakeUrlCanonicalizer {
     fun canonicalize(url: DaxUrl): DaxUrl {
         return runCatching {
             val fake = url as FakeDaxUrl
-            val host = (fake.host as FakeDaxHost?)?.host?.clean()?.canonicalizeDomain()
+            val host = fake.rawHost?.clean()?.canonicalizeDomain()
             val path = fake.path?.clean().canonicalizePath()
             val query = fake.query?.clean()
             FakeDaxUrl(
                 buildString {
-                    when (fake.scheme) {
-                        DaxScheme.Http -> append("http://")
-                        DaxScheme.Https -> append("https://")
-                        DaxScheme.Other -> Unit
-                    }
-                    host?.let { append(it) }
+                    fake.rawScheme?.clean()?.let { append(it).append(':') }
+                    host?.let { append("//").append(it) }
                     append(path)
-                    query?.let { append('?').append(it) }
+                    query?.takeIf { it.isNotEmpty() }?.let { append('?').append(it) }
                 },
+                canonicalHost = host?.percentDecoded().orEmpty(),
             )
         }.getOrDefault(url)
     }

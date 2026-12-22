@@ -50,12 +50,12 @@ class UrlCanonicalizer @Inject constructor() {
         return runCatching {
             val real = url as RealDaxUrl
             val uri = Uri.Builder()
-                .scheme(real.scheme.serialized())
-                .encodedAuthority((real.host as RealDaxHost?)?.host?.clean()?.canonicalizeDomain())
+                .scheme(real.rawScheme?.clean())
+                .encodedAuthority(real.rawHost?.clean()?.canonicalizeDomain())
                 .encodedPath(real.path?.clean().canonicalizePath())
                 .encodedQuery(real.query?.clean())
                 .build()
-            RealDaxUrl(uri.toString(), memoize)
+            RealDaxUrl(uri.toString(), memoize, canonicalHost = uri.host.orEmpty())
         }.getOrDefault(url)
     }
 
