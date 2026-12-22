@@ -355,7 +355,7 @@ class DuckChatFeatureRepositoryTest {
     }
 
     @Test
-    fun `when native storage toggle off then returns legacy flag`() = runTest {
+    fun `when native storage toggle off then isAIChatHistoryEnabled returns legacy flag`() = runTest {
         duckChatFeature.duckAiNativeStorage().setRawStoredState(State(enable = false))
         givenNativeValue("\"0\"")
         whenever(mockDataStore.isAIChatHistoryEnabled()).thenReturn(true)
@@ -364,7 +364,7 @@ class DuckChatFeatureRepositoryTest {
     }
 
     @Test
-    fun `when entries migration not done then returns legacy flag`() = runTest {
+    fun `when entries migration not done then isAIChatHistoryEnabled returns legacy flag`() = runTest {
         whenever(migrationPrefs.isMigrationDone(DuckAiMigrationPrefs.ENTRIES_KEY)).thenReturn(false)
         givenNativeValue("\"1\"")
         whenever(mockDataStore.isAIChatHistoryEnabled()).thenReturn(false)
@@ -373,7 +373,7 @@ class DuckChatFeatureRepositoryTest {
     }
 
     @Test
-    fun `when native storage holds off then returns false even if legacy flag is on`() = runTest {
+    fun `when native storage holds off then isAIChatHistoryEnabled returns false even if legacy flag is on`() = runTest {
         givenNativeValue("\"0\"")
         whenever(mockDataStore.isAIChatHistoryEnabled()).thenReturn(true)
 
@@ -381,7 +381,7 @@ class DuckChatFeatureRepositoryTest {
     }
 
     @Test
-    fun `when native storage holds on then returns true even if legacy flag is off`() = runTest {
+    fun `when native storage holds on then isAIChatHistoryEnabled returns true even if legacy flag is off`() = runTest {
         givenNativeValue("\"1\"")
         whenever(mockDataStore.isAIChatHistoryEnabled()).thenReturn(false)
 
@@ -389,7 +389,7 @@ class DuckChatFeatureRepositoryTest {
     }
 
     @Test
-    fun `when native storage key absent then returns true`() = runTest {
+    fun `when native storage key absent then isAIChatHistoryEnabled returns true`() = runTest {
         whenever(regularSettings.get(IS_RECENT_CHATS_ON_KEY)).thenReturn(null)
         whenever(mockDataStore.isAIChatHistoryEnabled()).thenReturn(false)
 
@@ -397,7 +397,7 @@ class DuckChatFeatureRepositoryTest {
     }
 
     @Test
-    fun `when native storage holds unexpected value then returns true`() = runTest {
+    fun `when native storage holds unexpected value then isAIChatHistoryEnabled returns true`() = runTest {
         whenever(mockDataStore.isAIChatHistoryEnabled()).thenReturn(false)
 
         listOf("0", "", "\"\"", "false", "\"\\u0030\"").forEach { value ->
@@ -407,7 +407,7 @@ class DuckChatFeatureRepositoryTest {
     }
 
     @Test
-    fun `when native storage holds off with surrounding whitespace then returns false`() = runTest {
+    fun `when native storage holds off with surrounding whitespace then isAIChatHistoryEnabled returns false`() = runTest {
         givenNativeValue(" \"0\"\n")
         whenever(mockDataStore.isAIChatHistoryEnabled()).thenReturn(true)
 
@@ -415,7 +415,7 @@ class DuckChatFeatureRepositoryTest {
     }
 
     @Test
-    fun `when native read throws then returns legacy flag`() = runTest {
+    fun `when native read throws then isAIChatHistoryEnabled returns legacy flag`() = runTest {
         whenever(regularSettings.get(IS_RECENT_CHATS_ON_KEY)).thenThrow(IllegalStateException())
         whenever(mockDataStore.isAIChatHistoryEnabled()).thenReturn(false)
 
