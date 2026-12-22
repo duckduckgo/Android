@@ -8411,7 +8411,7 @@ class BrowserTabViewModelTest {
     private fun delegateAppLinksHandlerToRealImplementation(appLinksEnabled: Boolean = true) {
         val appLinksFeature = FakeFeatureToggleFactory.create(AndroidBrowserConfigFeature::class.java)
         appLinksFeature.customTabEndlessLoopFix().setRawStoredState(State(enable = true))
-        val real = DuckDuckGoAppLinksHandler(appLinksFeature)
+        val real = DuckDuckGoAppLinksHandler(appLinksFeature, FakeFeatureToggleFactory.create(AppLinkFeature::class.java), mock())
         whenever(ctaViewModelMockSettingsStore.appLinksEnabled).thenReturn(appLinksEnabled)
         whenever(mockAppLinksHandler.isTrustedCaller(any(), anyOrNull())).thenAnswer {
             real.isTrustedCaller(it.arguments[0] as SpecialUrlDetector.UrlType.AppLink, it.arguments[1] as String?)

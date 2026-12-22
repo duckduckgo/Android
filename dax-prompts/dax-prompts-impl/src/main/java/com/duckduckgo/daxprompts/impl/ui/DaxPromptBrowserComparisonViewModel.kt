@@ -23,6 +23,7 @@ import androidx.lifecycle.viewModelScope
 import com.duckduckgo.app.browser.defaultbrowsing.DefaultBrowserDetector
 import com.duckduckgo.app.global.DefaultRoleBrowserDialog
 import com.duckduckgo.app.statistics.pixels.Pixel
+import com.duckduckgo.common.ui.store.AppBrandDesignUpdateToggles
 import com.duckduckgo.daxprompts.api.LaunchSource
 import com.duckduckgo.daxprompts.impl.YouTubeShortcutExperimentMetrics
 import com.duckduckgo.daxprompts.impl.pixels.DaxPromptBrowserComparisonPixelName.REACTIVATE_USERS_BROWSER_COMPARISON_PROMPT_CLOSED
@@ -58,7 +59,10 @@ class DaxPromptBrowserComparisonViewModel @AssistedInject constructor(
     private val pixel: Pixel,
     private val applicationContext: Context,
     private val youTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics,
+    appBrandDesignUpdateToggles: AppBrandDesignUpdateToggles,
 ) : ViewModel() {
+
+    val isBrandDesign: Boolean = appBrandDesignUpdateToggles.browserComparisonPrompt().isEnabled()
 
     private val command = Channel<Command>(1, BufferOverflow.DROP_OLDEST)
 

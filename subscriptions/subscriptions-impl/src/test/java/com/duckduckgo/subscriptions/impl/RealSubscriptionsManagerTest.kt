@@ -3221,6 +3221,28 @@ class RealSubscriptionsManagerTest {
     }
 
     @Test
+    fun whenSwitchSubscriptionPlanThrowsThenReportsExceptionClassToSwitchWideEvent() = runTest {
+        whenever(playBillingManager.getLatestPurchaseToken()).thenThrow(IllegalStateException("boom"))
+        givenUserIsSignedIn()
+        givenActiveSubscription(productId = MONTHLY_PLAN_US)
+        givenPlansAvailable(MONTHLY_PRO_PLAN_US)
+
+        subscriptionsManager.currentPurchaseState.test {
+            subscriptionsManager.switchSubscriptionPlan(
+                activity = mock(),
+                planId = MONTHLY_PRO_PLAN_US,
+                offerId = null,
+                replacementMode = SubscriptionReplacementMode.DEFERRED,
+            )
+
+            assertTrue(awaitItem() is CurrentPurchase.Failure)
+            verify(subscriptionSwitchWideEvent).onSwitchFailed("IllegalStateException")
+
+            cancelAndConsumeRemainingEvents()
+        }
+    }
+
+    @Test
     fun whenSwitchSubscriptionPlanCancelledThenDoesNotReportPurchaseWideEvent() = runTest {
         val purchaseStateFlow = givenPlanSwitchStarted()
 
