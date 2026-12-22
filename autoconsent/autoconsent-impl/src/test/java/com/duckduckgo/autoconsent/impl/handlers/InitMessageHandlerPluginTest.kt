@@ -423,6 +423,17 @@ class InitMessageHandlerPluginTest {
     }
 
     @Test
+    fun whenDisabledCmpsAreMissingOrInvalidThenTheyAreEmptyAndRulesAreKept() {
+        listOf("", "\"disabledCMPs\": null,", "\"disabledCMPs\": \"cmp-a\",").forEach { field ->
+            settingsCache.updateSettings("{$field \"compactRuleList\": {\"v\": 1, \"s\": [\"a\"], \"r\": []}}")
+
+            val settings = settingsCache.getSettings()!!
+            assertEquals(field, emptyList<String>(), settings.disabledCMPs)
+            assertEquals(field, listOf("a"), settings.compactRuleList.s)
+        }
+    }
+
+    @Test
     fun whenSettingsAreUpdatedThenRemoteDefaultsFollowThem() {
         settingsCache.updateSettings(settingsWithField("\"someFutureKey\": \"a\","))
         assertEquals("a", settingsCache.getRemoteDefaults()!!["someFutureKey"])
