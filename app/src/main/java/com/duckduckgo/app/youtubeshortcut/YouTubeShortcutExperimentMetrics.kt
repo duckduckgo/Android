@@ -63,6 +63,7 @@ class RealYouTubeShortcutExperimentMetrics @Inject constructor(
 
         private val D1_7 = ConversionWindow(lowerWindow = 1, upperWindow = 7)
         private val D5_7 = ConversionWindow(lowerWindow = 5, upperWindow = 7)
+        private val D8_14 = ConversionWindow(lowerWindow = 8, upperWindow = 14)
         private val D1_3 = ConversionWindow(lowerWindow = 1, upperWindow = 3)
 
         // The coordinator shows at most one modal a day, so a 4th prompt within d5-7 could only be the YouTube one.
@@ -74,12 +75,12 @@ class RealYouTubeShortcutExperimentMetrics @Inject constructor(
         )
         private val SHORTCUT_ADDED_THRESHOLDS = listOf("1", "2", "3", "4").associateWith { listOf(D1_7, D5_7) }
         private val SHORTCUT_USED_THRESHOLDS = mapOf(
-            "1" to listOf(D1_7, D5_7),
-            "2" to listOf(D1_7, D5_7),
-            "3" to listOf(D1_7, D5_7),
-            "5" to listOf(D1_7, D5_7),
-            "7" to listOf(D1_7),
-            "10" to listOf(D1_7),
+            "1" to listOf(D1_7, D5_7, D8_14),
+            "2" to listOf(D1_7, D5_7, D8_14),
+            "3" to listOf(D1_7, D5_7, D8_14),
+            "5" to listOf(D1_7, D5_7, D8_14),
+            "7" to listOf(D1_7, D8_14),
+            "10" to listOf(D1_7, D8_14),
         )
         private val NOTIFICATIONS_DISABLED_WINDOWS = mapOf("1" to listOf(D1_3))
     }
