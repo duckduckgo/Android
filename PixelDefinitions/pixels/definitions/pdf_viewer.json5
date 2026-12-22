@@ -65,30 +65,30 @@
         "parameters": ["appVersion"]
     },
     "m_pdf_external_opened": {
-        "description": "Fired every time a PDF opened from another app via the system Open with sheet is shown in DuckDuckGo's standalone PDF viewer",
+        "description": "Fired every time a PDF opened from another app via the system Open with sheet is shown in DuckDuckGo's standalone PDF viewer. Uses the 'other' trigger because the action that causes it (opening a PDF with DuckDuckGo from another app's system 'Open with' sheet) happens in another app.",
         "owners": ["malmstein"],
-        "triggers": ["user_interaction"],
+        "triggers": ["other"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_pdf_external_opened_daily": {
-        "description": "Fired once per calendar day when a PDF opened from another app is shown in DuckDuckGo's standalone PDF viewer",
+        "description": "Fired once per calendar day when a PDF opened from another app is shown in DuckDuckGo's standalone PDF viewer. Uses the 'other' trigger because the action that causes it (opening a PDF with DuckDuckGo from another app's system 'Open with' sheet) happens in another app.",
         "owners": ["malmstein"],
-        "triggers": ["user_interaction"],
+        "triggers": ["other"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_pdf_external_opened_unique": {
-        "description": "Fired once per install the first time a PDF opened from another app is shown in DuckDuckGo's standalone PDF viewer",
+        "description": "Fired once per install the first time a PDF opened from another app is shown in DuckDuckGo's standalone PDF viewer. Uses the 'other' trigger because the action that causes it (opening a PDF with DuckDuckGo from another app's system 'Open with' sheet) happens in another app.",
         "owners": ["malmstein"],
-        "triggers": ["user_interaction"],
+        "triggers": ["other"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_pdf_external_rendered": {
-        "description": "Fired when a PDF opened from another app via the system Open with sheet successfully finishes rendering in DuckDuckGo's standalone PDF viewer",
+        "description": "Fired when a PDF opened from another app via the system Open with sheet successfully finishes rendering in DuckDuckGo's standalone PDF viewer. Uses the 'other' trigger because the action that causes it (opening a PDF with DuckDuckGo from another app's system 'Open with' sheet) happens in another app.",
         "owners": ["malmstein"],
-        "triggers": ["user_interaction"],
+        "triggers": ["other"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     }
