@@ -144,7 +144,7 @@ class SearchAndFavoritesWidget : AppWidgetProvider() {
 
     override fun onDisabled(context: Context?) {
         super.onDisabled(context)
-        searchWidgetLifecycleDelegate.handleOnWidgetDisabled(SearchWidgetType.SEARCH_AND_FAVORITES)
+        searchWidgetLifecycleDelegate.handleOnWidgetDisabled(SearchWidgetType.SEARCH_AND_FAVORITES, javaClass)
         appCoroutineScope.launch(dispatchers.io()) {
             faviconPersister.deleteAll(FAVICON_WIDGET_PLACEHOLDERS_DIR)
         }

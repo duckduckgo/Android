@@ -16,6 +16,7 @@
 
 package com.duckduckgo.widget
 
+import android.appwidget.AppWidgetProvider
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.duckduckgo.app.statistics.pixels.Pixel
@@ -56,11 +57,23 @@ class SearchWidgetLifecycleDelegate @Inject constructor(
         }
     }
 
-    fun handleOnWidgetDisabled(type: SearchWidgetType) {
+    /**
+     * Android delivers `onDisabled` with a lower priority than `onEnabled`. If the last widget is replaced quickly, the
+     * replacement is already placed here, and its `onEnabled` may have run while the type still counted as installed.
+     * So this counts both the removal and the replacement, and the replacement's `onEnabled` counts nothing.
+     */
+    fun handleOnWidgetDisabled(
+        type: SearchWidgetType,
+        provider: Class<out AppWidgetProvider>,
+    ) {
         handleOnWidgetDisabled()
-        if (isInstalled(type) != false && !widgetCapabilities.hasInstalledWidgets(type.providers)) {
-            setInstalled(type, false)
-            pixel.fire(type.deletedPixel)
+        if (isInstalled(type) == false || widgetCapabilities.hasInstalledWidgets(type.providers - provider)) return
+
+        val isReplaced = widgetCapabilities.hasInstalledWidgets(listOf(provider))
+        setInstalled(type, isReplaced)
+        pixel.fire(type.deletedPixel)
+        if (isReplaced) {
+            pixel.fire(type.addedPixel)
         }
     }
 

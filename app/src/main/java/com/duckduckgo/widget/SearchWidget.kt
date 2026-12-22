@@ -143,7 +143,7 @@ open class SearchWidget(
 
     override fun onDisabled(context: Context?) {
         super.onDisabled(context)
-        searchWidgetLifecycleDelegate.handleOnWidgetDisabled(SearchWidgetType.SEARCH)
+        searchWidgetLifecycleDelegate.handleOnWidgetDisabled(SearchWidgetType.SEARCH, javaClass)
     }
 
     companion object {

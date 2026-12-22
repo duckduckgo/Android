@@ -16,6 +16,7 @@
 
 package com.duckduckgo.widget
 
+import android.appwidget.AppWidgetProvider
 import com.duckduckgo.app.pixels.AppPixelName.SEARCH_AND_FAVORITES_WIDGET_ADDED
 import com.duckduckgo.app.pixels.AppPixelName.SEARCH_ONLY_WIDGET_ADDED
 import com.duckduckgo.app.pixels.AppPixelName.SEARCH_WIDGET_ADDED
@@ -30,6 +31,7 @@ import com.duckduckgo.widget.SearchWidgetType.SEARCH_ONLY
 import com.duckduckgo.widget.api.HomeScreenWidgetLifecycle
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
@@ -94,7 +96,7 @@ class SearchWidgetLifecycleDelegateTest {
     fun whenLastWidgetOfTypeDisabledThenReportsLifecycleAndFiresDeletedPixel() {
         testee.handleOnWidgetEnabled(SEARCH)
 
-        testee.handleOnWidgetDisabled(SEARCH)
+        testee.handleOnWidgetDisabled(SEARCH, DARK)
 
         verify(homeScreenWidgetLifecycle).onWidgetDisabled()
         verify(pixel).fire(SEARCH_WIDGET_DELETED)
@@ -102,7 +104,7 @@ class SearchWidgetLifecycleDelegateTest {
 
     @Test
     fun whenWidgetPredatesSavedStateThenRemovingItFiresDeletedPixel() {
-        testee.handleOnWidgetDisabled(SEARCH)
+        testee.handleOnWidgetDisabled(SEARCH, DARK)
 
         verify(pixel).fire(SEARCH_WIDGET_DELETED)
     }
@@ -111,23 +113,62 @@ class SearchWidgetLifecycleDelegateTest {
     fun whenLightAndDarkWidgetsPlacedThenOnlyRemovingBothFiresDeletedPixel() {
         testee.handleOnWidgetEnabled(SEARCH)
         testee.handleOnWidgetEnabled(SEARCH)
-        whenever(widgetCapabilities.hasInstalledWidgets(listOf(SearchWidget::class.java, SearchWidgetLight::class.java))).thenReturn(true)
-        testee.handleOnWidgetDisabled(SEARCH)
+        givenPlaced(LIGHT)
+        testee.handleOnWidgetDisabled(SEARCH, DARK)
         verify(pixel, times(0)).fire(SEARCH_WIDGET_DELETED)
 
-        whenever(widgetCapabilities.hasInstalledWidgets(listOf(SearchWidget::class.java, SearchWidgetLight::class.java))).thenReturn(false)
-        testee.handleOnWidgetDisabled(SEARCH)
+        givenPlaced()
+        testee.handleOnWidgetDisabled(SEARCH, LIGHT)
 
         verify(pixel, times(1)).fire(SEARCH_WIDGET_ADDED)
         verify(pixel, times(1)).fire(SEARCH_WIDGET_DELETED)
     }
 
     @Test
+    fun whenLastWidgetReplacedAndDisabledArrivesFirstThenDeletedAndAddedPixelsFireOnce() {
+        testee.handleOnWidgetEnabled(SEARCH)
+        clearInvocations(pixel)
+        givenPlaced(DARK)
+
+        testee.handleOnWidgetDisabled(SEARCH, DARK)
+        testee.handleOnWidgetEnabled(SEARCH)
+
+        verify(pixel, times(1)).fire(SEARCH_WIDGET_DELETED)
+        verify(pixel, times(1)).fire(SEARCH_WIDGET_ADDED)
+    }
+
+    @Test
+    fun whenLastWidgetReplacedAndEnabledArrivesFirstThenDeletedAndAddedPixelsFireOnce() {
+        testee.handleOnWidgetEnabled(SEARCH)
+        clearInvocations(pixel)
+        givenPlaced(DARK)
+
+        testee.handleOnWidgetEnabled(SEARCH)
+        testee.handleOnWidgetDisabled(SEARCH, DARK)
+
+        verify(pixel, times(1)).fire(SEARCH_WIDGET_DELETED)
+        verify(pixel, times(1)).fire(SEARCH_WIDGET_ADDED)
+    }
+
+    @Test
+    fun whenLastWidgetWasReplacedThenRebootFiresNothing() {
+        testee.handleOnWidgetEnabled(SEARCH)
+        givenPlaced(DARK)
+        testee.handleOnWidgetEnabled(SEARCH)
+        testee.handleOnWidgetDisabled(SEARCH, DARK)
+        clearInvocations(pixel)
+
+        testee.handleOnWidgetEnabled(SEARCH)
+
+        verifyNoInteractions(pixel)
+    }
+
+    @Test
     fun whenLightAndDarkWidgetsRemovedTogetherThenDeletedPixelFiresOnce() {
         testee.handleOnWidgetEnabled(SEARCH)
 
-        testee.handleOnWidgetDisabled(SEARCH)
-        testee.handleOnWidgetDisabled(SEARCH)
+        testee.handleOnWidgetDisabled(SEARCH, DARK)
+        testee.handleOnWidgetDisabled(SEARCH, LIGHT)
 
         verify(pixel, times(1)).fire(SEARCH_WIDGET_DELETED)
     }
@@ -135,7 +176,7 @@ class SearchWidgetLifecycleDelegateTest {
     @Test
     fun whenWidgetAddedAgainAfterRemovalThenAddedPixelFiresAgain() {
         testee.handleOnWidgetEnabled(SEARCH)
-        testee.handleOnWidgetDisabled(SEARCH)
+        testee.handleOnWidgetDisabled(SEARCH, DARK)
         testee.handleOnWidgetEnabled(SEARCH)
 
         verify(pixel, times(2)).fire(SEARCH_WIDGET_ADDED)
@@ -144,10 +185,21 @@ class SearchWidgetLifecycleDelegateTest {
     @Test
     fun whenLateUpdateArrivesAfterRemovalThenNextAddStillFiresAddedPixel() {
         testee.handleOnWidgetEnabled(SEARCH)
-        testee.handleOnWidgetDisabled(SEARCH)
+        testee.handleOnWidgetDisabled(SEARCH, DARK)
         testee.handleOnWidgetUpdated(SEARCH)
         testee.handleOnWidgetEnabled(SEARCH)
 
         verify(pixel, times(2)).fire(SEARCH_WIDGET_ADDED)
+    }
+
+    private fun givenPlaced(vararg placed: Class<out AppWidgetProvider>) {
+        whenever(widgetCapabilities.hasInstalledWidgets(any())).thenAnswer { call ->
+            call.getArgument<List<Class<out AppWidgetProvider>>>(0).any { it in placed }
+        }
+    }
+
+    private companion object {
+        val DARK = SearchWidget::class.java
+        val LIGHT = SearchWidgetLight::class.java
     }
 }

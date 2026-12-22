@@ -121,7 +121,7 @@ class SearchOnlyWidget : AppWidgetProvider() {
 
     override fun onDisabled(context: Context?) {
         super.onDisabled(context)
-        searchWidgetLifecycleDelegate.handleOnWidgetDisabled(SearchWidgetType.SEARCH_ONLY)
+        searchWidgetLifecycleDelegate.handleOnWidgetDisabled(SearchWidgetType.SEARCH_ONLY, javaClass)
     }
 
     companion object {
