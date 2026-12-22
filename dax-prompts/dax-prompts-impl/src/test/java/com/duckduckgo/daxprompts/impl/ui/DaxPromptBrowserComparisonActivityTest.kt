@@ -22,6 +22,7 @@ import android.content.res.Configuration
 import android.graphics.Rect
 import android.view.View
 import android.view.View.MeasureSpec
+import android.widget.ImageView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.duckduckgo.common.test.CoroutineTestRule
@@ -51,7 +52,9 @@ import org.mockito.kotlin.spy
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import com.duckduckgo.mobile.android.R as CommonR
 
 @ExperimentalCoroutinesApi
 @RunWith(AndroidJUnit4::class)
@@ -80,6 +83,19 @@ class DaxPromptBrowserComparisonActivityTest {
             coroutineTestRule.testScope.runCurrent()
 
             assertTrue(activity.isFinishing)
+        }
+    }
+
+    @Test
+    fun whenAppThemeDarkAndSystemLightThenBrandLayoutShowsDarkBackground() {
+        val application = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as TestApplication
+        application.toggles.browserComparisonPrompt().setRawStoredState(State(enable = true))
+        application.theme = DuckDuckGoTheme.DARK
+
+        Robolectric.buildActivity(DaxPromptBrowserComparisonActivity::class.java).setup().use { controller ->
+            val background = controller.get().findViewById<ImageView>(R.id.daxPromptBrowserComparisonBackground)
+
+            assertEquals(CommonR.drawable.onboarding_background_horizon_dark, shadowOf(background.drawable).createdFromResId)
         }
     }
 
@@ -161,6 +177,7 @@ class DaxPromptBrowserComparisonActivityTest {
 
         val toggles = FakeFeatureToggleFactory.create(AppBrandDesignUpdateToggles::class.java)
         var useRealCommandFlow = false
+        var theme = DuckDuckGoTheme.LIGHT
         lateinit var viewModel: DaxPromptBrowserComparisonViewModel
             private set
 
@@ -171,7 +188,7 @@ class DaxPromptBrowserComparisonActivityTest {
         override fun inject(instance: DaxPromptBrowserComparisonActivity) {
             instance.appBrandDesignUpdateToggles = toggles
             instance.themingDataStore = mock<ThemingDataStore>().also {
-                whenever(it.theme).thenReturn(DuckDuckGoTheme.LIGHT)
+                whenever(it.theme).thenReturn(theme)
             }
             instance.edgeToEdgeHandler = mock()
             instance.daxPromptBrowserComparisonViewModelFactory = object : DaxPromptBrowserComparisonViewModel.Factory {
