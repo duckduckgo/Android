@@ -4,7 +4,7 @@
         "owners": ["LukasPaczos"],
         "meta": {
             "type": "android-duckai-response-wait",
-            "version": "0.0"
+            "version": "0.1"
         },
         "feature": {
             "name": "duckai-response-wait",
@@ -34,6 +34,11 @@
                     "user_requested_web_search": {
                         "type": "string",
                         "description": "Whether the user selected the web search tool for the prompt. Present from the start of the flow",
+                        "enum": ["true", "false"]
+                    },
+                    "response_notifications_enabled": {
+                        "type": "string",
+                        "description": "Whether notifications for ready Duck.ai responses were on when the prompt was sent. Fire tabs and voice sessions never notify, even when true. Present from the start of the flow",
                         "enum": ["true", "false"]
                     },
                     "status_reason": {

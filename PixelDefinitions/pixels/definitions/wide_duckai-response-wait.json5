@@ -49,6 +49,11 @@
                 "description": "Whether the user selected the web search tool for the prompt. Present from the start of the flow"
             },
             {
+                "key": "feature.data.ext.response_notifications_enabled",
+                "type": "boolean",
+                "description": "Whether notifications for ready Duck.ai responses were on when the prompt was sent. Fire tabs and voice sessions never notify, even when true. Present from the start of the flow"
+            },
+            {
                 "key": "feature.data.ext.status_reason",
                 "type": "string",
                 "description": "Reason the flow ended. The flow follows the chat, not the tab it was sent from. watched when the user stayed on the chat until the response finished, returned when the user came back to the chat after leaving, not_returned when the user never came back before the flow expired, stopped when the user tapped stop while the response was generating. Present on every event",
