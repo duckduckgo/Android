@@ -352,13 +352,11 @@ class BookmarksViewModelTest {
     fun whenFetchEverythingThenUpdateStateWithData() = runTest {
         val testee = createTestee()
 
-        whenever(savedSitesRepository.getFavoritesSync()).thenReturn(listOf(favorite))
         whenever(savedSitesRepository.getBookmarksTree()).thenReturn(listOf(bookmark, bookmark, bookmark))
         whenever(savedSitesRepository.getFolderTree(SavedSitesNames.BOOKMARKS_ROOT, null)).thenReturn(listOf(bookmarkFolderItem, bookmarkFolderItem))
 
         testee.fetchAllBookmarksAndFolders()
 
-        verify(savedSitesRepository).getFavoritesSync()
         verify(savedSitesRepository).getBookmarksTree()
         verify(savedSitesRepository).getFolderTree(SavedSitesNames.BOOKMARKS_ROOT, null)
 
@@ -376,6 +374,34 @@ class BookmarksViewModelTest {
             assertEquals(bookmarkFolder, (this.bookmarkItems!![4] as BookmarksAdapter.BookmarkFolderItem).bookmarkFolder)
             assertEquals(true, this.enableSearch)
         }
+    }
+
+    @Test
+    fun whenBookmarkIsDeletedOrRestoredWhileObservingEverythingThenItemsAreUpdated() = runTest {
+        val nested = bookmark.copy(id = "nested", parentId = "folder1")
+        whenever(savedSitesRepository.getBookmarksTree()).thenReturn(listOf(bookmark, nested))
+        val testee = createTestee()
+        testee.fetchAllBookmarksAndFolders()
+
+        testee.onDeleteSavedSiteRequested(bookmark)
+
+        assertEquals(listOf("nested"), testee.displayedBookmarkIds())
+
+        testee.undoDelete(bookmark)
+
+        assertEquals(listOf("bookmark1", "nested"), testee.displayedBookmarkIds())
+    }
+
+    @Test
+    fun whenFolderIsShownAfterObservingEverythingThenOnlyTheFolderIsObserved() = runTest {
+        whenever(savedSitesRepository.getBookmarksTree()).thenReturn(listOf(bookmark, bookmark.copy(id = "nested")))
+        val testee = createTestee()
+        testee.fetchAllBookmarksAndFolders()
+        testee.fetchBookmarksAndFolders(BOOKMARKS_ROOT)
+
+        savedSitesFlow.value = SavedSites(emptyList(), listOf(bookmark.copy(id = "new")))
+
+        assertEquals(listOf("new"), testee.displayedBookmarkIds())
     }
 
     @Test
@@ -773,4 +799,7 @@ class BookmarksViewModelTest {
         verify(commandObserver).onChanged(commandCaptor.capture())
         assertEquals(BookmarksViewModel.Command.LaunchAddFolder, commandCaptor.lastValue)
     }
+
+    private fun BookmarksViewModel.displayedBookmarkIds() =
+        itemsToDisplay.value?.filterIsInstance<BookmarksAdapter.BookmarkItem>()?.map { it.bookmark.id }
 }

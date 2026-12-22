@@ -32,6 +32,7 @@ import com.duckduckgo.savedsites.api.models.BookmarkFolder
 import com.duckduckgo.savedsites.api.models.SavedSite
 import com.duckduckgo.savedsites.api.models.SavedSite.Bookmark
 import com.duckduckgo.savedsites.api.models.SavedSite.Favorite
+import com.duckduckgo.savedsites.api.models.SavedSites
 import com.duckduckgo.savedsites.api.models.SavedSitesNames
 import com.duckduckgo.savedsites.api.service.ExportSavedSitesResult
 import com.duckduckgo.savedsites.api.service.ImportSavedSitesResult
@@ -67,10 +68,15 @@ import com.duckduckgo.sync.api.engine.SyncEngine
 import com.duckduckgo.sync.api.engine.SyncEngine.SyncTrigger.FEATURE_READ
 import com.duckduckgo.sync.api.favicons.FaviconsFetchingPrompt
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.logcat
@@ -128,6 +134,7 @@ class BookmarksViewModel @Inject constructor(
     val viewState: MutableLiveData<ViewState> = MutableLiveData()
     val command: SingleLiveEvent<Command> = SingleLiveEvent()
     private val hiddenIds = MutableStateFlow(HiddenBookmarksIds())
+    private var observerJob: Job? = null
 
     data class HiddenBookmarksIds(val items: List<String> = emptyList())
 
@@ -259,40 +266,55 @@ class BookmarksViewModel @Inject constructor(
     }
 
     fun fetchBookmarksAndFolders(parentId: String) {
-        viewModelScope.launch(dispatcherProvider.io()) {
+        observe {
             if (faviconsFetchingPrompt.shouldShow()) {
                 withContext(dispatcherProvider.main()) {
                     command.value = ShowFaviconsPrompt
                 }
             }
 
-            savedSitesRepository.getSavedSites(parentId)
-                .combine(hiddenIds) { savedSites, hiddenIds ->
-                    val filteredBookmarks = savedSites.bookmarks.filter {
-                        when (it) {
-                            is Bookmark -> it.id !in hiddenIds.items
-                            is BookmarkFolder -> it.id !in hiddenIds.items
-                            else -> false
-                        }
-                    }
-                    savedSites.copy(
-                        bookmarks = filteredBookmarks,
-                        favorites = savedSites.favorites.filter { it.id !in hiddenIds.items },
-                    )
-                }.collect {
-                    onSavedSitesItemsChanged(it.favorites, it.bookmarks)
-                }
+            observeSavedSites(savedSitesRepository.getSavedSites(parentId))
         }
     }
 
     fun fetchAllBookmarksAndFolders() {
-        viewModelScope.launch(dispatcherProvider.io()) {
-            val favorites = savedSitesRepository.getFavoritesSync()
-            val folders = savedSitesRepository.getFolderTree(SavedSitesNames.BOOKMARKS_ROOT, null)
-                .map { it.bookmarkFolder }
-                .filter { it.id != SavedSitesNames.BOOKMARKS_ROOT }
-            val bookmarks = savedSitesRepository.getBookmarksTree()
-            onSavedSitesItemsChanged(favorites, bookmarks + folders)
+        observe {
+            // the root flow emits on any saved sites change, including changes inside other folders
+            observeSavedSites(
+                savedSitesRepository.getSavedSites(SavedSitesNames.BOOKMARKS_ROOT).conflate().map { savedSites ->
+                    val folders = savedSitesRepository.getFolderTree(SavedSitesNames.BOOKMARKS_ROOT, null)
+                        .map { it.bookmarkFolder }
+                        .filter { it.id != SavedSitesNames.BOOKMARKS_ROOT }
+                    savedSites.copy(bookmarks = savedSitesRepository.getBookmarksTree() + folders)
+                },
+            )
+        }
+    }
+
+    /** Replaces the running observer, so the current folder and the search never overwrite each other. */
+    private fun observe(block: suspend () -> Unit) {
+        val previousJob = observerJob
+        observerJob = viewModelScope.launch(dispatcherProvider.io()) {
+            previousJob?.cancelAndJoin()
+            block()
+        }
+    }
+
+    private suspend fun observeSavedSites(savedSites: Flow<SavedSites>) {
+        savedSites.combine(hiddenIds) { sites, hiddenIds ->
+            val filteredBookmarks = sites.bookmarks.filter {
+                when (it) {
+                    is Bookmark -> it.id !in hiddenIds.items
+                    is BookmarkFolder -> it.id !in hiddenIds.items
+                    else -> false
+                }
+            }
+            sites.copy(
+                bookmarks = filteredBookmarks,
+                favorites = sites.favorites.filter { it.id !in hiddenIds.items },
+            )
+        }.collect {
+            onSavedSitesItemsChanged(it.favorites, it.bookmarks)
         }
     }
 
