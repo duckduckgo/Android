@@ -155,6 +155,7 @@ import com.duckduckgo.app.browser.omnibar.QueryOrigin.FromBookmark
 import com.duckduckgo.app.browser.omnibar.QueryOrigin.FromUser
 import com.duckduckgo.app.browser.omnibar.QueryUrlPredictor
 import com.duckduckgo.app.browser.omnibar.StandardizedLeadingIconFeatureToggle
+import com.duckduckgo.app.browser.pageload.PageLoadFeature
 import com.duckduckgo.app.browser.pageload.PageLoadWideEvent
 import com.duckduckgo.app.browser.pdf.CachedFileDownloader
 import com.duckduckgo.app.browser.pdf.InlinePdfHandler
@@ -182,6 +183,7 @@ import com.duckduckgo.app.browser.viewstate.FindInPageViewState
 import com.duckduckgo.app.browser.viewstate.GlobalLayoutViewState
 import com.duckduckgo.app.browser.viewstate.HighlightableButton
 import com.duckduckgo.app.browser.viewstate.LoadingViewState
+import com.duckduckgo.app.browser.viewstate.PrivacyShieldViewState
 import com.duckduckgo.app.browser.webview.MaliciousSiteBlockedWarningLayout.Action.LearnMore
 import com.duckduckgo.app.browser.webview.MaliciousSiteBlockedWarningLayout.Action.LeaveSite
 import com.duckduckgo.app.browser.webview.MaliciousSiteBlockedWarningLayout.Action.ReportError
@@ -222,6 +224,7 @@ import com.duckduckgo.app.global.db.AppDatabase
 import com.duckduckgo.app.global.events.db.UserEventsStore
 import com.duckduckgo.app.global.install.AppInstallStore
 import com.duckduckgo.app.global.model.MaliciousSiteStatus.PHISHING
+import com.duckduckgo.app.global.model.PrivacyShield.MALICIOUS
 import com.duckduckgo.app.global.model.PrivacyShield.PROTECTED
 import com.duckduckgo.app.global.model.PrivacyShield.UNPROTECTED
 import com.duckduckgo.app.global.model.Site
@@ -801,6 +804,7 @@ class BrowserTabViewModelTest {
     private val mockDesktopModeSettings: DesktopModeSettings = mock()
     private val fakeRememberDesktopModeFeature = FakeFeatureToggleFactory.create(RememberDesktopModeFeature::class.java)
     private val fakeWarningPageCallbackGuardFeature = FakeFeatureToggleFactory.create(WarningPageCallbackGuardFeature::class.java)
+    private val fakePageLoadFeature = FakeFeatureToggleFactory.create(PageLoadFeature::class.java, ioDispatcher = coroutineRule.testDispatcher)
     private val mockSuggestRedirectEvaluator: SuggestRedirectEvaluator = mock()
     private val mockBadUrlErrorPageWideEvent: BadUrlErrorPageWideEvent = mock()
     private val mockDuckAiEntryCallback: DuckAiEntryCallback = mock()
@@ -1181,6 +1185,7 @@ class BrowserTabViewModelTest {
                 youTubeShortcutExperimentMetrics = mockYouTubeShortcutExperimentMetrics,
                 duckAiAskActions = mockDuckAiAskActions,
                 warningPageCallbackGuardFeature = fakeWarningPageCallbackGuardFeature,
+                pageLoadFeature = fakePageLoadFeature,
             )
 
         if (loadData) {
@@ -17479,6 +17484,8 @@ class BrowserTabViewModelTest {
         private const val ONBOARDING_URL = "https://duck.ai/chat?flow=mobile-app-onboarding"
         private const val FAILED_SITE = "http://nope.invalid"
         private const val NEW_SITE = "http://another-site.com"
+        private const val REQUEST_SITE = "https://example.com"
+        private const val OTHER_REQUEST_SITE = "http://other.example"
     }
 
     @Test
@@ -17545,5 +17552,386 @@ class BrowserTabViewModelTest {
         testee.processJsCallbackMessage(PAGE_CONTEXT_FEATURE_NAME, "collectionResult", "contextId", JSONObject(), false) { "someUrl" }
 
         assertCommandIssued<Command.PageContextReceived> { assertEquals("markdown", pageContext) }
+    }
+
+    @Test
+    fun whenBatchingIsOffThenEachReportPublishesAndWritesTheTab() = runTest {
+        val updates = openRequestSite(batchRequestSiteUpdates = false)
+
+        reportEachRequestKind()
+
+        assertEquals(List(3) { REQUEST_SITE to 1 }, updates.sites)
+        assertEquals(List(3) { PrivacyShieldViewState(PROTECTED, trackersBlocked = 1) }, updates.shields)
+        verify(mockTabRepository, times(3)).update("abc", testee.siteLiveData.value)
+    }
+
+    @Test
+    fun whenBatchingThenReportsDoNotWriteTheTabAfterThePageLoadDid() = runTest {
+        setBatchRequestSiteUpdates(true)
+        navigateTo(REQUEST_SITE)
+        verify(mockTabRepository, atLeastOnce()).update("abc", testee.siteLiveData.value)
+        val updates = recordRequestSiteUpdates()
+        clearInvocations(mockTabRepository)
+
+        reportEachRequestKind { advanceRequestSiteUpdateTimeBy(16) }
+        repeat(3) { testee.trackerDetected(blockedTracker()) }
+        advanceRequestSiteUpdateTimeBy(16)
+
+        assertEquals(List(3) { REQUEST_SITE to 1 } + listOf(REQUEST_SITE to 2, REQUEST_SITE to 4), updates.sites)
+        verify(mockTabRepository, never()).update(any(), anyOrNull())
+    }
+
+    @Test
+    fun whenBatchingAndReportArrivesAfterPublicationThenItIsPublishedWhenTheIntervalEnds() {
+        val updates = openRequestSite()
+
+        testee.trackerDetected(blockedTracker())
+        advanceRequestSiteUpdateTimeBy(15)
+        testee.trackerDetected(blockedTracker())
+        assertEquals(listOf(REQUEST_SITE to 1), updates.sites)
+
+        advanceRequestSiteUpdateTimeBy(1)
+
+        assertEquals(listOf(REQUEST_SITE to 1, REQUEST_SITE to 2), updates.sites)
+        assertEquals(listOf(1, 2), updates.shields.map { it.trackersBlocked })
+    }
+
+    @Test
+    fun whenBatchingAndReportArrivesWhileThePublicationIsDeliveredThenItIsPublishedWhenTheIntervalEnds() {
+        val updates = openRequestSite()
+        testee.privacyShieldViewState.onNextValue { testee.trackerDetected(blockedTracker()) }
+
+        testee.trackerDetected(blockedTracker())
+        assertEquals(listOf(REQUEST_SITE to 1), updates.sites)
+        advanceRequestSiteUpdateTimeBy(16)
+
+        assertEquals(listOf(REQUEST_SITE to 1, REQUEST_SITE to 2), updates.sites)
+        assertEquals(listOf(1, 2), updates.shields.map { it.trackersBlocked })
+    }
+
+    @Test
+    fun whenBatchingAndBurstReportedWithinOneIntervalThenOnlyLeadingAndTrailingPublicationsAreMade() {
+        val updates = openRequestSite()
+
+        repeat(5) { testee.trackerDetected(blockedTracker()) }
+        advanceRequestSiteUpdateTimeBy(8)
+        repeat(5) { testee.trackerDetected(blockedTracker()) }
+        advanceRequestSiteUpdateTimeBy(100)
+
+        assertEquals(listOf(REQUEST_SITE to 1, REQUEST_SITE to 10), updates.sites)
+        assertEquals(listOf(1, 10).map { PrivacyShieldViewState(PROTECTED, trackersBlocked = it) }, updates.shields)
+    }
+
+    @Test
+    fun whenBatchingAndReportsKeepArrivingThenPublicationContinuesEveryInterval() {
+        val updates = openRequestSite()
+
+        repeat(16) {
+            testee.trackerDetected(blockedTracker())
+            advanceRequestSiteUpdateTimeBy(4)
+        }
+
+        assertEquals(listOf(0L to 1, 16L to 4, 32L to 8, 48L to 12, 64L to 16), updates.times.zip(updates.shields.map { it.trackersBlocked }))
+    }
+
+    @Test
+    fun whenBatchingAndReportArrivesBeforeTheCollectorStartsThenItIsPublished() {
+        setBatchRequestSiteUpdates(true)
+        navigateTo(REQUEST_SITE)
+        recreateViewModelWithQueuedMain(queueViewModelScope = false)
+        val updates = recordRequestSiteUpdates()
+
+        testee.trackerDetected(blockedTracker())
+        assertTrue(updates.sites.isEmpty())
+        coroutineRule.testDispatcher.scheduler.runCurrent()
+
+        assertEquals(listOf(REQUEST_SITE to 1), updates.sites)
+        assertEquals(listOf(PrivacyShieldViewState(PROTECTED, trackersBlocked = 1)), updates.shields)
+    }
+
+    @Test
+    fun whenBatchingAndReportComesFromWorkerThreadThenItIsPublishedOnMain() {
+        val scheduler = coroutineRule.testDispatcher.scheduler
+        recreateViewModelWithQueuedMain()
+        setBatchRequestSiteUpdates(true)
+        navigateTo(REQUEST_SITE)
+        scheduler.runCurrent()
+        val updates = recordRequestSiteUpdates()
+        // A queuing Main and LiveData's real main-thread check, so a publication from the worker fails instead of passing silently.
+        val mainThread = Thread.currentThread()
+        ArchTaskExecutor.getInstance().setDelegate(
+            object : TaskExecutor() {
+                override fun executeOnDiskIO(runnable: Runnable) = runnable.run()
+                override fun postToMainThread(runnable: Runnable) = runnable.run()
+                override fun isMainThread() = Thread.currentThread() == mainThread
+            },
+        )
+
+        var workerFailure: Throwable? = null
+        Thread { workerFailure = runCatching { testee.trackerDetected(blockedTracker()) }.exceptionOrNull() }.apply { start() }.join()
+
+        assertNull(workerFailure)
+        assertTrue(updates.threads.isEmpty())
+
+        scheduler.runCurrent()
+
+        assertEquals(listOf(mainThread, mainThread), updates.threads)
+        assertEquals(listOf(PrivacyShieldViewState(PROTECTED, trackersBlocked = 1)), updates.shields)
+    }
+
+    @Test
+    fun whenBatchingAndSignalIsLeftOverFromPreviousPageThenNewPageStateIsPublished() {
+        val newPage = "https://other.example"
+        val updates = openRequestSite()
+        repeat(2) { testee.trackerDetected(blockedTracker()) }
+        assertEquals(listOf(PrivacyShieldViewState(PROTECTED, trackersBlocked = 1)), updates.shields)
+
+        testee.onMainFrameNavigationCommitted()
+        advanceRequestSiteUpdateTimeBy(8)
+        navigateTo(newPage)
+        assertEquals(PrivacyShieldViewState(PROTECTED, trackersBlocked = 0), updates.shields.last())
+        whenever(mockUserAllowListRepository.isDomainInUserAllowList("other.example")).thenReturn(true)
+        updates.clear()
+        advanceRequestSiteUpdateTimeBy(100)
+
+        assertEquals(listOf(newPage to 0), updates.sites)
+        assertEquals(listOf(PrivacyShieldViewState(UNPROTECTED, trackersBlocked = 0)), updates.shields)
+    }
+
+    @Test
+    fun whenBatchingAndSiteIsReplacedWhileTheShieldIsComputedThenTheDisplacedSiteIsNotPublished() {
+        val updates = openRequestSite()
+        var replaceSite = true
+        whenever(mockUserAllowListRepository.isDomainInUserAllowList(anyString())).then {
+            if (replaceSite) {
+                replaceSite = false
+                replaceRequestSite()
+                updates.clear()
+            }
+            false
+        }
+
+        testee.trackerDetected(blockedTracker())
+        advanceRequestSiteUpdateTimeBy(100)
+
+        assertEquals(listOf(OTHER_REQUEST_SITE to 0), updates.sites.distinct())
+        assertEquals(listOf(PrivacyShieldViewState(MALICIOUS, trackersBlocked = 0)), updates.shields.distinct())
+    }
+
+    @Test
+    fun whenBatchingThenTheShieldIsComputedOnTheIoDispatcher() {
+        val scheduler = coroutineRule.testDispatcher.scheduler
+        val queuedIo = StandardTestDispatcher(scheduler)
+        testee.onCleared()
+        resetChannels()
+        initialiseViewModel(
+            viewModelDispatchers = object : DispatcherProvider by coroutineRule.testDispatcherProvider {
+                override fun io(): CoroutineDispatcher = queuedIo
+            },
+        )
+        setBatchRequestSiteUpdates(true)
+        navigateTo(REQUEST_SITE)
+        scheduler.runCurrent()
+        val updates = recordRequestSiteUpdates()
+        clearInvocations(mockUserAllowListRepository)
+
+        testee.trackerDetected(blockedTracker())
+
+        verify(mockUserAllowListRepository, never()).isDomainInUserAllowList(anyString())
+        assertTrue(updates.sites.isEmpty())
+
+        scheduler.runCurrent()
+
+        verify(mockUserAllowListRepository, atLeastOnce()).isDomainInUserAllowList(anyString())
+        assertEquals(listOf(REQUEST_SITE to 1), updates.sites)
+        assertEquals(listOf(PrivacyShieldViewState(PROTECTED, trackersBlocked = 1)), updates.shields)
+    }
+
+    @Test
+    fun whenBatchingThenShieldInputsAreComputedBeforeTheSiteIsDelivered() {
+        val updates = openRequestSite()
+        whenever(mockStandardizedLeadingIconToggle.self().isEnabled()).thenReturn(true)
+        whenever(mockContentBlocking.isAnException("example.com")).thenReturn(true)
+        whenever(mockBypassedSSLCertificatesRepository.contains(REQUEST_SITE)).thenReturn(true)
+
+        testee.trackerDetected(blockedTracker())
+
+        assertEquals(listOf(true to true), updates.allowListedAndSslError)
+        assertEquals(listOf(PrivacyShieldViewState(UNPROTECTED, trackersBlocked = 1)), updates.shields)
+    }
+
+    @Test
+    fun whenBatchingToggleChangesThenLaterReportsFollowIt() = runTest {
+        val updates = openRequestSite()
+
+        repeat(2) { testee.trackerDetected(blockedTracker()) }
+        assertEquals(listOf(1), updates.shields.map { it.trackersBlocked })
+        advanceRequestSiteUpdateTimeBy(16)
+        assertEquals(listOf(1, 2), updates.shields.map { it.trackersBlocked })
+        verify(mockTabRepository, never()).update(any(), anyOrNull())
+
+        setBatchRequestSiteUpdates(false)
+        advanceRequestSiteUpdateTimeBy(16)
+        repeat(2) { testee.trackerDetected(blockedTracker()) }
+        assertEquals(listOf(1, 2, 3, 4), updates.shields.map { it.trackersBlocked })
+        verify(mockTabRepository, times(2)).update("abc", testee.siteLiveData.value)
+
+        setBatchRequestSiteUpdates(true)
+        repeat(2) { testee.trackerDetected(blockedTracker()) }
+        assertEquals(listOf(1, 2, 3, 4, 5), updates.shields.map { it.trackersBlocked })
+        advanceRequestSiteUpdateTimeBy(16)
+        assertEquals(listOf(1, 2, 3, 4, 5, 6), updates.shields.map { it.trackersBlocked })
+        verify(mockTabRepository, times(2)).update("abc", testee.siteLiveData.value)
+    }
+
+    @Test
+    fun whenBatchingThenOnlyReportsForTheCurrentSiteAreRecordedAndPublished() {
+        val updates = openRequestSite()
+        val site = testee.siteLiveData.value!!
+
+        testee.trackerDetected(blockedTracker(OTHER_REQUEST_SITE, TestingEntity("Network1", "Network1", 10.0)))
+        testee.pageHasHttpResources(OTHER_REQUEST_SITE)
+        testee.pageHasHttpResources(OTHER_REQUEST_SITE.toUri())
+        advanceRequestSiteUpdateTimeBy(100)
+
+        assertEquals(0, site.trackerCount)
+        assertFalse(site.hasHttpResources)
+        assertTrue(updates.sites.isEmpty())
+        assertTrue(updates.shields.isEmpty())
+        verify(mockTrackerStatsWriter).incrementNetworkCount("Network1")
+    }
+
+    @Test
+    fun whenBatchingThenEachReportKindAloneUpdatesTheSiteAndResetsTheHttpsUpgradeBeforeItIsPublished() {
+        openRequestSite()
+        testee.trackerDetected(blockedTracker())
+        requestReportKinds.zip(listOf(1 to false, 0 to true, 0 to true)).forEach { (report, recorded) ->
+            navigateTo(OTHER_REQUEST_SITE)
+            navigateTo(REQUEST_SITE)
+            val site = testee.siteLiveData.value!!
+            testee.upgradedToHttps()
+
+            report()
+
+            assertEquals(recorded, site.trackerCount to site.hasHttpResources)
+            navigateTo(OTHER_REQUEST_SITE)
+            assertFalse(testee.siteLiveData.value!!.upgradedHttps)
+        }
+    }
+
+    @Test
+    fun whenBatchingAndHttpsIsUpgradedAfterTheReportThenItsPublicationKeepsTheUpgradeForTheNextSite() {
+        val updates = openRequestSite()
+        repeat(2) { testee.trackerDetected(blockedTracker()) }
+        testee.upgradedToHttps()
+        advanceRequestSiteUpdateTimeBy(16)
+        assertEquals(listOf(REQUEST_SITE to 1, REQUEST_SITE to 2), updates.sites)
+
+        navigateTo(OTHER_REQUEST_SITE)
+
+        assertTrue(testee.siteLiveData.value!!.upgradedHttps)
+    }
+
+    private inner class RequestSiteUpdates {
+        private val scheduler = coroutineRule.testDispatcher.scheduler
+        private val start = scheduler.currentTime
+        val sites = mutableListOf<Pair<String, Int>>()
+        val shields = mutableListOf<PrivacyShieldViewState>()
+        val times = mutableListOf<Long>()
+        val threads = mutableListOf<Thread>()
+        val allowListedAndSslError = mutableListOf<Pair<Boolean, Boolean>>()
+
+        fun onSite(site: Site) {
+            sites += site.url to site.trackerCount
+            threads += Thread.currentThread()
+            allowListedAndSslError += site.userAllowList to site.sslError
+        }
+
+        fun onShield(shield: PrivacyShieldViewState) {
+            shields += shield
+            times += scheduler.currentTime - start
+            threads += Thread.currentThread()
+        }
+
+        fun clear() = listOf(sites, shields, times, threads, allowListedAndSslError).forEach { it.clear() }
+    }
+
+    private fun openRequestSite(batchRequestSiteUpdates: Boolean = true): RequestSiteUpdates {
+        setBatchRequestSiteUpdates(batchRequestSiteUpdates)
+        navigateTo(REQUEST_SITE)
+        return recordRequestSiteUpdates().also { clearInvocations(mockTabRepository) }
+    }
+
+    private fun setBatchRequestSiteUpdates(enabled: Boolean) =
+        fakePageLoadFeature.batchRequestSiteUpdates().setRawStoredState(State(enable = enabled))
+
+    private fun navigateTo(url: String) {
+        setBrowserShowing(true)
+        testee.navigationStateChanged(buildWebNavigation(originalUrl = url, currentUrl = url))
+    }
+
+    private fun recordRequestSiteUpdates(): RequestSiteUpdates {
+        val updates = RequestSiteUpdates()
+        testee.siteLiveData.observeForever(updates::onSite)
+        testee.privacyShieldViewState.observeForever(updates::onShield)
+        updates.clear()
+        return updates
+    }
+
+    private fun replaceRequestSite() =
+        testee.onReceivedMaliciousSiteWarning(OTHER_REQUEST_SITE.toUri(), Feed.PHISHING, exempted = true, clientSideHit = false, isMainframe = true)
+
+    private fun recreateViewModelWithQueuedMain(queueViewModelScope: Boolean = true) {
+        val queuedMain = StandardTestDispatcher(coroutineRule.testDispatcher.scheduler)
+        if (queueViewModelScope) coroutineRule.setMainDispatcher(queuedMain)
+        testee.onCleared()
+        resetChannels()
+        initialiseViewModel(
+            viewModelDispatchers = object : DispatcherProvider by coroutineRule.testDispatcherProvider {
+                override fun main(): CoroutineDispatcher = queuedMain
+            },
+        )
+    }
+
+    private fun <T> LiveData<T>.onNextValue(action: () -> Unit) {
+        var pending = false
+        observeForever {
+            if (pending) {
+                pending = false
+                action()
+            }
+        }
+        pending = true
+    }
+
+    private val requestReportKinds = listOf<() -> Unit>(
+        { testee.trackerDetected(blockedTracker()) },
+        { testee.pageHasHttpResources(REQUEST_SITE) },
+        { testee.pageHasHttpResources(REQUEST_SITE.toUri()) },
+    )
+
+    private fun reportEachRequestKind(afterEach: () -> Unit = {}) = requestReportKinds.forEach { report ->
+        report()
+        afterEach()
+    }
+
+    private fun blockedTracker(
+        documentUrl: String = REQUEST_SITE,
+        entity: TestingEntity? = null,
+    ) = TrackingEvent(
+        documentUrl = documentUrl,
+        trackerUrl = "https://tracker.example/pixel.js",
+        categories = null,
+        entity = entity,
+        surrogateId = null,
+        status = TrackerStatus.BLOCKED,
+        type = TrackerType.OTHER,
+    )
+
+    private fun advanceRequestSiteUpdateTimeBy(millis: Long) {
+        coroutineRule.testDispatcher.scheduler.apply {
+            advanceTimeBy(millis)
+            runCurrent()
+        }
     }
 }

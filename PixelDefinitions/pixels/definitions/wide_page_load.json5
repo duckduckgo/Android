@@ -64,6 +64,11 @@
                 "type": "boolean"
             },
             {
+                "key": "feature.data.ext.request_site_updates_batched",
+                "description": "Whether request-triggered privacy dashboard updates were batched during this load. Temporary, for the batching rollout.",
+                "type": "boolean"
+            },
+            {
                 "key": "feature.data.ext.webview_version",
                 "description": "WebView major version",
                 "type": "string"

@@ -64,7 +64,7 @@ interface PageLoadWideEvent {
      * @param navigationId Identifies this load for every measurement reported against it later. Must be unique for the
      * lifetime of the process, and the same value must be passed to every other callback for this load.
      */
-    fun onPageStarted(tabId: String, url: String, navigationId: Long)
+    fun onPageStarted(tabId: String, url: String, navigationId: Long, batchRequestSiteUpdates: Boolean)
 
     /**
      * Called when a page becomes visible to the user.
@@ -138,7 +138,7 @@ class RealPageLoadWideEvent @Inject constructor(
     private val mutex = Mutex()
     private val activeFlows = ConcurrentHashMap<String, PageLoadState>()
 
-    override fun onPageStarted(tabId: String, url: String, navigationId: Long) {
+    override fun onPageStarted(tabId: String, url: String, navigationId: Long, batchRequestSiteUpdates: Boolean) {
         val startedAt = currentTimeProvider.elapsedRealtime()
         coroutineScope.launch {
             mutex.withLock {
@@ -152,6 +152,7 @@ class RealPageLoadWideEvent @Inject constructor(
 
                 val result = wideEventClient.flowStart(
                     name = PAGE_LOAD_FEATURE_NAME,
+                    metadata = mapOf(KEY_REQUEST_SITE_UPDATES_BATCHED to batchRequestSiteUpdates.toString()),
                     cleanupPolicy = CleanupPolicy.OnTimeout(CLEANUP_TIMEOUT),
                     samplingProbability = SAMPLING_PROBABILITY,
                     definition = WideEventDefinition(version = DEFINITION_VERSION),
@@ -414,7 +415,7 @@ class RealPageLoadWideEvent @Inject constructor(
         const val SAMPLING_PROBABILITY = 0.05f
         val CONTENT_SCOPE_BUCKETS_MS: List<Long> = listOf(5, 10, 25, 50, 100, 200, 400, 800, 1600, 3200, 6400)
         const val PAGE_LOAD_FEATURE_NAME = "page-load"
-        val DEFINITION_VERSION = WideEventDefinition.Version(minor = 0, patch = 1)
+        val DEFINITION_VERSION = WideEventDefinition.Version(minor = 0, patch = 2)
         const val STEP_PAGE_START = "page_start"
         const val STEP_PAGE_VISIBLE = "page_visible"
         const val STEP_PAGE_ESCAPED_FIXED_PROGRESS = "page_escaped_fixed_progress"
@@ -438,6 +439,7 @@ class RealPageLoadWideEvent @Inject constructor(
         const val KEY_ACTIVE_REQUESTS_ON_LOAD_START = "active_requests_on_load_start"
         const val KEY_CONCURRENT_REQUESTS_ON_FINISH = "concurrent_requests_on_finish"
         const val KEY_CANCELLATION_REASON = "cancellation_reason"
+        const val KEY_REQUEST_SITE_UPDATES_BATCHED = "request_site_updates_batched"
         const val REASON_SUPERSEDED_SAME_URL = "superseded_same_url"
         const val REASON_SUPERSEDED_DIFFERENT_URL = "superseded_different_url"
         const val FIXED_PROGRESS_THRESHOLD = 50
