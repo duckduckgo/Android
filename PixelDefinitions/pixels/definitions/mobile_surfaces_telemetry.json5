@@ -37,7 +37,7 @@
     "m_product_telemetry_surface_usage_serp_daily": {
         "description": "Fires when a SERP is loaded (daily unique)",
         "owners": ["catalinradoiu"],
-        "triggers": ["search_ddg"],
+        "triggers": ["page_load", "search_ddg"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
