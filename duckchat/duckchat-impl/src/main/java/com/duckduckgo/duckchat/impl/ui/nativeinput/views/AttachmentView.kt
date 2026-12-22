@@ -260,6 +260,9 @@ class AttachmentView(
 
     private fun setupContainerViews(container: FrameLayout, vm: AttachmentViewModel) {
         if (thumbnailsLayout != null) return
+        // The widget creates a new attachment view each time it is attached, and the old view's row would otherwise stay
+        // in the container underneath the new one.
+        container.removeAllViews()
 
         val layout = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
