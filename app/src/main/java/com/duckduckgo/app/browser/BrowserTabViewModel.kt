@@ -4691,8 +4691,14 @@ class BrowserTabViewModel @Inject constructor(
     }
 
     private fun recoverTabWithQuery(query: String) {
-        closeCurrentTab()
-        command.value = OpenInNewTab(query)
+        if (customTab != null) {
+            closeCurrentTab()
+            command.value = OpenInNewTab(query)
+        } else {
+            viewModelScope.launch {
+                (tabRepository as TabAtomicOperations).replaceTabWithNewTab(tabId, query)
+            }
+        }
     }
 
     override fun redirectTriggeredByGpc() {
