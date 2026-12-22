@@ -26,7 +26,8 @@ interface DaxUrlFactory {
     fun parseHost(host: String): DaxHost?
 
     /**
-     * The threat-feed canonical form of [url].
+     * The threat-feed canonical form of [url]. `www.` is stripped once, before the host is cut to its last six
+     * labels, so the resulting [DaxUrl.host] can still start with `www.`.
      * Returns [url] unchanged when it can't be canonicalized.
      */
     fun canonicalizeForThreatFeed(url: DaxUrl): DaxUrl

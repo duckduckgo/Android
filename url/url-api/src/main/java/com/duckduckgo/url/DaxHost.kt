@@ -17,7 +17,7 @@
 package com.duckduckgo.url
 
 /**
- * A normalized host: lowercased, Punycode, `www.` stripped, so `WWW.Example.com` equals `example.com`.
+ * A normalized host: lowercased, Punycode, one leading `www.` stripped, so `WWW.Example.com` equals `example.com`.
  * IP literals and `localhost` are hosts too. The host String is not exposed. `toString` is for logs only.
  */
 interface DaxHost {
