@@ -26,8 +26,6 @@ import android.widget.RemoteViews
 import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.global.DuckDuckGoApplication
-import com.duckduckgo.app.pixels.AppPixelName.SEARCH_WIDGET_ADDED
-import com.duckduckgo.app.pixels.AppPixelName.SEARCH_WIDGET_DELETED
 import com.duckduckgo.app.systemsearch.SystemSearchActivity
 import dev.zacsweers.metro.HasMemberInjections
 import kotlinx.coroutines.CoroutineScope
@@ -71,9 +69,7 @@ open class SearchWidget(
 
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
-        appCoroutineScope.launch {
-            searchWidgetLifecycleDelegate.handleOnWidgetEnabled(SEARCH_WIDGET_ADDED)
-        }
+        searchWidgetLifecycleDelegate.handleOnWidgetEnabled(SearchWidgetType.SEARCH)
     }
 
     override fun onUpdate(
@@ -82,6 +78,7 @@ open class SearchWidget(
         appWidgetIds: IntArray,
     ) {
         logcat { "SearchWidget onUpdate" }
+        searchWidgetLifecycleDelegate.handleOnWidgetUpdated(SearchWidgetType.SEARCH)
         // There may be multiple widgets active, so update all of them
         for (appWidgetId in appWidgetIds) {
             logcat { "SearchWidget onUpdate called for widget id = $appWidgetId" }
@@ -146,7 +143,7 @@ open class SearchWidget(
 
     override fun onDisabled(context: Context?) {
         super.onDisabled(context)
-        searchWidgetLifecycleDelegate.handleOnWidgetDisabled(SEARCH_WIDGET_DELETED)
+        searchWidgetLifecycleDelegate.handleOnWidgetDisabled(SearchWidgetType.SEARCH, javaClass)
     }
 
     companion object {

@@ -8,42 +8,42 @@
         "parameters": ["appVersion"]
     },
     "m_search_and_favorites_widget_added": {
-        "description": "Triggered when a Search and Favorites widget is added on home screen",
+        "description": "Triggered when the first widget of this type (Search and Favorites) is added on home screen. Adding more widgets of this type or rebooting does not trigger it",
         "owners": ["anikiki"],
         "triggers": ["other"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_search_and_favorites_widget_deleted": {
-        "description": "Triggered when a Search and Favorites widget is removed from home screen",
+        "description": "Triggered when the last widget of this type (Search and Favorites) is removed from home screen",
         "owners": ["anikiki"],
         "triggers": ["other"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_search_widget_added": {
-        "description": "Triggered when a Simple Search widget is added on home screen",
+        "description": "Triggered when the first widget of this type (Simple Search) is added on home screen. Adding more widgets of this type or rebooting does not trigger it. Light and dark Simple Search widgets count as one type",
         "owners": ["anikiki"],
         "triggers": ["other"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_search_widget_deleted": {
-        "description": "Triggered when a Simple Search widget is removed from home screen",
+        "description": "Triggered when the last widget of this type (Simple Search) is removed from home screen. Light and dark Simple Search widgets count as one type",
         "owners": ["anikiki"],
         "triggers": ["other"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_search_only_widget_added": {
-        "description": "Triggered when a Search Only (no AI) widget is added on home screen",
+        "description": "Triggered when the first widget of this type (Search Only, no AI) is added on home screen. Adding more widgets of this type or rebooting does not trigger it",
         "owners": ["anikiki"],
         "triggers": ["other"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_search_only_widget_deleted": {
-        "description": "Triggered when a Search Only (no AI) widget is removed from home screen",
+        "description": "Triggered when the last widget of this type (Search Only, no AI) is removed from home screen",
         "owners": ["anikiki"],
         "triggers": ["other"],
         "suffixes": ["form_factor"],
