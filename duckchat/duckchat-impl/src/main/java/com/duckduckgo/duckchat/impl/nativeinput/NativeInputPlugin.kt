@@ -67,6 +67,9 @@ interface NativeInputHost {
     /** Remove the input text from [start] up to, not including, [end] and leave the caret at [start]. Focus and the keyboard stay as they are. */
     fun removeInputText(start: Int, end: Int)
 
+    /** Whether the list of open tabs for an `@` mention is showing. While it is, the input's own suggestions stay hidden. */
+    fun setTabSuggestionsShowing(showing: Boolean)
+
     /** The send button was tapped. */
     fun onSubmitClicked()
 

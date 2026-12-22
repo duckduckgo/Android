@@ -55,7 +55,7 @@ class TabSuggestionsViewModel @Inject constructor(
     private val duckChatFeature: DuckChatFeature,
     private val dispatchers: DispatcherProvider,
     private val duckChatPixels: DuckChatPixels,
-    nativeInputStateProvider: NativeInputStateProvider,
+    private val nativeInputStateProvider: NativeInputStateProvider,
 ) : ViewModel() {
 
     /** [tag] is the mention [suggestions] answer. Null when there is no mention. */
@@ -97,6 +97,9 @@ class TabSuggestionsViewModel @Inject constructor(
         }
         .onEach { onListChanged(showsRows = it.suggestions.isNotEmpty()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ViewState())
+
+    /** Whether the input of [inputTabId] sits at the bottom of the screen, so the list opens above it rather than below. */
+    fun isInputAtBottom(inputTabId: String): Boolean = nativeInputStateProvider.stateForTab(inputTabId).value.isBottom
 
     fun onInputChanged(
         inputTabId: String,

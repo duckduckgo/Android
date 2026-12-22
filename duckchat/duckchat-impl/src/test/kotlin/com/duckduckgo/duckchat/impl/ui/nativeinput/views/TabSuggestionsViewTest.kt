@@ -16,20 +16,20 @@
 
 package com.duckduckgo.duckchat.impl.ui.nativeinput.views
 
+import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.core.view.children
-import androidx.core.view.isVisible
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.common.test.CoroutineTestRule
-import com.duckduckgo.common.ui.view.listitem.OneLineListItem
 import com.duckduckgo.common.utils.ViewViewModelFactory
 import com.duckduckgo.common.utils.plugins.view_model.ViewModelFactoryPlugin
 import com.duckduckgo.common.utils.plugins.view_model.ViewViewModelFactoryPluginPoint
 import com.duckduckgo.di.android.AndroidInjector
 import com.duckduckgo.di.android.HasInjector
+import com.duckduckgo.duckchat.impl.R
 import com.duckduckgo.duckchat.impl.nativeinput.NativeInputHost
 import com.duckduckgo.duckchat.impl.pixel.TabAttachmentSource
 import com.duckduckgo.duckchat.impl.ui.AttachmentViewModel
@@ -50,6 +50,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -90,8 +91,7 @@ class TabSuggestionsViewTest {
     fun whenThereIsNoMentionThenTheListIsHidden() {
         attach()
 
-        assertFalse(view.isVisible)
-        assertFalse(container.isVisible)
+        assertFalse(isListShowing())
     }
 
     @Test
@@ -100,9 +100,9 @@ class TabSuggestionsViewTest {
 
         state.value = offering(suggestion("a", "Page A"), suggestion("b", "Page B"))
 
-        assertTrue(view.isVisible)
-        assertTrue(container.isVisible)
-        assertEquals(listOf("Page A", "Page B"), rows().map { it.primaryTextString })
+        assertTrue(isListShowing())
+        assertEquals(listOf("Page A", "Page B"), rows().map { it.text(R.id.tabSuggestionRowTitle) })
+        assertEquals(listOf("example.com", "example.com"), rows().map { it.text(R.id.tabSuggestionRowHost) })
         assertEquals(listOf("Page A", "Page B"), rows().map { it.contentDescription })
         assertTrue(rows().all { it.isEnabled })
     }
@@ -114,9 +114,30 @@ class TabSuggestionsViewTest {
 
         state.value = ViewState()
 
-        assertFalse(view.isVisible)
-        assertFalse(container.isVisible)
+        assertFalse(isListShowing())
         assertTrue(rows().isEmpty())
+    }
+
+    @Test
+    fun whenTheListShowsAndHidesThenTheHostIsTold() {
+        attach()
+
+        state.value = offering(suggestion("a", "Page A"))
+        state.value = ViewState()
+
+        inOrder(host) {
+            verify(host).setTabSuggestionsShowing(true)
+            verify(host).setTabSuggestionsShowing(false)
+        }
+    }
+
+    @Test
+    fun whenTheListWasNeverShownThenTheHostIsNotTold() {
+        attach()
+
+        state.value = ViewState(tag = TagQuery(atIndex = 0, query = "x"))
+
+        verify(host, never()).setTabSuggestionsShowing(any())
     }
 
     @Test
@@ -125,7 +146,7 @@ class TabSuggestionsViewTest {
 
         state.value = offering(suggestion("a", "Page A", enabled = false))
 
-        assertTrue(view.isVisible)
+        assertTrue(isListShowing())
         assertFalse(rows().single().isEnabled)
     }
 
@@ -181,8 +202,7 @@ class TabSuggestionsViewTest {
         state.value = offering(suggestion("a", "Page A"))
 
         verify(viewModel, never()).onInputChanged(any(), any(), any(), any())
-        assertFalse(view.isVisible)
-        assertFalse(container.isVisible)
+        assertFalse(isListShowing())
     }
 
     @Test
@@ -194,8 +214,7 @@ class TabSuggestionsViewTest {
         state.value = offering(suggestion("a", "Page A"))
 
         verify(viewModel, never()).onInputChanged(any(), any(), any(), any())
-        assertFalse(view.isVisible)
-        assertFalse(container.isVisible)
+        assertFalse(isListShowing())
     }
 
     @Test
@@ -221,18 +240,14 @@ class TabSuggestionsViewTest {
         val plugin: ViewModelFactoryPlugin = mock()
         whenever(plugin.create(TabSuggestionsViewModel::class.java)).thenReturn(viewModel)
         whenever(plugin.create(AttachmentViewModel::class.java)).thenReturn(attachmentViewModel)
-        val root = FrameLayout(activity).apply {
-            setViewTreeLifecycleOwner(activity)
-            setViewTreeViewModelStoreOwner(activity)
-            addView(container)
-        }
         view = TabSuggestionsView(activity).apply {
             this.host = this@TabSuggestionsViewTest.host
             viewModelFactory = ViewViewModelFactory(ViewViewModelFactoryPluginPoint(setOf(plugin)))
             faviconManager = mock()
         }
         container.addView(view)
-        shadowOf(view).callOnAttachedToWindow()
+        // The list is a popup anchored to the input, so the view needs a real window to show it from.
+        activity.setContentView(container)
     }
 
     private fun inputListener(): (String, Int, Int) -> Unit {
@@ -241,7 +256,14 @@ class TabSuggestionsViewTest {
         return listener.firstValue
     }
 
-    private fun rows() = view.children.filterIsInstance<OneLineListItem>().toList()
+    private fun shownList(): ViewGroup? =
+        (shadowOf(activity.application).latestPopupWindow?.takeIf { it.isShowing }?.contentView as? ViewGroup)?.getChildAt(0) as? ViewGroup
+
+    private fun isListShowing() = shownList() != null
+
+    private fun rows(): List<View> = shownList()?.children?.filter { it.findViewById<View>(R.id.tabSuggestionRowTitle) != null }?.toList().orEmpty()
+
+    private fun View.text(id: Int) = findViewById<TextView>(id).text.toString()
 
     private fun offering(vararg suggestions: TabSuggestion) = ViewState(tag = TagQuery(atIndex = 0, query = ""), suggestions = suggestions.toList())
 

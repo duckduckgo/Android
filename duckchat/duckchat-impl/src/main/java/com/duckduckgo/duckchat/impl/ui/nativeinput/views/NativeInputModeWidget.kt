@@ -408,6 +408,8 @@ class NativeInputModeWidget @JvmOverloads constructor(
     private var askAboutPageAction: (() -> Unit)? = null
     private var pageContextRemovedAction: (() -> Unit)? = null
     private var inputChangedListener: ((text: String, selectionStart: Int, selectionEnd: Int) -> Unit)? = null
+
+    private var tabSuggestionsShowing = false
     private var pendingPageContext: PageContextAttachment? = null
     private var pendingAttachmentsTabId: String? = null
     private var pendingTextSelection: String? = null
@@ -1829,6 +1831,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
         }
 
         fun showSuggestions(query: String) {
+            if (tabSuggestionsShowing) return
             fetchChatTabSuggestions(lifecycleOwner, query, ensureBinding())
         }
 
@@ -1851,7 +1854,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
             // cover when there will be content to show (see [shouldShowChatSuggestionsCoverOnSelect]);
             // covering an empty result and then clearing it produces a visible flash.
             val recentChatsExpected = chatSuggestionsUserEnabled && viewModel.hadRecentChats()
-            if (shouldShowChatSuggestionsCoverOnSelect(inputText = text, recentChatsExpected = recentChatsExpected)) {
+            if (!tabSuggestionsShowing && shouldShowChatSuggestionsCoverOnSelect(inputText = text, recentChatsExpected = recentChatsExpected)) {
                 onShowSuggestions(ensureBinding().adapter)
             }
             showSuggestions(text)
@@ -1949,7 +1952,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
                 query = query,
                 isHistoryAvailable = viewModel.isHistoryAvailable.value,
                 onCommit = { hasContent ->
-                    if (hasContent) {
+                    if (hasContent && !tabSuggestionsShowing) {
                         onShowSuggestions?.invoke(binding.adapter)
                     } else {
                         onClearSuggestions?.invoke(true)
@@ -2043,6 +2046,16 @@ class NativeInputModeWidget @JvmOverloads constructor(
         if (start < 0 || start >= end || end > text.length) return
         text.delete(start, end)
         inputField.setSelection(start)
+    }
+
+    override fun setTabSuggestionsShowing(showing: Boolean) {
+        if (tabSuggestionsShowing == showing) return
+        tabSuggestionsShowing = showing
+        if (showing) {
+            hideChatSuggestions(hideList = true)
+        } else if (!isSearchMode()) {
+            refreshChatSuggestionsAction?.invoke()
+        }
     }
 
     private fun notifyInputChanged() {
