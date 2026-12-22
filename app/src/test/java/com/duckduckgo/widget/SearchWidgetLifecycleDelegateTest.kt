@@ -23,6 +23,8 @@ import com.duckduckgo.widget.api.HomeScreenWidgetLifecycle
 import org.junit.Test
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 
 class SearchWidgetLifecycleDelegateTest {
 
@@ -48,5 +50,13 @@ class SearchWidgetLifecycleDelegateTest {
             verify(homeScreenWidgetLifecycle).onWidgetDisabled()
             verify(pixel).fire(SEARCH_WIDGET_DELETED)
         }
+    }
+
+    @Test
+    fun whenWidgetEnabledAgainAfterRebootThenAddedPixelNotFiredAgain() {
+        testee.handleOnWidgetEnabled(SEARCH_WIDGET_ADDED)
+        testee.handleOnWidgetEnabled(SEARCH_WIDGET_ADDED)
+
+        verify(pixel, times(1)).fire(SEARCH_WIDGET_ADDED)
     }
 }
