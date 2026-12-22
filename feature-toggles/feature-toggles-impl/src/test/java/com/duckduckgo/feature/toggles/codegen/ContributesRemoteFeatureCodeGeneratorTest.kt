@@ -36,7 +36,10 @@ import com.duckduckgo.feature.toggles.api.Toggle.State.CohortName
 import com.duckduckgo.feature.toggles.codegen.ContributesRemoteFeatureCodeGeneratorTest.Cohorts.BLUE
 import com.duckduckgo.feature.toggles.codegen.ContributesRemoteFeatureCodeGeneratorTest.Cohorts.CONTROL
 import com.duckduckgo.feature.toggles.fakes.FakeFeatureTogglesCallback
+import com.duckduckgo.feature.toggles.internal.api.FeatureTogglesCallback
 import com.duckduckgo.privacy.config.api.PrivacyFeaturePlugin
+import com.duckduckgo.url.DaxHost
+import com.duckduckgo.url.DaxUrlFactory
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import kotlinx.coroutines.test.runTest
@@ -142,6 +145,31 @@ class ContributesRemoteFeatureCodeGeneratorTest {
                 annotation.annotationClass.java.isAnnotationPresent(javax.inject.Qualifier::class.java)
             },
         )
+    }
+
+    @Test
+    fun `the generated feature resolves exception domains through the DaxUrlFactory`() = runTest {
+        val host: DaxHost = mock()
+        val daxUrlFactory: DaxUrlFactory = mock()
+        whenever(daxUrlFactory.parseHost("example.com")).thenReturn(host)
+        val proxyModule = Class.forName("com.duckduckgo.feature.toggles.codegen.TestTriggerFeature_ProxyModule")
+        val instance = proxyModule.getField("INSTANCE").get(null)
+        val method = proxyModule.methods.single { it.name == "providesTestTriggerFeature" }
+        val arguments = method.parameterTypes.map { type ->
+            when (type) {
+                Toggle.Store::class.java -> toggleStore
+                FeatureTogglesCallback::class.java -> featureTogglesCallback
+                AppBuildConfig::class.java -> appBuildConfig
+                VariantManager::class.java -> variantManager
+                DaxUrlFactory::class.java -> daxUrlFactory
+                else -> error("Unexpected parameter $type")
+            }
+        }
+        val feature = method.invoke(instance, *arguments.toTypedArray()) as TestTriggerFeature
+
+        feature.self().setRawStoredState(Toggle.State(exceptions = listOf(FeatureException("example.com", reason = null))))
+
+        assertEquals(listOf(host), feature.self().getExceptionDomains())
     }
 
     @Test
