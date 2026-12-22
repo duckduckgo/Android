@@ -69,7 +69,6 @@ import com.duckduckgo.sync.api.engine.SyncEngine.SyncTrigger.FEATURE_READ
 import com.duckduckgo.sync.api.favicons.FaviconsFetchingPrompt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -78,6 +77,8 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import logcat.logcat
 import javax.inject.Inject
@@ -135,6 +136,7 @@ class BookmarksViewModel @Inject constructor(
     val command: SingleLiveEvent<Command> = SingleLiveEvent()
     private val hiddenIds = MutableStateFlow(HiddenBookmarksIds())
     private var observerJob: Job? = null
+    private val observerMutex = Mutex()
 
     data class HiddenBookmarksIds(val items: List<String> = emptyList())
 
@@ -293,10 +295,11 @@ class BookmarksViewModel @Inject constructor(
 
     /** Replaces the running observer, so the current folder and the search never overwrite each other. */
     private fun observe(block: suspend () -> Unit) {
-        val previousJob = observerJob
+        // cancelled here because a job that is cancelled before it starts can't cancel the one before it
+        observerJob?.cancel()
         observerJob = viewModelScope.launch(dispatcherProvider.io()) {
-            previousJob?.cancelAndJoin()
-            block()
+            // a cancelled observer keeps the lock until it finishes
+            observerMutex.withLock { block() }
         }
     }
 

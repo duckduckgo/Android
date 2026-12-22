@@ -25,6 +25,7 @@ import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.autofill.api.ImportFromGoogleAvailability
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.test.InstantSchedulersRule
+import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.savedsites.api.SavedSitesRepository
 import com.duckduckgo.savedsites.api.models.BookmarkFolder
 import com.duckduckgo.savedsites.api.models.BookmarkFolderItem
@@ -44,16 +45,23 @@ import com.duckduckgo.savedsites.impl.store.SortingMode.NAME
 import com.duckduckgo.sync.api.engine.SyncEngine
 import com.duckduckgo.sync.api.engine.SyncEngine.SyncTrigger.FEATURE_READ
 import com.duckduckgo.sync.api.favicons.FaviconsFetchingPrompt
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.kotlin.*
+import kotlin.coroutines.CoroutineContext
 
 @SuppressLint("DenyListedApi")
 class BookmarksViewModelTest {
@@ -107,7 +115,7 @@ class BookmarksViewModelTest {
         ),
     )
 
-    private fun createTestee(): BookmarksViewModel {
+    private fun createTestee(dispatcherProvider: DispatcherProvider = coroutineRule.testDispatcherProvider): BookmarksViewModel {
         val testee = BookmarksViewModel(
             savedSitesRepository,
             faviconManager,
@@ -116,7 +124,7 @@ class BookmarksViewModelTest {
             syncEngine,
             faviconsFetchingPrompt,
             bookmarksDataStore,
-            coroutineRule.testDispatcherProvider,
+            dispatcherProvider,
             importFromGoogleAvailability,
             coroutineRule.testScope,
         )
@@ -402,6 +410,58 @@ class BookmarksViewModelTest {
         savedSitesFlow.value = SavedSites(emptyList(), listOf(bookmark.copy(id = "new")))
 
         assertEquals(listOf("new"), testee.displayedBookmarkIds())
+    }
+
+    @Test
+    fun whenObserversAreSwitchedBeforeTheyStartThenOnlyTheLastOneKeepsRunning() = runTest {
+        val firstFolder = MutableStateFlow(SavedSites(emptyList(), listOf(bookmark.copy(id = "first"))))
+        val lastFolder = MutableStateFlow(SavedSites(emptyList(), listOf(bookmark.copy(id = "last"))))
+        whenever(savedSitesRepository.getSavedSites("first")).thenReturn(firstFolder)
+        whenever(savedSitesRepository.getSavedSites("last")).thenReturn(lastFolder)
+        val io = NewestFirstDispatcher()
+        val testee = createTestee(io.asIoDispatcher())
+        testee.fetchBookmarksAndFolders("first")
+        io.runAll()
+
+        testee.fetchAllBookmarksAndFolders()
+        testee.fetchBookmarksAndFolders("last")
+        io.runAll()
+        firstFolder.value = SavedSites(emptyList(), listOf(bookmark.copy(id = "stale")))
+        io.runAll()
+
+        assertEquals(listOf("last"), testee.displayedBookmarkIds())
+        assertEquals(0, firstFolder.subscriptionCount.value)
+    }
+
+    @Test
+    fun whenObserversAreSwitchedThenTheLastOneWaitsForTheFirstToFinish() = runTest {
+        val firstCanFinish = CompletableDeferred<Unit>()
+        val lastFolder = MutableStateFlow(SavedSites(emptyList(), listOf(bookmark.copy(id = "last"))))
+        whenever(savedSitesRepository.getSavedSites("first")).thenReturn(
+            flow {
+                try {
+                    awaitCancellation()
+                } finally {
+                    withContext(NonCancellable) { firstCanFinish.await() }
+                }
+            },
+        )
+        whenever(savedSitesRepository.getSavedSites("last")).thenReturn(lastFolder)
+        val io = NewestFirstDispatcher()
+        val testee = createTestee(io.asIoDispatcher())
+        testee.fetchBookmarksAndFolders("first")
+        io.runAll()
+
+        testee.fetchAllBookmarksAndFolders()
+        testee.fetchBookmarksAndFolders("last")
+        io.runAll()
+
+        assertEquals(0, lastFolder.subscriptionCount.value)
+
+        firstCanFinish.complete(Unit)
+        io.runAll()
+
+        assertEquals(listOf("last"), testee.displayedBookmarkIds())
     }
 
     @Test
@@ -802,4 +862,21 @@ class BookmarksViewModelTest {
 
     private fun BookmarksViewModel.displayedBookmarkIds() =
         itemsToDisplay.value?.filterIsInstance<BookmarksAdapter.BookmarkItem>()?.map { it.bookmark.id }
+
+    private fun NewestFirstDispatcher.asIoDispatcher() = object : DispatcherProvider by coroutineRule.testDispatcherProvider {
+        override fun io() = this@asIoDispatcher
+    }
+
+    /** Runs the newest task first, as a thread pool can, so a job can be cancelled before it starts. */
+    private class NewestFirstDispatcher : CoroutineDispatcher() {
+        private val tasks = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            tasks.addLast(block)
+        }
+
+        fun runAll() {
+            while (tasks.isNotEmpty()) tasks.removeLast().run()
+        }
+    }
 }
