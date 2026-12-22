@@ -30,7 +30,7 @@
     "m_product_telemetry_surface_usage_serp": {
         "description": "Fires when a SERP is loaded (total impressions)",
         "owners": ["catalinradoiu"],
-        "triggers": ["search_ddg"],
+        "triggers": ["page_load", "search_ddg"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
