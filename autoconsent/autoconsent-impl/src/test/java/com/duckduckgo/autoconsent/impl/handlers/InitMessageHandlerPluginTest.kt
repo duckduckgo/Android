@@ -198,12 +198,9 @@ class InitMessageHandlerPluginTest {
 
         val initResp = jsonToInitResp(shadowOf(webView).lastEvaluatedJavascript)
         assertEquals("optOut", initResp!!.config.autoAction)
-        assertTrue(initResp.config.enablePrehide)
         assertTrue(initResp.config.enabled)
-        assertTrue(initResp.config.enableHeuristicDetection)
         assertEquals("tier2", initResp.config.heuristicMode)
         assertNotNull(initResp.rules.compact)
-        assertEquals(20, initResp.config.detectRetries)
         assertEquals("initResp", initResp.type)
     }
 
@@ -217,12 +214,9 @@ class InitMessageHandlerPluginTest {
 
         val initResp = jsonToInitResp(shadowOf(webView).lastEvaluatedJavascript)
         assertEquals("optOut", initResp!!.config.autoAction)
-        assertTrue(initResp.config.enablePrehide)
         assertTrue(initResp.config.enabled)
-        assertTrue(initResp.config.enableHeuristicDetection)
         assertEquals("tier1", initResp.config.heuristicMode)
         assertNotNull(initResp.rules.compact)
-        assertEquals(20, initResp.config.detectRetries)
         assertEquals("initResp", initResp.type)
     }
 
@@ -240,11 +234,8 @@ class InitMessageHandlerPluginTest {
         val result = shadow.lastEvaluatedJavascript
         val initResp = jsonToInitResp(result)
         assertEquals("optOut", initResp!!.config.autoAction)
-        assertTrue(initResp.config.enablePrehide)
         assertTrue(initResp.config.enabled)
-        assertTrue(initResp.config.enableHeuristicDetection)
         assertNotNull(initResp.rules.compact)
-        assertEquals(20, initResp.config.detectRetries)
         assertEquals("initResp", initResp.type)
     }
 
@@ -403,44 +394,11 @@ class InitMessageHandlerPluginTest {
     }
 
     @Test
-    fun whenHeuristicPopupSearchTimeoutIsSetThenConfigUsesIt() {
-        settingsRepository.userSetting = true
-        settingsCache.updateSettings(settingsWithTimeoutField("\"heuristicPopupSearchTimeout\": 250,"))
-
-        initHandlerPlugin.process(initHandlerPlugin.supportedTypes.first(), message(), webView, mockCallback)
-
-        assertEquals(250, jsonToInitResp(shadowOf(webView).lastEvaluatedJavascript)!!.config.heuristicPopupSearchTimeout)
-    }
-
-    @Test
-    fun whenHeuristicPopupSearchTimeoutIsMissingOrInvalidThenConfigUsesDefault() {
-        settingsRepository.userSetting = true
-        listOf(
-            "",
-            "\"heuristicPopupSearchTimeout\": null,",
-            "\"heuristicPopupSearchTimeout\": 0,",
-            "\"heuristicPopupSearchTimeout\": -5,",
-            "\"heuristicPopupSearchTimeout\": 12.5,",
-            "\"heuristicPopupSearchTimeout\": \"250\",",
-        ).forEach { timeoutField ->
-            settingsCache.updateSettings(settingsWithTimeoutField(timeoutField))
-
-            initHandlerPlugin.process(initHandlerPlugin.supportedTypes.first(), message(), webView, mockCallback)
-
-            assertEquals(
-                timeoutField,
-                InitMessageHandlerPlugin.DEFAULT_HEURISTIC_POPUP_SEARCH_TIMEOUT_MS,
-                jsonToInitResp(shadowOf(webView).lastEvaluatedJavascript)!!.config.heuristicPopupSearchTimeout,
-            )
-        }
-    }
-
-    @Test
-    fun whenSettingsHaveExtraKeysThenConfigPassesThemAsRemoteSettingsWithoutRules() {
+    fun whenSettingsHaveExtraKeysThenConfigPassesThemAsRemoteDefaultsWithoutRules() {
         settingsRepository.userSetting = true
         settingsCache.updateSettings(
             """
-            {"disabledCMPs": ["cmp-a"], "detectMultipleCmps": true, "someFutureKey": 1, "nested": {"a": ["x", false]},
+            {"disabledCMPs": ["cmp-a"], "heuristicPopupSearchTimeout": 250, "someFutureKey": true, "nested": {"a": ["x", false]},
              "compactRuleList": {"v": 1, "s": [], "r": []}}
             """.trimIndent(),
         )
@@ -448,29 +406,29 @@ class InitMessageHandlerPluginTest {
         initHandlerPlugin.process(initHandlerPlugin.supportedTypes.first(), message(), webView, mockCallback)
 
         val js = shadowOf(webView).lastEvaluatedJavascript
-        val remoteSettings = jsonToInitResp(js)!!.config.remoteSettings!!
-        assertEquals(true, remoteSettings["detectMultipleCmps"])
-        assertEquals(1.0, remoteSettings["someFutureKey"])
-        assertEquals(listOf("cmp-a"), remoteSettings["disabledCMPs"])
-        assertEquals(mapOf("a" to listOf("x", false)), remoteSettings["nested"])
-        assertFalse(remoteSettings.containsKey("compactRuleList"))
+        val remoteDefaults = jsonToInitResp(js)!!.config.remoteDefaults!!
+        assertEquals(250.0, remoteDefaults["heuristicPopupSearchTimeout"])
+        assertEquals(true, remoteDefaults["someFutureKey"])
+        assertEquals(listOf("cmp-a"), remoteDefaults["disabledCMPs"])
+        assertEquals(mapOf("a" to listOf("x", false)), remoteDefaults["nested"])
+        assertFalse(remoteDefaults.containsKey("compactRuleList"))
         assertFalse(js.contains("compactRuleList"))
     }
 
     @Test
-    fun whenSettingsHaveOnlyRulesThenRemoteSettingsIsEmpty() {
+    fun whenSettingsHaveOnlyRulesThenRemoteDefaultsIsEmpty() {
         settingsCache.updateSettings("{\"compactRuleList\": {\"v\": 1, \"s\": [], \"r\": []}}")
 
-        assertEquals(emptyMap<String, Any?>(), settingsCache.getRemoteSettings())
+        assertEquals(emptyMap<String, Any?>(), settingsCache.getRemoteDefaults())
     }
 
     @Test
-    fun whenSettingsAreUpdatedThenRemoteSettingsFollowThem() {
-        settingsCache.updateSettings(settingsWithTimeoutField("\"someFutureKey\": \"a\","))
-        assertEquals("a", settingsCache.getRemoteSettings()!!["someFutureKey"])
+    fun whenSettingsAreUpdatedThenRemoteDefaultsFollowThem() {
+        settingsCache.updateSettings(settingsWithField("\"someFutureKey\": \"a\","))
+        assertEquals("a", settingsCache.getRemoteDefaults()!!["someFutureKey"])
 
-        settingsCache.updateSettings(settingsWithTimeoutField(""))
-        assertFalse(settingsCache.getRemoteSettings()!!.containsKey("someFutureKey"))
+        settingsCache.updateSettings(settingsWithField(""))
+        assertFalse(settingsCache.getRemoteDefaults()!!.containsKey("someFutureKey"))
     }
 
     @Test
@@ -687,8 +645,8 @@ class InitMessageHandlerPluginTest {
         """.trimIndent()
     }
 
-    private fun settingsWithTimeoutField(timeoutField: String): String {
-        return "{\"disabledCMPs\": [], $timeoutField \"compactRuleList\": {\"v\": 1, \"s\": [], \"r\": []}}"
+    private fun settingsWithField(field: String): String {
+        return "{\"disabledCMPs\": [], $field \"compactRuleList\": {\"v\": 1, \"s\": [], \"r\": []}}"
     }
 
     private fun jsonToInitResp(json: String): InitResp? {

@@ -32,7 +32,7 @@ interface AutoconsentSettingsCache {
     fun getSettings(): AutoconsentSettings?
 
     // Raw remote settings without compactRuleList, passed to the content script as is
-    fun getRemoteSettings(): Map<String, Any?>?
+    fun getRemoteDefaults(): Map<String, Any?>?
 
     fun updateSettings(settingsJson: String)
     fun getHash(): Int
@@ -47,25 +47,25 @@ class RealAutoconsentSettingsCache @Inject constructor() : AutoconsentSettingsCa
 
     private var hash = 0
     private var settings: AutoconsentSettings? = null
-    private var remoteSettings: Map<String, Any?>? = null
+    private var remoteDefaults: Map<String, Any?>? = null
 
     override fun getSettings(): AutoconsentSettings? {
         return settings
     }
 
-    override fun getRemoteSettings(): Map<String, Any?>? {
-        return remoteSettings
+    override fun getRemoteDefaults(): Map<String, Any?>? {
+        return remoteDefaults
     }
 
     override fun updateSettings(settingsJson: String) {
         val moshi = Moshi.Builder().add(JSONObjectAdapter()).build()
         val settingsAdapter = moshi.adapter(AutoconsentSettings::class.java)
         settings = settingsAdapter.fromJson(settingsJson)
-        remoteSettings = parseRemoteSettings(settingsJson)
+        remoteDefaults = parseRemoteDefaults(settingsJson)
         hash = settingsJson.hashCode()
     }
 
-    private fun parseRemoteSettings(settingsJson: String): Map<String, Any?>? {
+    private fun parseRemoteDefaults(settingsJson: String): Map<String, Any?>? {
         return try {
             val reader = JsonReader.of(Buffer().writeUtf8(settingsJson))
             val result = LinkedHashMap<String, Any?>()
