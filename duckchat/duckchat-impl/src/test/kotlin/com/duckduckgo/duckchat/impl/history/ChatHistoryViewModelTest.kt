@@ -280,7 +280,7 @@ class ChatHistoryViewModelTest {
     // --- Fire-all ---
 
     @Test
-    fun `onFireAllRequested with two or more chats sets FireAll confirmation with every chatId including pinned`() = runTest {
+    fun `onFireAllRequested with two or more chats sets FireAll confirmation with every recent chatId and no pinned`() = runTest {
         source.value = listOf(
             item("p", pinned = true),
             item("r1"),
@@ -295,7 +295,7 @@ class ChatHistoryViewModelTest {
 
             val confirming = awaitItem() as Loaded
             assertEquals(
-                ChatHistoryUiState.PendingConfirmation.FireAll(chatIds = setOf("p", "r1", "r2", "r3")),
+                ChatHistoryUiState.PendingConfirmation.FireAll(chatIds = setOf("r1", "r2", "r3")),
                 confirming.confirmation,
             )
             assertTrue(repository.deletedChatIds.isEmpty())
@@ -322,26 +322,7 @@ class ChatHistoryViewModelTest {
     }
 
     @Test
-    fun `onFireAllRequested with exactly one pinned chat sets FireAll confirmation`() = runTest {
-        source.value = listOf(item("p", pinned = true))
-
-        viewModel.uiState.test {
-            awaitInitialLoaded()
-
-            viewModel.onFireAllRequested()
-
-            val confirming = awaitItem() as Loaded
-            assertEquals(
-                ChatHistoryUiState.PendingConfirmation.FireAll(chatIds = setOf("p")),
-                confirming.confirmation,
-            )
-        }
-        assertTrue(dataClearingTrigger.calls.isEmpty())
-        assertTrue(repository.deletedChatIds.isEmpty())
-    }
-
-    @Test
-    fun `onFireAllRequested with only pinned chats and no recent sets FireAll confirmation with the pinned ids`() = runTest {
+    fun `onFireAllRequested with only pinned chats does not ask to delete anything`() = runTest {
         source.value = listOf(
             item("p1", pinned = true),
             item("p2", pinned = true),
@@ -352,13 +333,10 @@ class ChatHistoryViewModelTest {
 
             viewModel.onFireAllRequested()
 
-            val confirming = awaitItem() as Loaded
-            assertEquals(
-                ChatHistoryUiState.PendingConfirmation.FireAll(chatIds = setOf("p1", "p2")),
-                confirming.confirmation,
-            )
-            assertTrue(repository.deletedChatIds.isEmpty())
+            expectNoEvents()
         }
+        assertTrue(dataClearingTrigger.calls.isEmpty())
+        assertTrue(repository.deletedChatIds.isEmpty())
     }
 
     @Test
@@ -375,7 +353,7 @@ class ChatHistoryViewModelTest {
             awaitInitialLoaded()
 
             viewModel.onFireAllRequested()
-            awaitItem() // confirmation = FireAll(5) — p1, p2, r1, r2, r3
+            awaitItem() // confirmation = FireAll(3) — r1, r2, r3
 
             viewModel.onFireAllConfirmed()
 
@@ -423,13 +401,11 @@ class ChatHistoryViewModelTest {
             awaitInitialLoaded()
 
             viewModel.onFireAllRequested()
-            awaitItem() // confirmation = FireAll(3) — p, r1, r2
+            awaitItem() // confirmation = FireAll(2) — r1, r2
             viewModel.onFireAllConfirmed()
             awaitItem() // confirmation cleared
         }
 
-        // ViewModel never touches the repository on the dialog path — production wipes every chat
-        // including Pinned via the dialog-driven Selected dispatch.
         assertEquals(false, repository.deleteAllChatsCalled)
         assertTrue(repository.deletedChatIds.isEmpty())
     }
@@ -891,17 +867,17 @@ class ChatHistoryViewModelTest {
     }
 
     @Test
-    fun `chatUrlsForDialog returns every chat URL including pinned while a FireAll confirmation is pending`() = runTest {
+    fun `chatUrlsForDialog returns every unpinned chat URL while a FireAll confirmation is pending`() = runTest {
         source.value = listOf(item("p", pinned = true), item("r1"), item("r2"))
 
         viewModel.uiState.test {
             awaitInitialLoaded()
 
             viewModel.onFireAllRequested()
-            awaitItem() // FireAll({p, r1, r2})
+            awaitItem() // FireAll({r1, r2})
 
             assertEquals(
-                setOf("https://duck.ai?chatID=p", "https://duck.ai?chatID=r1", "https://duck.ai?chatID=r2"),
+                setOf("https://duck.ai?chatID=r1", "https://duck.ai?chatID=r2"),
                 viewModel.chatUrlsForDialog(),
             )
         }
