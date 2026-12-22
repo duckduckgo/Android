@@ -58,7 +58,7 @@ data class AuditLogDecodeResult(
 )
 
 /**
- * The keys request failed or was rate limited. The caller sends the fetch error pixel, because only it knows who fetched.
+ * The keys request failed or was rate limited.
  * [statusCode] is null when the request got no status. [elapsed] runs from the start of the key fetch to its result.
  */
 data class AuditLogKeyFetchFailure(
