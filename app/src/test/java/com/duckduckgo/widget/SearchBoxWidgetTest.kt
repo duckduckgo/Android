@@ -49,7 +49,13 @@ class SearchBoxWidgetTest {
 
     @Before
     fun setUp() {
-        testee.searchWidgetLifecycleDelegate = SearchWidgetLifecycleDelegate(homeScreenWidgetLifecycle, pixel, mock(), mock())
+        testee.searchWidgetLifecycleDelegate = SearchWidgetLifecycleDelegate(
+            homeScreenWidgetLifecycle,
+            pixel,
+            mock(),
+            mock(),
+            coroutineTestRule.testScope,
+        )
         testee.appCoroutineScope = coroutineTestRule.testScope
     }
 

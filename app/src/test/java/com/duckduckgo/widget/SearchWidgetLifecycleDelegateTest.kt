@@ -29,6 +29,12 @@ import com.duckduckgo.widget.SearchWidgetType.SEARCH
 import com.duckduckgo.widget.SearchWidgetType.SEARCH_AND_FAVORITES
 import com.duckduckgo.widget.SearchWidgetType.SEARCH_ONLY
 import com.duckduckgo.widget.api.HomeScreenWidgetLifecycle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.clearInvocations
@@ -39,6 +45,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SearchWidgetLifecycleDelegateTest {
 
     private val homeScreenWidgetLifecycle: HomeScreenWidgetLifecycle = mock()
@@ -47,7 +54,13 @@ class SearchWidgetLifecycleDelegateTest {
     private val sharedPreferencesProvider: SharedPreferencesProvider = mock {
         on { getSharedPreferences(any(), any(), any()) } doReturn InMemorySharedPreferences()
     }
-    private val testee = SearchWidgetLifecycleDelegate(homeScreenWidgetLifecycle, pixel, widgetCapabilities, sharedPreferencesProvider)
+    private val testee = SearchWidgetLifecycleDelegate(
+        homeScreenWidgetLifecycle,
+        pixel,
+        widgetCapabilities,
+        sharedPreferencesProvider,
+        CoroutineScope(UnconfinedTestDispatcher()),
+    )
 
     @Test
     fun whenFirstWidgetOfTypeEnabledThenReportsLifecycleAndFiresAddedPixel() {
@@ -55,6 +68,20 @@ class SearchWidgetLifecycleDelegateTest {
 
         verify(homeScreenWidgetLifecycle).onWidgetEnabled()
         verify(pixel).fire(SEARCH_WIDGET_ADDED)
+    }
+
+    @Test
+    fun whenWidgetEnabledThenStateIsSavedInlineAndLifecycleIsReportedInBackground() = runTest(StandardTestDispatcher()) {
+        val testee = SearchWidgetLifecycleDelegate(homeScreenWidgetLifecycle, pixel, widgetCapabilities, sharedPreferencesProvider, this)
+
+        testee.handleOnWidgetEnabled(SEARCH)
+
+        verify(pixel).fire(SEARCH_WIDGET_ADDED)
+        verifyNoInteractions(homeScreenWidgetLifecycle)
+
+        advanceUntilIdle()
+
+        verify(homeScreenWidgetLifecycle).onWidgetEnabled()
     }
 
     @Test

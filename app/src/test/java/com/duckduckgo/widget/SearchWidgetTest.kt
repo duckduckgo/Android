@@ -76,7 +76,13 @@ class SearchWidgetTest {
             pixel,
             sharedPreferencesProvider,
         )
-        testee.searchWidgetLifecycleDelegate = SearchWidgetLifecycleDelegate(mock(), pixel, mock(), sharedPreferencesProvider)
+        testee.searchWidgetLifecycleDelegate = SearchWidgetLifecycleDelegate(
+            mock(),
+            pixel,
+            mock(),
+            sharedPreferencesProvider,
+            coroutineTestRule.testScope,
+        )
         testee.appCoroutineScope = coroutineTestRule.testScope
     }
 

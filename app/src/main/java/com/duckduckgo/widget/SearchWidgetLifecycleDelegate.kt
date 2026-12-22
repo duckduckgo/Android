@@ -19,10 +19,13 @@ package com.duckduckgo.widget
 import android.appwidget.AppWidgetProvider
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.widget.ui.WidgetCapabilities
 import com.duckduckgo.data.store.api.SharedPreferencesProvider
 import com.duckduckgo.widget.api.HomeScreenWidgetLifecycle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 class SearchWidgetLifecycleDelegate @Inject constructor(
@@ -30,6 +33,7 @@ class SearchWidgetLifecycleDelegate @Inject constructor(
     private val pixel: Pixel,
     private val widgetCapabilities: WidgetCapabilities,
     private val sharedPreferencesProvider: SharedPreferencesProvider,
+    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) {
 
     // Kept out of AppInstallStore, whose file is copied by device transfer: the new phone would start with the old phone's widgets.
@@ -38,9 +42,12 @@ class SearchWidgetLifecycleDelegate @Inject constructor(
     /**
      * Call synchronously from `onEnabled`, so that the state is saved before [handleOnWidgetUpdated] reads it.
      * Android also calls `onEnabled` after every reboot while a widget is placed.
+     *
+     * The shared bookkeeping has no such ordering need and stays off the main thread: its first read after a device
+     * transfer can look up the default browser and write to disk.
      */
     fun handleOnWidgetEnabled(type: SearchWidgetType) {
-        handleOnWidgetEnabled()
+        appCoroutineScope.launch { handleOnWidgetEnabled() }
         if (isInstalled(type) != true) {
             setInstalled(type, true)
             pixel.fire(type.addedPixel)
