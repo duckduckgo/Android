@@ -270,8 +270,6 @@ class RealMaliciousSiteBlockerWebViewIntegration @Inject constructor(
         confirmationCallback: (maliciousStatus: MaliciousStatus) -> Unit,
     ): IsMaliciousResult {
         val checkId = currentCheckId.incrementAndGet()
-        // The WebView hands us a Uri, so the model is entered here, at the last Uri-shaped boundary.
-        // Everything past this point speaks DaxUrl.
         return maliciousSiteProtection.isMalicious(daxUrlFactory.parseUrl(url.toString())) {
             // if another load has started, we should ignore the result
             val isMalicious = if (checkId == currentCheckId.get()) {
