@@ -71,12 +71,20 @@ class RealYouTubeShortcutExperimentMetricsTest {
     }
 
     @Test
-    fun whenShortcutUsedThenCountsTowardsUpToTenInD1To7AndUpToFiveInD5To7() = runTest {
+    fun whenShortcutUsedThenCountsTowardsUpToTenInD1To7AndD8To14AndUpToFiveInD5To7() = runTest {
         testee.onShortcutUsed()
 
+        val allWindows = BOTH_WINDOWS + D8_14
         assertSentCounts(
             "shortcut_used",
-            mapOf("1" to BOTH_WINDOWS, "2" to BOTH_WINDOWS, "3" to BOTH_WINDOWS, "5" to BOTH_WINDOWS, "7" to listOf(D1_7), "10" to listOf(D1_7)),
+            mapOf(
+                "1" to allWindows,
+                "2" to allWindows,
+                "3" to allWindows,
+                "5" to allWindows,
+                "7" to listOf(D1_7, D8_14),
+                "10" to listOf(D1_7, D8_14),
+            ),
         )
     }
 
@@ -102,5 +110,6 @@ class RealYouTubeShortcutExperimentMetricsTest {
     private companion object {
         val D1_7 = ConversionWindow(lowerWindow = 1, upperWindow = 7)
         val BOTH_WINDOWS = listOf(D1_7, ConversionWindow(lowerWindow = 5, upperWindow = 7))
+        val D8_14 = ConversionWindow(lowerWindow = 8, upperWindow = 14)
     }
 }

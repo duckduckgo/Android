@@ -43,7 +43,7 @@
                     "enum": ["1", "2", "3", "4"]
                 },
                 "shortcut_used": {
-                    "description": "Number of app opens from a home screen shortcut to any website. Sent once when the count reaches each value: 1, 2, 3, 5, 7 and 10 in the d1-7 window, 1, 2, 3 and 5 in the d5-7 window",
+                    "description": "Number of app opens from a home screen shortcut to any website. Sent once when the count reaches each value: 1, 2, 3, 5, 7 and 10 in the d1-7 and d8-14 windows, 1, 2, 3 and 5 in the d5-7 window",
                     "enum": ["1", "2", "3", "5", "7", "10"]
                 },
                 "notifications_disabled": {
