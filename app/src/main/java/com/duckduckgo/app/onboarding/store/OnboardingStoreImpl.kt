@@ -33,6 +33,7 @@ import javax.inject.Inject
 class OnboardingStoreImpl @Inject constructor(
     private val context: Context,
     private val sharedPreferencesProvider: SharedPreferencesProvider,
+    private val siteSuggestionsProvider: OnboardingSiteSuggestionsProvider,
 ) : OnboardingStore {
 
     private val preferences: SharedPreferences by lazy { sharedPreferencesProvider.getSharedPreferences(FILENAME) }
@@ -97,94 +98,27 @@ class OnboardingStoreImpl @Inject constructor(
     }
 
     override fun getSitesOptions(): List<DaxDialogIntroOption> {
-        val site1: String
-        val site2: String
-        val site3: String
-        val site4Query: String
-        when (Locale.getDefault().country) {
-            "ID" -> {
-                site1 = "bolasport.com "
-                site2 = "kompas.com"
-                site3 = "tokopedia.com"
-                site4Query = "britannica.com/animal/duck"
-            }
-
-            "GB" -> {
-                site1 = "skysports.com "
-                site2 = "uk.yahoo.com"
-                site3 = "ebay.com"
-                site4Query = "britannica.com/animal/duck"
-            }
-
-            "DE" -> {
-                site1 = "bundesliga.de"
-                site2 = "tagesschau.de"
-                site3 = "galeria.de"
-                site4Query = "britannica.com/animal/duck"
-            }
-
-            "CA" -> {
-                site1 = "tsn.ca"
-                site2 = "yahoo.com"
-                site3 = "canadiantire.ca"
-                site4Query = "britannica.com/animal/duck"
-            }
-
-            "NL" -> {
-                site1 = "voetbalprimeur.nl"
-                site2 = "nu.nl"
-                site3 = "bol.com"
-                site4Query = "woorden.org/woord/eend"
-            }
-
-            "AU" -> {
-                site1 = "afl.com.au"
-                site2 = "yahoo.com"
-                site3 = "ebay.com"
-                site4Query = "britannica.com/animal/duck"
-            }
-
-            "SE" -> {
-                site1 = "svenskafans.com"
-                site2 = "dn.se"
-                site3 = "tradera.com"
-                site4Query = "synonymer.se/sv-syn/anka"
-            }
-
-            "IE" -> {
-                site1 = "skysports.com"
-                site2 = "uk.yahoo.com"
-                site3 = "ebay.com"
-                site4Query = "britannica.com/animal/duck"
-            }
-
-            else -> {
-                site1 = "espn.com"
-                site2 = "yahoo.com"
-                site3 = "ebay.com"
-                site4Query = "britannica.com/animal/duck"
-            }
-        }
+        val sites = siteSuggestionsProvider.getSiteSuggestions()
         return listOf(
             DaxDialogIntroOption(
-                optionText = site1,
+                optionText = sites.sports,
                 iconRes = drawable.ic_globe_16,
-                link = site1,
+                link = sites.sports,
             ),
             DaxDialogIntroOption(
-                optionText = site2,
+                optionText = sites.news,
                 iconRes = drawable.ic_globe_16,
-                link = site2,
+                link = sites.news,
             ),
             DaxDialogIntroOption(
-                optionText = site3,
+                optionText = sites.shopping,
                 iconRes = drawable.ic_globe_16,
-                link = site3,
+                link = sites.shopping,
             ),
             DaxDialogIntroOption(
                 optionText = context.getString(R.string.onboardingSitesDaxDialogOption4),
                 iconRes = drawable.ic_wand_16,
-                link = site4Query,
+                link = sites.surpriseMe,
             ),
         )
     }
