@@ -925,7 +925,7 @@ class DuckChatContextualWebViewViewModelTest {
     }
 
     @Test
-    fun `onRecentChatClicked opens the chat and reports the contextual recent chat entry point`() = runTest {
+    fun `onRecentChatClicked opens the chat and reports the chat history open chat entry point`() = runTest {
         whenever(duckChatInternal.buildChatUrl("chat-1")).thenReturn("https://duckduckgo.com/?ia=chat&chatID=chat-1")
         testee.onSheetOpened("tab-1")
 
@@ -940,7 +940,7 @@ class DuckChatContextualWebViewViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
         verify(duckChatPixels).reportContextualRecentChatSelected()
-        verify(duckChatInternal).reportDuckChatEntry(DuckChatEntryPoint.RECENT_CHAT_CONTEXTUAL, opensNewTab = true, hasPrompt = false)
+        verify(duckChatInternal).reportDuckChatEntry(DuckChatEntryPoint.CHAT_HISTORY_OPEN_CHAT, opensNewTab = true, hasPrompt = false)
     }
 
     @Test
