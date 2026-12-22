@@ -59,6 +59,7 @@ import com.duckduckgo.duckchat.api.DuckChatInputModeState
 import com.duckduckgo.duckchat.api.NativeInputEventListener
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.api.nativeinput.NewChatHintsRenderer
+import com.duckduckgo.duckchat.impl.responseready.optincard.ResponseReadyOptInCardRenderer
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.NativeInputWidget
 import com.duckduckgo.duckchat.store.impl.DuckAiChat
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
@@ -67,6 +68,7 @@ import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.voice.api.VoiceSearchAvailability
 import com.google.android.material.card.MaterialCardView
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -74,7 +76,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -111,8 +115,21 @@ class RealNativeInputManagerTest {
     private val edgeToEdgeHandler = EdgeToEdgeHandler()
     private val duckAiChatStore: DuckAiChatStore = mock()
     private var autoFocusWidgetRoot: View? = null
+    private var newChatHints: View? = null
     private val newChatHintsRenderer = object : NewChatHintsRenderer {
-        override suspend fun create(context: Context, tabId: String): View = View(context)
+        override suspend fun create(context: Context, tabId: String): View = View(context).also { newChatHints = it }
+    }
+    private val optInCardRequests = mutableListOf<String>()
+    private var optInCard: View? = null
+    private var optInCardKillSwitchOn = true
+    private var optInCardCreateGate: CompletableDeferred<Unit>? = null
+    private val optInCardRenderer = object : ResponseReadyOptInCardRenderer {
+        override suspend fun create(context: Context, tabId: String): View? {
+            optInCardRequests += tabId
+            optInCardCreateGate?.await()
+            if (!optInCardKillSwitchOn) return null
+            return View(context).also { optInCard = it }
+        }
     }
     private val nativeInputStateBugKillSwitch = FakeFeatureToggleFactory.create(NativeInputStateBugKillSwitch::class.java)
     private val nativeInputRecalculateContentPaddingOnTabSwitchFeature = FakeFeatureToggleFactory.create(
@@ -157,6 +174,7 @@ class RealNativeInputManagerTest {
             edgeToEdgeHandler,
             duckAiChatStore,
             newChatHintsRenderer,
+            optInCardRenderer,
             nativeInputRecalculateContentPaddingOnTabSwitchFeature,
             appForegroundVisits,
         )
@@ -627,6 +645,7 @@ class RealNativeInputManagerTest {
             override fun hasWindowFocus(): Boolean = true
         }.apply {
             id = R.id.inputModeRoot
+            addView(FrameLayout(activity).apply { id = R.id.responseReadyOptInCardSlot })
             addView(
                 FrameLayout(activity).apply {
                     id = R.id.inputModeWidgetCard
@@ -654,6 +673,112 @@ class RealNativeInputManagerTest {
             ),
         )
         return delegate
+    }
+
+    @Test
+    fun whenDuckAiInputIsShownThenOptInCardIsAddedToItsSlotForTheTab() {
+        givenAutoFocusWidget()
+        idle()
+
+        val slot = requireNotNull(autoFocusWidgetRoot).findViewById<ViewGroup>(R.id.responseReadyOptInCardSlot)
+        assertEquals(listOf("tab"), optInCardRequests)
+        assertSame(optInCard, slot.getChildAt(0))
+    }
+
+    @Test
+    fun whenOptInCardCreationIsStillRunningThenNewChatHintsAreAlreadyAdded() {
+        val gate = CompletableDeferred<Unit>()
+        optInCardCreateGate = gate
+
+        givenAutoFocusWidget()
+        idle()
+
+        val slot = requireNotNull(autoFocusWidgetRoot).findViewById<ViewGroup>(R.id.responseReadyOptInCardSlot)
+        assertEquals(listOf("tab"), optInCardRequests)
+        assertNotNull(requireNotNull(newChatHints).parent)
+        assertEquals(0, slot.childCount)
+
+        gate.complete(Unit)
+        idle()
+
+        assertSame(optInCard, slot.getChildAt(0))
+    }
+
+    @Test
+    fun whenOptInCardRendererReturnsNullThenTheSlotStaysEmpty() {
+        optInCardKillSwitchOn = false
+
+        givenAutoFocusWidget()
+        idle()
+
+        val slot = requireNotNull(autoFocusWidgetRoot).findViewById<ViewGroup>(R.id.responseReadyOptInCardSlot)
+        assertEquals(listOf("tab"), optInCardRequests)
+        assertEquals(0, slot.childCount)
+    }
+
+    @Test
+    fun whenDuckAiSettingsPageIsShownThenNoOptInCardIsRequested() {
+        givenAutoFocusWidget(url = MutableStateFlow("https://duck.ai/chat?settings=open"))
+        idle()
+
+        assertEquals(emptyList<String>(), optInCardRequests)
+    }
+
+    @Test
+    fun whenDuckAiInputIsShownAgainForTheSameWidgetThenItKeepsOneOptInCard() {
+        givenAutoFocusWidget()
+        idle()
+
+        testee.showNativeInput(
+            tabId = "tab",
+            layoutInflater = mock(),
+            lifecycleOwner = lifecycleOwner,
+            tabs = mock<LiveData<List<TabEntity>>>(),
+            currentTabUrl = MutableStateFlow("https://duck.ai/chat"),
+            callbacks = mock<NativeInputCallbacks>(),
+        )
+        idle()
+
+        val slot = requireNotNull(autoFocusWidgetRoot).findViewById<ViewGroup>(R.id.responseReadyOptInCardSlot)
+        assertEquals(1, optInCardRequests.size)
+        assertEquals(1, slot.childCount)
+    }
+
+    @Test
+    fun whenBrowserInputIsShownThenNoOptInCardIsRequested() {
+        givenBrowserInputReady()
+
+        showPrefilledWidget(prefill = QUERY, onSearchResultsPage = false)
+        idle()
+
+        assertEquals(emptyList<String>(), optInCardRequests)
+    }
+
+    @Test
+    fun whenDuckAiInputIsRemovedThenOptInCardLeavesItsSlot() {
+        givenAutoFocusWidget()
+        idle()
+        val slot = requireNotNull(autoFocusWidgetRoot).findViewById<ViewGroup>(R.id.responseReadyOptInCardSlot)
+
+        testee.hideNativeInput(animate = false, isNavigation = true)
+
+        assertEquals(0, slot.childCount)
+        assertEquals(View.GONE, slot.visibility)
+    }
+
+    @Test
+    fun whenExitMorphStartsAfterLeavingDuckAiModeThenOptInCardIsRemovedFirst() {
+        givenAutoFocusWidget()
+        idle()
+        val slot = requireNotNull(autoFocusWidgetRoot).findViewById<ViewGroup>(R.id.responseReadyOptInCardSlot)
+        givenOmnibarCard()
+        whenever(omnibar.viewMode).thenReturn(Omnibar.ViewMode.Browser(null))
+
+        testee.hideNativeInput(animate = true, isNavigation = false)
+
+        verify(animator).animateExit(any(), any(), any(), any(), any(), any(), any())
+        assertEquals(0, slot.childCount)
+        assertEquals(View.GONE, slot.visibility)
     }
 
     @Test

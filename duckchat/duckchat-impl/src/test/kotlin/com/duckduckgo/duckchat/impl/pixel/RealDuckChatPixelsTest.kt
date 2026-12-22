@@ -85,6 +85,7 @@ import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.PRODUCT_TELEMETRY_SU
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.PRODUCT_TELEMETRY_SURFACE_DUCK_AI_OPEN_DAILY
 import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
 import com.duckduckgo.duckchat.impl.responding.RespondingServiceStartFailure
+import com.duckduckgo.duckchat.impl.responseready.optincard.ResponseReadyOptInCardDecider.RefusalReason
 import com.duckduckgo.feature.toggles.api.ConversionWindow
 import com.duckduckgo.feature.toggles.api.FakeMetricsPixelExtension
 import com.duckduckgo.feature.toggles.api.MetricType
@@ -1385,5 +1386,38 @@ class RealDuckChatPixelsTest {
         testee.reportResponseReadyWaitTimedOut()
 
         verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_WAIT_TIMED_OUT)
+    }
+
+    @Test
+    fun `when the response ready opt-in card is shown then count and daily pixels fire`() = runTest {
+        testee.reportResponseReadyOptInCardShown()
+        advanceUntilIdle()
+
+        verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_SHOWN_COUNT)
+        verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_SHOWN_DAILY, type = Pixel.PixelType.Daily())
+    }
+
+    @Test
+    fun `when the response ready opt-in card is allowed then count and daily pixels fire`() = runTest {
+        testee.reportResponseReadyOptInCardAllowed()
+        advanceUntilIdle()
+
+        verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_ALLOWED_COUNT)
+        verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_ALLOWED_DAILY, type = Pixel.PixelType.Daily())
+    }
+
+    @Test
+    fun `when the response ready opt-in card is dismissed then count and daily pixels fire with the reason`() = runTest {
+        testee.reportResponseReadyOptInCardDismissed(RefusalReason.DONT_ALLOW)
+        testee.reportResponseReadyOptInCardDismissed(RefusalReason.ALLOW_DENIED)
+        advanceUntilIdle()
+
+        listOf("dont_allow", "allow_denied").forEach { reason ->
+            val params = mapOf("reason" to reason)
+            verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_DISMISSED_COUNT, parameters = params)
+            verify(
+                mockPixel,
+            ).fire(DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_DISMISSED_DAILY, parameters = params, type = Pixel.PixelType.Daily())
+        }
     }
 }

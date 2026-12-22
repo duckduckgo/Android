@@ -22,6 +22,7 @@ building on anything the widget wires by hand.
 | Footer plugin point | `duckchat/duckchat-impl/.../NativeInputFooterPlugin.kt` |
 | Omnibar host (`:app`) | `app/src/main/java/com/duckduckgo/app/browser/nativeinput/NativeInputManager.kt` |
 | Omnibar wrapper layout (both positions) | `app/src/main/res/layout/input_mode_widget_card_view.xml` |
+| Response-ready opt-in card: a single-purpose slot in the omnibar wrapper, not a plugin point. `NativeInputManager` fills it next to the new-chat hints, and `NativeInputLayoutCoordinator` spaces it above them | `responseReadyOptInCardSlot` in the wrapper layout; `duckchat/duckchat-impl/.../responseready/optincard/ResponseReadyOptInCardView.kt` |
 | Contextual sheet host | `duckchat/duckchat-impl/.../ContextualNativeInputManager.kt` |
 | Edit-message host | `duckchat/duckchat-impl/.../EditPromptActivity.kt` |
 

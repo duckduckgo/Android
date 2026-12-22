@@ -78,6 +78,7 @@ class RealNativeInputManagerHideDuringLayoutTest {
         object : NewChatHintsRenderer {
             override suspend fun create(context: Context, tabId: String): View = View(context)
         },
+        mock(),
         FakeFeatureToggleFactory.create(NativeInputRecalculateContentPaddingOnTabSwitchFeature::class.java),
         object : AppForegroundVisits {
             override val current = MutableStateFlow(0)

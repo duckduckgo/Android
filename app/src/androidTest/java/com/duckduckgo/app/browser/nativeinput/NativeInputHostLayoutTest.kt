@@ -47,6 +47,19 @@ class NativeInputHostLayoutTest {
         assertInputLayout(R.layout.input_mode_widget_card_view)
     }
 
+    @Test
+    fun whenInputLayoutInflatesThenOptInCardSlotSitsOnceAboveTheCardRowAndIsGone() {
+        val root = LayoutInflater.from(context).inflate(R.layout.input_mode_widget_card_view, null)
+
+        val slot = root.findViewById<View>(R.id.responseReadyOptInCardSlot)
+        val stack = root.findViewById<View>(R.id.nativeInputFooter).parent as LinearLayout
+
+        assertEquals(1, root.descendants().count { it.id == R.id.responseReadyOptInCardSlot })
+        assertSame(slot, stack.getChildAt(0))
+        assertSame(stack, root.findViewById<View>(R.id.inputModeWidgetCard).parent.parent)
+        assertEquals(View.GONE, slot.visibility)
+    }
+
     private fun assertInputLayout(layoutId: Int) {
         val root = LayoutInflater.from(context).inflate(layoutId, null)
 

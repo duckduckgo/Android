@@ -23,8 +23,10 @@ import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.dataclearing.api.plugin.ClearableData
+import com.duckduckgo.dataclearing.api.settings.DataClearingSettings
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
+import com.duckduckgo.duckchat.impl.models.Tool
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.responding.DuckAiRespondingServiceController
 import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyMonitor
@@ -48,6 +50,9 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -73,6 +78,10 @@ class DuckAiPendingResponseTrackerImplTest {
     private val duckChatFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java)
     private val fireTabRepository: TabRepository = mock()
     private val voiceSessionStateManager: VoiceSessionStateManager = mock()
+    private val automaticallyCleared = MutableStateFlow<Set<ClearableData>>(emptySet())
+    private val dataClearingSettings = object : DataClearingSettings {
+        override fun automaticallyCleared() = this@DuckAiPendingResponseTrackerImplTest.automaticallyCleared
+    }
     private val pixels: DuckChatPixels = mock()
 
     private val log = mutableListOf<String>()
@@ -96,6 +105,7 @@ class DuckAiPendingResponseTrackerImplTest {
             duckChatFeature = lazy { duckChatFeature },
             fireTabRepository = lazy { fireTabRepository },
             voiceSessionStateManager = voiceSessionStateManager,
+            dataClearingSettings = dataClearingSettings,
             userSettings = userSettings,
             readyMonitor = readyMonitor,
             notifier = notifier,
@@ -131,9 +141,10 @@ class DuckAiPendingResponseTrackerImplTest {
         chatId: String? = "A",
         streamStarted: Boolean = true,
         browserMode: BrowserMode = BrowserMode.REGULAR,
+        tool: Tool? = null,
     ) {
         onChat(tabId = tabId, chatId = chatId)
-        testee.onNativePromptSubmitted(tabId = tabId, browserMode = browserMode)
+        testee.onNativePromptSubmitted(tabId = tabId, browserMode = browserMode, selectedTool = tool)
         if (streamStarted) testee.onResponseState(tabId = tabId, status = "start_stream:new_prompt", browserMode = browserMode)
         idle()
     }
@@ -186,6 +197,243 @@ class DuckAiPendingResponseTrackerImplTest {
         switchToOtherSite()
 
         assertEquals(listOf("cancel A"), log)
+    }
+
+    // --- On-screen response ---
+
+    private val onScreen get() = testee.onScreenResponse.value
+
+    @Test
+    fun `when a prompt is sent on screen then the on-screen response is generating in that tab and chat`() {
+        promptInChat(tabId = "t1", chatId = "A")
+
+        val response = checkNotNull(onScreen)
+        assertEquals("t1", response.tabId)
+        assertEquals("A", response.chatId)
+        assertEquals(BrowserMode.REGULAR, response.browserMode)
+        assertTrue(response.canNotify)
+        assertFalse(response.done)
+        assertFalse(response.isImageGeneration)
+    }
+
+    @Test
+    fun `when the response finishes on screen then it stays done`() {
+        promptInChat()
+        val id = onScreen?.id
+
+        status("ready")
+
+        assertEquals(id, onScreen?.id)
+        assertEquals(true, onScreen?.done)
+    }
+
+    @Test
+    fun `when stop is tapped then the on-screen response stays done`() {
+        promptInChat()
+
+        testee.onStopTapped("t1")
+        idle()
+
+        assertEquals(true, onScreen?.done)
+    }
+
+    @Test
+    fun `when the user leaves to another site then there is no on-screen response`() {
+        promptInChat()
+
+        switchToOtherSite(tabId = "t1")
+
+        assertNull(onScreen)
+    }
+
+    @Test
+    fun `when the user switches tab then there is no on-screen response`() {
+        promptInChat(tabId = "t1")
+
+        switchToOtherSite(tabId = "t2")
+
+        assertNull(onScreen)
+    }
+
+    @Test
+    fun `when the tab moves to another chat then there is no on-screen response`() {
+        promptInChat(chatId = "A")
+
+        onChat(tabId = "t1", chatId = "B")
+
+        assertNull(onScreen)
+    }
+
+    @Test
+    fun `when the app goes to the background then there is no on-screen response`() {
+        promptInChat()
+
+        testee.onClose()
+        idle()
+
+        assertNull(onScreen)
+    }
+
+    @Test
+    fun `when a done response leaves then it is gone after returning`() {
+        promptInChat()
+        status("ready")
+        switchToOtherSite(tabId = "t2")
+
+        onChat(tabId = "t1", chatId = "A")
+
+        assertNull(onScreen)
+    }
+
+    @Test
+    fun `when chats are cleared then there is no on-screen response`() {
+        promptInChat()
+
+        clear(ClearableData.DuckChats.All)
+
+        assertNull(onScreen)
+    }
+
+    @Test
+    fun `when the chat on screen is deleted then there is no on-screen response`() {
+        promptInChat(chatId = "A")
+
+        testee.onChatDeleted("A", BrowserMode.REGULAR)
+        idle()
+
+        assertNull(onScreen)
+    }
+
+    @Test
+    fun `when the setting becomes unavailable then there is no on-screen response`() {
+        promptInChat()
+
+        userSettings.available = false
+        idle()
+
+        assertNull(onScreen)
+    }
+
+    @Test
+    fun `when a new chat gets its id then the on-screen response keeps its identity`() {
+        promptInChat(chatId = null)
+        val id = onScreen?.id
+
+        onChat(tabId = "t1", chatId = "A")
+
+        assertEquals(id, onScreen?.id)
+        assertEquals("A", onScreen?.chatId)
+    }
+
+    @Test
+    fun `when a new prompt is sent in the same chat then the on-screen response has a new identity and the same chat`() {
+        promptInChat(chatId = "A")
+        val first = checkNotNull(onScreen)
+        status("ready")
+
+        promptInChat(chatId = "A")
+
+        val second = checkNotNull(onScreen)
+        assertNotEquals(first.id, second.id)
+        assertEquals("A", second.chatId)
+        assertFalse(second.done)
+    }
+
+    @Test
+    fun `when image generation is the submitted tool then the response is image generation`() {
+        promptInChat(tool = Tool.IMAGE_GENERATION)
+
+        assertEquals(true, onScreen?.isImageGeneration)
+    }
+
+    @Test
+    fun `when web search is the submitted tool then the response is not image generation`() {
+        promptInChat(tool = Tool.WEB_SEARCH)
+
+        assertEquals(false, onScreen?.isImageGeneration)
+    }
+
+    @Test
+    fun `when an address bar image prompt is matched to the response its page started then the response is image generation`() {
+        testee.onDuckAiPageVisible(tabId = "t1", url = HANDOVER_URL)
+        idle()
+        val id = onScreen?.id
+        assertEquals(false, onScreen?.isImageGeneration)
+
+        testee.onNativePromptSubmitted(tabId = "t1", browserMode = BrowserMode.REGULAR, selectedTool = Tool.IMAGE_GENERATION)
+        testee.onDuckAiPageVisible(tabId = "t1", url = HANDOVER_URL)
+        status("start_stream:new_prompt")
+
+        assertEquals(id, onScreen?.id)
+        assertEquals(true, onScreen?.isImageGeneration)
+    }
+
+    @Test
+    fun `when the page starts an edit or retry after an image prompt then the new response is not image generation`() {
+        promptInChat(tool = Tool.IMAGE_GENERATION)
+        status("ready")
+        switchToOtherSite(tabId = "t2")
+        onChat(tabId = "t1", chatId = "A")
+
+        status("start_stream:retry")
+
+        assertEquals(false, onScreen?.isImageGeneration)
+        assertEquals(false, onScreen?.done)
+    }
+
+    @Test
+    fun `when the page regenerates a finished image response on screen then it is a new response that is not image generation`() {
+        promptInChat(tool = Tool.IMAGE_GENERATION)
+        val first = checkNotNull(onScreen)
+        status("ready")
+
+        status("start_stream:restart_stream")
+
+        val regenerated = checkNotNull(onScreen)
+        assertNotEquals(first.id, regenerated.id)
+        assertFalse(regenerated.isImageGeneration)
+        assertFalse(regenerated.done)
+        assertEquals("A", regenerated.chatId)
+    }
+
+    @Test
+    fun `when the page edits the last prompt after a finished response on screen then it is a new response`() {
+        promptInChat()
+        val first = checkNotNull(onScreen)
+        status("ready")
+
+        status("start_stream:edit_last_prompt")
+
+        assertNotEquals(first.id, onScreen?.id)
+    }
+
+    @Test
+    fun `when the page resyncs a stream still in progress then the response keeps its identity`() {
+        promptInChat()
+        val first = checkNotNull(onScreen)
+
+        status("start_stream:restart_stream_reconnection")
+
+        assertEquals(first.id, onScreen?.id)
+    }
+
+    @Test
+    fun `when the page resyncs a finished stream on screen then the response keeps its identity`() {
+        promptInChat()
+        val first = checkNotNull(onScreen)
+        status("ready")
+
+        status("start_stream:restart_stream_reconnection")
+
+        assertEquals(first.id, onScreen?.id)
+    }
+
+    @Test
+    fun `when the response is in fire mode then it cannot notify`() {
+        promptInChat(browserMode = BrowserMode.FIRE)
+
+        assertEquals(false, onScreen?.canNotify)
+        assertEquals(BrowserMode.FIRE, onScreen?.browserMode)
     }
 
     // --- On screen and away ---
@@ -423,7 +671,7 @@ class DuckAiPendingResponseTrackerImplTest {
         log.clear()
         onChat("t1", "A")
         userSettings.available = true
-        testee.onNativePromptSubmitted(tabId = "t1", browserMode = BrowserMode.REGULAR)
+        testee.onNativePromptSubmitted(tabId = "t1", browserMode = BrowserMode.REGULAR, selectedTool = null)
         status("start_stream:new_prompt")
         switchToOtherSite()
 
@@ -440,6 +688,47 @@ class DuckAiPendingResponseTrackerImplTest {
     @Test
     fun `when voice session active then left response is not awaited`() = assertNotTrackedWhen {
         whenever(voiceSessionStateManager.isVoiceSessionActive("t1")).thenReturn(true)
+    }
+
+    @Test
+    fun `when automatic clearing includes chats then left response is not awaited`() = assertNotTrackedWhen {
+        automaticallyCleared.value = setOf(ClearableData.DuckChats.AllForMode(BrowserMode.REGULAR))
+    }
+
+    @Test
+    fun `when automatic clearing includes chats then the response cannot notify`() {
+        automaticallyCleared.value = setOf(ClearableData.DuckChats.AllForMode(BrowserMode.REGULAR))
+        promptInChat()
+
+        assertEquals(false, onScreen?.canNotify)
+    }
+
+    @Test
+    fun `when automatic clearing leaves chats then left response is awaited`() {
+        automaticallyCleared.value = setOf(
+            ClearableData.Tabs.AllForMode(BrowserMode.REGULAR),
+            ClearableData.BrowserData.AllForMode(BrowserMode.REGULAR),
+        )
+        log.clear()
+        promptInChat()
+        status("loading")
+        switchToOtherSite()
+
+        assertEquals(listOf("cancel A", "await t1 A"), effects)
+    }
+
+    @Test
+    fun `when automatic clearing of chats turns off then the next left response is awaited`() {
+        automaticallyCleared.value = setOf(ClearableData.DuckChats.AllForMode(BrowserMode.REGULAR))
+        promptInChat()
+        status("ready")
+        automaticallyCleared.value = emptySet()
+        log.clear()
+        promptInChat()
+        status("loading")
+        switchToOtherSite()
+
+        assertEquals(listOf("cancel A", "await t1 A"), effects)
     }
 
     // --- Notification setting ---
@@ -665,7 +954,7 @@ class DuckAiPendingResponseTrackerImplTest {
     fun `when the prompt reaches the page after the app was backgrounded then the user is away`() {
         onChat(tabId = "t1", chatId = null)
         testee.onClose()
-        testee.onNativePromptSubmitted(tabId = "t1", browserMode = BrowserMode.REGULAR)
+        testee.onNativePromptSubmitted(tabId = "t1", browserMode = BrowserMode.REGULAR, selectedTool = null)
         status("start_stream:new_prompt")
         testee.onOpen(isFreshLaunch = false)
         testee.onLaunchLandingResolved(tabId = "t1", url = chatUrl("A"))
@@ -678,7 +967,7 @@ class DuckAiPendingResponseTrackerImplTest {
     fun `when the prompt reaches the page after the tab was switched then the user is away`() {
         onChat(tabId = "t1", chatId = null)
         switchToOtherSite()
-        testee.onNativePromptSubmitted(tabId = "t1", browserMode = BrowserMode.REGULAR)
+        testee.onNativePromptSubmitted(tabId = "t1", browserMode = BrowserMode.REGULAR, selectedTool = null)
         status("start_stream:new_prompt")
         onChat(tabId = "t1", chatId = "A")
 
@@ -690,7 +979,7 @@ class DuckAiPendingResponseTrackerImplTest {
         testee.onDuckAiPageVisible(tabId = "t1", url = HANDOVER_URL)
         testee.onClose()
         testee.onDuckAiPageVisible(tabId = "t1", url = HANDOVER_URL)
-        testee.onNativePromptSubmitted(tabId = "t1", browserMode = BrowserMode.REGULAR)
+        testee.onNativePromptSubmitted(tabId = "t1", browserMode = BrowserMode.REGULAR, selectedTool = null)
         status("start_stream:new_prompt")
         idle()
 
@@ -1127,7 +1416,7 @@ class DuckAiPendingResponseTrackerImplTest {
     fun `when a prompt starts in an unselected tab then it is awaited`() {
         onChat(tabId = "t1", chatId = null)
         switchToOtherSite()
-        testee.onNativePromptSubmitted(tabId = "t1", browserMode = BrowserMode.REGULAR)
+        testee.onNativePromptSubmitted(tabId = "t1", browserMode = BrowserMode.REGULAR, selectedTool = null)
         idle()
 
         assertEquals(listOf("keepAlive true", "await t1 null"), log)

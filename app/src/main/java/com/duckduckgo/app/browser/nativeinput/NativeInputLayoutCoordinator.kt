@@ -26,6 +26,7 @@ import android.widget.FrameLayout
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import com.duckduckgo.app.browser.R
 
 class NativeInputLayoutCoordinator(
@@ -104,14 +105,28 @@ class NativeInputLayoutCoordinator(
             hintsView.alpha = if (card.isShown) widgetView.alpha * card.alpha else 0f
             true
         }
+        // The opt-in card sits above the hints, so its slot leaves room for them while they show. Written after layout and
+        // only on change, so it never requests a layout per frame the way the pre-draw listener would.
+        val optInCardSlot = widgetView.findViewById<View?>(R.id.responseReadyOptInCardSlot)
+        val optInCardSpacingListener = ViewTreeObserver.OnGlobalLayoutListener {
+            val slot = optInCardSlot ?: return@OnGlobalLayoutListener
+            val bottom = if (hintsView.isVisible) hintsView.height + spacing else 0
+            if (slot.paddingBottom != bottom) slot.updatePadding(bottom = bottom)
+        }
         var observer: ViewTreeObserver? = null
         hintsView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
-                observer = v.viewTreeObserver.also { it.addOnPreDrawListener(preDrawListener) }
+                observer = v.viewTreeObserver.also {
+                    it.addOnPreDrawListener(preDrawListener)
+                    it.addOnGlobalLayoutListener(optInCardSpacingListener)
+                }
             }
 
             override fun onViewDetachedFromWindow(v: View) {
-                observer?.takeIf { it.isAlive }?.removeOnPreDrawListener(preDrawListener)
+                observer?.takeIf { it.isAlive }?.let {
+                    it.removeOnPreDrawListener(preDrawListener)
+                    it.removeOnGlobalLayoutListener(optInCardSpacingListener)
+                }
                 observer = null
             }
         })

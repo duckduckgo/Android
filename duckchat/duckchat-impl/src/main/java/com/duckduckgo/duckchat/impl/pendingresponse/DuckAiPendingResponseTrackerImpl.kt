@@ -26,11 +26,13 @@ import com.duckduckgo.common.utils.AppUrl.ParamKey.QUERY
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.dataclearing.api.plugin.ClearableData
 import com.duckduckgo.dataclearing.api.plugin.DataClearingPlugin
+import com.duckduckgo.dataclearing.api.settings.DataClearingSettings
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.toChatIdOrNull
 import com.duckduckgo.duckchat.impl.RealDuckChat
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
+import com.duckduckgo.duckchat.impl.models.Tool
 import com.duckduckgo.duckchat.impl.pendingresponse.PendingResponse.ScreenChange
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.responding.DuckAiRespondingServiceController
@@ -54,9 +56,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -79,6 +85,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
     private val duckChatFeature: Lazy<DuckChatFeature>,
     @param:FireMode private val fireTabRepository: Lazy<TabRepository>,
     private val voiceSessionStateManager: VoiceSessionStateManager,
+    private val dataClearingSettings: DataClearingSettings,
     private val userSettings: ResponseReadyNotificationsUserSettings,
     private val readyMonitor: DuckAiResponseReadyMonitor,
     private val notifier: DuckAiResponseReadyNotifier,
@@ -97,6 +104,10 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
     private val responses = mutableListOf<TrackedPendingResponse>()
     private val chatVisibility = DuckAiChatVisibility(duckChat)
     private var keepAlive = false
+    private var nextResponseId = 0L
+
+    private val _onScreenResponse = MutableStateFlow<OnScreenResponse?>(null)
+    override val onScreenResponse: StateFlow<OnScreenResponse?> = _onScreenResponse.asStateFlow()
 
     init {
         userSettings.state
@@ -118,6 +129,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
                         processAction(action)
                     }
                     updateKeepAlive()
+                    updateOnScreenResponse()
                 } finally {
                     if (action is Action.ClearChats) action.cleared.complete(Unit)
                 }
@@ -125,8 +137,8 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         }
     }
 
-    override fun onNativePromptSubmitted(tabId: String, browserMode: BrowserMode) {
-        channel.trySend(Action.NativePromptSubmitted(tabId, browserMode))
+    override fun onNativePromptSubmitted(tabId: String, browserMode: BrowserMode, selectedTool: Tool?) {
+        channel.trySend(Action.NativePromptSubmitted(tabId, browserMode, isImageGeneration = selectedTool == Tool.IMAGE_GENERATION))
     }
 
     override fun onResponseState(tabId: String, status: String, browserMode: BrowserMode) {
@@ -199,8 +211,8 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         if (!isTrackingEnabled()) return dropAllResponses()
         when (action) {
             is Action.ChatVisibility -> reconcileOnScreen()
-            is Action.NativePromptSubmitted -> startResponse(action.tabId, action.browserMode)
-            is Action.PromptHandoverVisible -> startResponse(action.tabId, browserModeOf(action.tabId))
+            is Action.NativePromptSubmitted -> startResponse(action.tabId, action.browserMode, action.isImageGeneration)
+            is Action.PromptHandoverVisible -> startResponse(action.tabId, browserModeOf(action.tabId), isImageGeneration = null)
             is Action.ResponseState -> applyResponseState(action.tabId, action.status, action.browserMode)
             is Action.StopTapped -> responses.firstOrNull { it.isOnScreenIn(action.tabId) }?.done = true
             is Action.ClearChats -> action.types.forEach { abort(responses.clearedBy(it, duckChat)) }
@@ -265,17 +277,23 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
     private suspend fun browserModeOf(tabId: String): BrowserMode =
         if (fireTabRepository.value.getTab(tabId) != null) BrowserMode.FIRE else BrowserMode.REGULAR
 
-    private fun startResponse(tabId: String, browserMode: BrowserMode): TrackedPendingResponse {
+    /** A null [isImageGeneration] means the caller doesn't know the selected tool, so a matched response keeps its own. */
+    private suspend fun startResponse(tabId: String, browserMode: BrowserMode, isImageGeneration: Boolean?): TrackedPendingResponse {
         // An address-bar prompt is reported on each page load and again when the page picks it up. This deduplicates them.
         responses.firstOrNull {
             it.tabId == tabId && !it.done && !it.chatSwitchedAway && it.awaitingFirstProgressStatus
-        }?.let { return it }
+        }?.let { existing ->
+            isImageGeneration?.let { existing.isImageGeneration = it }
+            return existing
+        }
         abort(responses.filter { it.isOnScreenIn(tabId) })
         val response = TrackedPendingResponse(
+            id = nextResponseId++,
             tabId = tabId,
             browserMode = browserMode,
             canNotify = canNotify(tabId, browserMode),
         )
+        response.isImageGeneration = isImageGeneration == true
         response.updateOnScreen(chatVisibility.onScreen())
         responses += response
         // A prompt from the address bar reaches the page only once it loads, which can be after the app was backgrounded or the tab switched.
@@ -306,7 +324,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
 
     private suspend fun applyResponseState(tabId: String, rawStatus: String, browserMode: BrowserMode) {
         val status = PendingResponseStatus.from(rawStatus)
-        val response = responses.describedByStatusFrom(tabId)
+        val response = responses.describedByStatusFrom(tabId)?.takeUnless { it.isRestartedOnScreen(status) }
             ?: startPageInitiatedResponse(tabId, status, browserMode)
             ?: return
 
@@ -322,7 +340,11 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         response.wait?.signals?.trySend(signal)
     }
 
-    private fun startPageInitiatedResponse(
+    // A new stream for a finished response on screen, such as a regenerate or an edit, is a new response.
+    private fun TrackedPendingResponse.isRestartedOnScreen(status: PendingResponseStatus): Boolean =
+        onScreen && done && status is PendingResponseStatus.StartStream && !status.isReconnection
+
+    private suspend fun startPageInitiatedResponse(
         tabId: String,
         status: PendingResponseStatus,
         browserMode: BrowserMode,
@@ -330,7 +352,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         // The page starts streams on its own too, such as an edit or a retry.
         // A reconnection recovers a stream that may already be finished, so it never starts tracking.
         return if (status is PendingResponseStatus.StartStream && !status.isReconnection) {
-            startResponse(tabId, browserMode)
+            startResponse(tabId, browserMode, isImageGeneration = null)
         } else {
             null
         }
@@ -404,6 +426,20 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         serviceController.setKeepAliveOnLeave(enabled)
     }
 
+    private fun updateOnScreenResponse() {
+        _onScreenResponse.value = responses.firstOrNull { it.onScreen }?.let {
+            OnScreenResponse(
+                id = it.id,
+                tabId = it.tabId,
+                chatId = it.chatId,
+                browserMode = it.browserMode,
+                isImageGeneration = it.isImageGeneration,
+                canNotify = it.canNotify,
+                done = it.done,
+            )
+        }
+    }
+
     private suspend inline fun logOnFailure(source: () -> String, block: () -> Unit) {
         try {
             block()
@@ -418,13 +454,15 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
     // Reads the current setting, not the change action, so a wait that finishes before the change action is handled doesn't notify.
     private fun notifies(response: TrackedPendingResponse): Boolean = response.canNotify && userSettings.state.value == State.ON
 
-    private fun canNotify(tabId: String, browserMode: BrowserMode): Boolean {
+    // Automatic clearing of chats means the user expects no trace of a chat once they leave, so it is treated like Fire mode.
+    private suspend fun canNotify(tabId: String, browserMode: BrowserMode): Boolean {
         return browserMode == BrowserMode.REGULAR &&
-            !voiceSessionStateManager.isVoiceSessionActive(tabId)
+            !voiceSessionStateManager.isVoiceSessionActive(tabId) &&
+            dataClearingSettings.automaticallyCleared().firstOrNull().orEmpty().none { it is ClearableData.DuckChats }
     }
 
     private sealed class Action {
-        data class NativePromptSubmitted(val tabId: String, val browserMode: BrowserMode) : Action()
+        data class NativePromptSubmitted(val tabId: String, val browserMode: BrowserMode, val isImageGeneration: Boolean) : Action()
         data class PromptHandoverVisible(val tabId: String) : Action()
         data class ResponseState(val tabId: String, val status: String, val browserMode: BrowserMode) : Action()
         data class StopTapped(val tabId: String) : Action()
@@ -441,6 +479,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
     }
 
     private class TrackedPendingResponse(
+        val id: Long,
         tabId: String,
         browserMode: BrowserMode,
         /**
@@ -449,6 +488,9 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
          */
         val canNotify: Boolean,
     ) : PendingResponse(tabId, browserMode) {
+        /** Set from the tool of the native prompt that started it. Page-initiated starts, such as edits and retries, carry no tool. */
+        var isImageGeneration = false
+
         /** True from when the user leaves it while generating until they are back on its chat. */
         var away = false
 

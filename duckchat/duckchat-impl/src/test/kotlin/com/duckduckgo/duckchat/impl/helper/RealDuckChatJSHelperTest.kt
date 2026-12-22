@@ -60,11 +60,13 @@ import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper.Companion.DUCK_C
 import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper.Companion.METHOD_GET_PAGE_CONTEXT
 import com.duckduckgo.duckchat.impl.history.OpenChatRequest
 import com.duckduckgo.duckchat.impl.history.OpenChatRequestStore
+import com.duckduckgo.duckchat.impl.models.Tool
 import com.duckduckgo.duckchat.impl.models.UserDefaultModelRepository
 import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintsUsage
 import com.duckduckgo.duckchat.impl.pendingresponse.DuckAiPendingResponseTracker
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings
 import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.LimitsHandler
 import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedFile
@@ -159,6 +161,10 @@ class RealDuckChatJSHelperTest {
     private val chatStateStore = ChatStateStore()
     private val mockResponseWaitWideEvent: DuckAiResponseWaitWideEvent = mock()
     private val mockPendingResponseTracker: DuckAiPendingResponseTracker = mock()
+    private val responseNotificationsState = MutableStateFlow(ResponseReadyNotificationsUserSettings.State.HIDDEN)
+    private val mockResponseNotificationsUserSettings: ResponseReadyNotificationsUserSettings = mock {
+        on { state } doReturn responseNotificationsState
+    }
 
     private val mockDuckDuckGoUrlDetector: DuckDuckGoUrlDetector = mock {
         on { isDuckDuckGoQueryUrl(SERP_URL) } doReturn true
@@ -217,6 +223,7 @@ class RealDuckChatJSHelperTest {
         newChatHintsUsage = newChatHintsUsage,
         clientToolsExecutor = clientToolsExecutor,
         userDefaultModelSetting = UserDefaultModelRepository(lazy { mock() }, mockDuckChatFeature),
+        responseNotificationsUserSettings = mockResponseNotificationsUserSettings,
         openChatRequestStore = openChatRequestStore,
     )
 
@@ -452,6 +459,7 @@ class RealDuckChatJSHelperTest {
             put("supportsHomePageChatSuggestions", false)
             put("supportsBonusOffer", false)
             put("supportsPromoCards", false)
+            put("supportsResponseNotifications", false)
             put("installType", "new")
             put("installAge", 0)
         }
@@ -1345,6 +1353,7 @@ class RealDuckChatJSHelperTest {
             put("supportsHomePageChatSuggestions", false)
             put("supportsBonusOffer", false)
             put("supportsPromoCards", false)
+            put("supportsResponseNotifications", false)
             put("installType", "new")
             put("installAge", 0)
         }
@@ -1449,6 +1458,7 @@ class RealDuckChatJSHelperTest {
             put("supportsHomePageChatSuggestions", false)
             put("supportsBonusOffer", false)
             put("supportsPromoCards", false)
+            put("supportsResponseNotifications", false)
             put("installType", "new")
             put("installAge", 0)
         }
@@ -1615,6 +1625,7 @@ class RealDuckChatJSHelperTest {
             put("supportsHomePageChatSuggestions", false)
             put("supportsBonusOffer", false)
             put("supportsPromoCards", false)
+            put("supportsResponseNotifications", false)
             put("installType", "new")
             put("installAge", 0)
         }
@@ -1721,6 +1732,7 @@ class RealDuckChatJSHelperTest {
             put("supportsHomePageChatSuggestions", false)
             put("supportsBonusOffer", false)
             put("supportsPromoCards", false)
+            put("supportsResponseNotifications", false)
             put("installType", "new")
             put("installAge", 0)
         }
@@ -1773,6 +1785,7 @@ class RealDuckChatJSHelperTest {
             put("supportsHomePageChatSuggestions", false)
             put("supportsBonusOffer", false)
             put("supportsPromoCards", false)
+            put("supportsResponseNotifications", false)
             put("installType", "new")
             put("installAge", 0)
         }
@@ -1825,6 +1838,7 @@ class RealDuckChatJSHelperTest {
             put("supportsHomePageChatSuggestions", false)
             put("supportsBonusOffer", false)
             put("supportsPromoCards", false)
+            put("supportsResponseNotifications", false)
             put("installType", "new")
             put("installAge", 0)
         }
@@ -2504,6 +2518,7 @@ class RealDuckChatJSHelperTest {
             put("supportsHomePageChatSuggestions", false)
             put("supportsBonusOffer", false)
             put("supportsPromoCards", false)
+            put("supportsResponseNotifications", false)
             put("installType", "new")
             put("installAge", 0)
         }
@@ -2553,6 +2568,7 @@ class RealDuckChatJSHelperTest {
             put("supportsHomePageChatSuggestions", false)
             put("supportsBonusOffer", false)
             put("supportsPromoCards", false)
+            put("supportsResponseNotifications", false)
             put("installType", "new")
             put("installAge", 0)
         }
@@ -2602,6 +2618,7 @@ class RealDuckChatJSHelperTest {
             put("supportsHomePageChatSuggestions", false)
             put("supportsBonusOffer", false)
             put("supportsPromoCards", false)
+            put("supportsResponseNotifications", false)
             put("installType", "new")
             put("installAge", 0)
         }
@@ -2652,6 +2669,7 @@ class RealDuckChatJSHelperTest {
             put("supportsHomePageChatSuggestions", false)
             put("supportsBonusOffer", false)
             put("supportsPromoCards", false)
+            put("supportsResponseNotifications", false)
             put("installType", "new")
             put("installAge", 0)
         }
@@ -3476,7 +3494,7 @@ class RealDuckChatJSHelperTest {
         )
 
         verify(mockResponseWaitWideEvent).onNativePromptSubmitted("tab-1", BrowserMode.FIRE, "high", "WebSearch")
-        verify(mockPendingResponseTracker).onNativePromptSubmitted("tab-1", BrowserMode.FIRE)
+        verify(mockPendingResponseTracker).onNativePromptSubmitted("tab-1", BrowserMode.FIRE, Tool.WEB_SEARCH)
     }
 
     @Test
@@ -4102,5 +4120,88 @@ class RealDuckChatJSHelperTest {
     private companion object {
         const val SERP_URL = "https://duckduckgo.com/?q=test"
         const val OPEN_CHAT_URL = "https://duck.ai/?chatID=abc"
+    }
+
+    // --- Response notifications ---
+
+    private suspend fun supportsResponseNotifications(): Boolean =
+        testee.processJsCallbackMessage(
+            "aiChat",
+            "getAIChatNativeConfigValues",
+            "123",
+            null,
+            pageContext = viewModel.updatedPageContext,
+        )!!.params.getBoolean("supportsResponseNotifications")
+
+    @Test
+    fun whenResponseNotificationsAvailableThenSupported() = runTest {
+        responseNotificationsState.value = ResponseReadyNotificationsUserSettings.State.OFF
+
+        assertTrue(supportsResponseNotifications())
+    }
+
+    @Test
+    fun whenResponseNotificationsUnavailableThenNotSupported() = runTest {
+        responseNotificationsState.value = ResponseReadyNotificationsUserSettings.State.HIDDEN
+
+        assertFalse(supportsResponseNotifications())
+    }
+
+    @Test
+    fun whenGetResponseNotificationsStateThenRepliesWithEnabled() = runTest {
+        responseNotificationsState.value = ResponseReadyNotificationsUserSettings.State.ON
+
+        val result = testee.processJsCallbackMessage("aiChat", "getResponseNotificationsState", "123", null, pageContext = "")
+
+        assertEquals("123", result!!.id)
+        assertEquals("getResponseNotificationsState", result.method)
+        assertEquals("""{"enabled":true}""", result.params.toString())
+    }
+
+    @Test
+    fun whenSetResponseNotificationsEnabledThenRepliesWithTheResultingValue() = runTest {
+        whenever(mockResponseNotificationsUserSettings.tryEnable()).thenReturn(false)
+
+        val result = testee.processJsCallbackMessage(
+            "aiChat",
+            "setResponseNotificationsEnabled",
+            "123",
+            JSONObject("""{"enabled":true}"""),
+            pageContext = "",
+        )
+
+        assertEquals("""{"enabled":false}""", result!!.params.toString())
+        verify(mockResponseNotificationsUserSettings).tryEnable()
+    }
+
+    @Test
+    fun whenSetResponseNotificationsDisabledThenTurnsTheSettingOff() = runTest {
+        val result = testee.processJsCallbackMessage(
+            "aiChat",
+            "setResponseNotificationsEnabled",
+            "123",
+            JSONObject("""{"enabled":false}"""),
+            pageContext = "",
+        )
+
+        assertEquals("""{"enabled":false}""", result!!.params.toString())
+        verify(mockResponseNotificationsUserSettings).disable()
+    }
+
+    @Test
+    fun whenSetResponseNotificationsWithoutABooleanThenRepliesWithTheCurrentValueAndChangesNothing() = runTest {
+        responseNotificationsState.value = ResponseReadyNotificationsUserSettings.State.ON
+
+        val result = testee.processJsCallbackMessage(
+            "aiChat",
+            "setResponseNotificationsEnabled",
+            "123",
+            JSONObject("""{"enabled":"yes"}"""),
+            pageContext = "",
+        )
+
+        assertEquals("""{"enabled":true}""", result!!.params.toString())
+        verify(mockResponseNotificationsUserSettings, never()).tryEnable()
+        verify(mockResponseNotificationsUserSettings, never()).disable()
     }
 }

@@ -2483,7 +2483,7 @@ class NativeInputModeWidgetViewModelTest {
         )
 
         verify(responseWaitWideEvent).onNativePromptSubmitted("tab-A", BrowserMode.FIRE, "medium", Tool.IMAGE_GENERATION.rawValue)
-        verify(pendingResponseTracker).onNativePromptSubmitted("tab-A", BrowserMode.FIRE)
+        verify(pendingResponseTracker).onNativePromptSubmitted("tab-A", BrowserMode.FIRE, Tool.IMAGE_GENERATION)
     }
 
     @Test

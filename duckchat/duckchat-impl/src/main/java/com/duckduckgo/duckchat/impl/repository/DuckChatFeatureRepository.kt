@@ -100,6 +100,8 @@ interface DuckChatFeatureRepository {
 
     suspend fun isResponseNotificationsUserEnabled(): Boolean
 
+    fun observeResponseNotificationsEverEnabled(): Flow<Boolean>
+
     suspend fun setChatSuggestionsUserSetting(enabled: Boolean)
 
     suspend fun setDefaultTogglePosition(position: String)
@@ -223,6 +225,8 @@ class RealDuckChatFeatureRepository @Inject constructor(
     }
 
     override suspend fun isResponseNotificationsUserEnabled(): Boolean = duckChatDataStore.isResponseNotificationsUserEnabled()
+
+    override fun observeResponseNotificationsEverEnabled(): Flow<Boolean> = duckChatDataStore.observeResponseNotificationsEverEnabled()
 
     override suspend fun setChatSuggestionsUserSetting(enabled: Boolean) {
         duckChatDataStore.setChatSuggestionsUserSetting(enabled)

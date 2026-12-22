@@ -566,6 +566,36 @@ class SharedPreferencesDuckChatDataStoreTest {
     }
 
     @Test
+    fun `when response notifications were never stored then they were never enabled`() = runTest {
+        assertFalse(testee.observeResponseNotificationsEverEnabled().first())
+    }
+
+    @Test
+    fun `when response notifications are stored on then they were ever enabled`() = runTest {
+        testee.setResponseNotificationsUserEnabled(true)
+
+        assertTrue(testee.isResponseNotificationsUserEnabled())
+        assertTrue(testee.observeResponseNotificationsEverEnabled().first())
+    }
+
+    @Test
+    fun `when response notifications are stored off after on then they still were ever enabled`() = runTest {
+        testee.setResponseNotificationsUserEnabled(true)
+
+        testee.setResponseNotificationsUserEnabled(false)
+
+        assertFalse(testee.isResponseNotificationsUserEnabled())
+        assertTrue(testee.observeResponseNotificationsEverEnabled().first())
+    }
+
+    @Test
+    fun `when response notifications are only stored off then they were never enabled`() = runTest {
+        testee.setResponseNotificationsUserEnabled(false)
+
+        assertFalse(testee.observeResponseNotificationsEverEnabled().first())
+    }
+
+    @Test
     fun `when on-device AI not set then isOnDeviceAiEnabled returns false`() = runTest {
         assertFalse(testee.isOnDeviceAiEnabled())
     }
