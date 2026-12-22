@@ -20,6 +20,8 @@ import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.statistics.wideevents.CleanupPolicy
 import com.duckduckgo.app.statistics.wideevents.FlowStatus
 import com.duckduckgo.app.statistics.wideevents.WideEventClient
+import com.duckduckgo.app.statistics.wideevents.WideEventDefinition
+import com.duckduckgo.app.statistics.wideevents.WideEventDefinition.Version
 import com.duckduckgo.browser.api.BrowserLifecycleObserver
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.utils.DispatcherProvider
@@ -38,6 +40,7 @@ import com.duckduckgo.duckchat.impl.pendingresponse.PendingResponseStatus
 import com.duckduckgo.duckchat.impl.pendingresponse.clearedBy
 import com.duckduckgo.duckchat.impl.pendingresponse.describedByStatusFrom
 import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
@@ -83,6 +86,7 @@ class DuckAiResponseWaitWideEventImpl @Inject constructor(
     private val duckChatFeature: Lazy<DuckChatFeature>,
     private val duckChatFeatureRepository: DuckChatFeatureRepository,
     private val flowStore: DuckAiResponseWaitFlowStore,
+    private val notificationsUserSettings: ResponseReadyNotificationsUserSettings,
     dispatchers: DispatcherProvider,
     @AppCoroutineScope appCoroutineScope: CoroutineScope,
 ) : DuckAiResponseWaitWideEvent, DuckAiSessionCallback, BrowserLifecycleObserver, DataClearingPlugin {
@@ -115,7 +119,8 @@ class DuckAiResponseWaitWideEventImpl @Inject constructor(
     }
 
     override fun onNativePromptSubmitted(tabId: String, browserMode: BrowserMode, reasoningEffort: String?, selectedTool: String?) {
-        channel.trySend(Action.NativePromptSubmitted(tabId, browserMode, reasoningEffort, selectedTool))
+        val notificationsEnabled = notificationsUserSettings.state.value == ResponseReadyNotificationsUserSettings.State.ON
+        channel.trySend(Action.NativePromptSubmitted(tabId, browserMode, reasoningEffort, selectedTool, notificationsEnabled))
     }
 
     override fun onResponseState(tabId: String, status: String) {
@@ -172,7 +177,7 @@ class DuckAiResponseWaitWideEventImpl @Inject constructor(
         } else {
             if (action == Action.ChatVisibility(ChatVisibilityEvent.AppOpened)) dropFlowsClosedByCleanup()
             when (action) {
-                is Action.NativePromptSubmitted -> startFlow(action.tabId, action.browserMode, action.reasoningEffort, action.selectedTool)
+                is Action.NativePromptSubmitted -> startFlow(action)
                 is Action.ResponseState -> applyResponseState(action.tabId, action.status)
                 is Action.StopTapped -> applyStop(action.tabId)
                 is Action.ClearChats -> clearChats(action.types)
@@ -269,7 +274,8 @@ class DuckAiResponseWaitWideEventImpl @Inject constructor(
         }
     }
 
-    private suspend fun startFlow(tabId: String, browserMode: BrowserMode, reasoningEffort: String?, selectedTool: String?) {
+    private suspend fun startFlow(prompt: Action.NativePromptSubmitted) {
+        val tabId = prompt.tabId
         flows.firstOrNull { it.isOnScreenIn(tabId) && it.returned }?.let { flow ->
             wideEventClient.flowStep(flow.flowId, STEP_PROMPT_AFTER_RETURN)
             finish(flow, REASON_RETURNED)
@@ -281,10 +287,11 @@ class DuckAiResponseWaitWideEventImpl @Inject constructor(
         val screen = chatVisibility.onScreen()
         wideEventClient.flowStart(
             name = FEATURE_NAME,
-            metadata = startMetadata(reasoningEffort, selectedTool),
+            metadata = startMetadata(prompt),
             cleanupPolicy = CleanupPolicy.OnTimeout(duration = 24.hours, flowStatus = FlowStatus.Failure(reason = REASON_NOT_RETURNED)),
+            definition = WideEventDefinition(version = Version(minor = 0, patch = 1)),
         ).onSuccess { flowId ->
-            val flow = WideEventPendingResponse(flowId = flowId, tabId = tabId, browserMode = browserMode, awaitingFirstProgressStatus = true)
+            val flow = WideEventPendingResponse(flowId = flowId, tabId = tabId, browserMode = prompt.browserMode, awaitingFirstProgressStatus = true)
             flow.updateOnScreen(screen)
             flows += flow
             wideEventClient.intervalStart(flowId, INTERVAL_PROMPT_TO_LEAVE, buckets = PROMPT_BUCKETS)
@@ -299,13 +306,14 @@ class DuckAiResponseWaitWideEventImpl @Inject constructor(
         }
     }
 
-    private fun startMetadata(reasoningEffort: String?, selectedTool: String?): Map<String, String> = buildMap {
-        val effort = reasoningEffort?.takeIf { it in REASONING_EFFORTS }
+    private fun startMetadata(prompt: Action.NativePromptSubmitted): Map<String, String> = buildMap {
+        val effort = prompt.reasoningEffort?.takeIf { it in REASONING_EFFORTS }
         effort?.let { put(KEY_REASONING_EFFORT, it) }
         put(KEY_USED_REASONING, (effort in REASONING_USED).toString())
         put(KEY_USED_EXTENDED_REASONING, (effort in EXTENDED_REASONING_USED).toString())
-        put(KEY_IMAGE_GENERATION, (selectedTool == TOOL_GENERATE_IMAGE).toString())
-        put(KEY_WEB_SEARCH, (selectedTool == TOOL_WEB_SEARCH).toString())
+        put(KEY_IMAGE_GENERATION, (prompt.selectedTool == TOOL_GENERATE_IMAGE).toString())
+        put(KEY_WEB_SEARCH, (prompt.selectedTool == TOOL_WEB_SEARCH).toString())
+        put(KEY_RESPONSE_NOTIFICATIONS, prompt.responseNotificationsEnabled.toString())
         put(KEY_STATUS_REASON, REASON_NOT_RETURNED)
     }
 
@@ -399,6 +407,7 @@ class DuckAiResponseWaitWideEventImpl @Inject constructor(
             val browserMode: BrowserMode,
             val reasoningEffort: String?,
             val selectedTool: String?,
+            val responseNotificationsEnabled: Boolean,
         ) : Action()
         data class ResponseState(val tabId: String, val status: String) : Action()
         data class StopTapped(val tabId: String) : Action()
@@ -461,6 +470,7 @@ class DuckAiResponseWaitWideEventImpl @Inject constructor(
         const val KEY_USED_EXTENDED_REASONING = "used_extended_reasoning"
         const val KEY_IMAGE_GENERATION = "user_requested_image_generation"
         const val KEY_WEB_SEARCH = "user_requested_web_search"
+        const val KEY_RESPONSE_NOTIFICATIONS = "response_notifications_enabled"
         const val KEY_STATUS_REASON = "status_reason"
         const val KEY_LEFT_VIA = "left_via"
 

@@ -22,6 +22,8 @@ import com.duckduckgo.app.statistics.wideevents.BucketRounding
 import com.duckduckgo.app.statistics.wideevents.CleanupPolicy
 import com.duckduckgo.app.statistics.wideevents.FlowStatus
 import com.duckduckgo.app.statistics.wideevents.WideEventClient
+import com.duckduckgo.app.statistics.wideevents.WideEventDefinition
+import com.duckduckgo.app.statistics.wideevents.WideEventDefinition.Version
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.dataclearing.api.plugin.ClearableData
@@ -29,8 +31,11 @@ import com.duckduckgo.duckchat.api.DuckAiSessionExitTrigger
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings.State
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -67,6 +72,8 @@ class DuckAiResponseWaitWideEventTest {
     private val duckChatFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java)
     private val duckChatFeatureRepository: DuckChatFeatureRepository = mock()
     private val flowStore = FakeFlowStore()
+    private val notificationsState = MutableStateFlow(State.OFF)
+    private val notificationsUserSettings: ResponseReadyNotificationsUserSettings = mock()
 
     private lateinit var testee: DuckAiResponseWaitWideEventImpl
 
@@ -77,6 +84,7 @@ class DuckAiResponseWaitWideEventTest {
         duckChatFeature.self().setRawStoredState(Toggle.State(enable = true))
         duckChatFeature.useNativeStorageChatData().setRawStoredState(Toggle.State(enable = true))
         whenever(duckChatFeatureRepository.isDuckChatUserEnabled()).thenReturn(true)
+        whenever(notificationsUserSettings.state).thenReturn(notificationsState)
         whenever(duckChat.isDuckChatUrl(any())).thenAnswer { invocation ->
             (invocation.arguments[0] as Uri).toString().startsWith(DUCK_AI_URL)
         }
@@ -100,6 +108,7 @@ class DuckAiResponseWaitWideEventTest {
         duckChatFeature = lazy { duckChatFeature },
         duckChatFeatureRepository = duckChatFeatureRepository,
         flowStore = flowStore,
+        notificationsUserSettings = notificationsUserSettings,
         dispatchers = coroutineRule.testDispatcherProvider,
         appCoroutineScope = coroutineRule.testScope,
     )
@@ -190,12 +199,13 @@ class DuckAiResponseWaitWideEventTest {
                     "used_extended_reasoning" to "false",
                     "user_requested_image_generation" to "false",
                     "user_requested_web_search" to "true",
+                    "response_notifications_enabled" to "false",
                     "status_reason" to "not_returned",
                 ),
             ),
             cleanupPolicy = eq(CleanupPolicy.OnTimeout(duration = 24.hours, flowStatus = FlowStatus.Failure(reason = "not_returned"))),
             samplingProbability = eq(1.0f),
-            definition = any(),
+            definition = eq(WideEventDefinition(version = Version(minor = 0, patch = 1))),
         )
         verify(wideEventClient).intervalStart(eq(1L), eq("prompt_to_leave_ms_bucketed"), isNull(), eq(PROMPT_BUCKETS), eq(BucketRounding.RoundDown))
     }
@@ -213,6 +223,7 @@ class DuckAiResponseWaitWideEventTest {
                     "used_extended_reasoning" to "false",
                     "user_requested_image_generation" to "false",
                     "user_requested_web_search" to "false",
+                    "response_notifications_enabled" to "false",
                     "status_reason" to "not_returned",
                 ),
             ),
@@ -246,6 +257,39 @@ class DuckAiResponseWaitWideEventTest {
             name = any(),
             flowEntryPoint = anyOrNull(),
             metadata = argThat { this["user_requested_image_generation"] == "true" && this["user_requested_web_search"] == "false" },
+            cleanupPolicy = any(),
+            samplingProbability = any(),
+            definition = any(),
+        )
+    }
+
+    @Test
+    fun `when notifications are on as the prompt is sent then response_notifications_enabled is true even if turned off right after`() = runTest {
+        notificationsState.value = State.ON
+        onChat(tabId = "t1", chatId = "A")
+        testee.onNativePromptSubmitted(tabId = "t1", browserMode = BrowserMode.REGULAR, reasoningEffort = "low", selectedTool = null)
+        notificationsState.value = State.OFF
+        idle()
+
+        verifyFlowStartedWithNotificationsEnabled("true")
+    }
+
+    @Test
+    fun `when notifications are not on then response_notifications_enabled is false`() = runTest {
+        val notOn = State.entries - State.ON
+        notOn.forEachIndexed { index, state ->
+            notificationsState.value = state
+            promptInChat(tabId = "t$index", chatId = "chat$index")
+        }
+
+        verifyFlowStartedWithNotificationsEnabled("false", times = notOn.size)
+    }
+
+    private suspend fun verifyFlowStartedWithNotificationsEnabled(expected: String, times: Int = 1) {
+        verify(wideEventClient, times(times)).flowStart(
+            name = any(),
+            flowEntryPoint = anyOrNull(),
+            metadata = argThat { this["response_notifications_enabled"] == expected },
             cleanupPolicy = any(),
             samplingProbability = any(),
             definition = any(),
