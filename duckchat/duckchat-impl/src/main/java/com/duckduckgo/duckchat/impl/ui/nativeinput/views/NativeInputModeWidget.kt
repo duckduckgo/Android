@@ -219,8 +219,8 @@ interface NativeInputWidget {
     fun getTextSelectionsJson(): JSONArray?
     fun getPastedTextsJson(): JSONArray?
 
-    /** The pages of the tabs attached to the prompt being submitted. Only set while the chat submit callback runs. */
-    fun getTabAttachmentsJson(): JSONArray?
+    /** Takes the resolved pages and records the tab-submission pixels when the callback sends a Duck.ai prompt. */
+    fun takeTabAttachmentsForPrompt(): JSONArray?
     fun addAttachments(tabId: String, textSelection: String?, files: List<Uri>)
 
     /**
@@ -1562,7 +1562,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
     override fun getPastedTextsJson(): JSONArray? = attachmentViewModel?.getPastedTextsJson()
 
-    override fun getTabAttachmentsJson(): JSONArray? = attachmentViewModel?.getTabAttachmentsJson()
+    override fun takeTabAttachmentsForPrompt(): JSONArray? = attachmentViewModel?.takeTabAttachmentsForPrompt()
 
     override fun addAttachments(tabId: String, textSelection: String?, files: List<Uri>) {
         val viewModel = attachmentViewModel
@@ -1608,7 +1608,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
             files,
             pastedTexts,
             carriesTermsConsent = isChatTabSelected(),
-            pageContext = getTabAttachmentsJson(),
+            pageContext = takeTabAttachmentsForPrompt(),
         )
         attachmentViewModel?.clearAttachmentsForNewChat()
         viewModel.setSelectedTool(null)

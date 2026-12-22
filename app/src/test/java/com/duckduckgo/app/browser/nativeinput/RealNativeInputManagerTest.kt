@@ -426,13 +426,28 @@ class RealNativeInputManagerTest {
         val pages = JSONArray().put("page")
         var submitted: JSONArray? = null
         val widget = givenAutoFocusWidget(onTabPagesSubmitted = { submitted = it })
-        whenever(widget.getTabAttachmentsJson()).thenReturn(pages)
+        whenever(widget.takeTabAttachmentsForPrompt()).thenReturn(pages)
 
         requireNotNull(autoFocusWidgetRoot)
             .findViewById<TestNativeInputWidget>(com.duckduckgo.duckchat.impl.R.id.inputModeWidget)
             .submitMessage("A prompt")
 
         assertSame(pages, submitted)
+    }
+
+    @Test
+    fun whenDuckAiInputNavigatesToAUrlThenItDoesNotTakeTabPagesForAPrompt() {
+        var navigatedTo: String? = null
+        val widget = givenAutoFocusWidget(onSearchSubmitted = { navigatedTo = it })
+        whenever(omnibar.viewMode).thenReturn(Omnibar.ViewMode.Browser(null))
+        whenever(queryUrlPredictor.isUrl(URL)).thenReturn(true)
+
+        requireNotNull(autoFocusWidgetRoot)
+            .findViewById<TestNativeInputWidget>(com.duckduckgo.duckchat.impl.R.id.inputModeWidget)
+            .submitMessage(URL)
+
+        assertEquals(URL, navigatedTo)
+        verify(widget, never()).takeTabAttachmentsForPrompt()
     }
 
     @Test
@@ -608,6 +623,7 @@ class RealNativeInputManagerTest {
         url: MutableStateFlow<String?> = MutableStateFlow("https://duck.ai/chat"),
         visibleBeforeShow: Boolean = false,
         onTabPagesSubmitted: (JSONArray?) -> Unit = {},
+        onSearchSubmitted: (String) -> Unit = {},
     ): NativeInputWidget {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val root = object : FrameLayout(activity) {
@@ -663,7 +679,7 @@ class RealNativeInputManagerTest {
             launch = if (forceImageGeneration) DuckChatLaunch.ImageGeneration() else DuckChatLaunch.Open(),
             callbacks = NativeInputCallbacks(
                 onSearchTextChanged = {},
-                onSearchSubmitted = {},
+                onSearchSubmitted = onSearchSubmitted,
                 onDuckAiChatSubmitted = { _, _, _, _, _, _, _, _, pageContextJson -> onTabPagesSubmitted(pageContextJson) },
                 onChatSuggestionSelected = {},
                 onClearAutocomplete = {},

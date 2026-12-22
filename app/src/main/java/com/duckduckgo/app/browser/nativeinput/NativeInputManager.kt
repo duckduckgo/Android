@@ -999,7 +999,7 @@ class RealNativeInputManager @Inject constructor(
                     val filesJson = widget.getFileAttachmentsJson()
                     val selectionsJson = widget.getTextSelectionsJson()
                     val pastedJson = widget.getPastedTextsJson()
-                    val pageContextJson = widget.getTabAttachmentsJson()
+                    val pageContextJson = widget.takeTabAttachmentsForPrompt()
                     widget.text = ""
                     widget.clearAttachments()
                     callbacks.onDuckAiChatSubmitted(

@@ -136,7 +136,9 @@ class AttachmentViewModel @Inject constructor(
     private var tabAttachmentsTabId: String? = null
     private var tabAttachmentsJob: Job? = null
     private var tabPagesJob: Job? = null
-    private var tabPagesJson: JSONArray? = null
+    private var tabSubmission: TabSubmission? = null
+
+    private data class TabSubmission(val pages: JSONArray?, val attachedCount: Int)
 
     enum class ImageSource(val pixelValue: String) {
         CAMERA("camera"),
@@ -745,7 +747,7 @@ class AttachmentViewModel @Inject constructor(
 
     /**
      * Runs [send] for a prompt, after reading the pages of the attached tabs when there are any. The read suspends and the
-     * hosts send from a synchronous callback, so it happens before them and [getTabAttachmentsJson] hands them the result
+     * hosts send from a synchronous callback, so it happens before them and [takeTabAttachmentsForPrompt] hands them the result
      * while [send] runs. With no tab attached, [send] runs straight away.
      */
     fun withTabAttachments(send: () -> Unit) {
@@ -755,18 +757,27 @@ class AttachmentViewModel @Inject constructor(
         if (attachments.isEmpty()) return send()
         tabPagesJob = viewModelScope.launch {
             val pages = withContext(dispatchers.io()) { tabAttachmentResolver.resolve(attachments, browserMode) }
-            duckChatPixels.fireTabsSent(pages.size, surface.value)
-            if (pages.size < attachments.size) {
-                val outcome = if (pages.isEmpty()) TabSubmissionOutcome.ALL else TabSubmissionOutcome.PARTIAL
-                duckChatPixels.fireTabSubmissionIncomplete(outcome, surface.value)
+            tabSubmission = TabSubmission(TabAttachmentPayloadBuilder.toJson(pages), attachments.size)
+            try {
+                send()
+            } finally {
+                tabSubmission = null
             }
-            tabPagesJson = TabAttachmentPayloadBuilder.toJson(pages)
-            send()
-            tabPagesJson = null
         }
     }
 
-    fun getTabAttachmentsJson(): JSONArray? = tabPagesJson
+    fun takeTabAttachmentsForPrompt(): JSONArray? {
+        val submission = tabSubmission ?: return null
+        tabSubmission = null
+        val submissionSurface = surface.value
+        val sentCount = submission.pages?.length() ?: 0
+        duckChatPixels.fireTabsSent(sentCount, submissionSurface)
+        if (sentCount < submission.attachedCount) {
+            val outcome = if (sentCount == 0) TabSubmissionOutcome.ALL else TabSubmissionOutcome.PARTIAL
+            duckChatPixels.fireTabSubmissionIncomplete(outcome, submissionSurface)
+        }
+        return submission.pages
+    }
 
     fun setPageContext(attachment: PageContextAttachment) {
         _pageContextAttachment.value = attachment

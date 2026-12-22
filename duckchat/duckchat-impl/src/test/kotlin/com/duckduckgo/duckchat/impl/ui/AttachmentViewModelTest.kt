@@ -763,7 +763,7 @@ class AttachmentViewModelTest {
         viewModel.attachTab(tabAttachment(INPUT_TAB), TabAttachmentSource.ATTACH_MENU)
         var sent: String? = null
 
-        viewModel.withTabAttachments { sent = viewModel.getTabAttachmentsJson().toString() }
+        viewModel.withTabAttachments { sent = viewModel.takeTabAttachmentsForPrompt().toString() }
 
         assertNull(sent)
         assertTrue(viewModel.attachmentState.value.tabAttachments.isEmpty())
@@ -776,7 +776,7 @@ class AttachmentViewModelTest {
                 """"tabId":"input-tab"}]""",
             sent,
         )
-        assertNull(viewModel.getTabAttachmentsJson())
+        assertNull(viewModel.takeTabAttachmentsForPrompt())
     }
 
     @Test
@@ -825,7 +825,7 @@ class AttachmentViewModelTest {
         viewModel.attachTab(tabAttachment(INPUT_TAB), TabAttachmentSource.ATTACH_MENU)
         viewModel.attachTab(tabAttachment("tab-b"), TabAttachmentSource.ATTACH_MENU)
 
-        viewModel.withTabAttachments {}
+        viewModel.withTabAttachments { viewModel.takeTabAttachmentsForPrompt() }
 
         verify(duckChatPixels).fireTabsSent(2, DuckChatPixelSurface.ADDRESS_BAR)
         verify(duckChatPixels, never()).fireTabSubmissionIncomplete(any(), any())
@@ -837,7 +837,7 @@ class AttachmentViewModelTest {
         viewModel.attachTab(tabAttachment(INPUT_TAB), TabAttachmentSource.ATTACH_MENU)
         viewModel.attachTab(tabAttachment("tab-closed"), TabAttachmentSource.ATTACH_MENU)
 
-        viewModel.withTabAttachments {}
+        viewModel.withTabAttachments { viewModel.takeTabAttachmentsForPrompt() }
 
         verify(duckChatPixels).fireTabsSent(1, DuckChatPixelSurface.ADDRESS_BAR)
         verify(duckChatPixels).fireTabSubmissionIncomplete(TabSubmissionOutcome.PARTIAL, DuckChatPixelSurface.ADDRESS_BAR)
@@ -848,16 +848,29 @@ class AttachmentViewModelTest {
         viewModel.bindTabAttachments(INPUT_TAB)
         viewModel.attachTab(tabAttachment("tab-closed"), TabAttachmentSource.ATTACH_MENU)
 
-        viewModel.withTabAttachments {}
+        viewModel.withTabAttachments { viewModel.takeTabAttachmentsForPrompt() }
 
         verify(duckChatPixels).fireTabSubmissionIncomplete(TabSubmissionOutcome.ALL, DuckChatPixelSurface.ADDRESS_BAR)
+    }
+
+    @Test
+    fun whenResolvedTabPagesAreNotTakenForAPromptThenNoSubmissionPixelsFire() = runTest {
+        givenInputOnCachedWebPage()
+        viewModel.attachTab(tabAttachment(INPUT_TAB), TabAttachmentSource.ATTACH_MENU)
+        viewModel.attachTab(tabAttachment("tab-closed"), TabAttachmentSource.ATTACH_MENU)
+
+        viewModel.withTabAttachments {}
+
+        assertNull(viewModel.takeTabAttachmentsForPrompt())
+        verify(duckChatPixels, never()).fireTabsSent(any(), any())
+        verify(duckChatPixels, never()).fireTabSubmissionIncomplete(any(), any())
     }
 
     @Test
     fun whenPromptSentWithoutAttachedTabsThenNoTabPixelFires() = runTest {
         viewModel.bindTabAttachments(INPUT_TAB)
 
-        viewModel.withTabAttachments {}
+        viewModel.withTabAttachments { viewModel.takeTabAttachmentsForPrompt() }
 
         verify(duckChatPixels, never()).fireTabsSent(any(), any())
         verify(duckChatPixels, never()).fireTabSubmissionIncomplete(any(), any())
@@ -887,7 +900,7 @@ class AttachmentViewModelTest {
 
         viewModel.withTabAttachments {
             sent = true
-            pages = viewModel.getTabAttachmentsJson()
+            pages = viewModel.takeTabAttachmentsForPrompt()
         }
 
         assertTrue(sent)
@@ -903,7 +916,7 @@ class AttachmentViewModelTest {
         viewModel.withTabAttachments { sent = true }
 
         assertTrue(sent)
-        assertNull(viewModel.getTabAttachmentsJson())
+        assertNull(viewModel.takeTabAttachmentsForPrompt())
         verify(tabRepository, never()).getTab(any())
     }
 
