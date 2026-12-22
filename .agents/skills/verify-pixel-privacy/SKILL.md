@@ -1,6 +1,6 @@
 ---
 name: verify-pixel-privacy
-description: Checks new or changed pixels and wide events against the shared pixel privacy checklist, writes the self-assessment into the PR description and decides whether and where to apply the privacy triage label. Use whenever a change touches PixelDefinitions/pixels or code that fires pixels, before opening or marking ready a PR, and on each PR of a stack. Not for running the app or unit tests.
+description: Use when a change adds or changes a pixel or wide event, before its PR is ready. Checks it against the shared pixel privacy checklist and decides where the privacy triage label goes.
 ---
 
 # Verify pixel privacy (Android)
