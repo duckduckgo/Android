@@ -78,7 +78,7 @@ class RealDuckChatPixelsAttachmentsTest {
             AttachMenuItem.PHOTO_LIBRARY to "photo_library",
             AttachMenuItem.FILE_PICKER to "file_picker",
             AttachMenuItem.PAGE to "page",
-            AttachMenuItem.TABS to "tabs",
+            AttachMenuItem.TAB_PICKER to "tab_picker",
         )
         assertEquals(AttachMenuItem.entries.toSet(), expected.keys)
 
@@ -229,12 +229,38 @@ class RealDuckChatPixelsAttachmentsTest {
 
     @Test
     fun whenTabAttachedThenSourceParam() = runTest {
-        testee.fireTabAttached(TabAttachmentSource.ATTACH_MENU, DuckChatPixelSurface.ADDRESS_BAR)
+        testee.fireTabAttached(TabAttachmentSource.TAB_PICKER, DuckChatPixelSurface.ADDRESS_BAR)
 
-        val params = mapOf("source" to "attach_menu", "surface" to "address_bar")
+        val params = mapOf("source" to "tab_picker", "surface" to "address_bar")
         verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_ATTACHED_COUNT, parameters = params)
         verify(pixel).fire(
             DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_ATTACHED_DAILY,
+            parameters = params,
+            type = Pixel.PixelType.Daily(),
+        )
+    }
+
+    @Test
+    fun whenTabPickerShownThenSourceParam() = runTest {
+        testee.fireTabPickerShown(TabPickerSource.TAB_PICKER, DuckChatPixelSurface.ADDRESS_BAR)
+
+        val params = mapOf("source" to "tab_picker", "surface" to "address_bar")
+        verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_PICKER_SHOWN_COUNT, parameters = params)
+        verify(pixel).fire(
+            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_PICKER_SHOWN_DAILY,
+            parameters = params,
+            type = Pixel.PixelType.Daily(),
+        )
+    }
+
+    @Test
+    fun whenTabPickerCanceledThenSourceParam() = runTest {
+        testee.fireTabPickerCanceled(TabPickerSource.TAB_PICKER, DuckChatPixelSurface.DUCK_AI)
+
+        val params = mapOf("source" to "tab_picker", "surface" to "duck_ai")
+        verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_PICKER_CANCELED_COUNT, parameters = params)
+        verify(pixel).fire(
+            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_PICKER_CANCELED_DAILY,
             parameters = params,
             type = Pixel.PixelType.Daily(),
         )
@@ -273,10 +299,10 @@ class RealDuckChatPixelsAttachmentsTest {
 
             testee.fireTabsSent(count, DuckChatPixelSurface.DUCK_AI)
 
-            val params = mapOf("count" to bucket, "surface" to "duck_ai")
-            verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PROMPT_SUBMITTED_WITH_TABS_COUNT, parameters = params)
+            val params = mapOf("payload_tab_count" to bucket, "surface" to "duck_ai")
+            verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TABS_SENT_COUNT, parameters = params)
             verify(pixel).fire(
-                DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PROMPT_SUBMITTED_WITH_TABS_DAILY,
+                DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TABS_SENT_DAILY,
                 parameters = params,
                 type = Pixel.PixelType.Daily(),
             )
@@ -293,12 +319,12 @@ class RealDuckChatPixelsAttachmentsTest {
     @Test
     fun whenTabSubmissionIncompleteThenOutcomeParam() = runTest {
         mapOf(TabSubmissionOutcome.PARTIAL to "partial", TabSubmissionOutcome.ALL to "all").forEach { (outcome, value) ->
-            testee.fireTabSubmissionIncomplete(outcome, DuckChatPixelSurface.DUCK_AI)
+            testee.fireTabsSubmissionIncomplete(outcome, DuckChatPixelSurface.DUCK_AI)
 
             val params = mapOf("outcome" to value, "surface" to "duck_ai")
-            verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_SUBMISSION_INCOMPLETE_COUNT, parameters = params)
+            verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TABS_SUBMISSION_INCOMPLETE_COUNT, parameters = params)
             verify(pixel).fire(
-                DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_SUBMISSION_INCOMPLETE_DAILY,
+                DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TABS_SUBMISSION_INCOMPLETE_DAILY,
                 parameters = params,
                 type = Pixel.PixelType.Daily(),
             )

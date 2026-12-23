@@ -645,7 +645,7 @@ class AttachmentView(
                 iconRes = com.duckduckgo.mobile.android.R.drawable.ic_tabs_24,
                 titleRes = R.string.duckAiAttachAddTabs,
             ) {
-                viewModel?.onAttachMenuItemSelected(AttachMenuItem.TABS)
+                viewModel?.onAttachMenuItemSelected(AttachMenuItem.TAB_PICKER)
                 popup.dismiss()
                 openTabPicker()
             }
@@ -673,7 +673,14 @@ class AttachmentView(
         vm.viewModelScope.launch {
             val content = vm.tabPickerContent() ?: return@launch
             if (!isAttachedToWindow) return@launch
-            showTabPickerSheet(context, content, faviconManager) { selectedTabIds -> vm.onTabPickerConfirmed(content.candidates, selectedTabIds) }
+            showTabPickerSheet(
+                context = context,
+                content = content,
+                faviconManager = faviconManager,
+                onConfirm = { selectedTabIds -> vm.onTabPickerConfirmed(content.candidates, selectedTabIds) },
+                onCancel = vm::onTabPickerCanceled,
+            )
+            vm.onTabPickerShown()
         }
     }
 

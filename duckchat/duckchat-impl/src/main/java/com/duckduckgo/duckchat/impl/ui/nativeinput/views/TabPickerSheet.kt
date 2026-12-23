@@ -40,14 +40,18 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import com.duckduckgo.mobile.android.R as CommonR
 
-/** Shows the tab picker for [content]. [onConfirm] gets the ids of the tabs ticked when the user confirms. */
+/**
+ * Shows the tab picker for [content]. [onConfirm] gets the ids of the tabs ticked when the user confirms, and [onCancel] runs when
+ * the picker closes without a confirm.
+ */
 fun showTabPickerSheet(
     context: Context,
     content: TabPickerContent,
     faviconManager: FaviconManager,
     onConfirm: (Set<String>) -> Unit,
+    onCancel: () -> Unit,
 ) {
-    TabPickerSheet(context, content, faviconManager, onConfirm).show()
+    TabPickerSheet(context, content, faviconManager, onConfirm, onCancel).show()
 }
 
 private class TabPickerSheet(
@@ -55,12 +59,14 @@ private class TabPickerSheet(
     private val content: TabPickerContent,
     faviconManager: FaviconManager,
     private val onConfirm: (Set<String>) -> Unit,
+    private val onCancel: () -> Unit,
 ) {
     private val dialog = BottomSheetDialog(context, CommonR.style.Widget_DuckDuckGo_BottomSheetDialog_EdgeToEdge)
     private val binding = ViewTabPickerSheetBinding.inflate(LayoutInflater.from(dialog.context))
     private val adapter = TabPickerAdapter(faviconManager, dialog.lifecycleScope, ::onRowClicked)
     private val selectedTabIds = content.attachedTabIds.toMutableSet()
     private var query = ""
+    private var confirmed = false
 
     fun show() {
         binding.tabPickerPrompt.text = binding.root.resources.getQuantityString(R.plurals.duckAiTabPickerPrompt, content.limit, content.limit)
@@ -74,9 +80,11 @@ private class TabPickerSheet(
         }
         binding.tabPickerClose.setOnClickListener { dialog.dismiss() }
         binding.tabPickerConfirm.setOnClickListener {
+            confirmed = true
             onConfirm(selectedTabIds.toSet())
             dialog.dismiss()
         }
+        dialog.setOnDismissListener { if (!confirmed) onCancel() }
         binding.root.padBottomForKeyboard()
         render()
         dialog.showExpanded(binding.root)
