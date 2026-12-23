@@ -45,6 +45,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.view.OnReceiveContentListener
 import androidx.core.view.ViewCompat
+import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.ViewModelProvider
@@ -73,6 +74,7 @@ import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorSco
 import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
 import com.duckduckgo.duckchat.impl.ui.AttachmentViewModel
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PageContextAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PastedText
 import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachmentsContainerView
 import kotlinx.coroutines.Job
@@ -118,6 +120,7 @@ class AttachmentView(
     private var imageAttachmentsContainer: ImageAttachmentsContainerView? = null
     private var fileAttachmentsContainer: FileAttachmentsContainerView? = null
     private var pageContextContainer: PageContextAttachmentView? = null
+    private var tabAttachmentsContainer: LinearLayout? = null
     private var textSelectionsContainer: TextSelectionAttachmentsContainerView? = null
     private var limitErrorView: TextView? = null
     private var footerError: String? = null
@@ -234,6 +237,7 @@ class AttachmentView(
             isEditMode = isEditMode,
             pluginControlsVisible = lastNativeInputState?.shouldShowPluginControls(isEditing = isEditMode) == true,
             hasMergedTools = isMergedMenu && visibleTools.isNotEmpty(),
+            offersTabPicker = viewModel?.offersTabPicker() == true,
         )
         isVisible = show
         (parent as? View)?.isVisible = show
@@ -257,6 +261,9 @@ class AttachmentView(
 
     private fun setupContainerViews(container: FrameLayout, vm: AttachmentViewModel) {
         if (thumbnailsLayout != null) return
+        // The widget creates a new attachment view each time it is attached, and the old view's row would otherwise stay
+        // in the container underneath the new one.
+        container.removeAllViews()
 
         val layout = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -294,6 +301,14 @@ class AttachmentView(
         val pageContext = PageContextAttachmentView(context)
         row.addView(pageContext)
         pageContextContainer = pageContext
+
+        val tabs = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            clipChildren = false
+            clipToPadding = false
+        }
+        row.addView(tabs)
+        tabAttachmentsContainer = tabs
 
         val selections = TextSelectionAttachmentsContainerView(context).also {
             it.onAttachmentRemoved = { id -> vm.removeTextSelection(id) }
@@ -338,6 +353,7 @@ class AttachmentView(
         syncImages(imagesView, state)
         syncFiles(state, footerErrors)
         syncPageContext(state)
+        syncTabAttachments(state)
         syncTextSelections(state)
         syncPastedTexts(state)
         val errorMessage = state.promptLengthError ?: effectiveLimitError(
@@ -466,6 +482,26 @@ class AttachmentView(
         }
     }
 
+    private fun syncTabAttachments(state: AttachmentViewModel.AttachmentState) {
+        val container = tabAttachmentsContainer ?: return
+        val chips = container.children.filterIsInstance<PageContextAttachmentView>().toList()
+        val stateIds = state.tabAttachments.map { it.tabId }.toSet()
+        val containerIds = chips.mapNotNull { it.current()?.tabId }.toSet()
+        chips.filter { it.current()?.tabId !in stateIds }.forEach { container.removeView(it) }
+        state.tabAttachments.filter { it.tabId !in containerIds }.forEach { tab ->
+            val chip = PageContextAttachmentView(context)
+            container.addView(chip)
+            chip.show(PageContextAttachment(title = tab.title, url = tab.url, tabId = tab.tabId)) {
+                viewModel?.removeTabAttachment(tab.tabId)
+            }
+            chip.faviconView()?.let { faviconView ->
+                viewModel?.viewModelScope?.launch {
+                    faviconManager.loadToViewFromLocalWithRetry(tabId = tab.tabId, url = tab.url, view = faviconView)
+                }
+            }
+        }
+    }
+
     private fun updateLimitError(errorMessage: String?) {
         limitErrorView?.text = errorMessage
         limitErrorView?.visibility = if (errorMessage != null) VISIBLE else GONE
@@ -529,8 +565,9 @@ class AttachmentView(
         val supportedFileTypes = state?.supportedFileTypes.orEmpty()
         val supportsImages = state?.supportsImageUpload == true
         val showAskAboutPage = isContextual && viewModel?.getPageContext() == null
+        val showAddTabs = viewModel?.offersTabPicker() == true
         val visibleToolItems = if (isMergedMenu) toolMenuItems.filter { it.tool in visibleTools } else emptyList()
-        val hasAttachRows = supportsImages || supportedFileTypes.isNotEmpty() || showAskAboutPage
+        val hasAttachRows = supportsImages || supportedFileTypes.isNotEmpty() || showAskAboutPage || showAddTabs
 
         if (!hasAttachRows && visibleToolItems.isEmpty()) return
 
@@ -602,6 +639,18 @@ class AttachmentView(
             }
         }
 
+        if (showAddTabs) {
+            addMenuItem(
+                container = container,
+                iconRes = com.duckduckgo.mobile.android.R.drawable.ic_tabs_24,
+                titleRes = R.string.duckAiAttachAddTabs,
+            ) {
+                viewModel?.onAttachMenuItemSelected(AttachMenuItem.TAB_PICKER)
+                popup.dismiss()
+                openTabPicker()
+            }
+        }
+
         if (visibleToolItems.isNotEmpty()) {
             if (hasAttachRows) {
                 container.addView(LayoutInflater.from(context).inflate(R.layout.view_options_menu_divider, container, false))
@@ -617,6 +666,22 @@ class AttachmentView(
         popupWindow = popup
         showAtPosition(popup)
         viewModel?.onAttachMenuShown()
+    }
+
+    private fun openTabPicker() {
+        val vm = viewModel ?: return
+        vm.viewModelScope.launch {
+            val content = vm.tabPickerContent() ?: return@launch
+            if (!isAttachedToWindow) return@launch
+            showTabPickerSheet(
+                context = context,
+                content = content,
+                faviconManager = faviconManager,
+                onConfirm = { selectedTabIds -> vm.onTabPickerConfirmed(content.candidates, selectedTabIds) },
+                onCancel = vm::onTabPickerCanceled,
+            )
+            vm.onTabPickerShown()
+        }
     }
 
     private fun addMenuItem(container: LinearLayout, iconRes: Int, titleRes: Int, onClick: () -> Unit) {
@@ -685,7 +750,8 @@ internal fun shouldShowAttachButton(
     isEditMode: Boolean,
     pluginControlsVisible: Boolean,
     hasMergedTools: Boolean = false,
-): Boolean = !isEditMode && (supportsUpload || isContextual || hasMergedTools) && pluginControlsVisible
+    offersTabPicker: Boolean = false,
+): Boolean = !isEditMode && (supportsUpload || isContextual || hasMergedTools || offersTabPicker) && pluginControlsVisible
 
 /**
  * Adopted attachments are counted against the conversation limits, so an edit of a message already at

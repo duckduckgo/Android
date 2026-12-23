@@ -56,6 +56,9 @@ import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
+import com.duckduckgo.duckchat.impl.pixel.TabAttachmentSource
+import com.duckduckgo.duckchat.impl.pixel.TabPickerSource
+import com.duckduckgo.duckchat.impl.pixel.TabSubmissionOutcome
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachmentProcessor
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.LimitsHandler
@@ -69,6 +72,11 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedFile
 import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedImage
 import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachmentProcessor
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachment
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachmentPayloadBuilder
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachmentRepository
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachmentResolver
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabPickerContent
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPayloadBuilder
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.AvailableTools
@@ -111,12 +119,14 @@ class AttachmentViewModel @Inject constructor(
     private val textSelectionRepository: TextSelectionRepository,
     private val textSelectionPayloadBuilder: TextSelectionPayloadBuilder,
     private val selectionJourney: DuckAiSelectionJourneyWideEvent,
-    private val duckChatFeature: DuckChatFeature,
     availableTools: AvailableTools,
     effectiveModelProvider: EffectiveModelProvider,
     private val errorStore: NativeInputErrorStore,
     private val pendingChatAttachmentsStore: PendingChatAttachmentsStore,
     private val imageAttachmentProcessor: ImageAttachmentProcessor,
+    private val tabAttachmentRepository: TabAttachmentRepository,
+    private val tabAttachmentResolver: TabAttachmentResolver,
+    private val duckChatFeature: DuckChatFeature,
     private val browserMode: BrowserMode,
     private val imageAttachmentFailures: ImageAttachmentFailures,
 ) : ViewModel() {
@@ -124,6 +134,12 @@ class AttachmentViewModel @Inject constructor(
     var textSelectionsTabId: String? = null
         private set
     private var textSelectionsJob: Job? = null
+    private var tabAttachmentsTabId: String? = null
+    private var tabAttachmentsJob: Job? = null
+    private var tabPagesJob: Job? = null
+    private var tabSubmission: TabSubmission? = null
+
+    private data class TabSubmission(val pages: JSONArray?, val attachedCount: Int)
 
     enum class ImageSource(val pixelValue: String) {
         CAMERA("camera"),
@@ -140,6 +156,7 @@ class AttachmentViewModel @Inject constructor(
         val pastedTexts: List<PastedText> = emptyList(),
         val promptLength: PromptLength? = null,
         val promptLengthError: String? = null,
+        val tabAttachments: List<TabAttachment> = emptyList(),
         val textSelectionLimitError: String? = null,
         val imageLimitError: String? = null,
         val fileLimitError: String? = null,
@@ -152,7 +169,9 @@ class AttachmentViewModel @Inject constructor(
         val supportsImageUpload: Boolean = false,
         val supportedFileTypes: List<String> = emptyList(),
     ) {
-        val hasAttachments: Boolean get() = hasStandaloneAttachments || pendingImage != null || pageContext != null || textSelections.isNotEmpty()
+        val hasAttachments: Boolean
+            get() = hasStandaloneAttachments || pendingImage != null || pageContext != null || textSelections.isNotEmpty() ||
+                tabAttachments.isNotEmpty()
         val hasStandaloneAttachments: Boolean get() = images.isNotEmpty() || isImageLoading || files.isNotEmpty() || pastedTexts.isNotEmpty()
 
         /** A loading image blocks sending. */
@@ -186,6 +205,7 @@ class AttachmentViewModel @Inject constructor(
     private val typedLength = MutableStateFlow(0)
     private val pastedTextEnabled: StateFlow<Boolean> = duckChatFeature.nativeInputPastedText().enabled()
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    private val _tabAttachments = MutableStateFlow<List<TabAttachment>>(emptyList())
 
     private val isDuckAiModeFlow: StateFlow<Boolean> = nativeInputStateProvider.state
         .map { it.inputContext != NativeInputState.InputContext.BROWSER }
@@ -287,7 +307,8 @@ class AttachmentViewModel @Inject constructor(
             supportsImageUpload = supportsImageUpload,
             supportedFileTypes = supportedFileTypes,
         )
-    }.stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = AttachmentState())
+    }.combine(_tabAttachments) { state, tabAttachments -> state.copy(tabAttachments = tabAttachments) }
+        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = AttachmentState())
 
     /**
      * The merged menu shows no selection and its rows only turn a tool on; the chip turns it off. Returns
@@ -678,6 +699,100 @@ class AttachmentViewModel @Inject constructor(
         }
     }
 
+    fun bindTabAttachments(tabId: String) {
+        tabAttachmentsTabId = tabId
+        tabAttachmentsJob?.cancel()
+        tabAttachmentsJob = viewModelScope.launch {
+            tabAttachmentRepository.attachments(tabId).collect { _tabAttachments.value = it }
+        }
+    }
+
+    /** Whether the attach menu offers Add Tabs: this input takes tab attachments and they are turned on. */
+    fun offersTabPicker(): Boolean = tabAttachmentsTabId != null && duckChatFeature.chatTabAttachments().isEnabled()
+
+    /**
+     * What the tab picker shows, or null when this input doesn't offer it. The input's own tab is listed first. Attached tabs that
+     * can't be attached any more are listed last, so they still count toward the limit and can be unticked.
+     */
+    suspend fun tabPickerContent(): TabPickerContent? {
+        if (!offersTabPicker()) return null
+        val inputTabId = tabAttachmentsTabId ?: return null
+        val candidates = withContext(dispatchers.io()) { tabAttachmentResolver.attachableTabs(browserMode) }
+        val attached = tabAttachmentRepository.attachments(inputTabId).value
+        val candidateIds = candidates.mapTo(HashSet()) { it.tabId }
+        return TabPickerContent(
+            candidates = candidates.sortedByDescending { it.tabId == inputTabId } + attached.filter { it.tabId !in candidateIds },
+            currentTabId = inputTabId,
+            attachedTabIds = attached.mapTo(HashSet()) { it.tabId },
+            limit = tabAttachmentRepository.limit(),
+        )
+    }
+
+    fun onTabPickerShown() {
+        duckChatPixels.fireTabPickerShown(TabPickerSource.TAB_PICKER, surface.value)
+    }
+
+    fun onTabPickerCanceled() {
+        duckChatPixels.fireTabPickerCanceled(TabPickerSource.TAB_PICKER, surface.value)
+    }
+
+    /** Attaches the ticked [candidates] that weren't attached yet, and removes the attached ones that were unticked. */
+    fun onTabPickerConfirmed(
+        candidates: List<TabAttachment>,
+        selectedTabIds: Set<String>,
+    ) {
+        val inputTabId = tabAttachmentsTabId ?: return
+        val attachedTabIds = tabAttachmentRepository.attachments(inputTabId).value.mapTo(HashSet()) { it.tabId }
+        candidates.filter { it.tabId in attachedTabIds && it.tabId !in selectedTabIds }.forEach { removeTabAttachment(it.tabId) }
+        candidates.filter { it.tabId in selectedTabIds && it.tabId !in attachedTabIds }.forEach { attachTab(it, TabAttachmentSource.TAB_PICKER) }
+    }
+
+    fun attachTab(attachment: TabAttachment, source: TabAttachmentSource) {
+        val inputTabId = tabAttachmentsTabId ?: return
+        if (tabAttachmentRepository.add(inputTabId, attachment)) duckChatPixels.fireTabAttached(source, surface.value)
+    }
+
+    fun removeTabAttachment(tabId: String) {
+        val inputTabId = tabAttachmentsTabId ?: return
+        val removed = tabAttachmentRepository.attachments(inputTabId).value.any { it.tabId == tabId }
+        tabAttachmentRepository.remove(inputTabId, tabId)
+        if (removed) duckChatPixels.fireTabRemoved(surface.value)
+    }
+
+    /**
+     * Runs [send] for a prompt, after reading the pages of the attached tabs when there are any. The read suspends and the
+     * hosts send from a synchronous callback, so it happens before them and [takeTabAttachmentsForPrompt] hands them the result
+     * while [send] runs. With no tab attached, [send] runs straight away.
+     */
+    fun withTabAttachments(send: () -> Unit) {
+        // The prompt is still in the input while its pages are read, so a second submit would send it twice.
+        if (tabPagesJob?.isActive == true) return
+        val attachments = tabAttachmentsTabId?.let { tabAttachmentRepository.consume(it) }.orEmpty()
+        if (attachments.isEmpty()) return send()
+        tabPagesJob = viewModelScope.launch {
+            val pages = withContext(dispatchers.io()) { tabAttachmentResolver.resolve(attachments, browserMode) }
+            tabSubmission = TabSubmission(TabAttachmentPayloadBuilder.toJson(pages), attachments.size)
+            try {
+                send()
+            } finally {
+                tabSubmission = null
+            }
+        }
+    }
+
+    fun takeTabAttachmentsForPrompt(): JSONArray? {
+        val submission = tabSubmission ?: return null
+        tabSubmission = null
+        val submissionSurface = surface.value
+        val sentCount = submission.pages?.length() ?: 0
+        duckChatPixels.fireTabsSent(sentCount, submissionSurface)
+        if (sentCount < submission.attachedCount) {
+            val outcome = if (sentCount == 0) TabSubmissionOutcome.ALL else TabSubmissionOutcome.PARTIAL
+            duckChatPixels.fireTabsSubmissionIncomplete(outcome, submissionSurface)
+        }
+        return submission.pages
+    }
+
     fun setPageContext(attachment: PageContextAttachment) {
         _pageContextAttachment.value = attachment
     }
@@ -695,6 +810,7 @@ class AttachmentViewModel @Inject constructor(
         _pageContextAttachment.value = null
         _textSelections.value = emptyList()
         _pastedTexts.value = emptyList()
+        tabAttachmentsTabId?.let { tabAttachmentRepository.consume(it) }
         viewModelScope.launch { toRecycle.forEach { it.bitmap.recycle() } }
     }
 

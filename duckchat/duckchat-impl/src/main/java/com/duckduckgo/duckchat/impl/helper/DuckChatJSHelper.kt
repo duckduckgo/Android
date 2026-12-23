@@ -126,13 +126,6 @@ interface DuckChatJSHelper {
         pageContext: String,
     ): String
 
-    fun storeTabContextPromptEvent(
-        prompt: String,
-        pageContexts: List<JSONObject>,
-    )
-
-    fun clearTabContextPromptEvent()
-
     fun onChatPageGone(
         tabId: String,
         contextual: Boolean,
@@ -142,11 +135,6 @@ interface DuckChatJSHelper {
         tabId: String,
         contextual: Boolean,
     ): Flow<SubscriptionEventData>
-
-    fun consumeTabContextPromptOnHandoff(
-        method: String,
-        browserMode: BrowserMode,
-    ): SubscriptionEventData?
 }
 
 enum class Mode {
@@ -177,7 +165,6 @@ class RealDuckChatJSHelper @Inject constructor(
     private val dataStore: DuckChatDataStore,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
     private val dispatcherProvider: DispatcherProvider,
-    private val pendingTabContextStore: PendingTabContextStore,
     private val pendingNativePromptStore: PendingNativePromptStore,
     private val faviconManager: FaviconManager,
     private val duckChatFeature: DuckChatFeature,
@@ -607,19 +594,6 @@ class RealDuckChatJSHelper @Inject constructor(
         return json.toString()
     }
 
-    override fun storeTabContextPromptEvent(
-        prompt: String,
-        pageContexts: List<JSONObject>,
-    ) {
-        if (!duckChatFeature.chatTabAttachments().isEnabled()) return
-        pendingTabContextStore.store(prompt, pageContexts)
-    }
-
-    override fun clearTabContextPromptEvent() {
-        if (!duckChatFeature.chatTabAttachments().isEnabled()) return
-        pendingTabContextStore.clear()
-    }
-
     override fun onChatPageGone(
         tabId: String,
         contextual: Boolean,
@@ -632,42 +606,6 @@ class RealDuckChatJSHelper @Inject constructor(
         tabId: String,
         contextual: Boolean,
     ): Flow<SubscriptionEventData> = localModelJsBridge.events(tabId, contextual)
-
-    override fun consumeTabContextPromptOnHandoff(
-        method: String,
-        browserMode: BrowserMode,
-    ): SubscriptionEventData? {
-        if (!duckChatFeature.chatTabAttachments().isEnabled()) return null
-        if (method != METHOD_GET_AI_CHAT_NATIVE_HANDOFF_DATA) return null
-        val pending = pendingTabContextStore.consume() ?: return null
-
-        val params = JSONObject().apply {
-            put(PLATFORM, ANDROID)
-            termsConsent.carry(this, browserMode)
-            put("tool", "query")
-            put(
-                "query",
-                JSONObject().apply {
-                    put("prompt", pending.prompt)
-                    put("autoSubmit", true)
-                },
-            )
-            // TODO: Switch to "pageContexts" array once C-S-S and frontend support multiple contexts
-            // put(
-            //     "pageContexts",
-            //     JSONArray().apply {
-            //         pending.pageContexts.forEach { put(it) }
-            //     },
-            // )
-            pending.pageContexts.firstOrNull()?.let { put("pageContext", it) }
-        }
-
-        return SubscriptionEventData(
-            featureName = DUCK_CHAT_FEATURE_NAME,
-            subscriptionName = SUBSCRIPTION_SUBMIT_NATIVE_PROMPT,
-            params = params,
-        )
-    }
 
     private fun getAIChatNativeHandoffData(
         featureName: String,
@@ -886,6 +824,9 @@ class RealDuckChatJSHelper @Inject constructor(
                         }
                     },
                 )
+                if (pending.pageContext != null) {
+                    put(PAGE_CONTEXT, pending.pageContext)
+                }
             }
         }
         return JsCallbackData(jsonPayload, featureName, method, id)
@@ -1166,7 +1107,6 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val SETTINGS_SECTION_CHATS = "chats"
         private const val SETTINGS_ACTION = "action"
         private const val SETTINGS_ACTION_OPEN_DEFAULT_MODEL_PICKER = "openDefaultModelPicker"
-        private const val SUBSCRIPTION_SUBMIT_NATIVE_PROMPT = "submitAIChatNativePrompt"
         private const val SUBSCRIPTION_END_VOICE_SESSION = "endVoiceSession"
         private const val SUBSCRIPTION_CUSTOMIZE_RESPONSES = "submitCustomizeResponsesAction"
     }

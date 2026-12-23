@@ -72,9 +72,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -420,6 +422,35 @@ class RealNativeInputManagerTest {
     }
 
     @Test
+    fun whenPromptIsSubmittedInADuckAiChatThenTheHostReceivesTheAttachedTabPages() {
+        val pages = JSONArray().put("page")
+        var submitted: JSONArray? = null
+        val widget = givenAutoFocusWidget(onTabPagesSubmitted = { submitted = it })
+        whenever(widget.takeTabAttachmentsForPrompt()).thenReturn(pages)
+
+        requireNotNull(autoFocusWidgetRoot)
+            .findViewById<TestNativeInputWidget>(com.duckduckgo.duckchat.impl.R.id.inputModeWidget)
+            .submitMessage("A prompt")
+
+        assertSame(pages, submitted)
+    }
+
+    @Test
+    fun whenDuckAiInputNavigatesToAUrlThenItDoesNotTakeTabPagesForAPrompt() {
+        var navigatedTo: String? = null
+        val widget = givenAutoFocusWidget(onSearchSubmitted = { navigatedTo = it })
+        whenever(omnibar.viewMode).thenReturn(Omnibar.ViewMode.Browser(null))
+        whenever(queryUrlPredictor.isUrl(URL)).thenReturn(true)
+
+        requireNotNull(autoFocusWidgetRoot)
+            .findViewById<TestNativeInputWidget>(com.duckduckgo.duckchat.impl.R.id.inputModeWidget)
+            .submitMessage(URL)
+
+        assertEquals(URL, navigatedTo)
+        verify(widget, never()).takeTabAttachmentsForPrompt()
+    }
+
+    @Test
     fun whenPromptIsSubmittedBeforePostedFocusThenWidgetDoesNotFocus() {
         val widget = givenAutoFocusWidget()
         testee.onTabVisibilityChanged(true)
@@ -591,6 +622,8 @@ class RealNativeInputManagerTest {
         hasOtherFocus: Boolean = false,
         url: MutableStateFlow<String?> = MutableStateFlow("https://duck.ai/chat"),
         visibleBeforeShow: Boolean = false,
+        onTabPagesSubmitted: (JSONArray?) -> Unit = {},
+        onSearchSubmitted: (String) -> Unit = {},
     ): NativeInputWidget {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val root = object : FrameLayout(activity) {
@@ -646,8 +679,8 @@ class RealNativeInputManagerTest {
             launch = if (forceImageGeneration) DuckChatLaunch.ImageGeneration() else DuckChatLaunch.Open(),
             callbacks = NativeInputCallbacks(
                 onSearchTextChanged = {},
-                onSearchSubmitted = {},
-                onDuckAiChatSubmitted = { _, _, _, _, _, _, _, _ -> },
+                onSearchSubmitted = onSearchSubmitted,
+                onDuckAiChatSubmitted = { _, _, _, _, _, _, _, _, pageContextJson -> onTabPagesSubmitted(pageContextJson) },
                 onChatSuggestionSelected = {},
                 onClearAutocomplete = {},
                 onStopTapped = {},
@@ -701,7 +734,7 @@ class RealNativeInputManagerTest {
             callbacks = NativeInputCallbacks(
                 onSearchTextChanged = {},
                 onSearchSubmitted = {},
-                onDuckAiChatSubmitted = { _, _, _, _, _, _, _, _ -> },
+                onDuckAiChatSubmitted = { _, _, _, _, _, _, _, _, _ -> },
                 onChatSuggestionSelected = {},
                 onClearAutocomplete = {},
                 onStopTapped = {},
@@ -958,7 +991,7 @@ class RealNativeInputManagerTest {
             callbacks = NativeInputCallbacks(
                 onSearchTextChanged = {},
                 onSearchSubmitted = {},
-                onDuckAiChatSubmitted = { _, _, _, _, _, _, _, _ -> },
+                onDuckAiChatSubmitted = { _, _, _, _, _, _, _, _, _ -> },
                 onChatSuggestionSelected = {},
                 onClearAutocomplete = {},
                 onStopTapped = {},
@@ -1228,6 +1261,32 @@ class RealNativeInputManagerTest {
     }
 
     @Test
+    fun whenDictatedPromptIsSentAfterTheVoiceResultReturnsThenItIsStillVoice() {
+        val flags = mutableListOf<Boolean>()
+        val widget = showVoiceTestWidget(onVoiceFlag = { flags += it }) { _, _ -> }
+        widget.deferSends = true
+
+        testee.handleDuckAiVoiceResult("dictated prompt")
+        widget.sendDeferred()
+
+        assertEquals(listOf(true), flags)
+    }
+
+    @Test
+    fun whenDictatedPromptIsNeverSentThenNextTypedPromptIsNotVoice() {
+        val flags = mutableListOf<Boolean>()
+        val widget = showVoiceTestWidget(onVoiceFlag = { flags += it }) { _, _ -> }
+        widget.deferSends = true
+        testee.handleDuckAiVoiceResult("dictated prompt")
+
+        widget.deferSends = false
+        widget.selectChatTab()
+        widget.submitMessage("typed prompt")
+
+        assertEquals(listOf(false), flags)
+    }
+
+    @Test
     fun whenBlankDictationThenNextTypedPromptIsNotVoice() {
         val flags = mutableListOf<Boolean>()
         val widget = showVoiceTestWidget(onVoiceFlag = { flags += it }) { _, _ -> }
@@ -1352,7 +1411,7 @@ class RealNativeInputManagerTest {
             callbacks = NativeInputCallbacks(
                 onSearchTextChanged = {},
                 onSearchSubmitted = {},
-                onDuckAiChatSubmitted = { _, _, _, _, _, _, _, _ -> },
+                onDuckAiChatSubmitted = { _, _, _, _, _, _, _, _, _ -> },
                 onChatSuggestionSelected = {},
                 onDuckAiQuerySubmitted = { query, entryPoint, voice ->
                     onVoiceFlag(voice)
@@ -1687,7 +1746,7 @@ class RealNativeInputManagerTest {
             callbacks = NativeInputCallbacks(
                 onSearchTextChanged = {},
                 onSearchSubmitted = {},
-                onDuckAiChatSubmitted = { _, _, _, _, _, _, _, _ -> },
+                onDuckAiChatSubmitted = { _, _, _, _, _, _, _, _, _ -> },
                 onChatSuggestionSelected = {},
                 onClearAutocomplete = {},
                 onStopTapped = {},
@@ -1755,8 +1814,16 @@ class RealNativeInputManagerTest {
 
         override fun isChatTabSelected(): Boolean = chatTabSelected
 
+        var deferSends = false
+        private val deferredSends = mutableListOf<() -> Unit>()
+
         override fun submitMessage(message: String?) {
-            message?.trim()?.takeIf { it.isNotEmpty() }?.let { onChatSubmitted?.invoke(it) }
+            val query = message?.trim()?.takeIf { it.isNotEmpty() } ?: return
+            if (deferSends) deferredSends += { onChatSubmitted?.invoke(query) } else onChatSubmitted?.invoke(query)
+        }
+
+        fun sendDeferred() {
+            deferredSends.toList().also { deferredSends.clear() }.forEach { it() }
         }
 
         override fun asView(): View = this

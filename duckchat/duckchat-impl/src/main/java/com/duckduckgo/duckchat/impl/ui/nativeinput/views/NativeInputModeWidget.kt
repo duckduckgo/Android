@@ -218,6 +218,9 @@ interface NativeInputWidget {
 
     fun getTextSelectionsJson(): JSONArray?
     fun getPastedTextsJson(): JSONArray?
+
+    /** Takes the resolved pages and records the tab-submission pixels when the callback sends a Duck.ai prompt. */
+    fun takeTabAttachmentsForPrompt(): JSONArray?
     fun addAttachments(tabId: String, textSelection: String?, files: List<Uri>)
 
     /**
@@ -653,9 +656,17 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
     fun submitAsChat(): Boolean {
         val textToSubmit = inputField.text.getTextToSubmit()?.toString() ?: return false
-        onChatSent?.invoke(textToSubmit)
-        inputField.clearFocus()
+        sendChat(textToSubmit)
         return true
+    }
+
+    // Every chat submission goes through here: a prompt with attached tabs waits for their pages before the host sends it.
+    private fun sendChat(query: String) {
+        val send = {
+            onChatSent?.invoke(query)
+            inputField.clearFocus()
+        }
+        attachmentViewModel?.withTabAttachments(send) ?: send()
     }
 
     fun printNewLine() {
@@ -1249,8 +1260,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
         val hasText = !(message ?: inputField.text?.toString()).isNullOrBlank()
         if (message == null && inputField.text.isNullOrBlank() && hasStandaloneAttachments && isChatTabSelected()) {
             fireSubmissionPixels(hasText = hasText, submitMethod = submitMethod)
-            onChatSent?.invoke("")
-            inputField.clearFocus()
+            sendChat("")
         } else {
             // super routes to onChatSent (chat tab) or onSearchSent (search tab) only when there is
             // non-blank text. Fire the chat-submission pixels only for the chat-tab + has-text case so
@@ -1266,10 +1276,10 @@ class NativeInputModeWidget @JvmOverloads constructor(
                 if (inputModeSwitch.selectedTabPosition == 0) {
                     viewModel.fireOmnibarQuerySubmitted(textToSubmit)
                     onSearchSent?.invoke(textToSubmit)
+                    inputField.clearFocus()
                 } else {
-                    onChatSent?.invoke(textToSubmit)
+                    sendChat(textToSubmit)
                 }
-                inputField.clearFocus()
             }
         }
         hideKeyboard()
@@ -1552,6 +1562,8 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
     override fun getPastedTextsJson(): JSONArray? = attachmentViewModel?.getPastedTextsJson()
 
+    override fun takeTabAttachmentsForPrompt(): JSONArray? = attachmentViewModel?.takeTabAttachmentsForPrompt()
+
     override fun addAttachments(tabId: String, textSelection: String?, files: List<Uri>) {
         val viewModel = attachmentViewModel
         if (viewModel == null) {
@@ -1596,6 +1608,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
             files,
             pastedTexts,
             carriesTermsConsent = isChatTabSelected(),
+            pageContext = takeTabAttachmentsForPrompt(),
         )
         attachmentViewModel?.clearAttachmentsForNewChat()
         viewModel.setSelectedTool(null)
@@ -1628,6 +1641,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
             if (isDuckAiMode) selectChatTab()
             if (shouldLaunchCameraCapture(isDuckAiMode, launch, viewModel.supportsImageUpload())) launchCameraCapture()
             if (isDuckAiMode && launch is DuckChatLaunch.Attachments) attachmentViewModel?.addPendingAttachments(tabId, launch.token)
+            attachmentViewModel?.bindTabAttachments(tabId)
         }
     }
 

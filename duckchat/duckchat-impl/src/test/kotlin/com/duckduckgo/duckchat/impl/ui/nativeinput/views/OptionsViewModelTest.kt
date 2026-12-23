@@ -80,6 +80,7 @@ class OptionsViewModelTest {
         lazy { tabRepositoryProvider },
         browserModeStateHolder,
         RealTextSelectionRepository(lazy { mock() }, mock()),
+        mock(),
         ChatStateStore(),
     )
     private val duckChatPixels: DuckChatPixels = mock()

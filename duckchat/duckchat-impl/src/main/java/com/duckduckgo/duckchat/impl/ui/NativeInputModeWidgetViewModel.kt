@@ -109,6 +109,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import javax.inject.Inject
 
 data class ChatTabSuggestions(
@@ -862,8 +863,9 @@ class NativeInputModeWidgetViewModel @Inject constructor(
         files: List<PendingNativeFile> = emptyList(),
         pastedTexts: List<String> = emptyList(),
         carriesTermsConsent: Boolean = true,
+        pageContext: JSONArray? = null,
     ) {
-        pendingNativePromptStore.store(query, modelId, reasoningEffort, selectedTool, images, files, pastedTexts, carriesTermsConsent)
+        pendingNativePromptStore.store(query, modelId, reasoningEffort, selectedTool, images, files, pastedTexts, carriesTermsConsent, pageContext)
         // The handed-off chat can open in another tab, so this tab never enters a chat to clear its pick.
         activeTabId.value?.let { tabId -> nativeInputStatePublisher.update(tabId) { it.withoutNewChatPick() } }
     }

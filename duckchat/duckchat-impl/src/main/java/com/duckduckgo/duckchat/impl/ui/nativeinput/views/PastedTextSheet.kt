@@ -88,7 +88,7 @@ private fun ViewPastedTextSheetBinding.bindActions(dialog: BottomSheetDialog, on
     }
 }
 
-private fun View.padBottomForKeyboard() {
+internal fun View.padBottomForKeyboard() {
     val initialBottom = paddingBottom
     ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
         val bottom = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime()).bottom
@@ -97,7 +97,7 @@ private fun View.padBottomForKeyboard() {
     }
 }
 
-private fun BottomSheetDialog.showExpanded(content: View) {
+internal fun BottomSheetDialog.showExpanded(content: View) {
     setContentView(content)
     behavior.skipCollapsed = true
     behavior.isDraggable = false

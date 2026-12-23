@@ -1240,7 +1240,7 @@
                 "key": "item",
                 "type": "string",
                 "description": "The attach menu item the user selected",
-                "enum": ["camera", "photo_library", "file_picker", "page"]
+                "enum": ["camera", "photo_library", "file_picker", "page", "tab_picker"]
             }
         ]
     },
@@ -1303,6 +1303,93 @@
         "triggers": ["other"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
+    },
+    "m_aichat_unified_input_tab_attached": {
+        "description": "User attached a browser tab to the prompt in the Unified Input. Not sent when the tab is refused because it is already attached or the limit is reached.",
+        "owners": ["YoussefKeyrouz"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": [
+            "appVersion",
+            "unifiedInputSurface",
+            {
+                "key": "source",
+                "type": "string",
+                "description": "Where the user attached the tab from",
+                "enum": ["tab_picker"]
+            }
+        ]
+    },
+    "m_aichat_unified_input_tab_removed": {
+        "description": "User removed an attached browser tab from the Unified Input",
+        "owners": ["YoussefKeyrouz"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": ["appVersion", "unifiedInputSurface"]
+    },
+    "m_aichat_unified_input_tab_picker_shown": {
+        "description": "The list of open tabs to attach opened in the Unified Input, from Add Tabs in the attach menu",
+        "owners": ["YoussefKeyrouz"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": [
+            "appVersion",
+            "unifiedInputSurface",
+            {
+                "key": "source",
+                "type": "string",
+                "description": "Which list of open tabs opened",
+                "enum": ["tab_picker"]
+            }
+        ]
+    },
+    "m_aichat_unified_input_tab_picker_canceled": {
+        "description": "The list of open tabs to attach in the Unified Input closed without the user confirming a selection",
+        "owners": ["YoussefKeyrouz"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": [
+            "appVersion",
+            "unifiedInputSurface",
+            {
+                "key": "source",
+                "type": "string",
+                "description": "Which list of open tabs closed",
+                "enum": ["tab_picker"]
+            }
+        ]
+    },
+    "m_aichat_unified_input_tabs_sent": {
+        "description": "User submitted a prompt from the Unified Input that carried the page of one or more attached browser tabs",
+        "owners": ["YoussefKeyrouz"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": [
+            "appVersion",
+            "unifiedInputSurface",
+            {
+                "key": "payload_tab_count",
+                "type": "string",
+                "description": "Bucketed number of tab pages sent with the prompt: one, some (2 or 3) or many (4 or more)",
+                "enum": ["one", "some", "many"]
+            }
+        ]
+    },
+    "m_aichat_unified_input_tabs_submission_incomplete": {
+        "description": "User submitted a prompt from the Unified Input with attached browser tabs, and the page of some or all of them could not be read and was left out",
+        "owners": ["YoussefKeyrouz"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": [
+            "appVersion",
+            "unifiedInputSurface",
+            {
+                "key": "outcome",
+                "type": "string",
+                "description": "Whether some (partial) or all of the attached tabs were left out",
+                "enum": ["partial", "all"]
+            }
+        ]
     },
     "m_aichat_unified_input_pasted_text_attached": {
         "description": "A long paste into the Unified Input became a pasted-text chip",

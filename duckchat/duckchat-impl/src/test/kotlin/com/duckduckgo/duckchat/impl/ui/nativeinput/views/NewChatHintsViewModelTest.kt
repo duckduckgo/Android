@@ -98,7 +98,7 @@ class NewChatHintsViewModelTest {
         on { currentMode } doReturn MutableStateFlow(BrowserMode.REGULAR)
     }
     private val chatStateStore = ChatStateStore()
-    private val stateStore = RealNativeInputStateStore(lazy { repositories }, mode, mock(), chatStateStore)
+    private val stateStore = RealNativeInputStateStore(lazy { repositories }, mode, mock(), mock(), chatStateStore)
     private val input = stateStore.stateForTab("tab")
     private val models = MutableStateFlow(ModelState(models = listOf(model())))
     private val modelManager: DuckAiModelManager = mock { on { modelState } doReturn models }

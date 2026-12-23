@@ -33,7 +33,10 @@ import com.duckduckgo.browsermode.api.BrowserModeStateHolder
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.impl.DuckChatInternal
+import com.duckduckgo.duckchat.impl.clienttools.CachedTabPages
+import com.duckduckgo.duckchat.impl.clienttools.FakeTabPageContextRepository
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
+import com.duckduckgo.duckchat.impl.helper.DuckChatJSHelper
 import com.duckduckgo.duckchat.impl.helper.PendingChatAttachment
 import com.duckduckgo.duckchat.impl.helper.RealPendingChatAttachmentsStore
 import com.duckduckgo.duckchat.impl.models.AIChatModel
@@ -56,6 +59,9 @@ import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
+import com.duckduckgo.duckchat.impl.pixel.TabAttachmentSource
+import com.duckduckgo.duckchat.impl.pixel.TabPickerSource
+import com.duckduckgo.duckchat.impl.pixel.TabSubmissionOutcome
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ConversationFileUsage
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachmentProcessor
@@ -66,6 +72,9 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedFile
 import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedImage
 import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachmentProcessor
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.RealTabAttachmentRepository
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachment
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachmentResolver
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.RealTextSelectionRepository
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPayloadBuilder
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
@@ -82,6 +91,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -92,12 +103,15 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.io.ByteArrayOutputStream
+import java.time.LocalDateTime
 import java.util.UUID
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -156,6 +170,7 @@ class AttachmentViewModelTest {
         lazy { tabRepositoryProvider },
         browserModeStateHolder,
         RealTextSelectionRepository(lazy { mock() }, mock()),
+        mock(),
         ChatStateStore(),
     )
 
@@ -168,8 +183,12 @@ class AttachmentViewModelTest {
     private val resetModelForNewChats = FakeFeatureToggleFactory.create(DuckChatFeature::class.java).resetModelForNewChats().apply {
         setRawStoredState(Toggle.State(enable = true))
     }
+    private val tabAttachmentsFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java).apply {
+        chatTabAttachments().setRawStoredState(Toggle.State(enable = true))
+    }
     private val duckChatFeature: DuckChatFeature = mock<DuckChatFeature>().also { feature ->
         whenever(feature.resetModelForNewChats()).thenReturn(resetModelForNewChats)
+        whenever(feature.chatTabAttachments()).thenReturn(tabAttachmentsFeature.chatTabAttachments())
         val toggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(simplifiedPromptBox) }
         whenever(feature.unifiedToggleInputSimplifiedPromptBox()).thenReturn(toggle)
         val errorFooterToggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(errorFooterEnabled) }
@@ -187,6 +206,19 @@ class AttachmentViewModelTest {
     private val textSelectionRepository = RealTextSelectionRepository(lazy { duckChatPixels }, selectionJourney)
     private val textSelectionPayloadBuilder: TextSelectionPayloadBuilder = mock()
     private val pendingChatAttachmentsStore = RealPendingChatAttachmentsStore()
+    private val tabAttachmentRepository = RealTabAttachmentRepository(duckChatFeature)
+    private val pageContexts = FakeTabPageContextRepository()
+    private var pagesRead = CompletableDeferred(Unit)
+    private val duckChatJSHelper: DuckChatJSHelper = mock {
+        onBlocking { enrichPageContextIfPossible(any(), any()) } doSuspendableAnswer {
+            pagesRead.await()
+            it.getArgument<String>(1)
+        }
+    }
+    private val tabAttachmentResolver = TabAttachmentResolver(
+        CachedTabPages(lazy { tabRepositoryProvider }, pageContexts, duckChatInternal),
+        duckChatJSHelper,
+    )
 
     private val imageAttachmentFailures = ImageAttachmentFailures()
 
@@ -215,6 +247,8 @@ class AttachmentViewModelTest {
             effectiveModelProvider = effectiveModelProvider,
             errorStore = errorStore,
             pendingChatAttachmentsStore = pendingChatAttachmentsStore,
+            tabAttachmentRepository = tabAttachmentRepository,
+            tabAttachmentResolver = tabAttachmentResolver,
             browserMode = BrowserMode.REGULAR,
             imageAttachmentFailures = imageAttachmentFailures,
         )
@@ -223,6 +257,38 @@ class AttachmentViewModelTest {
         pastedTextEnabled.value = true
         viewModel = buildViewModel()
     }
+
+    private fun holdPageCacheRead(): CompletableDeferred<Unit> = CompletableDeferred<Unit>().also { pagesRead = it }
+
+    private suspend fun givenInputOnCachedWebPage() {
+        givenTab(INPUT_TAB, INPUT_URL)
+        givenCachedPage(INPUT_TAB, INPUT_URL)
+        viewModel.bindTabAttachments(INPUT_TAB)
+    }
+
+    private suspend fun givenTab(
+        tabId: String,
+        url: String?,
+    ) {
+        whenever(tabRepository.getTab(tabId)).thenReturn(TabEntity(tabId = tabId, url = url, position = 0))
+    }
+
+    private suspend fun givenCachedPage(
+        tabId: String,
+        url: String,
+    ) {
+        pageContexts.storePageContext(tabId, url, JSONObject().put("title", "Page title").put("url", url).put("content", "content").toString())
+    }
+
+    private suspend fun givenOpenTabs(vararg tabs: Pair<String, Long>) {
+        whenever(tabRepository.getTabs()).thenReturn(
+            tabs.mapIndexed { index, (tabId, accessedAt) ->
+                TabEntity(tabId = tabId, position = index, lastAccessTime = LocalDateTime.of(2026, 1, 1, 0, 0).plusMinutes(accessedAt))
+            },
+        )
+    }
+
+    private fun tabAttachment(tabId: String) = TabAttachment(tabId = tabId, title = "Title $tabId", url = "https://example.com/$tabId")
 
     private fun selectDuckAiTab(tabId: String = "tab-duckai") {
         nativeInputStateStore.publish(
@@ -549,6 +615,356 @@ class AttachmentViewModelTest {
 
         assertTrue(viewModel.attachmentState.value.hasAttachments)
         assertFalse(viewModel.attachmentState.value.hasStandaloneAttachments)
+    }
+
+    @Test
+    fun whenOnlyTabsAttachedThenHasNoStandaloneAttachments() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.TAB_PICKER)
+
+        assertTrue(viewModel.attachmentState.value.hasAttachments)
+        assertFalse(viewModel.attachmentState.value.hasStandaloneAttachments)
+    }
+
+    @Test
+    fun whenTabAttachedThenItIsInStateForTheBoundInput() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.TAB_PICKER)
+
+        assertEquals(listOf(tabAttachment("tab-a")), viewModel.attachmentState.value.tabAttachments)
+        assertEquals(listOf(tabAttachment("tab-a")), tabAttachmentRepository.attachments(INPUT_TAB).value)
+    }
+
+    @Test
+    fun whenTabAttachedBeforeBindingThenNothingIsAttached() = runTest {
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.TAB_PICKER)
+
+        assertTrue(viewModel.attachmentState.value.tabAttachments.isEmpty())
+    }
+
+    @Test
+    fun whenBoundToAnotherInputThenThatInputsTabsAreShown() = runTest {
+        tabAttachmentRepository.add("other-input", tabAttachment("tab-b"))
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.TAB_PICKER)
+
+        viewModel.bindTabAttachments("other-input")
+
+        assertEquals(listOf("tab-b"), viewModel.attachmentState.value.tabAttachments.map { it.tabId })
+    }
+
+    @Test
+    fun whenTabAttachmentRemovedThenItIsDroppedFromStateAndStore() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.TAB_PICKER)
+        viewModel.attachTab(tabAttachment("tab-b"), TabAttachmentSource.TAB_PICKER)
+
+        viewModel.removeTabAttachment("tab-a")
+
+        assertEquals(listOf("tab-b"), viewModel.attachmentState.value.tabAttachments.map { it.tabId })
+        assertEquals(listOf("tab-b"), tabAttachmentRepository.attachments(INPUT_TAB).value.map { it.tabId })
+    }
+
+    @Test
+    fun whenAnAttachedTabIsClosedThenItsChipIsDropped() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.TAB_PICKER)
+        viewModel.attachTab(tabAttachment("tab-b"), TabAttachmentSource.TAB_PICKER)
+
+        tabAttachmentRepository.clear("tab-a")
+
+        assertEquals(listOf("tab-b"), viewModel.attachmentState.value.tabAttachments.map { it.tabId })
+    }
+
+    @Test
+    fun whenClearAttachmentsCalledThenTabAttachmentsAreEmpty() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.TAB_PICKER)
+
+        viewModel.clearAttachments()
+
+        assertTrue(viewModel.attachmentState.value.tabAttachments.isEmpty())
+        assertTrue(tabAttachmentRepository.attachments(INPUT_TAB).value.isEmpty())
+    }
+
+    @Test
+    fun whenClearAttachmentsForNewChatCalledThenTabAttachmentsAreEmpty() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.TAB_PICKER)
+
+        viewModel.clearAttachmentsForNewChat()
+
+        assertTrue(viewModel.attachmentState.value.tabAttachments.isEmpty())
+        assertTrue(tabAttachmentRepository.attachments(INPUT_TAB).value.isEmpty())
+    }
+
+    @Test
+    fun whenTabPickerOpensThenAttachableOpenTabsAreListedWithTheInputTabFirst() = runTest {
+        givenInputOnCachedWebPage()
+        givenOpenTabs(INPUT_TAB to 1L, "tab-b" to 3L, "tab-c" to 2L)
+        givenTab("tab-b", "https://example.com/b")
+        givenCachedPage("tab-b", "https://example.com/b")
+        givenTab("tab-c", "https://example.com/c")
+        viewModel.attachTab(tabAttachment("tab-b"), TabAttachmentSource.TAB_PICKER)
+
+        val content = viewModel.tabPickerContent()
+
+        assertEquals(listOf(INPUT_TAB, "tab-b"), content?.candidates?.map { it.tabId })
+        assertEquals(INPUT_TAB, content?.currentTabId)
+        assertEquals(setOf("tab-b"), content?.attachedTabIds)
+        assertEquals(3, content?.limit)
+    }
+
+    @Test
+    fun whenAnAttachedTabIsNoLongerAttachableThenTheTabPickerListsItLastSoItCanBeUnticked() = runTest {
+        givenInputOnCachedWebPage()
+        givenOpenTabs(INPUT_TAB to 1L, "tab-gone" to 2L)
+        givenTab("tab-gone", "https://example.com/gone")
+        viewModel.attachTab(tabAttachment("tab-gone"), TabAttachmentSource.TAB_PICKER)
+
+        val content = viewModel.tabPickerContent()!!
+        assertEquals(listOf(INPUT_TAB, "tab-gone"), content.candidates.map { it.tabId })
+        assertEquals(setOf("tab-gone"), content.attachedTabIds)
+
+        viewModel.onTabPickerConfirmed(content.candidates, selectedTabIds = emptySet())
+
+        assertTrue(viewModel.attachmentState.value.tabAttachments.isEmpty())
+    }
+
+    @Test
+    fun whenTabAttachmentsDisabledThenTabPickerIsNotOffered() = runTest {
+        givenInputOnCachedWebPage()
+        duckChatFeature.chatTabAttachments().setRawStoredState(Toggle.State(enable = false))
+
+        assertFalse(viewModel.offersTabPicker())
+        assertNull(viewModel.tabPickerContent())
+    }
+
+    @Test
+    fun whenSurfaceNeverBoundTabAttachmentsThenTabPickerIsNotOffered() = runTest {
+        assertFalse(viewModel.offersTabPicker())
+        assertNull(viewModel.tabPickerContent())
+    }
+
+    @Test
+    fun whenTabPickerConfirmedThenTickedTabsAreAttachedAndUntickedOnesRemoved() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-b"), TabAttachmentSource.TAB_PICKER)
+        val candidates = listOf(tabAttachment(INPUT_TAB), tabAttachment("tab-b"), tabAttachment("tab-c"))
+
+        viewModel.onTabPickerConfirmed(candidates, selectedTabIds = setOf(INPUT_TAB, "tab-c"))
+
+        assertEquals(listOf(INPUT_TAB, "tab-c"), viewModel.attachmentState.value.tabAttachments.map { it.tabId })
+        verify(duckChatPixels, times(3)).fireTabAttached(TabAttachmentSource.TAB_PICKER, DuckChatPixelSurface.ADDRESS_BAR)
+        verify(duckChatPixels).fireTabRemoved(DuckChatPixelSurface.ADDRESS_BAR)
+    }
+
+    @Test
+    fun whenTabPickerConfirmedThenAnAttachedTabItDidNotListStaysAttached() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-gone"), TabAttachmentSource.TAB_PICKER)
+
+        viewModel.onTabPickerConfirmed(listOf(tabAttachment(INPUT_TAB)), selectedTabIds = setOf("tab-gone"))
+
+        assertEquals(listOf("tab-gone"), viewModel.attachmentState.value.tabAttachments.map { it.tabId })
+    }
+
+    @Test
+    fun whenPromptSentWithAttachedTabsThenTheirPagesAreReadBeforeItIsSent() = runTest {
+        val cacheRead = holdPageCacheRead()
+        givenInputOnCachedWebPage()
+        givenTab("tab-b", "https://example.com/b")
+        givenCachedPage("tab-b", "https://example.com/b")
+        viewModel.attachTab(tabAttachment("tab-b"), TabAttachmentSource.TAB_PICKER)
+        viewModel.attachTab(tabAttachment(INPUT_TAB), TabAttachmentSource.TAB_PICKER)
+        var sent: String? = null
+
+        viewModel.withTabAttachments { sent = viewModel.takeTabAttachmentsForPrompt().toString() }
+
+        assertNull(sent)
+        assertTrue(viewModel.attachmentState.value.tabAttachments.isEmpty())
+
+        cacheRead.complete(Unit)
+
+        assertEquals(
+            """[{"title":"Page title","favicon":[],"url":"https:\/\/example.com\/b","content":"content","mimeType":"text\/html","tabId":"tab-b"},""" +
+                """{"title":"Page title","favicon":[],"url":"https:\/\/example.com\/page","content":"content","mimeType":"text\/html",""" +
+                """"tabId":"input-tab"}]""",
+            sent,
+        )
+        assertNull(viewModel.takeTabAttachmentsForPrompt())
+    }
+
+    @Test
+    fun whenTabAttachedThenAttachedPixelFiresWithItsSource() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.TAB_PICKER)
+
+        verify(duckChatPixels).fireTabAttached(TabAttachmentSource.TAB_PICKER, DuckChatPixelSurface.ADDRESS_BAR)
+    }
+
+    @Test
+    fun whenTabPickerShownThenShownPixelFires() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+
+        viewModel.onTabPickerShown()
+
+        verify(duckChatPixels).fireTabPickerShown(TabPickerSource.TAB_PICKER, DuckChatPixelSurface.ADDRESS_BAR)
+    }
+
+    @Test
+    fun whenTabPickerCanceledThenCanceledPixelFires() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+
+        viewModel.onTabPickerCanceled()
+
+        verify(duckChatPixels).fireTabPickerCanceled(TabPickerSource.TAB_PICKER, DuckChatPixelSurface.ADDRESS_BAR)
+    }
+
+    @Test
+    fun whenTabIsRefusedThenAttachedPixelDoesNotFire() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.TAB_PICKER)
+
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.TAB_PICKER)
+
+        verify(duckChatPixels, times(1)).fireTabAttached(any(), any())
+    }
+
+    @Test
+    fun whenTabAttachmentRemovedThenRemovedPixelFires() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.TAB_PICKER)
+
+        viewModel.removeTabAttachment("tab-a")
+
+        verify(duckChatPixels).fireTabRemoved(DuckChatPixelSurface.ADDRESS_BAR)
+    }
+
+    @Test
+    fun whenRemovingATabThatIsNotAttachedThenRemovedPixelDoesNotFire() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+
+        viewModel.removeTabAttachment("tab-a")
+
+        verify(duckChatPixels, never()).fireTabRemoved(any())
+    }
+
+    @Test
+    fun whenEveryAttachedTabHasAUsablePageThenOnlyTheSentPixelFires() = runTest {
+        givenInputOnCachedWebPage()
+        givenTab("tab-b", "https://example.com/b")
+        givenCachedPage("tab-b", "https://example.com/b")
+        viewModel.attachTab(tabAttachment(INPUT_TAB), TabAttachmentSource.TAB_PICKER)
+        viewModel.attachTab(tabAttachment("tab-b"), TabAttachmentSource.TAB_PICKER)
+
+        viewModel.withTabAttachments { viewModel.takeTabAttachmentsForPrompt() }
+
+        verify(duckChatPixels).fireTabsSent(2, DuckChatPixelSurface.ADDRESS_BAR)
+        verify(duckChatPixels, never()).fireTabsSubmissionIncomplete(any(), any())
+    }
+
+    @Test
+    fun whenSomeAttachedTabsHaveNoUsablePageThenSubmissionIsReportedPartial() = runTest {
+        givenInputOnCachedWebPage()
+        viewModel.attachTab(tabAttachment(INPUT_TAB), TabAttachmentSource.TAB_PICKER)
+        viewModel.attachTab(tabAttachment("tab-closed"), TabAttachmentSource.TAB_PICKER)
+
+        viewModel.withTabAttachments { viewModel.takeTabAttachmentsForPrompt() }
+
+        verify(duckChatPixels).fireTabsSent(1, DuckChatPixelSurface.ADDRESS_BAR)
+        verify(duckChatPixels).fireTabsSubmissionIncomplete(TabSubmissionOutcome.PARTIAL, DuckChatPixelSurface.ADDRESS_BAR)
+    }
+
+    @Test
+    fun whenNoAttachedTabHasAUsablePageThenSubmissionIsReportedAllMissing() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-closed"), TabAttachmentSource.TAB_PICKER)
+
+        viewModel.withTabAttachments { viewModel.takeTabAttachmentsForPrompt() }
+
+        verify(duckChatPixels).fireTabsSubmissionIncomplete(TabSubmissionOutcome.ALL, DuckChatPixelSurface.ADDRESS_BAR)
+    }
+
+    @Test
+    fun whenResolvedTabPagesAreNotTakenForAPromptThenNoSubmissionPixelsFire() = runTest {
+        givenInputOnCachedWebPage()
+        viewModel.attachTab(tabAttachment(INPUT_TAB), TabAttachmentSource.TAB_PICKER)
+        viewModel.attachTab(tabAttachment("tab-closed"), TabAttachmentSource.TAB_PICKER)
+
+        viewModel.withTabAttachments {}
+
+        assertNull(viewModel.takeTabAttachmentsForPrompt())
+        verify(duckChatPixels, never()).fireTabsSent(any(), any())
+        verify(duckChatPixels, never()).fireTabsSubmissionIncomplete(any(), any())
+    }
+
+    @Test
+    fun whenPromptSentWithoutAttachedTabsThenNoTabPixelFires() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+
+        viewModel.withTabAttachments { viewModel.takeTabAttachmentsForPrompt() }
+
+        verify(duckChatPixels, never()).fireTabsSent(any(), any())
+        verify(duckChatPixels, never()).fireTabsSubmissionIncomplete(any(), any())
+    }
+
+    @Test
+    fun whenPromptSubmittedAgainWhileItsPagesAreReadThenItIsSentOnce() = runTest {
+        val cacheRead = holdPageCacheRead()
+        givenInputOnCachedWebPage()
+        viewModel.attachTab(tabAttachment(INPUT_TAB), TabAttachmentSource.TAB_PICKER)
+        var sends = 0
+
+        viewModel.withTabAttachments { sends++ }
+        viewModel.withTabAttachments { sends++ }
+        cacheRead.complete(Unit)
+
+        assertEquals(1, sends)
+    }
+
+    @Test
+    fun whenNoAttachedTabHasAUsablePageThenPromptIsSentWithoutPages() = runTest {
+        givenInputOnCachedWebPage()
+        viewModel.attachTab(tabAttachment(INPUT_TAB), TabAttachmentSource.TAB_PICKER)
+        givenTab(INPUT_TAB, "https://example.com/navigated")
+        var sent = false
+        var pages: JSONArray? = JSONArray()
+
+        viewModel.withTabAttachments {
+            sent = true
+            pages = viewModel.takeTabAttachmentsForPrompt()
+        }
+
+        assertTrue(sent)
+        assertNull(pages)
+    }
+
+    @Test
+    fun whenNoTabIsAttachedThenPromptIsSentWithoutWaitingForThePageCache() = runTest {
+        holdPageCacheRead()
+        givenInputOnCachedWebPage()
+        var sent = false
+
+        viewModel.withTabAttachments { sent = true }
+
+        assertTrue(sent)
+        assertNull(viewModel.takeTabAttachmentsForPrompt())
+        verify(tabRepository, never()).getTab(any())
+    }
+
+    @Test
+    fun whenSurfaceNeverBoundTabAttachmentsThenPromptIsSentStraightAway() = runTest {
+        holdPageCacheRead()
+        tabAttachmentRepository.add(INPUT_TAB, tabAttachment("tab-a"))
+        var sent = false
+
+        viewModel.withTabAttachments { sent = true }
+
+        assertTrue(sent)
+        assertEquals(listOf("tab-a"), tabAttachmentRepository.attachments(INPUT_TAB).value.map { it.tabId })
     }
 
     @Test
@@ -2303,5 +2719,6 @@ class AttachmentViewModelTest {
     private val errorScope = NativeInputErrorScope(tabId = "tab", contextual = false)
     private companion object {
         const val INPUT_TAB = "input-tab"
+        const val INPUT_URL = "https://example.com/page"
     }
 }
