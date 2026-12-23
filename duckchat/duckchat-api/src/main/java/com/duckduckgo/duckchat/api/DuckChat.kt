@@ -188,6 +188,7 @@ interface DuckChat {
 
     /**
      * Returns `true` when the user enabled Duck.ai chat history in settings.
+     * Always reflects the regular (non-Fire) mode setting, regardless of the caller's mode.
      */
     suspend fun hasUserEnabledChatHistory(): Boolean
 

@@ -19,12 +19,19 @@ package com.duckduckgo.duckchat.impl.repository
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import com.duckduckgo.browsermode.api.BrowserMode
+import com.duckduckgo.browsermode.api.BrowserModeDataProvider
+import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
+import com.duckduckgo.duckchat.store.impl.DuckAiBridgeStorage
+import com.duckduckgo.duckchat.store.impl.DuckAiMigrationPrefs
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 interface DuckChatFeatureRepository {
@@ -116,6 +123,10 @@ interface DuckChatFeatureRepository {
 class RealDuckChatFeatureRepository @Inject constructor(
     private val duckChatDataStore: DuckChatDataStore,
     private val context: Context,
+    private val duckChatFeature: DuckChatFeature,
+    private val migrationPrefs: DuckAiMigrationPrefs,
+    private val storageProvider: Lazy<BrowserModeDataProvider<DuckAiBridgeStorage>>,
+    private val dispatchers: DispatcherProvider,
 ) : DuckChatFeatureRepository {
     override suspend fun setDuckChatUserEnabled(enabled: Boolean) {
         duckChatDataStore.setDuckChatUserEnabled(enabled)
@@ -208,7 +219,20 @@ class RealDuckChatFeatureRepository @Inject constructor(
         duckChatDataStore.setAIChatHistoryEnabled(enabled)
     }
 
-    override suspend fun isAIChatHistoryEnabled(): Boolean = duckChatDataStore.isAIChatHistoryEnabled()
+    // FE sends setAIChatHistoryEnabled only when sync is supported, so the legacy flag can be stale. FE's own copy in native
+    // storage is the source of truth once the entries migration moved it there. Only "0" means off, matching FE.
+    override suspend fun isAIChatHistoryEnabled(): Boolean {
+        val nativeHistoryEnabled = withContext(dispatchers.io()) {
+            if (!duckChatFeature.duckAiNativeStorage().isEnabled() || !migrationPrefs.isMigrationDone(DuckAiMigrationPrefs.ENTRIES_KEY)) {
+                return@withContext null
+            }
+            // A failed read falls back to the legacy flag rather than reporting history as on.
+            runCatching {
+                storageProvider.value.forMode(BrowserMode.REGULAR).settings.get(IS_RECENT_CHATS_ON_KEY)?.value?.trim() != RECENT_CHATS_OFF
+            }.getOrNull()
+        }
+        return nativeHistoryEnabled ?: duckChatDataStore.isAIChatHistoryEnabled()
+    }
 
     override suspend fun setChatSuggestionsUserSetting(enabled: Boolean) {
         duckChatDataStore.setChatSuggestionsUserSetting(enabled)
@@ -245,5 +269,7 @@ class RealDuckChatFeatureRepository @Inject constructor(
 
     companion object {
         private const val MS_TO_MINUTES = 60000
+        private const val IS_RECENT_CHATS_ON_KEY = "isRecentChatsOn"
+        private const val RECENT_CHATS_OFF = "\"0\""
     }
 }
