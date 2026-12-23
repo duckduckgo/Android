@@ -18,6 +18,10 @@ package com.duckduckgo.app.tabs.inactive
 
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 
+/**
+ * Finishes with [android.app.Activity.RESULT_OK] and [EXTRA_CLOSED_TAB_IDS] when the user closed all the inactive tabs. Those tabs are
+ * marked as deletable, and the caller owns offering Undo and deleting them.
+ */
 data object InactiveTabsScreen : GlobalActivityStarter.ActivityParams {
     private fun readResolve(): Any = InactiveTabsScreen
 }
@@ -25,3 +29,5 @@ data object InactiveTabsScreen : GlobalActivityStarter.ActivityParams {
 data class InactiveTabsSettingsScreen(
     val source: InactiveTabsSettingsSource,
 ) : GlobalActivityStarter.ActivityParams
+
+const val EXTRA_CLOSED_TAB_IDS = "closedTabIds"
