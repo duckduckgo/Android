@@ -48,6 +48,8 @@
     <string name="devSettingsTabsScreenTabsToAdd">Tabs to add</string>
     <string name="devSettingsTabsScreenAddTabsButtonText">Add Tabs</string>
     <string name="devSettingsTabsScreenClearTabsButtonText">Clear Tabs</string>
+    <string name="devSettingsTabsScreenDaysToAge">Days to age tabs by</string>
+    <string name="devSettingsTabsScreenAgeTabsButtonText">Age All Tabs</string>
     <string name="devSettingsFireTabsScreenHeader" instruction="Not translated">Current fire tab count: %1$d</string>
     <string name="devSettingsFireTabsScreenTabsToAdd">Fire tabs to add</string>
     <string name="devSettingsFireTabsScreenAddTabsButtonText">Add Fire Tabs</string>

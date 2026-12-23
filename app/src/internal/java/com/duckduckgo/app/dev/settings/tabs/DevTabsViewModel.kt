@@ -20,10 +20,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.duckduckgo.app.dev.settings.tabs.DevTabsViewModel.Command.NoMoreCandidatesForBookmarks
 import com.duckduckgo.app.dev.settings.tabs.DevTabsViewModel.Command.NoMoreCandidatesForFavorites
+import com.duckduckgo.app.tabs.db.TabsDao
 import com.duckduckgo.app.tabs.model.TabDataRepository
+import com.duckduckgo.app.tabs.model.awaitTabDatabaseOperation
 import com.duckduckgo.browsermode.api.FireMode
 import com.duckduckgo.browsermode.api.RegularMode
 import com.duckduckgo.codegen.annotations.ContributesViewModel
+import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.savedsites.api.SavedSitesRepository
@@ -79,6 +82,8 @@ class DevTabsViewModel @Inject constructor(
     @RegularMode private val tabDataRepository: TabDataRepository,
     @FireMode private val fireTabDataRepository: TabDataRepository,
     private val savedSitesRepository: SavedSitesRepository,
+    @RegularMode private val tabsDao: TabsDao,
+    private val timeProvider: CurrentTimeProvider,
 ) : ViewModel() {
 
     data class ViewState(
@@ -138,6 +143,18 @@ class DevTabsViewModel @Inject constructor(
     fun clearTabs() {
         viewModelScope.launch(dispatcher.io()) {
             tabDataRepository.deleteAll()
+        }
+    }
+
+    /** Tabs with no last access time are aged as if they had just been used. */
+    fun ageTabs(days: Long) {
+        viewModelScope.launch(dispatcher.io()) {
+            awaitTabDatabaseOperation {
+                tabsDao.tabs().forEach { tab ->
+                    val lastAccessTime = tab.lastAccessTime ?: timeProvider.localDateTimeNow()
+                    tabsDao.updateTabLastAccess(tab.tabId, lastAccessTime.minusDays(days))
+                }
+            }
         }
     }
 
