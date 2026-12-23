@@ -43,7 +43,7 @@ tell them apart.
 | Sorted by name | Only the order shows it, and a tick in the menu. The tick is an image, so it needs a screenshot. |
 | Reordering | The row being dragged shows a handle instead of its menu icon. |
 | Pending delete | `snackbar_text` "Deleted <title>" and `snackbar_action` "Undo". The row is already gone from the list. |
-| Row menu | `edit`, `addRemoveFavorite` (reads "Add to Favorites" or "Remove From Favorites") and `delete`. A folder has only `edit` and `delete`. These ids need the brand design `radius` flag, on by default. |
+| Row menu | `edit`, `addRemoveFavorite` (reads "Add to Favorites" or "Remove From Favorites") and `delete`. A folder has only `edit` and `delete`. With the brand design `radius` flag off (it is on by default), every row has the same id, `title`, so pick it by text: "Edit", "Add to Favorites" or "Remove From Favorites", and "Delete". |
 | Edit or add | Title "Edit Bookmark", "Edit Folder" or "Add Folder", with `action_confirm_changes`, `savedSiteLocation`, and `action_delete` when editing. A bookmark also has `addToFavoritesSwitch`. |
 | Choosing a folder | `BookmarkFoldersActivity`, title "Select Location". Tapping a folder returns to the edit screen. The move happens on `action_confirm_changes`. |
 | Import dialog | `importButton` "Import From Google" and `selectFileButton` "Select Bookmarks File…". The code skips this dialog and opens the file picker when the import from Google is unavailable. |
@@ -58,7 +58,7 @@ tell them apart.
 - **Empty state layout.** In landscape the icon, texts and button all fit on screen. With the largest font in landscape they don't fit, so the list starts at the icon and scrolls to the button.
 - **Deleting.** The bookmark leaves the database only when the Undo message goes away. Undo brings it back. Leaving the screen or rotating ends the message, so the delete completes. Force-stopping the app while the message shows brings the bookmark back.
 - **Deleting a folder** from its row menu asks first and says how many items are directly inside, although everything nested goes too. An empty folder goes straight to the Undo message.
-- **Deleting from the edit screen** always asks first, also for a bookmark or an empty folder. A folder with items asks twice in a row, with the same text.
+- **Deleting from the edit screen** always asks first, also for a bookmark or an empty folder. A folder with items asks twice in a row, with the same text. Cancel on either dialog deletes nothing and also closes the edit screen.
 - **Sorting.** One setting covers every folder and survives leaving the screen. By name ignores case and mixes folders with bookmarks. Going back to manual restores the user's own order.
 - **Reordering.** A long press and drag works in manual order, also inside a folder, and is saved. During a search nothing moves. Sorted by name, a long press shows "Switch to manual sorting to rearrange bookmarks." and nothing moves.
 - **Favorites.** Removing a favorite keeps the bookmark, also from the New Tab Page. Deleting a favorite from the New Tab Page deletes the bookmark too.
@@ -105,5 +105,4 @@ Behavior that looks like a mistake in your proof:
   - Bookmarks that change through Sync.
   - The Bookmarks shortcut in the New Tab Page's shortcuts section.
   - Editing a URL, and adding a folder from "Select Location".
-  - The row menu with the `radius` flag off. The code opens another menu, with `bookmark_edit`, `bookmark_add_to_favorites` and `bookmark_delete`.
   - Split screen and Fire mode.
