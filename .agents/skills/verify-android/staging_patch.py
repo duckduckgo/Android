@@ -258,7 +258,8 @@ def remake(pr):
     """How to make the patch again on develop: from the commit before the merge, or develop's changes hide the PR's."""
     merge = ((pr.get("mergeCommit") or {}).get("oid") or "<the PR's merge commit>")[:12]
     return (f"on develop: P=$(verify.sh staging-patch), then P=$(verify.sh staging-patch refresh \"$P\" --base {merge}^). "
-            "Without --base, develop already has the PR's changes and refresh can't see the URLs it added")
+            "Without --base, develop already has the PR's changes and refresh can't see the URLs it added. If the patch "
+            "has a .resolve.json beside it, pass that too with --resolve")
 
 
 def check_fits_develop(patch, source, pr, ours=frozenset()):
