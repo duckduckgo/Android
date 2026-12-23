@@ -15197,7 +15197,7 @@ class BrowserTabViewModelTest {
         testee.openNewDuckChatFromChatMenu()
 
         assertCommandIssued<Command.FocusEmptyDuckAiChat> { assertEquals("empty", tabId) }
-        verify(mockDuckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
+        verify(mockDuckChat).reportDuckChatEntry(DuckChatEntryPoint.DUCK_AI_NEW_CHAT, opensNewTab = false, hasPrompt = false)
         verify(mockDuckAiSessionCallback, never()).onNewChatCreated(any())
         verify(mockDuckAiSessionCallback, never()).onExitIntent(any(), any())
     }
@@ -15211,6 +15211,38 @@ class BrowserTabViewModelTest {
         testee.openNewDuckChat(ViewMode.Browser("https://example.com"))
 
         assertCommandIssued<Command.FocusEmptyDuckAiChat> { assertEquals("empty", tabId) }
+        verify(mockDuckChat).reportDuckChatEntry(DuckChatEntryPoint.BROWSING_MENU_WEBPAGE, opensNewTab = false, hasPrompt = false)
+    }
+
+    @Test
+    fun whenNewTabPageBrowsingMenuNewChatRequestedAndEmptyChatExistsThenEntryReported() = runTest {
+        whenever(mockTabRepository.getTabs()).thenReturn(listOf(TabEntity("empty", url = "https://duck.ai/")))
+        whenever(mockDuckChat.isDuckChatUrl("https://duck.ai/".toUri())).thenReturn(true)
+
+        testee.openNewDuckChat(ViewMode.NewTab)
+
+        verify(mockDuckChat).reportDuckChatEntry(DuckChatEntryPoint.BROWSING_MENU_NTP, opensNewTab = false, hasPrompt = false)
+    }
+
+    @Test
+    fun whenBrowsingMenuNewChatRequestedAndCurrentTabIsEmptyChatThenEntryNotReported() = runTest {
+        whenever(mockTabRepository.getTabs()).thenReturn(listOf(TabEntity("abc", url = "https://duck.ai/")))
+        whenever(mockDuckChat.isDuckChatUrl("https://duck.ai/".toUri())).thenReturn(true)
+
+        testee.openNewDuckChat(ViewMode.Browser("https://example.com"))
+
+        assertCommandIssued<Command.FocusEmptyDuckAiChat> { assertEquals("abc", tabId) }
+        verify(mockDuckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
+    }
+
+    @Test
+    fun whenDuckAiBrowsingMenuNewChatRequestedAndEmptyChatExistsThenEntryReported() = runTest {
+        whenever(mockTabRepository.getTabs()).thenReturn(listOf(TabEntity("empty", url = "https://duck.ai/")))
+        whenever(mockDuckChat.isDuckChatUrl("https://duck.ai/".toUri())).thenReturn(true)
+
+        testee.openNewDuckChat(ViewMode.DuckAI)
+
+        verify(mockDuckChat).reportDuckChatEntry(DuckChatEntryPoint.BROWSING_MENU_DUCKAI, opensNewTab = false, hasPrompt = false)
     }
 
     @Test
