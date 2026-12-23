@@ -16,18 +16,11 @@
 
 package com.duckduckgo.autoconsent.impl.remoteconfig
 
-import com.squareup.moshi.Json
-
 class AutoconsentFeatureModels {
 
     data class AutoconsentSettings(
-        @field:Json(name = "disabledCMPs")
         val disabledCMPs: List<String>,
-        @field:Json(name = "compactRuleList")
         val compactRuleList: CompactRules,
-        // Read untyped so that an invalid value cannot fail parsing of the whole settings object.
-        @field:Json(name = "heuristicPopupSearchTimeout")
-        val heuristicPopupSearchTimeout: Any? = null,
     )
 
     data class CompactRules(
