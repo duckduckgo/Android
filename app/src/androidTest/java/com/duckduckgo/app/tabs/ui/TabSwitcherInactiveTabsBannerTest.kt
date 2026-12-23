@@ -119,7 +119,7 @@ class TabSwitcherInactiveTabsBannerTest {
     }
 
     private fun adapterShowing(banner: InactiveTabsBanner) =
-        TabSwitcherAdapter(mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock()).apply {
+        TabSwitcherAdapter(mock(), mock(), mock(), mock(), mock(), TrackerCountAnimator(), mock(), mock()).apply {
             setInactiveTabsBannerListener(listener)
             updateData(listOf(banner))
         }
