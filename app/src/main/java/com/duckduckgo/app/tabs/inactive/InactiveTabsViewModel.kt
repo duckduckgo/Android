@@ -21,8 +21,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.duckduckgo.app.browser.api.WebViewCapabilityChecker
 import com.duckduckgo.app.browser.api.WebViewCapabilityChecker.WebViewCapability.DeleteBrowsingData
+import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.statistics.pixels.Pixel
-import com.duckduckgo.app.tabs.TabManagerFeatureFlags
 import com.duckduckgo.app.tabs.inactive.InactiveTabsPixelName.AUTOCLOSE_PROMPT_DISMISSED
 import com.duckduckgo.app.tabs.inactive.InactiveTabsPixelName.AUTOCLOSE_PROMPT_SHOWN
 import com.duckduckgo.app.tabs.inactive.InactiveTabsPixelName.AUTOCLOSE_PROMPT_TURNED_ON
@@ -43,6 +43,7 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.DuckChatEntryPoint
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,11 +66,11 @@ class InactiveTabsViewModel @Inject constructor(
     private val settingsStore: InactiveTabsSettingsStore,
     private val tabTitleResolver: TabTitleResolver,
     private val duckChat: DuckChat,
-    private val tabManagerFeatureFlags: TabManagerFeatureFlags,
     private val webViewCapabilityChecker: WebViewCapabilityChecker,
     private val timeProvider: CurrentTimeProvider,
     private val pixel: Pixel,
     private val dispatchers: DispatcherProvider,
+    @param:AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ViewModel() {
 
     data class ViewState(
@@ -87,10 +88,19 @@ class InactiveTabsViewModel @Inject constructor(
     }
 
     sealed interface Command {
-        /** Nothing is left to show. [fireErrorEvent] is set when the tabs were burned but their site data was not. */
-        data class Close(val fireErrorEvent: String? = null) : Command
+        /**
+         * Nothing is left to show.
+         *
+         * @param fireErrorEvent set when the tabs were burned but their site data was not.
+         * @param undoableTabId a tab closed from its card that can still be brought back.
+         */
+        data class Close(
+            val fireErrorEvent: String? = null,
+            val undoableTabId: String? = null,
+        ) : Command
         data class CloseWithOpenedTab(val tabId: String) : Command
         data class CloseWithClosedTabs(val tabIds: List<String>) : Command
+        data class ShowUndoCloseTab(val tabId: String) : Command
         data class ShowFireDialog(val tabIds: List<String>) : Command
         data class ShowFireError(val event: String) : Command
         data object ShowAutoCloseTurnedOn : Command
@@ -128,6 +138,7 @@ class InactiveTabsViewModel @Inject constructor(
     private var phase = Phase.BROWSING
     private var offeredPrompt: AutoClosePrompt? = null
     private var isFireButtonSupported = false
+    private var undoableTabId: String? = null
 
     init {
         inactiveTabs.refresh()
@@ -152,20 +163,19 @@ class InactiveTabsViewModel @Inject constructor(
         val tabs = allTabs
             .filter { it.tabId in on?.tabIds.orEmpty() }
             .sortedByDescending { it.lastAccessTime }
-        val isRichDuckAiCard = layoutType == LayoutType.GRID && tabManagerFeatureFlags.richDuckAiGridTabItem().isEnabled()
         return Content(
             tabs = tabs,
-            items = tabs.map { it.toItem(isRichDuckAiCard) },
+            items = tabs.map { it.toItem() },
             thresholdDays = on?.thresholdDays ?: 0,
             layoutType = layoutType,
             closeThreshold = closeThreshold,
         )
     }
 
-    private fun TabEntity.toItem(isRichDuckAiCard: Boolean): Tab {
+    private fun TabEntity.toItem(): Tab {
         val title = tabTitleResolver.resolveTitle(this, BrowserMode.REGULAR)
         return if (url?.toUri()?.let(duckChat::isDuckChatUrl) == true) {
-            DuckAiTab(this, isActive = false, title = title, isRichDuckAiCard = isRichDuckAiCard)
+            DuckAiTab(this, isActive = false, title = title)
         } else {
             NormalTab(this, isActive = false, title = title)
         }
@@ -189,7 +199,7 @@ class InactiveTabsViewModel @Inject constructor(
 
     private suspend fun onOpened(content: Content) {
         isFireButtonSupported = webViewCapabilityChecker.isSupported(DeleteBrowsingData)
-        pixel.fireInactiveTabs(VIEW_OPENED)
+        pixel.fireInactiveTabs(VIEW_OPENED, mapOf(InactiveTabsPixelParameter.COUNT_BUCKET to affectedTabsBucket(content.tabs.size)))
         offeredPrompt = choosePrompt(content)?.also { prompt ->
             if (prompt == AutoClosePrompt.REMINDER) settingsStore.setAutoCloseReminderShown()
             pixel.fireInactiveTabs(AUTOCLOSE_PROMPT_SHOWN, prompt.asParameter())
@@ -236,8 +246,40 @@ class InactiveTabsViewModel @Inject constructor(
     }
 
     fun onTabCloseClicked(tabId: String) {
-        if (phase != Phase.BROWSING) return
-        viewModelScope.launch { tabRepository.deleteTabs(listOf(tabId)) }
+        if (phase != Phase.BROWSING || tabId == undoableTabId) return
+        undoableTabId = tabId
+        viewModelScope.launch {
+            val tab = tabRepository.getTab(tabId)
+            if (tab == null) {
+                onUndoOver(tabId)
+                return@launch
+            }
+            tabRepository.markDeletable(tab)
+            // Closing the last tab closes the view, and the tab switcher offers Undo instead.
+            val hasOtherTabs = _viewState.value?.tabs.orEmpty().any { it.id != tabId }
+            if (phase != Phase.LEAVING && hasOtherTabs) _commands.send(Command.ShowUndoCloseTab(tabId))
+        }
+    }
+
+    fun onUndoCloseTab(tabId: String) {
+        onUndoOver(tabId)
+        appCoroutineScope.launch { tabRepository.undoDeletable(listOf(tabId)) }
+    }
+
+    fun onUndoCloseTabExpired(tabId: String) {
+        onUndoOver(tabId)
+        appCoroutineScope.launch { tabRepository.purgeDeletableTabs(listOf(tabId)) }
+    }
+
+    /** A recreated activity has lost its snackbar, so an undo that was still on offer is offered again. */
+    fun onViewRecreated() {
+        val tabId = undoableTabId ?: return
+        if (phase == Phase.LEAVING) return
+        viewModelScope.launch { _commands.send(Command.ShowUndoCloseTab(tabId)) }
+    }
+
+    private fun onUndoOver(tabId: String) {
+        if (undoableTabId == tabId) undoableTabId = null
     }
 
     fun onCloseTabsClicked() {
@@ -321,7 +363,7 @@ class InactiveTabsViewModel @Inject constructor(
 
     private suspend fun close(fireErrorEvent: String? = null) {
         phase = Phase.LEAVING
-        _commands.send(Command.Close(fireErrorEvent))
+        _commands.send(Command.Close(fireErrorEvent, undoableTabId))
     }
 
     private fun AutoClosePrompt.asParameter() = mapOf(InactiveTabsPixelParameter.PROMPT to pixelValue)

@@ -52,7 +52,6 @@ import com.duckduckgo.common.test.InstantSchedulersRule
 import com.duckduckgo.dataclearing.api.fire.FireDialog
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
-import com.duckduckgo.feature.toggles.api.Toggle.State
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -124,17 +123,16 @@ class InactiveTabsViewModelTest {
         assertEquals(listOf("newest", "middle", "oldest"), state.tabIds)
         assertEquals(21, state.thresholdDays)
         assertEquals(LayoutType.GRID, state.layoutType)
-        verifyPixel("inactive_tabs_view_opened")
+        verifyPixel("inactive_tabs_view_opened", mapOf("count_bucket" to "2_5"))
     }
 
     @Test
-    fun whenTabIsDuckAiThenItsCardIsDuckAi() = runTest {
-        tabManagerFeatureFlags.richDuckAiGridTabItem().setRawStoredState(State(enable = true))
+    fun whenTabIsDuckAiThenItsCardIsTheBasicDuckAiOne() = runTest {
         givenTabs(tab("chat", 30).copy(url = "https://duck.ai/chat"), tab("site", 40), tab("selected"), selected = "selected")
 
         val (chat, site) = viewModel().awaitState().tabs
 
-        assertTrue(chat is DuckAiTab && chat.isRichDuckAiCard)
+        assertTrue(chat is DuckAiTab && !chat.isRichDuckAiCard)
         assertTrue(site is NormalTab)
     }
 
@@ -231,20 +229,97 @@ class InactiveTabsViewModelTest {
     }
 
     @Test
-    fun whenTabClosedFromItsCardThenOnlyThatTabIsDeleted() = runTest {
+    fun whenTabClosedFromItsCardThenItIsHiddenAndCanBeUndone() = runTest {
         givenTabs(tab("a", 30), tab("b", 40), tab("selected"), selected = "selected")
         val viewModel = viewModel()
         viewModel.awaitState()
 
-        viewModel.onTabCloseClicked("a")
+        viewModel.commands.test {
+            viewModel.onTabCloseClicked("a")
 
-        assertEquals(listOf("b"), viewModel.awaitState { it.tabs.size == 1 }.tabIds)
-        assertNull(dao.tab("a"))
+            assertEquals(Command.ShowUndoCloseTab("a"), awaitItem())
+            assertEquals(listOf("b"), viewModel.awaitState { it.tabs.size == 1 }.tabIds)
+
+            viewModel.onUndoCloseTab("a")
+
+            assertEquals(listOf("a", "b"), viewModel.awaitState { it.tabs.size == 2 }.tabIds)
+            expectNoEvents()
+        }
         assertTrue(repository.getDeletableTabIds().isEmpty())
     }
 
     @Test
-    fun whenLastTabClosedFromItsCardThenItCloses() = runTest {
+    fun whenUndoExpiresThenOnlyThatTabIsDeleted() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40), tab("other", 1), tab("selected"), selected = "selected")
+        val viewModel = viewModel()
+        viewModel.awaitState()
+        viewModel.onTabCloseClicked("a")
+        dao.setDeletable("other")
+
+        viewModel.onUndoCloseTabExpired("a")
+
+        assertNull(dao.tab("a"))
+        assertEquals(listOf("other"), repository.getDeletableTabIds())
+        assertEquals(listOf("b"), viewModel.awaitState { it.tabs.size == 1 }.tabIds)
+    }
+
+    @Test
+    fun whenAnotherTabIsClosedThenOnlyTheLatestCanBeUndone() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40), tab("c", 50), tab("selected"), selected = "selected")
+        val viewModel = viewModel()
+        viewModel.awaitState()
+
+        viewModel.commands.test {
+            viewModel.onTabCloseClicked("a")
+            assertEquals(Command.ShowUndoCloseTab("a"), awaitItem())
+            viewModel.onTabCloseClicked("b")
+            assertEquals(Command.ShowUndoCloseTab("b"), awaitItem())
+            viewModel.onUndoCloseTabExpired("a")
+
+            viewModel.onViewRecreated()
+
+            assertEquals(Command.ShowUndoCloseTab("b"), awaitItem())
+        }
+        assertNull(dao.tab("a"))
+        assertEquals(listOf("b"), repository.getDeletableTabIds())
+    }
+
+    @Test
+    fun whenCloseIsTappedTwiceThenUndoIsOfferedOnce() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40), tab("selected"), selected = "selected")
+        val viewModel = viewModel()
+        viewModel.awaitState()
+
+        viewModel.commands.test {
+            viewModel.onTabCloseClicked("a")
+            viewModel.onTabCloseClicked("a")
+
+            assertEquals(Command.ShowUndoCloseTab("a"), awaitItem())
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun whenRecreatedAfterUndoIsOverThenItIsNotOfferedAgain() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40), tab("selected"), selected = "selected")
+        val viewModel = viewModel()
+        viewModel.awaitState()
+
+        viewModel.commands.test {
+            listOf(viewModel::onUndoCloseTab, viewModel::onUndoCloseTabExpired).forEach { end ->
+                viewModel.onTabCloseClicked("a")
+                assertEquals(Command.ShowUndoCloseTab("a"), awaitItem())
+                end("a")
+
+                viewModel.onViewRecreated()
+
+                expectNoEvents()
+            }
+        }
+    }
+
+    @Test
+    fun whenLastTabClosedFromItsCardThenItClosesAndHandsBackTheUndo() = runTest {
         givenOneInactiveTab()
         val viewModel = viewModel()
         viewModel.awaitState()
@@ -252,8 +327,11 @@ class InactiveTabsViewModelTest {
         viewModel.commands.test {
             viewModel.onTabCloseClicked("inactive")
 
-            assertEquals(Command.Close(), awaitItem())
+            assertEquals(Command.Close(undoableTabId = "inactive"), awaitItem())
+            expectNoEvents()
         }
+        assertEquals(listOf("inactive"), repository.getDeletableTabIds())
+        verify(pixel, never()).fire(eq("inactive_tabs_closed_count"), any(), any(), any())
     }
 
     @Test
@@ -445,7 +523,6 @@ class InactiveTabsViewModelTest {
         settingsStore = settingsStore,
         tabTitleResolver = RealTabTitleResolver(InstrumentationRegistry.getInstrumentation().targetContext),
         duckChat = mock<DuckChat> { on { isDuckChatUrl(any()) } doAnswer { it.getArgument<Uri>(0).host == "duck.ai" } },
-        tabManagerFeatureFlags = tabManagerFeatureFlags,
         webViewCapabilityChecker = object : WebViewCapabilityChecker {
             override suspend fun isSupported(capability: WebViewCapabilityChecker.WebViewCapability) =
                 capability == DeleteBrowsingData && isFireSupported
@@ -453,6 +530,7 @@ class InactiveTabsViewModelTest {
         timeProvider = timeProvider,
         pixel = pixel,
         dispatchers = coroutineRule.testDispatcherProvider,
+        appCoroutineScope = coroutineRule.testScope,
     )
 
     private fun repository() = TabDataRepository(
