@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
@@ -109,7 +109,7 @@ class RealInactiveTabsPolicy @Inject constructor(
 
     override suspend fun inactiveCutoff(): LocalDateTime? = withContext(dispatchers.io()) {
         if (feature.self().isEnabled()) {
-            ruleFor(settingsStore.moveThreshold.first(), timeProvider.localDateTimeNow()).cutoff
+            settingsStore.moveThreshold.firstOrNull()?.let { ruleFor(it, timeProvider.localDateTimeNow()).cutoff }
         } else {
             null
         }

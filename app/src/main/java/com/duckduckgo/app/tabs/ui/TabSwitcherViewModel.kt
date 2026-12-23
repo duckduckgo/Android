@@ -105,6 +105,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -933,11 +934,11 @@ class TabSwitcherViewModel @Inject constructor(
     }
 
     private suspend fun showInactiveTabsTipOnce() {
-        if (inactiveTabsSettings.firstTimeTipShown.first()) return
+        if (inactiveTabsSettings.firstTimeTipShown.firstOrNull() != false) return
         val inactive = currentMode
             .flatMapLatest { if (it == BrowserMode.REGULAR) inactiveTabs.state else flowOf(InactiveTabsState.Unavailable) }
             .filterIsInstance<InactiveTabsState.On>()
-            .first { it.tabIds.isNotEmpty() }
+            .firstOrNull { it.tabIds.isNotEmpty() } ?: return
         inactiveTabsSettings.setFirstTimeTipShown()
         _viewState.update { it.copy(isInactiveTabsTipPending = true) }
         pixel.fireInactiveTabs(
@@ -1021,7 +1022,7 @@ class TabSwitcherViewModel @Inject constructor(
     }
 
     private suspend fun InactiveTabsBanner.tabIdsStillInactive(): List<String> {
-        val inactiveTabIds = (inactiveTabs.state.first() as? InactiveTabsState.On)?.tabIds.orEmpty()
+        val inactiveTabIds = (inactiveTabs.state.firstOrNull() as? InactiveTabsState.On)?.tabIds.orEmpty()
         return tabIds.filter { it in inactiveTabIds }
     }
 

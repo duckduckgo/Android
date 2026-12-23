@@ -50,7 +50,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -198,8 +198,8 @@ class InactiveTabsViewModel @Inject constructor(
 
     private suspend fun choosePrompt(content: Content): AutoClosePrompt? = when {
         content.closeThreshold != CloseThreshold.NEVER -> null
-        !settingsStore.autoCloseCardDismissed.first() -> AutoClosePrompt.CARD
-        settingsStore.autoCloseReminderShown.first() || content.countTabsDueForReminder() == 0 -> null
+        settingsStore.autoCloseCardDismissed.firstOrNull() == false -> AutoClosePrompt.CARD
+        settingsStore.autoCloseReminderShown.firstOrNull() != false || content.countTabsDueForReminder() == 0 -> null
         else -> AutoClosePrompt.REMINDER
     }
 
@@ -308,7 +308,7 @@ class InactiveTabsViewModel @Inject constructor(
         return _viewState.value?.tabs.orEmpty().map { it.id }.filter { it in inactiveTabIds }
     }
 
-    private suspend fun currentInactiveTabIds(): Set<String> = (inactiveTabs.state.first() as? InactiveTabsState.On)?.tabIds.orEmpty()
+    private suspend fun currentInactiveTabIds(): Set<String> = (inactiveTabs.state.firstOrNull() as? InactiveTabsState.On)?.tabIds.orEmpty()
 
     private suspend fun resumeBrowsing(fireErrorEvent: String? = null) {
         if (currentInactiveTabIds().isEmpty()) {
