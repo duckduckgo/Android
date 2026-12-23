@@ -21,6 +21,7 @@ import android.view.View
 import android.view.ViewTreeObserver
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.animation.OvershootInterpolator
+import androidx.core.view.isNotEmpty
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.LinearSmoothScroller
@@ -43,7 +44,7 @@ class InactiveTabsTipView(
     private var dropIn: ValueAnimator? = null
 
     private val keepInPlace = ViewTreeObserver.OnPreDrawListener {
-        if (tabsRecycler.childCount > 0) {
+        if (tabsRecycler.isNotEmpty()) {
             if (dropIn == null) startDropIn()
             place()
         }
@@ -88,7 +89,8 @@ class InactiveTabsTipView(
     }
 
     private fun place() {
-        val belowBanner = bannerView()?.let { it.bottom + BANNER_GAP_DP.toPx(tip.context) - tip.top } ?: 0
+        // The banner's position is relative to the recycler, which starts below the status bar when the toolbar is at the bottom.
+        val belowBanner = bannerView()?.let { tabsRecycler.top + it.bottom + BANNER_GAP_DP.toPx(tip.context) - tip.top } ?: 0
         val hiddenFraction = 1f - (dropIn?.animatedFraction ?: 1f)
         // Dropping in from the toolbar would cross the banner, so below the banner the tip only fades in.
         tip.translationY = if (belowBanner > 0) belowBanner.toFloat() else -tip.height * hiddenFraction
