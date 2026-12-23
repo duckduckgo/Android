@@ -20,25 +20,34 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.duckduckgo.common.ui.compose.theme.Black
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
 import com.duckduckgo.common.ui.compose.theme.asTextStyle
 import com.duckduckgo.common.ui.compose.tools.PreviewBox
+import kotlin.math.roundToInt
 
 /**
  * A reusable pill for short status labels (e.g. "Beta", "New").
@@ -59,7 +68,7 @@ fun DaxPill(
 ) {
     Box(
         modifier = modifier
-            .height(DaxPillDefaults.Height)
+            .heightIn(min = DaxPillDefaults.MinHeight)
             .clip(RoundedCornerShape(DaxPillDefaults.CornerRadius))
             .background(DaxPillDefaults.colors.background)
             .padding(horizontal = DaxPillDefaults.HorizontalPadding),
@@ -68,21 +77,45 @@ fun DaxPill(
         Text(
             text = text.uppercase(),
             color = DaxPillDefaults.colors.text,
-            style = DuckDuckGoTheme.typography.caption.asTextStyle.copy(
-                fontSize = DaxPillDefaults.FontSize,
-                fontWeight = FontWeight.Bold,
-            ),
+            style = DaxPillDefaults.textStyle,
+            modifier = Modifier.drawLikeSingleLineTextView(),
+            textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Clip,
         )
     }
 }
 
+/**
+ * Draws the label where the XML pill's single-line TextView draws it. That TextView clips to its content box, and centres its line in a
+ * very wide layout: when the line is an odd number of pixels wide, drawing and scrolling round the half pixel in opposite directions, so
+ * the label lands one pixel right of where Compose centres it.
+ */
+private fun Modifier.drawLikeSingleLineTextView(): Modifier = clipToBounds().drawWithContent {
+    val isOddWidth = size.width.roundToInt() % 2 == 1
+    translate(left = if (isOddWidth) 1f else 0f) { this@drawWithContent.drawContent() }
+}
+
 internal object DaxPillDefaults {
-    val Height = 15.dp
+    val MinHeight = 15.dp
     val CornerRadius = 2.dp
     val HorizontalPadding = 4.dp
     val FontSize = 10.sp
+
+    /**
+     * The XML pill is a single-line TextView in its default text appearance: font padding kept, no letter spacing and no line height. It
+     * grows with the font scale instead of clipping the label.
+     */
+    val textStyle: TextStyle
+        @Composable
+        @ReadOnlyComposable
+        get() = DuckDuckGoTheme.typography.caption.asTextStyle.copy(
+            fontSize = FontSize,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.sp,
+            lineHeight = TextUnit.Unspecified,
+            platformStyle = PlatformTextStyle(includeFontPadding = true),
+        )
 
     val colors: DaxPillColors
         @Composable
