@@ -556,6 +556,7 @@ dependencies {
     testImplementation project(':autofill-test')
     testImplementation project(':common-test')
     testImplementation project(':feature-toggles-test')
+    testImplementation project(':url-test')
     testImplementation "androidx.test:runner:_"
     testImplementation 'org.junit.vintage:junit-vintage-engine:_'
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"

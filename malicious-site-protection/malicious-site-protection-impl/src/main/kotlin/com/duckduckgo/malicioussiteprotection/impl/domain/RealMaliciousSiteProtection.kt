@@ -16,10 +16,7 @@
 
 package com.duckduckgo.malicioussiteprotection.impl.domain
 
-import android.R.attr.priority
-import android.net.Uri
 import android.util.LruCache
-import com.duckduckgo.app.browser.Domain
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
@@ -37,6 +34,8 @@ import com.duckduckgo.malicioussiteprotection.impl.data.MaliciousSiteRepository
 import com.duckduckgo.malicioussiteprotection.impl.models.MatchesResult
 import com.duckduckgo.malicioussiteprotection.impl.models.MatchesResult.Result
 import com.duckduckgo.malicioussiteprotection.impl.remoteconfig.MaliciousSiteProtectionRCRepository
+import com.duckduckgo.url.DaxUrl
+import com.duckduckgo.url.DaxUrlFactory
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
@@ -47,7 +46,6 @@ import logcat.LogPriority.ERROR
 import logcat.asLog
 import logcat.logcat
 import java.security.MessageDigest
-import java.util.regex.Pattern
 import javax.inject.Inject
 
 class WriteInProgressException : Exception("Write in progress")
@@ -67,66 +65,64 @@ class RealMaliciousSiteProtection @Inject constructor(
     private val maliciousSiteProtectionRCRepository: MaliciousSiteProtectionRCRepository,
     private val messageDigest: MessageDigest,
     private val maliciousSiteProtectionRCFeature: MaliciousSiteProtectionRCFeature,
-    private val urlCanonicalization: UrlCanonicalization,
+    private val daxUrlFactory: DaxUrlFactory,
 ) : InternalMaliciousSiteProtection {
 
     private inline fun logcat(logPriority: LogPriority = LogPriority.DEBUG, message: () -> String) =
         logcat(tag = "MaliciousSiteProtection", priority = logPriority, message = message)
-    private val lruCache = LruCache<String, MaliciousStatus>(10)
+    private val lruCache = LruCache<DaxUrl, MaliciousStatus>(10)
 
     override fun isFeatureEnabled(): Boolean {
         return maliciousSiteProtectionRCFeature.isFeatureEnabled()
     }
 
     override suspend fun isMalicious(
-        url: Uri,
+        url: DaxUrl,
         confirmationCallback: (confirmedResult: MaliciousStatus) -> Unit,
     ): IsMaliciousResult {
-        logcat { "isMalicious $url" }
+        logcat { "isMalicious ${url.host}" }
 
         if (!maliciousSiteProtectionRCFeature.isFeatureEnabled()) {
-            logcat { "should not block (feature disabled) $url" }
+            logcat { "should not block (feature disabled) ${url.host}" }
             return ConfirmedResult(Ignored)
         }
 
-        val canonicalUri = urlCanonicalization.canonicalizeUrl(url)
-        val canonicalUriString = canonicalUri.toString()
-
-        val hostname = canonicalUri.host ?: return ConfirmedResult(Safe)
+        val canonical = daxUrlFactory.canonicalizeForThreatFeed(url)
+        val canonicalDomain = canonical.host ?: return ConfirmedResult(Safe)
 
         if (maliciousSiteProtectionRCFeature.isCachingEnabled()) {
-            lruCache.get(canonicalUriString)?.let {
-                logcat { "Cached result for $canonicalUriString" }
+            lruCache.get(canonical)?.let {
+                logcat { "Cached result for $canonicalDomain" }
                 return ConfirmedResult(it)
             }
         }
 
-        if (maliciousSiteProtectionRCRepository.isExempted(Domain(hostname))) {
-            logcat { "should not block (exempted) $hostname" }
-            cacheResult(canonicalUriString, Safe)
+        if (maliciousSiteProtectionRCRepository.isExempted(canonicalDomain)) {
+            logcat { "should not block (exempted) $canonicalDomain" }
+            cacheResult(canonical, Safe)
             return ConfirmedResult(Safe)
         }
 
-        val hash = generateHash(hostname)
+        val hash = canonicalDomain.sha256()
         val hashPrefix = hash.substring(0, 8)
 
         try {
             maliciousSiteRepository.getFeedForHashPrefix(hashPrefix).let {
                 if (it == null) {
-                    logcat { "should not block (no hash) $hashPrefix,  $canonicalUri" }
-                    cacheResult(canonicalUriString, Safe)
+                    logcat { "should not block (no hash) $hashPrefix,  $canonicalDomain" }
+                    cacheResult(canonical, Safe)
                     return ConfirmedResult(Safe)
                 } else if (it == SCAM && !maliciousSiteProtectionRCFeature.scamProtectionEnabled()) {
-                    logcat { "should not block (scam protection disabled) $canonicalUri" }
-                    cacheResult(canonicalUriString, Ignored)
+                    logcat { "should not block (scam protection disabled) $canonicalDomain" }
+                    cacheResult(canonical, Ignored)
                     return ConfirmedResult(Ignored)
                 }
             }
             maliciousSiteRepository.getFilters(hash)?.let { filterSet ->
                 filterSet.filters.let {
-                    if (Pattern.compile(it.regex).matcher(canonicalUriString).find()) {
-                        logcat { "should block $canonicalUriString" }
-                        cacheResult(canonicalUriString, Malicious(filterSet.feed))
+                    if (canonical.contains(Regex(it.regex))) {
+                        logcat { "should block $canonicalDomain" }
+                        cacheResult(canonical, Malicious(filterSet.feed))
                         return ConfirmedResult(Malicious(filterSet.feed))
                     }
                 }
@@ -139,40 +135,39 @@ class RealMaliciousSiteProtection @Inject constructor(
         appCoroutineScope.launch(dispatchers.io()) {
             try {
                 val result = when (val matches = maliciousSiteRepository.matches(hashPrefix.substring(0, 4))) {
-                    is Result -> extractMaliciousStatus(matches, canonicalUriString, hostname, hash).also { result ->
-                        cacheResult(canonicalUriString, result)
+                    is Result -> extractMaliciousStatus(matches, canonical, hash).also { result ->
+                        cacheResult(canonical, result)
                     }
                     is MatchesResult.Ignored -> Ignored
                 }
 
                 when (result) {
                     is Malicious -> {
-                        logcat { "should block (matches) $canonicalUriString, result: ${result.feed}" }
+                        logcat { "should block (matches) $canonicalDomain, result: ${result.feed}" }
                     }
                     is Safe -> {
-                        logcat { "should not block (no match) $canonicalUriString" }
+                        logcat { "should not block (no match) $canonicalDomain" }
                     }
-                    is Ignored -> logcat { "should not block (ignored) $canonicalUriString" }
+                    is Ignored -> logcat { "should not block (ignored) $canonicalDomain" }
                 }
                 confirmationCallback(result)
             } catch (e: Exception) {
-                logcat(logPriority = ERROR) { "shouldBlock $canonicalUriString: ${e.asLog()}" }
+                logcat(logPriority = ERROR) { "shouldBlock $canonicalDomain: ${e.asLog()}" }
                 confirmationCallback(Safe)
             }
         }
-        logcat { "wait for confirmation $canonicalUriString" }
+        logcat { "wait for confirmation $canonicalDomain" }
         return IsMaliciousResult.WaitForConfirmation
     }
 
     private fun extractMaliciousStatus(
         matches: Result,
-        canonicalUriString: String,
-        hostname: String,
+        canonical: DaxUrl,
         hash: String,
     ): MaliciousStatus = (
         matches.matches.firstOrNull { match ->
-            Pattern.compile(match.regex).matcher(canonicalUriString).find() &&
-                (hostname == match.hostname) &&
+            canonical.contains(Regex(match.regex)) &&
+                (hash == generateHash(match.hostname)) &&
                 (hash == match.hash)
         }?.feed?.let { feed: Feed ->
             if (feed == SCAM && !maliciousSiteProtectionRCFeature.scamProtectionEnabled()) return@let Ignored
@@ -193,11 +188,11 @@ class RealMaliciousSiteProtection @Inject constructor(
     }
 
     private fun cacheResult(
-        canonicalUriString: String,
+        canonical: DaxUrl,
         result: MaliciousStatus,
     ) {
         if (maliciousSiteProtectionRCFeature.isCachingEnabled()) {
-            lruCache.put(canonicalUriString, result)
+            lruCache.put(canonical, result)
         }
     }
 

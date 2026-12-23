@@ -44,6 +44,7 @@ dependencies {
     implementation project(":malicious-site-protection-api")
     implementation project(':privacy-config-api')
     implementation project(path: ':statistics-api')
+    implementation project(':url-api')
     implementation "com.squareup.logcat:logcat:_"
     implementation AndroidX.core.ktx
     implementation AndroidX.room.runtime
@@ -54,6 +55,7 @@ dependencies {
 
     testImplementation project(path: ':common-test')
     testImplementation project(':feature-toggles-test')
+    testImplementation project(':url-test')
     testImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.5.2'
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"
     testImplementation AndroidX.test.ext.junit

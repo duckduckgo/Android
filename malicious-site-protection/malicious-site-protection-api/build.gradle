@@ -25,5 +25,7 @@ android {
 }
 
 dependencies {
+    api project(':url-api')
+
     implementation Kotlin.stdlib.jdk7
 }

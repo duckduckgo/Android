@@ -16,14 +16,13 @@
 
 package com.duckduckgo.malicioussiteprotection.impl.remoteconfig
 
-import com.duckduckgo.app.browser.Domain
-import com.duckduckgo.app.browser.UriString
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.di.IsMainProcess
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.malicioussiteprotection.impl.MaliciousSiteProtectionFeature
 import com.duckduckgo.privacy.config.api.PrivacyConfigCallbackPlugin
+import com.duckduckgo.url.DaxHost
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
@@ -33,7 +32,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 interface MaliciousSiteProtectionRCRepository {
-    fun isExempted(domain: Domain): Boolean
+    fun isExempted(domain: DaxHost): Boolean
 }
 
 @ContributesBinding(
@@ -53,7 +52,7 @@ class RealMaliciousSiteProtectionRCRepository @Inject constructor(
 ) : MaliciousSiteProtectionRCRepository, PrivacyConfigCallbackPlugin {
 
     @Volatile
-    private var exceptionDomains = emptyList<Domain>()
+    private var exceptionDomains = emptyList<DaxHost>()
 
     init {
         loadToMemory()
@@ -63,14 +62,14 @@ class RealMaliciousSiteProtectionRCRepository @Inject constructor(
         loadToMemory()
     }
 
-    override fun isExempted(domain: Domain): Boolean {
-        return exceptionDomains.any { UriString.sameOrSubdomain(domain, it) }
+    override fun isExempted(domain: DaxHost): Boolean {
+        return exceptionDomains.any { domain.isSameOrSubdomainOf(it) }
     }
 
     private fun loadToMemory() {
         coroutineScope.launch(dispatcherProvider.io()) {
             if (isMainProcess) {
-                exceptionDomains = feature.self().getExceptions().map { Domain(it.domain) }
+                exceptionDomains = feature.self().getExceptionDomains()
             }
         }
     }
