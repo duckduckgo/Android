@@ -65,8 +65,9 @@ code) or not attempted.
 | [ad-blocking.md](ad-blocking.md) | Ad Blocking: settings and browser menu, temporary and persistent off states, script injection and playback on YouTube and in Duck Player | Settings > Ad Blocking, a YouTube watch page, or a Duck Player URL |
 | [page-translation.md](page-translation.md) | Page translation: the Translate banner on a foreign-language page, the language pack download, progress, Show Original, the offline error, swiping the banner, and Settings > Translations (Ask to Translate Pages, language packs) | a Spanish Wikipedia article (URLs in the recipe), Settings > Translations |
 | [pir.md](pir.md) | Personal Information Removal: Settings rows, dev settings, the free scan (landing page, profile steps, scan-only run, results, notification), the subscriber scan with opt-outs, the exported database, a rescan comparison, expiry, re-subscribing, scheduled runs and the staging backend switch | PIR dev settings, Settings |
+| [autofill.md](autofill.md) | Autofill: building the app with a local autofill bundle, saving a login in Passwords, the inputs autofill classifies, filling a login from the "Use a saved password?" sheet | a login form on privacy-test-pages.site, Passwords |
 
-Without a recipe yet: page forms, the rest of Settings, onboarding, autofill and downloads.
+Without a recipe yet: page forms, the rest of Settings, onboarding and downloads.
 Paid plans: the debug build is subscribed only when its account already is, as in [vpn.md](vpn.md), and can't
 change tier. To check a change per tier (Duck.ai's paid models, PIR, ITR) or to buy, switch or drop a plan, use the
 subscriptions staging app (`$V build --staging <patch>`, `$V install --staging`) with a Play sandbox purchase; see
