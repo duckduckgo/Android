@@ -4966,6 +4966,70 @@ class BrowserTabViewModelTest {
     }
 
     @Test
+    fun whenDuckAiLinkOnSerpOpenedInNewTabThenSerpEntryReported() {
+        givenDuckAiLinkOn("https://duckduckgo.com/?q=duck.ai")
+
+        testee.onLongPressRequiredAction(duckAiLinkTarget, RequiredAction.OpenInNewTab(DUCK_AI_LINK))
+
+        verify(mockDuckChat).reportDuckChatEntry(DuckChatEntryPoint.SERP, opensNewTab = true, hasPrompt = false)
+    }
+
+    @Test
+    fun whenDuckAiLinkOnDuckDuckGoHomepageOpenedInNewTabThenDdgHomepageEntryReported() {
+        givenDuckAiLinkOn("https://duckduckgo.com/")
+
+        testee.onLongPressRequiredAction(duckAiLinkTarget, RequiredAction.OpenInNewTab(DUCK_AI_LINK))
+
+        verify(mockDuckChat).reportDuckChatEntry(DuckChatEntryPoint.DDG_HOMEPAGE, opensNewTab = true, hasPrompt = false)
+    }
+
+    @Test
+    fun whenDuckAiLinkOnAnotherSiteOpenedInNewTabThenDirectUrlEntryReported() {
+        givenDuckAiLinkOn("https://example.com/")
+
+        testee.onLongPressRequiredAction(duckAiLinkTarget, RequiredAction.OpenInNewTab(DUCK_AI_LINK))
+
+        verify(mockDuckChat).reportDuckChatEntry(DuckChatEntryPoint.DIRECT_URL, opensNewTab = true, hasPrompt = false)
+    }
+
+    @Test
+    fun whenDuckAiLinkOnDuckAiPageOpenedInNewTabThenEntryNotReported() {
+        whenever(mockDuckChat.isDuckChatUrl("https://duck.ai/chat".toUri())).thenReturn(true)
+        givenDuckAiLinkOn("https://duck.ai/chat")
+
+        testee.onLongPressRequiredAction(duckAiLinkTarget, RequiredAction.OpenInNewTab(DUCK_AI_LINK))
+
+        verify(mockDuckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
+    }
+
+    @Test
+    fun whenOtherLinkOnSerpOpenedInNewTabThenEntryNotReported() {
+        givenDuckAiLinkOn("https://duckduckgo.com/?q=duck.ai")
+
+        testee.onLongPressRequiredAction(duckAiLinkTarget, RequiredAction.OpenInNewTab("https://example.com"))
+
+        verify(mockDuckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
+    }
+
+    @Test
+    fun whenDuckAiLinkOnSerpOpenedInFireOrBackgroundTabThenEntryNotReported() = runTest {
+        givenDuckAiLinkOn("https://duckduckgo.com/?q=duck.ai")
+
+        testee.onLongPressRequiredAction(duckAiLinkTarget, RequiredAction.OpenInFireTab(DUCK_AI_LINK))
+        testee.onLongPressRequiredAction(duckAiLinkTarget, RequiredAction.OpenInNewBackgroundTab(DUCK_AI_LINK))
+
+        verify(mockDuckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
+    }
+
+    private val duckAiLinkTarget = LongPressTarget(url = DUCK_AI_LINK, type = WebView.HitTestResult.SRC_ANCHOR_TYPE)
+
+    private fun givenDuckAiLinkOn(pageUrl: String) {
+        whenever(mockDuckChat.isDuckChatUrl(DUCK_AI_LINK.toUri())).thenReturn(true)
+        whenever(mockDuckDuckGoUrlDetector.isDuckDuckGoQueryUrl("https://duckduckgo.com/?q=duck.ai")).thenReturn(true)
+        loadUrl(pageUrl)
+    }
+
+    @Test
     fun whenOnLongPressRequiredActionWithOpenInFireTabThenPendingFireTabOpenedExitRecorded() = runTest {
         val target = LongPressTarget(url = "https://example.com", type = WebView.HitTestResult.SRC_ANCHOR_TYPE)
 
@@ -17482,6 +17546,7 @@ class BrowserTabViewModelTest {
 
     companion object {
         private const val ONBOARDING_URL = "https://duck.ai/chat?flow=mobile-app-onboarding"
+        private const val DUCK_AI_LINK = "https://duck.ai/"
         private const val FAILED_SITE = "http://nope.invalid"
         private const val NEW_SITE = "http://another-site.com"
         private const val REQUEST_SITE = "https://example.com"
