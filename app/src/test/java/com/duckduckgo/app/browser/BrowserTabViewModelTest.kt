@@ -150,6 +150,7 @@ import com.duckduckgo.app.browser.omnibar.Omnibar
 import com.duckduckgo.app.browser.omnibar.Omnibar.ViewMode
 import com.duckduckgo.app.browser.omnibar.OmnibarEntryConverter
 import com.duckduckgo.app.browser.omnibar.OmnibarType
+import com.duckduckgo.app.browser.omnibar.QueryOrigin
 import com.duckduckgo.app.browser.omnibar.QueryOrigin.FromAutocomplete
 import com.duckduckgo.app.browser.omnibar.QueryOrigin.FromBookmark
 import com.duckduckgo.app.browser.omnibar.QueryOrigin.FromUser
@@ -11476,6 +11477,54 @@ class BrowserTabViewModelTest {
         testee.onUserSubmittedQuery(typedUrl, queryOrigin = FromUser)
 
         verify(mockDuckChat).reportDuckChatEntry(DuckChatEntryPoint.DIRECT_URL, opensNewTab = false, hasPrompt = false)
+    }
+
+    @Test
+    fun whenAiBangWithTextTypedThenDirectUrlEntryReported() {
+        givenAiBang("!ai what about sunsets", FromUser)
+
+        testee.onUserSubmittedQuery("!ai what about sunsets", queryOrigin = FromUser)
+
+        verify(mockDuckChat).reportDuckChatEntry(DuckChatEntryPoint.DIRECT_URL, opensNewTab = false, hasPrompt = false)
+        verify(mockPixel, never()).fire(eq(AppPixelName.AI_CHAT_DUCK_AI_DIRECT_NAVIGATION_COUNT), any(), any(), any())
+    }
+
+    @Test
+    fun whenAiBangPickedFromAutocompleteThenEntryNotReported() {
+        givenAiBang("!ai what about sunsets", FromAutocomplete(isNav = false))
+
+        testee.onUserSubmittedQuery("!ai what about sunsets", queryOrigin = FromAutocomplete(isNav = false))
+
+        verify(mockDuckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
+    }
+
+    @Test
+    fun whenSearchWithoutAiBangTypedThenEntryNotReported() {
+        val searchUrl = "https://duckduckgo.com/?q=!ai"
+        whenever(mockOmnibarConverter.convertQueryToUrl("!ai", null, FromUser)).thenReturn(searchUrl)
+        whenever(mockDuckDuckGoUrlDetector.isDuckDuckGoQueryUrl(searchUrl)).thenReturn(true)
+
+        testee.onUserSubmittedQuery("!ai", queryOrigin = FromUser)
+
+        verify(mockDuckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
+    }
+
+    @Test
+    fun whenTypedAddressOfAnotherSiteMatchesAiBangThenEntryNotReported() {
+        val typedUrl = "https://example.com/!ai"
+        whenever(mockOmnibarConverter.convertQueryToUrl(typedUrl, null, FromUser)).thenReturn(typedUrl)
+        whenever(mockDuckChat.isDuckChatUrl(typedUrl.toUri())).thenReturn(true)
+
+        testee.onUserSubmittedQuery(typedUrl, queryOrigin = FromUser)
+
+        verify(mockDuckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
+    }
+
+    private fun givenAiBang(query: String, origin: QueryOrigin) {
+        val searchUrl = "https://duckduckgo.com/?q=bang"
+        whenever(mockOmnibarConverter.convertQueryToUrl(query, null, origin)).thenReturn(searchUrl)
+        whenever(mockDuckDuckGoUrlDetector.isDuckDuckGoQueryUrl(searchUrl)).thenReturn(true)
+        whenever(mockDuckChat.isDuckChatUrl(query.toUri())).thenReturn(true)
     }
 
     @Test
