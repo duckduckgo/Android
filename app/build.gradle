@@ -190,6 +190,7 @@ android {
     }
     testOptions {
         unitTests.returnDefaultValues = true
+        unitTests.includeAndroidResources = true
         animationsDisabled = true
         unitTests.all {
             // TieredStopAtLevel=1 on its own shrinks the code cache to 48 MB, and Robolectric sandboxes can fill that.
@@ -510,6 +511,7 @@ dependencies {
     implementation Square.retrofit2.converter.scalars
     implementation Square.retrofit2.retrofit
 
+    debugImplementation "androidx.compose.ui:ui-test-manifest"
     debugImplementation Square.leakCanary.android
 
     fdroidImplementation project(':credential-exchange-dummy-impl')
@@ -543,6 +545,7 @@ dependencies {
     internalImplementation project(':traces-impl')
     internalImplementation project(':vpn-internal')
     internalImplementation "com.duckduckgo:android-quack:_"
+    internalImplementation AndroidX.lifecycle.runtime.compose
     internalImplementation(AndroidX.tracing) {
         because 'it backs the internal-flavor PageLoadTracer; other flavors bind a no-op instead'
     }
@@ -553,9 +556,11 @@ dependencies {
     playImplementation project(":pir-api")
     playImplementation project(':subscriptions-impl')
 
+    testImplementation platform(AndroidX.compose.bom)
     testImplementation project(':autofill-test')
     testImplementation project(':common-test')
     testImplementation project(':feature-toggles-test')
+    testImplementation "androidx.compose.ui:ui-test-junit4"
     testImplementation "androidx.test:runner:_"
     testImplementation 'org.junit.vintage:junit-vintage-engine:_'
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"

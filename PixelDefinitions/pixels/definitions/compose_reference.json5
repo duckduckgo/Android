@@ -1,0 +1,9 @@
+{
+    "m_compose_reference_name_saved": {
+        "description": "Fired when a name is saved on the internal Compose reference screen in Developer Settings. Internal builds only. No parameters beyond the app version; the saved name is never sent.",
+        "owners": ["Kyriakos-Georgiopoulos"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["form_factor"],
+        "parameters": ["appVersion"]
+    }
+}

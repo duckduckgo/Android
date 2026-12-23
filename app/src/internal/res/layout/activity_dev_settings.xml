@@ -96,6 +96,34 @@
                 app:primaryText="@string/devSettingsScreenNewTabTransitions"
                 app:secondaryText="@string/devSettingsScreenNewTabTransitionsSubtitle" />
 
+            <com.duckduckgo.common.ui.view.listitem.TwoLineListItem
+                android:id="@+id/composeReference"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:primaryText="@string/composeReferenceTitle"
+                app:secondaryText="@string/composeReferenceEntrySubtitle" />
+
+            <com.duckduckgo.common.ui.view.listitem.TwoLineListItem
+                android:id="@+id/composeReferenceFragment"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:primaryText="@string/composeReferenceFragmentEntryTitle"
+                app:secondaryText="@string/composeReferenceFragmentEntrySubtitle" />
+
+            <com.duckduckgo.common.ui.view.listitem.TwoLineListItem
+                android:id="@+id/composeReferenceLazyList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:primaryText="@string/composeReferenceLazyListTitle"
+                app:secondaryText="@string/composeReferenceLazyListEntrySubtitle" />
+
+            <com.duckduckgo.common.ui.view.listitem.TwoLineListItem
+                android:id="@+id/composeReferenceDialogFragment"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:primaryText="@string/composeReferenceDialogFragmentEntryTitle"
+                app:secondaryText="@string/composeReferenceDialogFragmentEntrySubtitle" />
+
             <com.duckduckgo.common.ui.view.listitem.SectionHeaderListItem
                 android:id="@+id/privacyTitle"
                 android:layout_width="wrap_content"

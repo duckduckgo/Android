@@ -38,6 +38,10 @@ import com.duckduckgo.app.dev.settings.DevSettingsViewModel.Command.NewTabTransi
 import com.duckduckgo.app.dev.settings.DevSettingsViewModel.Command.Notifications
 import com.duckduckgo.app.dev.settings.DevSettingsViewModel.Command.OpenUASelector
 import com.duckduckgo.app.dev.settings.DevSettingsViewModel.Command.Tabs
+import com.duckduckgo.app.dev.settings.compose.ComposeReferenceDialogFragment
+import com.duckduckgo.app.dev.settings.compose.ComposeReferenceFragmentScreenParams
+import com.duckduckgo.app.dev.settings.compose.ComposeReferenceLazyListScreenParams
+import com.duckduckgo.app.dev.settings.compose.ComposeReferenceScreenParams
 import com.duckduckgo.app.dev.settings.customtabs.CustomTabsInternalSettingsActivity
 import com.duckduckgo.app.dev.settings.db.UAOverride
 import com.duckduckgo.app.dev.settings.notifications.NotificationsActivity
@@ -50,6 +54,7 @@ import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.feature.toggles.api.Toggle
+import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.privacy.config.internal.PrivacyConfigInternalSettingsActivity
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -63,6 +68,9 @@ class DevSettingsActivity : DuckDuckGoActivity() {
 
     @Inject
     lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
+
+    @Inject
+    lateinit var globalActivityStarter: GlobalActivityStarter
 
     private val binding: ActivityDevSettingsBinding by viewBinding()
 
@@ -113,6 +121,16 @@ class DevSettingsActivity : DuckDuckGoActivity() {
         binding.notifications.setOnClickListener { viewModel.notificationsClicked() }
         binding.tabs.setOnClickListener { viewModel.tabsClicked() }
         binding.newTabTransitions.setOnClickListener { viewModel.newTabTransitionsClicked() }
+        binding.composeReference.setOnClickListener { globalActivityStarter.start(this, ComposeReferenceScreenParams) }
+        binding.composeReferenceFragment.setOnClickListener { globalActivityStarter.start(this, ComposeReferenceFragmentScreenParams) }
+        binding.composeReferenceLazyList.setOnClickListener { globalActivityStarter.start(this, ComposeReferenceLazyListScreenParams) }
+        binding.composeReferenceDialogFragment.setOnClickListener { showComposeReferenceDialog() }
+    }
+
+    private fun showComposeReferenceDialog() {
+        val dialogIsAlreadyShown = supportFragmentManager.findFragmentByTag(ComposeReferenceDialogFragment.TAG) != null
+        if (dialogIsAlreadyShown) return
+        ComposeReferenceDialogFragment().show(supportFragmentManager, ComposeReferenceDialogFragment.TAG)
     }
 
     private fun observeViewModel() {

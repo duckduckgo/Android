@@ -164,4 +164,33 @@
     <string name="newTabTransitionDevSettingsOffsetAbove" instruction="Not translated">%1$d%% above</string>
     <string name="newTabTransitionDevSettingsOffsetRight" instruction="Not translated">%1$d%% right</string>
     <string name="newTabTransitionDevSettingsOffsetCentered">Centered</string>
+
+    <string name="composeReferenceTitle">Compose reference screen</string>
+    <string name="composeReferenceEntrySubtitle">Activity host, ViewState, Commands, snackbar and dialog</string>
+    <string name="composeReferenceFragmentEntryTitle">Compose reference screen in a fragment</string>
+    <string name="composeReferenceFragmentEntrySubtitle">XML toolbar with Compose content in a fragment</string>
+    <string name="composeReferenceLazyListTitle">Compose reference lazy list</string>
+    <string name="composeReferenceLazyListEntrySubtitle">LazyColumn composed after the items have loaded</string>
+    <string name="composeReferenceDialogFragmentEntryTitle">Compose reference dialog fragment</string>
+    <string name="composeReferenceDialogFragmentEntrySubtitle">MaterialAlertDialogBuilder with Compose content</string>
+    <string name="composeReferenceOpenSheet">Open details sheet</string>
+    <string name="composeReferenceSectionSavedNames">Saved names</string>
+    <string name="composeReferenceShowSavedNames">Show saved names</string>
+    <string name="composeReferenceHideSavedNames">Hide saved names</string>
+    <string name="composeReferenceSectionInput">Input</string>
+    <string name="composeReferenceNameLabel">Name</string>
+    <string name="composeReferenceNameError">Enter a name</string>
+    <string name="composeReferenceSave">Save</string>
+    <string name="composeReferenceNameSaved" instruction="Placeholder is the name the user saved">Saved %1$s</string>
+    <string name="composeReferenceDiscardTitle">Leave this screen?</string>
+    <string name="composeReferenceDiscardMessage">The text in the name field will be lost.</string>
+    <string name="composeReferenceDiscardConfirm">Leave</string>
+    <string name="composeReferenceDiscardCancel">Stay</string>
+    <string name="composeReferenceCount">Count</string>
+    <string name="composeReferenceIncrement">Increment</string>
+    <string name="composeReferenceClose">Close</string>
+    <string name="composeReferenceSheetTitle">Details sheet</string>
+    <string name="composeReferenceSheetBody">A Compose bottom sheet with its own fragment and ViewModel.</string>
+    <string name="composeReferenceSheetCount" instruction="Placeholder is a number">Count: %1$d</string>
+    <string name="composeReferenceDialogTitle">Dialog fragment</string>
 </resources>

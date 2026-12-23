@@ -46,6 +46,21 @@
             android:label="@string/onboardingDevSettingsTitle"
             android:parentActivityName="com.duckduckgo.app.settings.SettingsActivity" />
         <activity
+            android:name="com.duckduckgo.app.dev.settings.compose.ComposeReferenceFragmentHostActivity"
+            android:label="@string/composeReferenceFragmentEntryTitle"
+            android:parentActivityName="com.duckduckgo.app.dev.settings.DevSettingsActivity"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name="com.duckduckgo.app.dev.settings.compose.ComposeReferenceLazyListActivity"
+            android:label="@string/composeReferenceLazyListTitle"
+            android:parentActivityName="com.duckduckgo.app.dev.settings.DevSettingsActivity"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name="com.duckduckgo.app.dev.settings.compose.ComposeReferenceActivity"
+            android:label="@string/composeReferenceTitle"
+            android:parentActivityName="com.duckduckgo.app.dev.settings.DevSettingsActivity"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name="com.duckduckgo.app.dev.settings.modals.ModalCoordinatorDevSettingsActivity"
             android:label="@string/modalCoordinatorDevSettingsTitle"
             android:parentActivityName="com.duckduckgo.app.settings.SettingsActivity" />
