@@ -22,7 +22,6 @@ import com.duckduckgo.common.utils.AppUrl.Url.HOST
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.DuckChatEntryPoint
 
-/** The entry point for a Duck.ai link opened from the page at [pageUrl]. */
 fun DuckChat.entryPointForLinkOn(
     pageUrl: String?,
     duckDuckGoUrlDetector: DuckDuckGoUrlDetector,
