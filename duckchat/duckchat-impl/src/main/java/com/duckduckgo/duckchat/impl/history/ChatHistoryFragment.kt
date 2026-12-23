@@ -191,7 +191,7 @@ class ChatHistoryFragment : DuckDuckGoFragment(R.layout.fragment_chat_history) {
             .launchIn(viewLifecycleOwner.lifecycleScope)
     }
 
-    private fun onNavigationEvent(event: ChatHistoryViewModel.NavigationEvent) {
+    private suspend fun onNavigationEvent(event: ChatHistoryViewModel.NavigationEvent) {
         when (event) {
             is ChatHistoryViewModel.NavigationEvent.OpenChat ->
                 startActivity(browserNav.openInNewTab(requireContext(), event.url, event.sourceTabId))

@@ -32,6 +32,7 @@ import com.duckduckgo.remote.messaging.api.RemoteMessage
 import com.duckduckgo.remote.messaging.api.RemoteMessageModel
 import com.duckduckgo.remote.messaging.api.Surface
 import com.duckduckgo.remote.messaging.impl.RemoteMessagingRepository
+import com.duckduckgo.remote.messaging.impl.YouTubeShortcutExperimentMetrics
 import com.duckduckgo.remote.messaging.impl.modal.cardslist.RealCardsListRemoteMessagePixelHelper.Companion.PARAM_NAME_CARD_ID
 import com.duckduckgo.remote.messaging.impl.modal.cardslist.RealCardsListRemoteMessagePixelHelper.Companion.PARAM_NAME_DISMISS_TYPE
 import com.duckduckgo.remote.messaging.impl.modal.cardslist.RealCardsListRemoteMessagePixelHelper.Companion.PARAM_VALUE_CLOSE_BUTTON
@@ -60,6 +61,7 @@ class CardsListRemoteMessageViewModel @Inject constructor(
     private val dispatchers: DispatcherProvider,
     private val cardsListPixelHelper: CardsListRemoteMessagePixelHelper,
     private val pixel: Pixel,
+    private val youTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics,
 ) : ViewModel(), DefaultLifecycleObserver, CardItemClickListener {
 
     private val _viewState = MutableStateFlow<ViewState?>(null)
@@ -69,8 +71,10 @@ class CardsListRemoteMessageViewModel @Inject constructor(
     val viewState: Flow<ViewState?> = _viewState.asStateFlow()
 
     private var lastRemoteMessageSeen: RemoteMessage? = null
+    private var launchedFromSettings = false
 
-    fun init(messageId: String?) {
+    fun init(messageId: String?, launchedFromSettings: Boolean) {
+        this.launchedFromSettings = launchedFromSettings
         if (messageId == null) {
             viewModelScope.launch {
                 _command.send(Command.DismissMessage)
@@ -127,6 +131,8 @@ class CardsListRemoteMessageViewModel @Inject constructor(
                 val command = commandActionMapper.asCommand(it)
                 _command.send(command)
                 remoteMessagingModel.onPrimaryActionClicked(message)
+                // A message reopened from Settings was not shown by the Modal Coordinator, so it is not a prompt.
+                if (!launchedFromSettings) youTubeShortcutExperimentMetrics.onPromptCtaTapped()
             }
         }
     }

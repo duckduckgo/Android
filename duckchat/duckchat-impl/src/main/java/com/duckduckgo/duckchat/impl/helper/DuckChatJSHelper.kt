@@ -55,6 +55,7 @@ import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.feature.maxHistoryCount
 import com.duckduckgo.duckchat.impl.feature.recentDaysCutoff
 import com.duckduckgo.duckchat.impl.history.OpenChatRequestStore
+import com.duckduckgo.duckchat.impl.localmodels.LocalModelJsBridge
 import com.duckduckgo.duckchat.impl.messaging.sync.isSyncable
 import com.duckduckgo.duckchat.impl.models.AIChatAttachmentUsage
 import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
@@ -79,6 +80,7 @@ import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -131,14 +133,15 @@ interface DuckChatJSHelper {
 
     fun clearTabContextPromptEvent()
 
-    /**
-     * Settles client tool calls of the chat in [tabId], hosted in the contextual sheet when [contextual], still waiting for permission as
-     * `cancelled`; call when its chat page goes away.
-     */
-    fun cancelPendingClientToolCalls(
+    fun onChatPageGone(
         tabId: String,
         contextual: Boolean,
     )
+
+    fun localModelEvents(
+        tabId: String,
+        contextual: Boolean,
+    ): Flow<SubscriptionEventData>
 
     fun consumeTabContextPromptOnHandoff(
         method: String,
@@ -203,6 +206,7 @@ class RealDuckChatJSHelper @Inject constructor(
     private val clientToolsExecutor: ClientToolsExecutor,
     private val userDefaultModelSetting: DuckAiUserDefaultModelSetting,
     private val openChatRequestStore: OpenChatRequestStore,
+    private val localModelJsBridge: LocalModelJsBridge,
 ) : DuckChatJSHelper {
 
     private val registerOpenedJob = ConflatedJob()
@@ -244,7 +248,7 @@ class RealDuckChatJSHelper @Inject constructor(
 
             METHOD_GET_AI_CHAT_NATIVE_CONFIG_VALUES ->
                 id?.let {
-                    getAIChatNativeConfigValues(featureName, method, it, mode, browserMode, pageUrl)
+                    getAIChatNativeConfigValues(featureName, method, it, mode, browserMode, pageUrl, tabId)
                 }
 
             METHOD_GET_AI_CHATS ->
@@ -348,6 +352,23 @@ class RealDuckChatJSHelper @Inject constructor(
             METHOD_EXECUTE_CLIENT_TOOL ->
                 id?.let {
                     val reply = clientToolsExecutor.execute(data, pageUrl, tabId, browserMode, contextual = mode == Mode.CONTEXTUAL)
+                    JsCallbackData(reply, featureName, method, it)
+                }
+
+            METHOD_START_AI_CHAT_LOCAL_RUN ->
+                id?.let {
+                    val reply = localModelJsBridge.startRun(data, tabId, mode == Mode.CONTEXTUAL, browserMode)
+                    JsCallbackData(reply, featureName, method, it)
+                }
+
+            METHOD_CANCEL_AI_CHAT_LOCAL_RUN -> {
+                val reply = localModelJsBridge.cancelRun(data, tabId, mode == Mode.CONTEXTUAL)
+                id?.takeIf { it.isNotEmpty() }?.let { JsCallbackData(reply, featureName, method, it) }
+            }
+
+            METHOD_REQUEST_AI_CHAT_LOCAL_MODEL_ACCESS ->
+                id?.let {
+                    val reply = localModelJsBridge.requestAccess(tabId, mode == Mode.CONTEXTUAL, browserMode)
                     JsCallbackData(reply, featureName, method, it)
                 }
 
@@ -599,12 +620,18 @@ class RealDuckChatJSHelper @Inject constructor(
         pendingTabContextStore.clear()
     }
 
-    override fun cancelPendingClientToolCalls(
+    override fun onChatPageGone(
         tabId: String,
         contextual: Boolean,
     ) {
         clientToolsExecutor.cancelPendingCalls(tabId, contextual)
+        localModelJsBridge.onPageGone(tabId, contextual)
     }
+
+    override fun localModelEvents(
+        tabId: String,
+        contextual: Boolean,
+    ): Flow<SubscriptionEventData> = localModelJsBridge.events(tabId, contextual)
 
     override fun consumeTabContextPromptOnHandoff(
         method: String,
@@ -663,6 +690,7 @@ class RealDuckChatJSHelper @Inject constructor(
         mode: Mode,
         browserMode: BrowserMode,
         pageUrl: String?,
+        tabId: String,
     ): JsCallbackData {
         val supportsSubscription = withContext(dispatcherProvider.io()) {
             runCatching {
@@ -717,6 +745,7 @@ class RealDuckChatJSHelper @Inject constructor(
                 put(INSTALL_TYPE, if (appBuildConfig.isAppReinstall()) INSTALL_TYPE_RETURNING else INSTALL_TYPE_NEW)
                 getInstallAgeBucket()?.let { put(INSTALL_AGE, it) }
                 clientToolsExecutor.clientToolsConfig(pageUrl, browserMode)?.let { put(CLIENT_TOOLS, it) }
+                localModelJsBridge.configValue(tabId, mode == Mode.CONTEXTUAL, browserMode)?.let { put(LOCAL_MODEL, it) }
             }.also { logcat { "DuckChat-Sync: getAIChatNativeConfigValues $it" } }
         return JsCallbackData(jsonPayload, featureName, method, id)
     }
@@ -1059,6 +1088,9 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val MAX_CHATS_LIMIT = 20
         private const val METHOD_EDIT_PROMPT = "editPrompt"
         private const val METHOD_EXECUTE_CLIENT_TOOL = "executeClientTool"
+        private const val METHOD_START_AI_CHAT_LOCAL_RUN = "startAIChatLocalRun"
+        private const val METHOD_CANCEL_AI_CHAT_LOCAL_RUN = "cancelAIChatLocalRun"
+        private const val METHOD_REQUEST_AI_CHAT_LOCAL_MODEL_ACCESS = "requestAIChatLocalModelAccess"
         private const val METHOD_CANCEL_EDIT = "cancelEdit"
         private const val METHOD_AI_CHAT_PROMO_VISIBILITY = "aiChatPromoVisibility"
 
@@ -1114,6 +1146,7 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val INSTALL_TYPE_RETURNING = "returning"
         private const val INSTALL_AGE = "installAge"
         private const val CLIENT_TOOLS = "clientTools"
+        private const val LOCAL_MODEL = "localModel"
         private const val REPORT_METRIC = "reportMetric"
         private const val PLATFORM = "platform"
         private const val ANDROID = "android"

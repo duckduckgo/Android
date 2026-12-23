@@ -8,12 +8,13 @@ apply from: "$rootProject.projectDir/gradle/android-library.gradle"
 
 dependencies {
     implementation project(':common-utils')
-    implementation project(':content-scope-privacy-features-api')
     implementation project(':content-scope-scripts-api')
     implementation project(':data-store-api')
     implementation project(':di')
     implementation project(':privacy-config-api')
     implementation KotlinX.coroutines.core
+
+    compileOnly project(':content-scope-privacy-features-api')
 
     ksp project(':content-scope-privacy-features-ksp')
 }

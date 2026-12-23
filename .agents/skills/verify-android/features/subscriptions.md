@@ -80,6 +80,34 @@ one and print a warning. Any name is accepted (the `.apk` files on the task are 
 `build/verify/staging-patches/<attachment id>/`, and leave a `.source.json`, with how it was picked, that
 `build --staging` copies into the build record (`staging_patch_source`). Then `$V build --staging "$P"`.
 
+### When the patch doesn't fit
+
+| When | Run | What it does |
+|---|---|---|
+| Before every `build --staging` | `P=$($V staging-patch refresh "$P")` | Prints the pinned patch if it fits, else makes `subscriptions-staging-<today>.patch` plus a `.pr-note.md` to paste into the PR |
+| Once the PR is open, if refresh made a patch | `$V staging-patch remind "$P" <PR>` | Adds an Asana subtask under the PR's task, blocked by it, saying when and how to publish |
+| After the PR merges into develop | `$V staging-patch publish "$P" <PR>` | Uploads the patch to the staging task as `subscriptions-staging-<date>-pr<PR>.patch` and pins it, then completes the subtask |
+
+The patch doesn't fit when it **doesn't apply**, the branch **edits a patched line**, or the branch **adds a URL on a
+rewritten host** (quack, subscriptions, controller.netp) in a module the patch edits (app, subscriptions,
+network-protection). Refresh prints `check by hand` for such a URL in another module, and for a URL added without
+`environment=staging` where the patch adds it. Anything it can't carry stops with `can't carry`: ask the
+subscriptions team. Never commit the made patch.
+
+- **Stacked PR:** pass `--base <parent branch>` to refresh. If the parent needs a new patch too, publish it first.
+  Once this branch is rebased onto develop, drop `--base`.
+- **Remaking after the merge:** on develop, `P=$($V staging-patch) && P=$($V staging-patch refresh "$P" --base
+  "$(gh pr view <PR> --repo duckduckgo/Android --json mergeCommit -q .mergeCommit.oid)^")`. Without `--base`, develop
+  already has the PR's changes. Publish's refusals print this command filled in.
+- **Remind and publish** need the Asana token (`ASANA_ACCESS_TOKEN` or the Keychain item `asana-access-token`), show a
+  draft and write only after you type `yes`. An agent pipes `yes` only after the user's explicit yes in chat. Both can
+  be run again after a failure: remind adds a missing block, and publish uploads the patch again (delete the earlier
+  copy if you like). Publish refuses a file whose name is already on the task with other content, and says how to
+  rename it. If its pin marks another file, publish unpins its comment.
+- **Publish refuses** a patch that can't have seen all of the merged PR (even one already published), wasn't made
+  by refresh, came from a patch that is no longer pinned, or doesn't apply to `origin/develop`. It says why.
+- **Changing these scripts:** run `python3 -I .agents/skills/verify-android/tests/test_staging_patch.py` (or pytest).
+
 In CI, the patch is code anyone who can attach to that task controls: build it in a job with no secrets but the
 read token, and never ship the APK. CI emulators have no license-tester account, so CI covers the staging build
 and the unsubscribed paths only.
@@ -115,6 +143,6 @@ and the unsubscribed paths only.
 - The Play sheet and the Play Points prompt are `com.android.vending` windows: `$V ui` and `$V text` don't see them, `$V where` prints `-`, and `$V windows` reads them. The sheet showed no account email on 2026-11-26, but check before publishing a shot of it.
 - Both apps can be installed side by side; `$V devices` shows `internal+staging app installed`. Commands drive the app `verify.sh install` last put on that device; to force one, set `VERIFY_PKG=com.duckduckgo.dev.android` (or `com.duckduckgo.mobile.android.debug`).
 - The token path of `staging-patch` was checked only against an invalid token (it reports the 401); a run with a valid `ASANA_ACCESS_TOKEN` hasn't been seen yet. The connector path was driven on 2026-11-26.
-- The patch changes `applicationId`, endpoints (the staging subscription, auth and VPN backends) and Play SKUs (`*-sandbox-*`). When it no longer applies, `build --staging` stops and says so; get the newer pinned patch from the Asana task rather than editing it.
+- The patch changes `applicationId`, endpoints (the staging subscription, auth and VPN backends) and Play SKUs (`*-sandbox-*`). When it no longer applies, `build --staging` stops and says so; make one that fits with `staging-patch refresh` (When the patch doesn't fit) rather than editing it by hand.
 - Staging builds incrementally in its own worktree, so the first `build --staging` takes as long as a clean build.
 - Driven on a license-tester account: `subs-unsubscribed`, `subs-paywall`, `subs-purchase-plus` (monthly), `subs-subscribed`, `subs-tier` (PLUS), `subs-duckai-tier`, `subs-remove` (incl. restart), `subs-restore` and `prove.py compare --staging` of a Plus proof; `subs-vpn` on a sandbox Plus (connect through staging, egress changed to the VPN's, then off with the tunnel gone); `subs-itr` (redirects to the homepage, see above); `subs-pir` with the fake entitlement on an EU Plus (row, setup, a scan with no auth errors); `subs-downgrade-plus` by hand; `subs-expired`; `subs-upgrade-pro` with `$V subs upgrade` (about 100 s) and `subs-purchase-pro` with `$V subs buy pro`, each followed by Duck.ai's tier proof.

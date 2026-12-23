@@ -100,6 +100,11 @@ interface DuckChat {
     suspend fun isInputScreenEverEnabled(): Boolean
 
     /**
+     * Returns `true` when the address bar's Ask Duck.ai autocomplete suggestion should use its highlighted style.
+     */
+    suspend fun isAskDuckAiSuggestionHighlightEnabled(): Boolean
+
+    /**
      * Cosmetically sets the input screen user setting.
      */
     suspend fun setCosmeticInputScreenUserSetting(enabled: Boolean)
@@ -183,6 +188,7 @@ interface DuckChat {
 
     /**
      * Returns `true` when the user enabled Duck.ai chat history in settings.
+     * Always reflects the regular (non-Fire) mode setting, regardless of the caller's mode.
      */
     suspend fun hasUserEnabledChatHistory(): Boolean
 

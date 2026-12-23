@@ -24,14 +24,12 @@ apply from: "$rootProject.projectDir/gradle/android-library.gradle"
 
 dependencies {
     implementation project(':app-build-config-api')
-    implementation project(path: ':codegen-annotations')
     implementation project(path: ':di')
     implementation project(":verified-installation-api")
     implementation "com.squareup.logcat:logcat:_"
     implementation AndroidX.core.ktx
     implementation KotlinX.coroutines.android
 
-    testImplementation project(path: ':common-test')
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"
     testImplementation AndroidX.test.ext.junit
     testImplementation CashApp.turbine

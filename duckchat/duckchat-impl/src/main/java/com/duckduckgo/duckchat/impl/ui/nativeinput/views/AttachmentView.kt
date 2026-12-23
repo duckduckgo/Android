@@ -478,13 +478,7 @@ class AttachmentView(
             hasStandaloneAttachments = state.hasStandaloneAttachments,
             hasUploadAttachments = state.images.isNotEmpty() || state.files.isNotEmpty(),
             // Blocks sending, like an exceeded limit, until the image is in.
-            limitExceeded = state.isImageLoading || state.promptLength?.isOverLimit == true || !isEditMode && (
-                state.imageLimitError != null ||
-                    state.fileLimitError != null ||
-                    state.fileSizeError != null ||
-                    state.filePageCountError != null ||
-                    state.fileTotalSizeError != null
-                ) && state.hasAttachments,
+            limitExceeded = state.isImageLoading || state.promptLength?.isOverLimit == true || !isEditMode && state.blocksSending,
             supportsUpload = state.supportsUpload,
         )
     }

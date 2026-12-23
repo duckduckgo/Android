@@ -122,6 +122,7 @@ class DuckChatContextualWebViewViewModelTest {
         whenever(contextualFireButtonToggle.isEnabled()).thenReturn(false)
         whenever(chatHistoryRepository.observeChats()).thenReturn(recentChatsFlow)
         whenever(promoCampaignJSHelper.promoRecordEvents).thenReturn(promoRecordEvents)
+        whenever(duckChatJSHelper.localModelEvents(any(), any())).thenReturn(emptyFlow())
         whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(true)
         whenever(textSelectionRepository.selections(any())).thenReturn(MutableStateFlow(emptyList()))
         whenever(duckChatJSHelper.onNativeAction(NativeAction.NEW_CHAT)).thenReturn(
@@ -510,6 +511,58 @@ class DuckChatContextualWebViewViewModelTest {
     }
 
     @Test
+    fun `entry prompt with a local task carries localTask once web app is ready`() = runTest {
+        val prompt = NativeInputPrompt("Summarize this page.", "model-1", "high", null, null, null, localTask = "summarize")
+        whenever(contextualEntryPromptStore.consume("tab-1")).thenReturn(ContextualEntryPrompt("tab-1", prompt, null))
+        (duckChat as FakeDuckChat).nextUrl = "https://duckduckgo.com/?ia=chat"
+
+        testee.onSheetOpened("tab-1")
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+
+        testee.subscriptionEventDataFlow.test {
+            testee.onWebAppReady()
+
+            val query = awaitItem().params.getJSONObject("query")
+            assertEquals("summarize", query.getString("localTask"))
+            assertEquals(true, query.getBoolean("autoSubmit"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `entry prompt from a suggestion carries suggestionId once web app is ready`() = runTest {
+        val prompt = NativeInputPrompt("What are the key takeaways?", "model-1", "high", null, null, null, suggestionId = "key-takeaways")
+        whenever(contextualEntryPromptStore.consume("tab-1")).thenReturn(ContextualEntryPrompt("tab-1", prompt, null))
+        (duckChat as FakeDuckChat).nextUrl = "https://duckduckgo.com/?ia=chat"
+
+        testee.onSheetOpened("tab-1")
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+
+        testee.subscriptionEventDataFlow.test {
+            testee.onWebAppReady()
+
+            val query = awaitItem().params.getJSONObject("query")
+            assertEquals("key-takeaways", query.getString("suggestionId"))
+            assertFalse(query.has("localTask"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `onPromptSent sends no localTask`() = runTest {
+        testee.onSheetOpened("tab-1")
+
+        testee.subscriptionEventDataFlow.test {
+            testee.onPromptSent("hello")
+
+            val query = expectMostRecentItem().params.getJSONObject("query")
+            assertFalse(query.has("localTask"))
+            assertFalse(query.has("suggestionId"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `entry prompt with pasted texts carries textPasted once web app is ready`() = runTest {
         val pasted = JSONArray().apply { put(JSONObject().apply { put("content", "long paste") }) }
         val prompt = NativeInputPrompt("hello", "model-1", "high", null, null, null, pastedJson = pasted)
@@ -562,6 +615,28 @@ class DuckChatContextualWebViewViewModelTest {
 
         assertFalse(testee.viewState.value.showContext)
         verify(duckChatPixels, never()).reportContextualPageContextAutoAttached()
+    }
+
+    @Test
+    fun `onPageContextReceived does not auto-attach while an image asked about is in the input`() = runTest {
+        whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(true)
+        testee.onImageAttached()
+
+        testee.onPageContextReceived("tab-1", serializedPageData)
+
+        assertFalse(testee.viewState.value.showContext)
+        verify(duckChatPixels, never()).reportContextualPageContextAutoAttached()
+    }
+
+    @Test
+    fun `onPageContextReceived auto-attaches again once the image asked about is sent`() = runTest {
+        whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(true)
+        testee.onImageAttached()
+        testee.onPromptSent("prompt")
+
+        testee.onPageContextReceived("tab-1", serializedPageData)
+
+        assertTrue(testee.viewState.value.showContext)
     }
 
     @Test
@@ -1021,6 +1096,21 @@ class DuckChatContextualWebViewViewModelTest {
     }
 
     @Test
+    fun `when a local model event arrives for the sheet's tab then it is sent to the web app`() = runTest {
+        val event = SubscriptionEventData(RealDuckChatJSHelper.DUCK_CHAT_FEATURE_NAME, "submitAIChatLocalRunChunk", JSONObject())
+        val sheetEvents = MutableSharedFlow<SubscriptionEventData>()
+        whenever(duckChatJSHelper.localModelEvents("tab-1", contextual = true)).thenReturn(sheetEvents)
+
+        testee.subscriptionEventDataFlow.test {
+            testee.onSheetOpened("tab-1")
+            coroutineRule.testScope.testScheduler.runCurrent()
+            sheetEvents.emit(event)
+
+            assertEquals(event, expectMostRecentItem())
+        }
+    }
+
+    @Test
     fun `ask about page without a readable page shows the error after the timeout`() = runTest {
         testee.onSheetOpened("tab-1")
 
@@ -1225,6 +1315,8 @@ class DuckChatContextualWebViewViewModelTest {
 
         override suspend fun setInputScreenUserSetting(enabled: Boolean) = Unit
         override suspend fun isInputScreenEverEnabled(): Boolean = false
+
+        override suspend fun isAskDuckAiSuggestionHighlightEnabled(): Boolean = false
         override suspend fun setCosmeticInputScreenUserSetting(enabled: Boolean) = Unit
         override fun observeInputScreenUserSettingEnabled(): Flow<Boolean> = emptyFlow()
         override fun observeCosmeticInputScreenUserSettingEnabled(): Flow<Boolean?> = emptyFlow()

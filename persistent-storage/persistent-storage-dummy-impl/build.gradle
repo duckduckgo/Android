@@ -30,7 +30,6 @@ android {
 }
 
 dependencies {
-    implementation project(path: ':codegen-annotations')
     implementation project(path: ':di')
     implementation project(path: ':persistent-storage-api')
     implementation KotlinX.coroutines.core

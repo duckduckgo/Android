@@ -27,6 +27,7 @@ import com.duckduckgo.app.browser.shortcut.ShortcutBuilder.Companion.SHORTCUT_TI
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.pixels.AppPixelName
 import com.duckduckgo.app.statistics.pixels.Pixel
+import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutExperimentMetrics
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.android.AndroidInjection
@@ -42,6 +43,8 @@ class ShortcutReceiver : BroadcastReceiver() {
     lateinit var pixel: Pixel
 
     @Inject lateinit var dispatcher: DispatcherProvider
+
+    @Inject lateinit var youTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics
 
     @Inject @AppCoroutineScope
     lateinit var appCoroutineScope: CoroutineScope
@@ -64,6 +67,7 @@ class ShortcutReceiver : BroadcastReceiver() {
         }
         appCoroutineScope.launch(dispatcher.io()) {
             pixel.fire(AppPixelName.SHORTCUT_ADDED)
+            youTubeShortcutExperimentMetrics.onShortcutAdded()
         }
     }
 

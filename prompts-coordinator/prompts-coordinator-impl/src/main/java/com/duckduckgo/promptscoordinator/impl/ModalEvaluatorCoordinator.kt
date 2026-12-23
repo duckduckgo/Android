@@ -74,6 +74,7 @@ class ModalEvaluatorCoordinator @Inject constructor(
     private val customTabDetector: CustomTabDetector,
     private val foregroundArrivalClassifier: ForegroundArrivalClassifier,
     private val promptsCoordinatorFeature: PromptsCoordinatorFeature,
+    private val youTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics,
 ) : MainProcessLifecycleObserver, NewTabPageModalTrigger {
 
     private val evaluationMutex = Mutex()
@@ -168,6 +169,7 @@ class ModalEvaluatorCoordinator @Inject constructor(
                         // Recorded either way so kill-switch flips stay seamless.
                         completionStore.recordCompletion()
                         promptExposureReporter.reportPromptShown(evaluator.evaluatorId)
+                        youTubeShortcutExperimentMetrics.onPromptShown()
                         promptsCoordinator.onClaimDone(PromptType.MODAL)
                         claimHeld = false
                         return@withLock

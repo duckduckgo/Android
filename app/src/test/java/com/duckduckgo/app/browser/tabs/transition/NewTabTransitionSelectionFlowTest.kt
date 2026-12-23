@@ -260,6 +260,7 @@ class NewTabTransitionSelectionFlowTest {
             BrowserMode.REGULAR,
             mock(),
             mock(),
+            mock(),
         )
     }
 

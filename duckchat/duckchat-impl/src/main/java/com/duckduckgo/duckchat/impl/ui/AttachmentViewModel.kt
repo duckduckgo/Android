@@ -46,6 +46,8 @@ import com.duckduckgo.duckchat.impl.models.ImageLimits
 import com.duckduckgo.duckchat.impl.models.ModelState
 import com.duckduckgo.duckchat.impl.models.Tool
 import com.duckduckgo.duckchat.impl.models.forTab
+import com.duckduckgo.duckchat.impl.nativeinput.EffectiveModel
+import com.duckduckgo.duckchat.impl.nativeinput.EffectiveModelProvider
 import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputError
 import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorScope
 import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorStore
@@ -71,6 +73,7 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPa
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.AvailableTools
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.fireToolSelected
+import com.duckduckgo.duckchat.impl.ui.nativeinput.views.modelFor
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -110,6 +113,7 @@ class AttachmentViewModel @Inject constructor(
     private val selectionJourney: DuckAiSelectionJourneyWideEvent,
     private val duckChatFeature: DuckChatFeature,
     availableTools: AvailableTools,
+    effectiveModelProvider: EffectiveModelProvider,
     private val errorStore: NativeInputErrorStore,
     private val pendingChatAttachmentsStore: PendingChatAttachmentsStore,
     private val imageAttachmentProcessor: ImageAttachmentProcessor,
@@ -153,6 +157,15 @@ class AttachmentViewModel @Inject constructor(
 
         /** A loading image blocks sending. */
         val isImageLoading: Boolean get() = pendingImage != null
+
+        /** True when the send button is disabled: an image is still loading, the prompt is too long, or an attachment is over a limit. */
+        val blocksSending: Boolean get() = isImageLoading || promptLength?.isOverLimit == true || hasAttachments && (
+            imageLimitError != null ||
+                fileLimitError != null ||
+                fileSizeError != null ||
+                filePageCountError != null ||
+                fileTotalSizeError != null
+            )
         val acceptedMimeTypes: List<String> get() {
             val types = mutableListOf<String>()
             if (supportedFileTypes.isNotEmpty()) types.addAll(supportedFileTypes)
@@ -202,6 +215,17 @@ class AttachmentViewModel @Inject constructor(
         .map { state -> state.selectedTool?.let { Tool.from(it) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    // Starts from the global selection so attachments work before a tab has published any state. An ongoing chat
+    // follows its own model, not the global one, once that model is known.
+    private val attachmentModelState: StateFlow<ModelState> = combine(
+        modelManager.modelState,
+        nativeInputStateProvider.state.onStart<NativeInputState?> { emit(null) },
+        effectiveModelProvider.effectiveModel.onStart { emit(EffectiveModel.Unresolved) },
+    ) { modelState, inputState, effective ->
+        val tabState = inputState?.let(modelState::forTab) ?: modelState
+        effective.modelFor(inputState?.chatId)?.let { tabState.copy(selectedModelId = it) } ?: tabState
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, modelManager.modelState.value)
+
     val attachmentState: StateFlow<AttachmentState> = combine(
         combine(
             combine(imageAttachments, pendingImage, ::Pair),
@@ -212,10 +236,7 @@ class AttachmentViewModel @Inject constructor(
         ) { (images, pending), files, pageContext, selections, limitReached ->
             AttachmentLists(images, pending, files, pageContext, selections, limitReached)
         },
-        // Starts from the global selection so attachments work before a tab has published any state.
-        combine(modelManager.modelState, nativeInputStateProvider.state.onStart<NativeInputState?> { emit(null) }) { modelState, inputState ->
-            inputState?.let(modelState::forTab) ?: modelState
-        },
+        attachmentModelState,
         combine(limitsHandler.conversationImagesSent, limitsHandler.conversationFilesUsed) { imgSent, filesUsed -> Pair(imgSent, filesUsed) },
         isDuckAiModeFlow,
         combine(_pastedTexts, typedLength, pastedTextEnabled, ::Triple),
@@ -508,7 +529,7 @@ class AttachmentViewModel @Inject constructor(
     private fun attachFromOtherApp(uris: List<Uri>, imageSource: ImageSource, entryPoint: AttachmentEntryPoint) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
-            val modelState = modelManager.modelState.first { it.models.isNotEmpty() }
+            val modelState = attachmentModelState.first { it.models.isNotEmpty() }
             val attachable = withContext(dispatchers.io()) { uris.filter { it.isAllowedSource() && it.isAttachable(modelState) } }
             if (attachable.isNotEmpty()) onMixedAttachmentsPicked(attachable, imageSource, entryPoint)
         }
@@ -516,27 +537,30 @@ class AttachmentViewModel @Inject constructor(
 
     /**
      * Attaches what the app stored under [token] for this chat. The source and model checks in [addAttachments] guard
-     * files that other apps hand over, so they are not applied to it.
+     * files that other apps hand over, so they are not applied to it. When [startsNewChat], the new chat moves to the attachment's
+     * model; a running chat keeps its own.
      */
-    fun addPendingAttachments(tabId: String, token: String) {
+    fun addPendingAttachments(tabId: String, token: String, startsNewChat: Boolean = true) {
         when (val attachment = pendingChatAttachmentsStore.take(token, browserMode)) {
-            is PendingChatAttachment.Image -> loadPendingImage(tabId, attachment)
+            is PendingChatAttachment.Image -> loadPendingImage(tabId, attachment, startsNewChat)
             null -> Unit
         }
     }
 
-    // The input owns the download from here: the input going away, or the user removing the image, cancels it. The pill shows, and blocks sending, from the start
-    // so a prompt cannot go out before the image; with no model that takes images it goes and the chat stays without the image.
-    private fun loadPendingImage(tabId: String, attachment: PendingChatAttachment.Image) {
+    // Sending is blocked until the image arrives. A new chat switches to a model that supports images, and drops the image if there
+    // is none. A running chat keeps its model and always takes the image.
+    private fun loadPendingImage(tabId: String, attachment: PendingChatAttachment.Image, startsNewChat: Boolean) {
         pendingImageJob += viewModelScope.launch {
             imageAttachmentFailures.clear(tabId)
             pendingImage.value = PendingImageAttachment(id = UUID.randomUUID().toString())
-            val model = attachment.model.await()
-            if (model == null) {
-                pendingImage.value = null
-                return@launch
+            if (startsNewChat) {
+                val model = attachment.model.await()
+                if (model == null) {
+                    pendingImage.value = null
+                    return@launch
+                }
+                startNewChatOn(tabId, model)
             }
-            startNewChatOn(tabId, model)
             val image = try {
                 attachment.image.await()
             } catch (e: CancellationException) {

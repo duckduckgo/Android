@@ -5,6 +5,9 @@ A pixel here is a line written with `log`, not a real event, so this needs no pa
 """
 import time
 
+# No map has this name, so every run also checks the "no feature map" problem and its draft.
+FEATURE = "verify-selftest-unmapped"
+
 
 def log(android, tag, text):
     android._adb("shell", "log", "-t", tag, f"'{text}'")

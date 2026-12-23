@@ -31,13 +31,6 @@ interface CustomTabsFeature {
     fun self(): Toggle
 
     /**
-     * When enabled, a custom tab is closed after handing off a trusted-caller navigation (e.g. an
-     * OAuth/login flow returning to the app that opened the tab), so the user doesn't return to a stale tab.
-     */
-    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
-    fun closeTabAfterTrustedCallerNavigation(): Toggle
-
-    /**
      * When enabled, non-HTTP app links (intent:// and custom schemes) that return
      * to the app that opened the tab launch without the external app confirmation prompt.
      */

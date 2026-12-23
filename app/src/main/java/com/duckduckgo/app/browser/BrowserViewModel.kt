@@ -61,6 +61,7 @@ import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.app.tabs.model.isAboutBlank
+import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutExperimentMetrics
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.BrowserModeStateHolder
@@ -126,6 +127,7 @@ class BrowserViewModel @Inject constructor(
     private val browserMode: BrowserMode,
     private val duckAiSessionCallback: DuckAiSessionCallback,
     private val duckChat: DuckChat,
+    private val youTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics,
 ) : ViewModel(), CoroutineScope {
 
     // Mode-switch orchestrator: observes the mode it also writes via switchTo().
@@ -348,6 +350,8 @@ class BrowserViewModel @Inject constructor(
         return emptyTabIds.firstOrNull { it == selectedTabId } ?: emptyTabIds.firstOrNull()
     }
 
+    suspend fun hasTab(tabId: String): Boolean = tabRepository.getTab(tabId) != null
+
     /**
      * An open New Tab Page the user didn't reach from another tab, so reusing it doesn't break a back-to-source path.
      * An about:blank popup also has a blank url but shows no New Tab Page, so it never counts.
@@ -412,6 +416,7 @@ class BrowserViewModel @Inject constructor(
     fun onUserSelectedAppIsEnjoyed(promptCount: PromptCount) {
         firePixelWithPromptCount(APP_ENJOYMENT_DIALOG_USER_ENJOYING, promptCount)
         appEnjoymentUserEventRecorder.onUserEnjoyingApp(promptCount)
+        launch { youTubeShortcutExperimentMetrics.onPromptCtaTapped() }
     }
 
     fun onUserSelectedAppIsNotEnjoyed(promptCount: PromptCount) {
@@ -459,7 +464,10 @@ class BrowserViewModel @Inject constructor(
     }
 
     suspend fun onOpenShortcut(url: String): String = async(dispatchers.io()) {
-        selectByUrlOrNewTab(queryUrlConverter.convertQueryToUrl(url)).also { pixel.fire(AppPixelName.SHORTCUT_OPENED) }
+        selectByUrlOrNewTab(queryUrlConverter.convertQueryToUrl(url)).also {
+            pixel.fire(AppPixelName.SHORTCUT_OPENED)
+            youTubeShortcutExperimentMetrics.onShortcutUsed()
+        }
     }.await()
 
     fun onLaunchedFromNotification(pixelName: String) {

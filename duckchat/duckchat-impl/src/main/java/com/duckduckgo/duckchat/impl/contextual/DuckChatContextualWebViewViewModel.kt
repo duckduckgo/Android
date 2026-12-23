@@ -46,6 +46,7 @@ import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
 import com.duckduckgo.duckchat.impl.wideevents.SelectionTerminalReason
 import com.duckduckgo.js.messaging.api.SubscriptionEventData
 import com.google.android.material.bottomsheet.BottomSheetBehavior
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.channels.Channel
@@ -54,11 +55,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -78,6 +82,7 @@ import javax.inject.Inject
  * this drops all SheetMode/QuickAction/suggestions/keyboard-driven-sheet-state logic; the sheet is
  * always in the WebView state and carries only the follow-up composer alongside the chat.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @ContributesViewModel(FragmentScope::class)
 class DuckChatContextualWebViewViewModel @Inject constructor(
     private val dispatchers: DispatcherProvider,
@@ -170,6 +175,9 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
     private var pageRequested = false
     private var pageRequestTimeout: Job? = null
 
+    // When the user asks about an image, the page isn't attached automatically until the prompt is sent, the same as for a text selection.
+    private var hasAttachedImage = false
+
     sealed class Command {
         data class LoadUrl(val url: String) : Command()
         data class OpenFullscreenMode(val url: String) : Command()
@@ -207,6 +215,11 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         }
         promoCampaignJSHelper.promoRecordEvents
             .onEach { event -> _subscriptionEventDataChannel.trySend(event) }
+            .launchIn(viewModelScope)
+        _viewState.map { it.tabId }
+            .distinctUntilChanged()
+            .flatMapLatest { tabId -> duckChatJSHelper.localModelEvents(tabId, contextual = true) }
+            .onEach { event -> _subscriptionEventDataChannel.send(event) }
             .launchIn(viewModelScope)
         sheetCloseRequests.tabIds
             .filter { it == _viewState.value.tabId }
@@ -423,6 +436,8 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
             selectionsJson = entrySelections,
             pastedJson = entry.pastedJson,
             carriesTermsConsent = entryCarriesTermsConsent,
+            localTask = entry.localTask,
+            suggestionId = entry.suggestionId,
         )
     }
 
@@ -437,6 +452,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         selectionsJson: JSONArray? = null,
         pastedJson: JSONArray? = null,
     ) {
+        hasAttachedImage = false
         val attachedContext = pageContextState.attachedPage.takeIf { _viewState.value.showContext }
         selectionsJson?.length()?.takeIf { it > 0 }?.let { duckChatPixels.reportContextualPromptSubmittedWithSelections(it) }
         submitPrompt(
@@ -465,6 +481,8 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         selectionsJson: JSONArray? = null,
         pastedJson: JSONArray? = null,
         carriesTermsConsent: Boolean = true,
+        localTask: String? = null,
+        suggestionId: String? = null,
     ) {
         val expectedTabId = _viewState.value.tabId
         val attachmentRequest = capturePageContextRequest()
@@ -509,6 +527,8 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
                         selectionsJson,
                         pastedJson,
                         carriesTermsConsent,
+                        localTask,
+                        suggestionId,
                     )
 
                 if (!isConversationCurrent(attachmentRequest)) return@withContext
@@ -605,6 +625,8 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         selectionsJson: JSONArray? = null,
         pastedJson: JSONArray? = null,
         carriesTermsConsent: Boolean = true,
+        localTask: String? = null,
+        suggestionId: String? = null,
     ): SubscriptionEventData {
         // The unified input widget is the source of truth for model/reasoning/tool/attachments when it
         // is the composer; fall back to the shared model manager for callers that don't pass them.
@@ -636,6 +658,12 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
                         }
                         if (pastedJson != null) {
                             put("textPasted", pastedJson)
+                        }
+                        if (localTask != null) {
+                            put("localTask", localTask)
+                        }
+                        if (suggestionId != null) {
+                            put("suggestionId", suggestionId)
                         }
                     },
                 )
@@ -844,6 +872,10 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         textSelectionRepository.consume(tabId)
     }
 
+    fun onImageAttached() {
+        hasAttachedImage = true
+    }
+
     fun onPageContextReceived(
         tabId: String,
         pageContext: String,
@@ -866,7 +898,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
 
             val showContext = when {
                 !json.optBoolean("attachable", true) -> false
-                allowsAutomaticContextAttachment -> !remainsUserRemoved && !hasTextSelections
+                allowsAutomaticContextAttachment -> !remainsUserRemoved && !hasTextSelections && !hasAttachedImage
                 dropStaleAttachment -> false
                 else -> current.showContext
             }
@@ -997,6 +1029,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
     // native action so the web app resets too.
     private fun resetToNewChat() {
         conversationGeneration.incrementAndGet()
+        hasAttachedImage = false
         viewModelScope.launch(dispatchers.io()) {
             val currentTabId = _viewState.value.tabId
             if (currentTabId.isBlank()) return@launch

@@ -45,6 +45,7 @@ class AppBrandDesignUpdatePreWarmObserverTest {
     private val dialogButtonsFeature = mock<Toggle>()
     private val bottomSheetsFeature = mock<Toggle>()
     private val rmfCardsFeature = mock<Toggle>()
+    private val whatsNewFeature = mock<Toggle>()
     private val dispatcherProvider = mock<DispatcherProvider>()
 
     private val testee = AppBrandDesignUpdatePreWarmObserver(
@@ -66,6 +67,7 @@ class AppBrandDesignUpdatePreWarmObserverTest {
         whenever(toggles.dialogButtons()).thenReturn(dialogButtonsFeature)
         whenever(toggles.bottomSheets()).thenReturn(bottomSheetsFeature)
         whenever(toggles.rmfCards()).thenReturn(rmfCardsFeature)
+        whenever(toggles.whatsNew()).thenReturn(whatsNewFeature)
     }
 
     @Test
@@ -82,6 +84,7 @@ class AppBrandDesignUpdatePreWarmObserverTest {
         verify(dialogButtonsFeature).isEnabled()
         verify(bottomSheetsFeature).isEnabled()
         verify(rmfCardsFeature).isEnabled()
+        verify(whatsNewFeature).isEnabled()
     }
 
     @Test

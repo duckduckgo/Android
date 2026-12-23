@@ -275,14 +275,27 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
     private fun configureQuickAction() {
         binding.entryPromptQuickAction.setOnClickListener {
             if (viewModel.viewState.value.attachedContext == null) return@setOnClickListener
-            viewModel.onSummarizeSubmitted(composerPrompt(getString(summarizePromptResource())))
+            if (binding.entryNativeInputCard.widget.attachmentsBlockSending()) return@setOnClickListener
+            val widget = binding.entryNativeInputCard.widget
+            val prompt = composerPrompt(getString(summarizePromptResource()))
+            widget.clearAttachments()
+            viewModel.onSummarizeSubmitted(prompt)
         }
     }
 
-    // Sent on the composer's model and effort, like a typed prompt, rather than the global selection.
+    // Sent on the composer's model, effort and attachments, like a typed prompt, rather than the global selection.
+    // The caller clears the attachments when the prompt is actually sent, so they stay in the input if it isn't.
     private fun composerPrompt(text: String): NativeInputPrompt {
         val widget = binding.entryNativeInputCard.widget
-        return NativeInputPrompt(text, widget.getSelectedModelId(), widget.getResolvedReasoningEffort(), null, null, null)
+        return NativeInputPrompt(
+            prompt = text,
+            modelId = widget.getSelectedModelId(),
+            reasoningEffort = widget.getResolvedReasoningEffort(),
+            selectedTool = null,
+            imagesJson = widget.getImageAttachmentsJson(),
+            filesJson = widget.getFileAttachmentsJson(),
+            pastedJson = widget.getPastedTextsJson(),
+        )
     }
 
     private fun configureWindowInsets() {
@@ -307,10 +320,17 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
 
     private fun configureSuggestions() {
         binding.entrySuggestionsView.onSuggestionSelected = { suggestion ->
-            viewModel.onSuggestionSubmitted(composerPrompt(suggestion.prompt))
+            val widget = binding.entryNativeInputCard.widget
+            val prompt = composerPrompt(suggestion.prompt)
+            widget.clearAttachments()
+            viewModel.onSuggestionSubmitted(prompt, suggestion.id)
         }
 
         binding.entrySuggestionsView.onContentChanged = { updateQuickActionVisibility() }
+        binding.entrySuggestionsView.onSendingBlockedChanged = { blocked ->
+            binding.entryPromptQuickAction.isEnabled = !blocked
+            binding.entryPromptQuickAction.alpha = if (blocked) QUICK_ACTION_DISABLED_ALPHA else 1f
+        }
         sharedContextualViewModel.commands
             .onEach { command ->
                 when (command) {
@@ -371,6 +391,7 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
         )
         contextualNativeInputManager.onInputMode()
         contextualNativeInputManager.onContextualReopened(tabId)
+        if (contextualNativeInputManager.attachPendingImage(tabId, startsNewChat = true)) viewModel.onImageAttached()
     }
 
     private fun onVoiceRecognitionSuccess(
@@ -379,7 +400,13 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
     ) {
         if (query.isBlank()) return
         if (isDuckAiResult) {
+            // If the attachments can't be sent yet, put the spoken text in the input instead of sending it without them.
+            if (_binding != null && binding.entryNativeInputCard.widget.attachmentsBlockSending()) {
+                binding.entryNativeInputCard.widget.text = query
+                return
+            }
             val prompt = if (_binding != null) composerPrompt(query) else NativeInputPrompt(query, null, null, null, null, null)
+            _binding?.entryNativeInputCard?.widget?.clearAttachments()
             viewModel.onPromptSubmitted(prompt, voice = true)
         } else {
             startActivity(browserNav.openInNewTab(requireContext(), query))
@@ -455,6 +482,7 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
         private const val ARG_TAB_ID = "tabId"
         private const val ARG_ASK_ABOUT_PAGE = "askAboutPage"
         private const val REQUEST_CODE_CHOOSE_FILE = 100
+        private const val QUICK_ACTION_DISABLED_ALPHA = 0.4f
 
         fun newInstance(tabId: String, askAboutPage: Boolean = false): DuckChatContextualEntryDialog =
             DuckChatContextualEntryDialog().apply {

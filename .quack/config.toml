@@ -1,0 +1,5 @@
+# Project configuration.
+
+[[recipes]]
+app = 'com[.]duckduckgo[.]mobile[.]android([.].*)?'
+files = ['recipes/*.ts']

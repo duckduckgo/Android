@@ -53,6 +53,7 @@ code) or not attempted.
 | [tabs.md](tabs.md) | Tab switcher, opening, switching and closing tabs | a loaded page, Tab switcher |
 | [fire-button.md](fire-button.md) | Clearing tabs and site data, and deleting one Duck.ai chat | a loaded page, Duck.ai chat |
 | [browser-menu.md](browser-menu.md) | Browser menu: every entry and where it lands | Browser menu |
+| [bookmarks.md](bookmarks.md) | Bookmarks: the empty screen, list, folders, search, sorting and reordering, editing and moving, favorites, deleting with Undo, HTML import and export | Browser menu, a loaded page |
 | [duck-ai.md](duck-ai.md) | Duck.ai chat: open, ask, pickers, history | Duck.ai chat |
 | [ai-settings.md](ai-settings.md) | AI Features settings: Search Only vs Search & Duck.ai, New Tab Toggle Position, Duck.ai on/off, shortcuts, Without AI | AI Features |
 | [app-tracking-protection.md](app-tracking-protection.md) | App Tracking Protection: onboarding and VPN consent, on/off, per-app protection, report forms, dev settings, blocking trackers in another app | App Tracking Protection |
@@ -60,11 +61,13 @@ code) or not attempted.
 | [subscriptions.md](subscriptions.md) | Subscriptions on the staging app: paywall, Play sandbox purchase, switching tiers (Free, Plus, Pro), the subscribed Settings rows (VPN, Duck.ai, ITR, PIR), and running other recipes per tier | Settings, Subscription Settings |
 | [sync.md](sync.md) | Sync & Backup: turning Sync on and off, the login audit log check after real syncs (app open, background), Device Activity; setup through a debug broadcast | Sync & Backup, Sync Dev Settings |
 | [segment-skip.md](segment-skip.md) | Segment Skip: the segmentSkip flags (parent, mvpEnabled, softLaunchEnabled), skip-mode settings, dataset download, the state pixel, Ask to Skip, controls, Always with Undo Skip, Never, and Duck Player | Settings > Ad Blocking, a YouTube video with Duck Player set to Never or Always |
+| [duck-player.md](duck-player.md) | Duck Player: settings placement, Ask Every Time, Always, Never, opening from YouTube and search, playback, new tabs, and returning to YouTube | Settings, a YouTube watch page, a DuckDuckGo video result, or a Duck Player URL |
+| [ad-blocking.md](ad-blocking.md) | Ad Blocking: settings and browser menu, temporary and persistent off states, script injection and playback on YouTube and in Duck Player | Settings > Ad Blocking, a YouTube watch page, or a Duck Player URL |
 | [page-translation.md](page-translation.md) | Page translation: the Translate banner on a foreign-language page, the language pack download, progress, Show Original, the offline error, swiping the banner, and Settings > Translations (Ask to Translate Pages, language packs) | a Spanish Wikipedia article (URLs in the recipe), Settings > Translations |
 | [pir.md](pir.md) | Personal Information Removal: Settings rows, dev settings, the free scan (landing page, profile steps, scan-only run, results, notification), the subscriber scan with opt-outs, the exported database, a rescan comparison, expiry, re-subscribing, scheduled runs and the staging backend switch | PIR dev settings, Settings |
 | [autofill.md](autofill.md) | Autofill: building the app with a local autofill bundle, saving a login in Passwords, the inputs autofill classifies, filling a login from the "Use a saved password?" sheet | a login form on privacy-test-pages.site, Passwords |
 
-Without a recipe yet: bookmarks, page forms, the rest of Settings, onboarding and downloads.
+Without a recipe yet: page forms, the rest of Settings, onboarding and downloads.
 Paid plans: the debug build is subscribed only when its account already is, as in [vpn.md](vpn.md), and can't
 change tier. To check a change per tier (Duck.ai's paid models, PIR, ITR) or to buy, switch or drop a plan, use the
 subscriptions staging app (`$V build --staging <patch>`, `$V install --staging`) with a Play sandbox purchase; see
@@ -78,7 +81,8 @@ logcat after `android.mark()`, and exits 0 PASS, 1 FAIL or 2 ERROR. Each run wri
 the video, screenshots, `report.md`, `index.html` and the PR images (SKILL.md, Evidence and report). The video is
 split into segments of 160 s, because screenrecord stops at 170 s.
 
-No proofs are committed. An agent writes one for each change from the feature maps in `../proofs/`, where Git
+No proofs are committed. An agent writes one for each change from the feature maps in `../proofs/`, sets
+`FEATURE` to the map it drives, where Git
 ignores everything but `steps.py`, the shared paths a proof imports. Add a path to `steps.py` when a second
 recipe needs it.
 
@@ -89,7 +93,8 @@ ask the agent to turn it into a Maestro flow under `.maestro/` and commit that i
 [Release AOR](https://app.asana.com/1/137249556945/project/1211760946270935/list/1211768268642986).
 
 After changing `prove.py`, run `../prove.py selftest`: it checks that a wrong expectation is FAIL, a broken step
-and a stale build are ERROR, a proof with no checks (or only `unverified` items) isn't a pass, pixels logged
+and a stale build are ERROR, a proof with no checks (or only `unverified` items) isn't a pass, a proof whose feature has no map is flagged
+with a drafted map, pixels logged
 before `mark()` aren't counted, and, with no device (`selftest --offline` runs only these), that `pr-summary` is
 dstack's scenario format and carries no local path, an evidence dir inside the checkout is refused, and an attempt
 folder gets its key frames, poster, `report.md` in scenario order and a self-contained `index.html`.
@@ -123,7 +128,7 @@ per-app switches, the dev settings, and blocking a tracker in another app throug
 2. Drive each one on an emulator this run booted, collecting selectors from `$V ui` and `$V text` (and
    `$V web eval` in pages). Selectors copied from code or Maestro flows without being seen in `android layout`
    don't count.
-3. Write `<feature>.md`, add a row to the Features table above, remove the area from "Without a recipe yet", and
+3. Write `<feature>.md` (a proof run on the unmapped feature leaves `feature-map-draft.md` to start from; an agent asks the user before turning it into a map), add a row to the Features table above, remove the area from "Without a recipe yet", and
    add a Common path if the feature has a new starting point.
 4. Prove the map once by driving every sub-feature with a throwaway proof in `../proofs/`, and hand
    the evidence to the person who asked, as SKILL.md, Publishing it in a PR says. The proof isn't committed (see Proofs).

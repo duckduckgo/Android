@@ -225,6 +225,7 @@ import com.duckduckgo.app.browser.omnibar.QueryOrigin
 import com.duckduckgo.app.browser.omnibar.QueryOrigin.FromAutocomplete
 import com.duckduckgo.app.browser.omnibar.QueryUrlPredictor
 import com.duckduckgo.app.browser.omnibar.toBrowserViewMode
+import com.duckduckgo.app.browser.pageload.PageLoadFeature
 import com.duckduckgo.app.browser.pageload.PageLoadWideEvent
 import com.duckduckgo.app.browser.pdf.CachedFileDownloader
 import com.duckduckgo.app.browser.pdf.InlinePdfHandler
@@ -336,6 +337,7 @@ import com.duckduckgo.app.trackerdetection.model.TrackingEvent
 import com.duckduckgo.app.usage.search.SearchCountDao
 import com.duckduckgo.app.youtubeshortcut.RealYouTubeShortcutPrompt.Companion.SHORTCUT_TITLE
 import com.duckduckgo.app.youtubeshortcut.RealYouTubeShortcutPrompt.Companion.SHORTCUT_URL
+import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutExperimentMetrics
 import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutPrompt
 import com.duckduckgo.autoconsent.api.AutoconsentResult
 import com.duckduckgo.autoconsent.impl.pixels.AutoConsentPixel
@@ -400,6 +402,7 @@ import com.duckduckgo.downloads.api.FileDownloader.PendingFileDownload
 import com.duckduckgo.downloads.api.NewDownloadState
 import com.duckduckgo.downloads.api.model.DownloadItem
 import com.duckduckgo.downloads.store.DownloadStatus
+import com.duckduckgo.duckchat.api.AskAboutImageResult
 import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckAiEntryCallback
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
@@ -512,6 +515,7 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import com.duckduckgo.duckchat.api.PageContextTrigger as Trigger
 import com.duckduckgo.mobile.android.R as CommonR
@@ -650,8 +654,10 @@ class BrowserTabViewModel @Inject constructor(
     private val trackerStatsWriter: TrackerStatsWriter,
     private val suggestQueryTimingProvider: SuggestQueryTimingProvider,
     private val youTubeShortcutPrompt: YouTubeShortcutPrompt,
+    private val youTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics,
     private val duckAiAskActions: DuckAiAskActions,
     private val warningPageCallbackGuardFeature: WarningPageCallbackGuardFeature,
+    private val pageLoadFeature: PageLoadFeature,
 ) : ViewModel(),
     WebViewClientListener,
     EditSavedSiteListener,
@@ -662,6 +668,7 @@ class BrowserTabViewModel @Inject constructor(
     private var buildingSiteFactoryJob: Job? = null
     private var pendingVoiceSessionEndJob: Job? = null
     private var openChatRequestsJob: Job? = null
+    private var localModelEventsJob: Job? = null
     private var browserMenuHighlightJob: Job? = null
     private val browserMenuViewMode = MutableStateFlow(BrowserViewMode.Browser)
     private var lastAutoCompleteState: AutoCompleteViewState? = null
@@ -833,6 +840,10 @@ class BrowserTabViewModel @Inject constructor(
                 siteHttpErrorHandler.assignErrorsAndClearCache(value)
             }
         }
+
+    @Volatile
+    private var batchRequestSiteUpdates = false
+    private val siteUpdateSignal = Channel<Unit>(Channel.CONFLATED)
 
     @VisibleForTesting
     internal var previousUrl: String? = null
@@ -1064,6 +1075,18 @@ class BrowserTabViewModel @Inject constructor(
                 command.value = Command.RefreshOmnibar
             }
             .launchIn(viewModelScope)
+
+        pageLoadFeature.batchRequestSiteUpdates().enabled()
+            .onEach { batchRequestSiteUpdates = it }
+            .launchIn(viewModelScope)
+
+        // Reports arriving during a publication or its delay collapse into one trailing publication.
+        viewModelScope.launch(dispatchers.main()) {
+            for (signal in siteUpdateSignal) {
+                publishSiteUpdate()
+                delay(SITE_UPDATE_INTERVAL)
+            }
+        }
     }
 
     fun loadData(
@@ -1082,6 +1105,7 @@ class BrowserTabViewModel @Inject constructor(
         observePendingVoiceSessionEnd(tabId)
         observeOpenChatRequests(tabId)
         observeBrowserMenuHighlight(tabId)
+        observeLocalModelEvents(tabId)
 
         initialUrl?.let {
             // initialUrl is the previousUrl from previous session unless it's launched from an external app
@@ -1142,6 +1166,13 @@ class BrowserTabViewModel @Inject constructor(
                 loadUrl = { url -> command.value = NavigationCommand.Navigate(url, getUrlHeaders(url)) },
             )
         }
+    }
+
+    private fun observeLocalModelEvents(tabId: String) {
+        localModelEventsJob?.cancel()
+        localModelEventsJob = duckChatJSHelper.localModelEvents(tabId, contextual = false)
+            .onEach { _subscriptionEventDataChannel.send(it) }
+            .launchIn(viewModelScope)
     }
 
     fun setIsCustomTab(isCustomTab: Boolean, clientPackage: String? = null, referrerPackage: String? = null) {
@@ -1395,6 +1426,7 @@ class BrowserTabViewModel @Inject constructor(
     @VisibleForTesting
     public override fun onCleared() {
         if (::tabId.isInitialized) {
+            duckChatJSHelper.onChatPageGone(tabId, contextual = false)
             pageContextJSHelper.cancelCollection(tabId)
             pdfPageContextRegistry.hide(tabId)
         }
@@ -1515,6 +1547,8 @@ class BrowserTabViewModel @Inject constructor(
 
     suspend fun isAutocompleteHistoryDeleteButtonEnabled(): Boolean =
         withContext(dispatchers.io()) { autocompleteHistoryDeleteFeature.self().isEnabled() }
+
+    suspend fun isAskDuckAiSuggestionHighlightEnabled(): Boolean = duckChat.isAskDuckAiSuggestionHighlightEnabled()
 
     fun onUserRequestedToDeleteAutocompleteItem(suggestion: AutoCompleteSuggestion) {
         when (suggestion) {
@@ -3075,7 +3109,7 @@ class BrowserTabViewModel @Inject constructor(
         activeExperiments: List<Toggle>,
     ) {
         // A reload or a new page ends a Duck.ai chat in this tab, so its waiting tool calls must not run.
-        duckChatJSHelper.cancelPendingClientToolCalls(tabId, contextual = false)
+        duckChatJSHelper.onChatPageGone(tabId, contextual = false)
         val viewState = currentBrowserViewState()
         if (isNewTabPageShowing(viewState)) return
         if (viewState.maliciousSiteBlocked && !maliciousSiteVisitAccepted) return
@@ -3158,7 +3192,11 @@ class BrowserTabViewModel @Inject constructor(
         logcat { "Tracker detected while on $url and the document was ${event.documentUrl}" }
         if (site?.domainMatchesUrl(event.documentUrl) == true) {
             site?.trackerDetected(event)
-            onSiteChanged()
+            if (batchRequestSiteUpdates) {
+                scheduleSiteUpdate()
+            } else {
+                onSiteChanged()
+            }
         }
         updateNetworkLeaderboard(event)
     }
@@ -3171,14 +3209,40 @@ class BrowserTabViewModel @Inject constructor(
     override fun pageHasHttpResources(page: String) {
         if (site?.domainMatchesUrl(page) == true) {
             site?.hasHttpResources = true
-            onSiteChanged()
+            if (batchRequestSiteUpdates) {
+                scheduleSiteUpdate()
+            } else {
+                onSiteChanged()
+            }
         }
     }
 
     override fun pageHasHttpResources(page: Uri) {
         if (site?.domainMatchesUrl(page) == true) {
             site?.hasHttpResources = true
-            onSiteChanged()
+            if (batchRequestSiteUpdates) {
+                scheduleSiteUpdate()
+            } else {
+                onSiteChanged()
+            }
+        }
+    }
+
+    // Batched counterpart of onSiteChanged() for request-triggered reports: publication is coalesced by the collector in init.
+    private fun scheduleSiteUpdate() {
+        httpsUpgraded = false // parity with onSiteChanged()
+        siteUpdateSignal.trySend(Unit)
+    }
+
+    // A request-interception worker can replace the site while this runs; the replacement's own onSiteChanged() publishes it.
+    private suspend fun publishSiteUpdate() {
+        val site = site ?: return
+        val privacyShield = withContext(dispatchers.io()) { site.privacyProtection() }
+        withContext(dispatchers.main()) {
+            if (site !== this@BrowserTabViewModel.site) return@withContext
+            siteLiveData.value = site
+            privacyShieldViewState.value =
+                currentPrivacyShieldState().copy(privacyShield = privacyShield, trackersBlocked = site.trackerCount)
         }
     }
 
@@ -3860,8 +3924,10 @@ class BrowserTabViewModel @Inject constructor(
 
             is RequiredAction.AskDuckAiAboutImage -> {
                 askDuckAiJob += viewModelScope.launch {
-                    if (!duckAiAskActions.askAboutImage(requiredAction.url, currentBrowserViewState().isDesktopBrowsingMode)) {
-                        command.value = Command.ShowSnackbar(R.string.askDuckAiAboutImageFailed)
+                    when (duckAiAskActions.askAboutImage(requiredAction.url, currentBrowserViewState().isDesktopBrowsingMode, tabId)) {
+                        AskAboutImageResult.NotAsked -> command.value = Command.ShowSnackbar(R.string.askDuckAiAboutImageFailed)
+                        AskAboutImageResult.AttachedToContextualChat -> command.value = Command.LaunchDuckAIContextualSheet
+                        AskAboutImageResult.OpenedNewChat -> Unit
                     }
                 }
                 true
@@ -4105,11 +4171,13 @@ class BrowserTabViewModel @Inject constructor(
         viewModelScope.launch {
             if (youTubeShortcutPrompt.claimPromptFor(url)) {
                 command.value = ShowYouTubeShortcutPrompt
+                appCoroutineScope.launch { youTubeShortcutExperimentMetrics.onPromptShown() }
             }
         }
     }
 
     fun onYouTubeShortcutAddClicked() {
+        appCoroutineScope.launch { youTubeShortcutExperimentMetrics.onPromptCtaTapped() }
         viewModelScope.launch {
             val favicon = url?.let { faviconManager.loadFromDisk(tabId = tabId, url = it) }
             command.value = AddHomeShortcut(SHORTCUT_TITLE, SHORTCUT_URL, favicon)
@@ -4312,6 +4380,7 @@ class BrowserTabViewModel @Inject constructor(
                     null
                 }
                 is SubscriptionPromoModalCta -> {
+                    appCoroutineScope.launch { youTubeShortcutExperimentMetrics.onPromptCtaTapped() }
                     viewModelScope.launch {
                         command.value = LaunchSubscription("https://duckduckgo.com/pro?origin=${cta.flow.origin}".toUri())
                     }
@@ -4390,6 +4459,7 @@ class BrowserTabViewModel @Inject constructor(
         appLink: AppLink,
         isForMainFrame: Boolean,
         hasGesture: Boolean,
+        sourceUrl: String?,
     ): Boolean {
         val appLinksEnabled = appSettingsPreferencesStore.appLinksEnabled
         val trustedCallerOverridesDisabledAppLinks = !appLinksEnabled &&
@@ -4402,6 +4472,7 @@ class BrowserTabViewModel @Inject constructor(
             appLinksEnabled,
             !appSettingsPreferencesStore.showAppLinksPrompt,
             trustedCallerOverridesDisabledAppLinks,
+            sourceUrl,
         ) { appLinkClicked(appLink, hasGesture) }
     }
 
@@ -4436,7 +4507,7 @@ class BrowserTabViewModel @Inject constructor(
                 consumePlainTabTrust()
                 // The handoff opens another app, leaving a stale tab behind; leave it, but only once
                 // the app has actually launched, so a failed launch doesn't strand the user on a closed tab.
-                command.value = OpenAppLink(appLink, leaveTabOnLaunch = leaveTabAfterTrustedHandoff())
+                command.value = OpenAppLink(appLink, leaveTabOnLaunch = true)
             }
             inCustomTab && appLinksHandler.isAlwaysTriggerDomain(appLink) -> command.value = OpenAppLink(appLink)
             appSettingsPreferencesStore.showAppLinksPrompt -> command.value = ShowAppLinkPrompt(appLink)
@@ -4454,9 +4525,6 @@ class BrowserTabViewModel @Inject constructor(
             (!overridingDisabledAppLinks || customTabsFeature.handleTrustedCallersWhenAppLinksDisabled().isEnabled())
         return if (enabled) customTab.clientPackage ?: customTab.referrerPackage else null
     }
-
-    private fun leaveTabAfterTrustedHandoff(): Boolean =
-        customTab == null || customTabsFeature.closeTabAfterTrustedCallerNavigation().isEnabled()
 
     // A plain tab trusts its launching app once; a custom tab keeps its caller for the whole session.
     private fun consumePlainTabTrust() {
@@ -4489,7 +4557,7 @@ class BrowserTabViewModel @Inject constructor(
             showConfirmation = appLinksEnabled && appSettingsPreferencesStore.showAppLinksPrompt,
             trustedCallerPackage = trustedCaller,
             trustedCallerOnly = !appLinksEnabled,
-            leaveTabOnTrustedCallerLaunch = trustedCaller != null && leaveTabAfterTrustedHandoff(),
+            leaveTabOnTrustedCallerLaunch = trustedCaller != null,
         )
     }
 
@@ -6547,6 +6615,7 @@ class BrowserTabViewModel @Inject constructor(
         private const val CHALLENGE_HOLD_CUTOFF_MS = 3000L
 
         private const val REFRESH_TRIGGER_DEBOUNCE_MILLIS = 200L
+        private val SITE_UPDATE_INTERVAL = 16.milliseconds
         private const val AUTOCOMPLETE_DEBOUNCE_MILLIS = 300L
 
         // Minimum progress to show web content again after decided to hide web content (possible spoofing attack).

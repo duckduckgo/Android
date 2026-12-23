@@ -16,6 +16,8 @@
 
 package com.duckduckgo.feature.toggles.api
 
+import com.duckduckgo.url.DaxHost
+import com.duckduckgo.url.test.FakeDaxUrlFactory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
@@ -38,8 +40,9 @@ class FakeFeatureToggleFactory {
             store: Toggle.Store = FakeToggleStore(),
             ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
             appVersionProvider: () -> Int = { Int.MAX_VALUE },
+            daxDomainResolver: (String) -> DaxHost? = FakeDaxUrlFactory()::parseHost,
         ): T {
-            return FeatureToggles.Builder()
+            return FeatureToggles.Builder(daxDomainResolver = daxDomainResolver)
                 .store(store)
                 .appVersionProvider(appVersionProvider)
                 .featureName("fakeFeature")

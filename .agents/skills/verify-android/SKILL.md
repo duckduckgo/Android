@@ -15,6 +15,12 @@ Driving and evidence use the `android` CLI and `adb`: `android layout` for the e
 `screencap` and `screenrecord` for evidence, and Chrome DevTools inside WebViews. Every state a recipe
 needs is reached through the UI, the way a user gets there.
 
+A PR's on-device evidence is a proof (Prove) run with `prove.py compare` against `$V build --base origin/develop`:
+FAIL before and PASS after for a fix, the same proof both times. Driving `verify.sh` by hand is for exploring
+and reproducing, never the evidence: nobody can rerun it. Write the repro as the proof as soon as you have it.
+A feature with no map, or a device where `$V reset` isn't allowed, means the proof reaches its state through
+the UI itself; neither is a reason to skip it.
+
 Prerequisites (macOS or Linux): the `android` CLI on `PATH` (`verify.sh` adds `~/.local/bin`; see Gotchas), JDK 21,
 the Android SDK, `node` 22+, `jq`, `python3`, `local.properties` with `sdk.dir`, and submodules
 (`git submodule update --init --recursive`).
@@ -61,6 +67,7 @@ which points subscriptions, auth and the VPN at staging and swaps in Play sandbo
 
 ```bash
 P=$($V staging-patch [--listing <attachments.json> --stories <stories.json>])  # pinned patch on Asana task 1210448620621729 (subscriptions.md)
+P=$($V staging-patch refresh "$P")                  # the same patch, or one made to fit this branch (subscriptions.md)
 $V build --staging "$P"
 $V install --staging                                 # beside the debug app; later commands drive it on this device
 ```
@@ -108,11 +115,21 @@ prints the branch, commit and dirty file count so the evidence names the code un
 
 ## Prove
 
-A proof is a Python file with a docstring stating the claim and `run(android)`, which drives the app
-through this skill's commands and records `android.check(...)` results. A proof is throwaway: write one in
+A proof is a Python file with a docstring stating the claim, `FEATURE` naming the feature map it drives, and
+`run(android)`, which drives the app through this skill's commands and records `android.check(...)` results. A proof is throwaway: write one in
 `proofs/` to verify what one PR changes, and only that, using the shared paths in `proofs/steps.py`. Never
 commit it (`.gitignore` keeps it out): `pr-summary` puts its source in the PR, and what it taught you about
 the app goes into the recipe.
+
+When `features/<FEATURE>.md` doesn't exist, the run lists "no feature map" under Problems in `report.md` and
+`pr-summary`, and leaves `feature-map-draft.md` in the attempt folder: the README's shape with the run's claim,
+checks, screens, `verify.sh` commands, notes and unverified items filled in and every other line marked TODO.
+A `compare` drafts it only in `after/`, since the before run shows the old behaviour or stops at the bug.
+Ask the user before creating the map: tell them the feature has none and point at the draft. Only on a yes,
+replace the TODOs from what the run's video and screenshots show, save it as `features/<FEATURE>.md` with the
+README row at its end, and offer it as a follow-up PR on its own branch, apart from the change's PR.
+A feature with no map is the one that most needs a proof, not hand driving: a hand-driven run leaves nothing to
+rerun and drafts no map.
 
 ```bash
 P=.agents/skills/verify-android/prove.py
@@ -139,6 +156,7 @@ The `android` handle a proof gets:
 - **Read:** `where`, `text`, `lines`, `checked`, `rows(label_id, control_id)` (each list row's label with the control in that same row, for a switch beside an app's name), `windows`, `ui`, `web_targets`, `visible`, `wait`, `web_eval`, `poll(read, until, timeout)`.
 - **Check:** `check(what, ok, detail)`; `mark()` right before the action under test, then `expect_pixel(name)` / `expect_no_pixel(name)` (the pixels the debug build logs, independently of the screen) and `expect_log(what, pattern)` (a logcat line matching the regex since the mark).
 - **Report:** `note(text)`, `section(title, markdown)`, and `unverified(what, why)` for something the proof couldn't check: listed in the report and `pr-summary`, never a pass and never a fail (a proof with only those is FAIL, as with no checks).
+- A module-level `FEATURE = "tabs"` names the map the proof drives (`features/tabs.md`); a proof without one lists "no feature declared" under Problems.
 - A module-level `LIVE = ["Duck.ai chat"]` names the live services the proof depends on; the report and `pr-summary` list them.
 
 `build --base <ref>` builds the ref in `build/verify/base-worktree`, a worktree this skill owns and moves
@@ -154,7 +172,7 @@ Each run writes a fresh attempt folder, `<evidence dir>/<stamp>-<proof name>-<id
 
 ```
 <stamp>-<name>-<id>/
-  proof.py  proof.json  report.md  index.html
+  proof.py  proof.json  report.md  index.html  feature-map-draft.md (only when the feature has no map)
   <device model>/            recording-1.mp4 (more segments after 160 s), the proof's screenshots (each with the
                              .layout.json and .json that `shot` writes), ui.log, key-frames.png, poster.png,
                              and on an error layout-at-failure.json and at-failure.png
@@ -165,7 +183,8 @@ and its own `compare.json`, `report.md`, `index.html` and `before-after.png`. Ev
 relative to the folder, so it works wherever the whole folder is copied or published.
 
 **Where evidence goes.** A caller that has an evidence directory passes it in: `--evidence-dir <dir>` to
-`prove.py`, or `VERIFY_EVIDENCE_DIR=<dir>` in the environment of `verify.sh` commands driven by hand.
+`prove.py`. Only a proof writes there: `verify.sh` driven by hand ignores `VERIFY_EVIDENCE_DIR` and keeps its
+captures in the cache below, because they are for exploring, not a PR's evidence.
 `--decision-log <decisions.tsv>` puts attempt folders in `proofs/` beside that decision log, so the log can link
 them. Without either, they go in `~/.cache/ddg-verify-android/evidence/` (`VERIFY_EVIDENCE_ROOT` moves it), and
 each run prints its folder. A directory inside the checkout is refused: evidence there could be committed.
@@ -189,8 +208,8 @@ details. For a compare it shows both runs side by side, `before-after.png`, and 
 ones first. It loads nothing from elsewhere and runs no script. The artifacts viewer renders `report.md`
 without `<video>`, so link `index.html` when a video matters.
 
-**Publishing it in a PR.** When dstack's auto skill opens the PR, it runs the proof with `--evidence-dir` set to
-the evidence directory it allocated, uploads that directory and writes `## Verification` from the attempt or
+**Publishing it in a PR.** Under dstack's auto skill, run the compare with `--evidence-dir` set to the
+evidence directory auto allocated; auto uploads that directory and you write `## Verification` from the
 compare folder, so neither `publish` nor `pr-summary` is needed. The PR body's header lines follow `AGENTS.md` (PR body header), with
 `Evidence URL` set to the run's served `index.html`.
 
@@ -267,8 +286,9 @@ $V checked trailingSwitch 2          # "Start-up tracing" must stay false
 
 ## Evidence by hand
 
+For exploring and reproducing only; a PR's evidence is a proof (see the top of this file).
 Driving a recipe by hand, each feature is one video plus screenshots of its key states, all in
-`<evidence root>/<run-id>/<device>/` (`doctor` prints it), or in `VERIFY_EVIDENCE_DIR` when the caller set it.
+`<evidence root>/<run-id>/<device>/` (`doctor` prints it), never in a caller's evidence directory.
 A proof's captures go to its attempt folder instead (Evidence and report).
 
 ```bash
@@ -309,6 +329,7 @@ did not boot. Run `$V cleanup` after a failed run too, before retrying.
 - `doctor` fails on a device set to another language. Switching the user's phone to English changes their settings, so ask first.
 - `doctor` fails as stale after any change to app source, committed or not. Changes inside `.claude`, `.agents` and `.codex` don't count. Run `$V build` and `$V install`.
 - `android layout` can come back empty during an animation or on some WebView screens; the helpers retry once and then stop with an error. Take a shot, or use `$V android screen capture --annotate` and `$V android screen resolve` to find the element by its label.
+- `android layout` gives most elements a centre only (bounds only on some containers) and leaves out list containers such as RecyclerViews (`autoCompleteSuggestionsList`). A proof that checks position or overlap ("the list starts below the hatch") calls `bounds(android, selector)` from `proofs/steps.py`, which reads uiautomator's dump and returns `[left, top, right, bottom]` or None.
 - A page hides its toolbar once it scrolls, so `id:browserMenu` and `id:tabsMenu` vanish from the layout; `$V scroll down` brings them back.
 - `$V key back` on the New Tab Page leaves the app: `$V where` then prints `-` and every tap misses. `$V launch` brings it back.
 - Debug builds have a second launcher entry (LeakCanary's "Leaks"). `$V launch` opens the browser's own one by name; tapping the wrong icon or `adb shell monkey` can land in LeakCanary (`$V where` prints `LeakLauncherActivity`).

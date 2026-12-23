@@ -526,7 +526,7 @@ class RealSubscriptionsManager @Inject constructor(
             logcat(ERROR) { "Subs: Failed to switch subscription plan: $error" }
             pendingBillingFlow = BillingFlowType.PURCHASE
             _currentPurchaseState.emit(CurrentPurchase.Failure("Failed to switch subscription plan: $error"))
-            subscriptionSwitchWideEvent.onSwitchFailed(javaClass.simpleName)
+            subscriptionSwitchWideEvent.onSwitchFailed(e.javaClass.simpleName)
         }
     }
 

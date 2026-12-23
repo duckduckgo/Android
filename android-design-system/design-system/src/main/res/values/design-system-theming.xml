@@ -279,6 +279,9 @@
         <item name="daxColorButtonBrandContainerPressed">@color/pollen60</item>
         <item name="daxColorButtonBrandText">@color/pollen100</item>
         <item name="daxColorRebrandAccentBlue">@color/pondwater40</item>
+        <item name="daxColorRebrandSurfaceSecondary">@color/pondwater90</item>
+        <item name="daxColorRebrandTextPrimary">@color/pondwater0</item>
+        <item name="daxColorRebrandSurfaceDecorationPrimary">@color/rb_surface_decoration_primary_dark</item>
         <item name="daxColorRebrandButtonPrimaryContainer">@color/pondwater40</item>
         <item name="daxColorRebrandButtonPrimaryContainerPressed">@color/pondwater60</item>
         <item name="daxColorRebrandButtonPrimaryText">@color/eggshell90</item>
@@ -459,6 +462,9 @@
         <item name="daxColorButtonBrandContainerPressed">@color/mandarin70</item>
         <item name="daxColorButtonBrandText">@color/white</item>
         <item name="daxColorRebrandAccentBlue">@color/pondwater60</item>
+        <item name="daxColorRebrandSurfaceSecondary">@color/pondwater10</item>
+        <item name="daxColorRebrandTextPrimary">@color/rb_text_primary_light</item>
+        <item name="daxColorRebrandSurfaceDecorationPrimary">@color/rb_surface_decoration_primary_light</item>
         <item name="daxColorRebrandButtonPrimaryContainer">@color/pondwater60</item>
         <item name="daxColorRebrandButtonPrimaryContainerPressed">@color/pondwater80</item>
         <item name="daxColorRebrandButtonPrimaryText">@color/white</item>

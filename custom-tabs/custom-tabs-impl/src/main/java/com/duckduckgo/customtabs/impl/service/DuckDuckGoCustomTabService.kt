@@ -16,13 +16,16 @@
 
 package com.duckduckgo.customtabs.impl.service
 
+import android.content.Intent
 import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
+import android.os.IBinder
 import androidx.browser.customtabs.CustomTabsService
 import androidx.browser.customtabs.CustomTabsSessionToken
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.di.android.AndroidInjection
+import com.duckduckgo.di.android.HasInjector
 import com.duckduckgo.di.scopes.ServiceScope
 import logcat.logcat
 import javax.inject.Inject
@@ -35,7 +38,16 @@ class DuckDuckGoCustomTabService : CustomTabsService() {
 
     override fun onCreate() {
         super.onCreate()
-        AndroidInjection.inject(this)
+        if (application is HasInjector) {
+            AndroidInjection.inject(this)
+        }
+    }
+
+    // androidx annotates onBind as non-null, but Service.onBind may return null and that is how a bind is declined without a DI graph.
+    @Suppress("RETURN_TYPE_MISMATCH_ON_OVERRIDE")
+    override fun onBind(intent: Intent?): IBinder? {
+        if (!::sessionRegistry.isInitialized) return null
+        return super.onBind(intent)
     }
 
     override fun warmup(flags: Long): Boolean {

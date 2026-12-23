@@ -39,10 +39,7 @@ android {
 }
 
 dependencies {
-    implementation project(path: ':app-build-config-api')
-    implementation project(path: ':common-utils')
-    implementation project(path: ':feature-toggles-api')
-    implementation project(path: ':vpn-api')
+    api project(path: ':common-utils')
     implementation("com.frybits.harmony:harmony:_") {
         because 'multi-process shared preferences'
     }
@@ -53,7 +50,6 @@ dependencies {
     implementation Square.retrofit2.converter.moshi
 
     testImplementation project(path: ':common-test')
-    testImplementation project(':vpn-store-test')
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"
     testImplementation AndroidX.archCore.testing
     testImplementation AndroidX.core

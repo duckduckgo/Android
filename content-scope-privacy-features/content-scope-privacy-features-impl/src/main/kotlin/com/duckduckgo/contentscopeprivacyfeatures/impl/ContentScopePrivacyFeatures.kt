@@ -19,9 +19,6 @@ package com.duckduckgo.contentscopeprivacyfeatures.impl
 import com.duckduckgo.contentscopeprivacyfeatures.api.ContentScopePrivacyFeature
 
 // featureName must match the feature name in remote privacy config
-@ContentScopePrivacyFeature(featureName = "admiralStub")
-interface AdmiralStubContentScopePrivacyFeature
-
 @ContentScopePrivacyFeature(featureName = "browserUiLock")
 interface BrowserUiLockContentScopePrivacyFeature
 

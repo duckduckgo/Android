@@ -32,8 +32,6 @@ import com.duckduckgo.app.browser.favicon.FaviconPersister
 import com.duckduckgo.app.browser.favicon.FileBasedFaviconPersister.Companion.FAVICON_WIDGET_PLACEHOLDERS_DIR
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.global.DuckDuckGoApplication
-import com.duckduckgo.app.pixels.AppPixelName.SEARCH_AND_FAVORITES_WIDGET_ADDED
-import com.duckduckgo.app.pixels.AppPixelName.SEARCH_AND_FAVORITES_WIDGET_DELETED
 import com.duckduckgo.app.systemsearch.SystemSearchActivity
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.common.utils.DispatcherProvider
@@ -99,9 +97,7 @@ class SearchAndFavoritesWidget : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
-        appCoroutineScope.launch {
-            searchWidgetLifecycleDelegate.handleOnWidgetEnabled(SEARCH_AND_FAVORITES_WIDGET_ADDED)
-        }
+        searchWidgetLifecycleDelegate.handleOnWidgetEnabled(SearchWidgetType.SEARCH_AND_FAVORITES)
     }
 
     override fun onUpdate(
@@ -110,6 +106,7 @@ class SearchAndFavoritesWidget : AppWidgetProvider() {
         appWidgetIds: IntArray,
     ) {
         logcat(INFO) { "SearchAndFavoritesWidget: onUpdate" }
+        searchWidgetLifecycleDelegate.handleOnWidgetUpdated(SearchWidgetType.SEARCH_AND_FAVORITES)
         // need to use goAsync since updating the widget may take some time
         // and without it onUpdate/onAppWidgetOptionsChanged could be called multiple times at same time
         goSafeAsync {
@@ -147,7 +144,7 @@ class SearchAndFavoritesWidget : AppWidgetProvider() {
 
     override fun onDisabled(context: Context?) {
         super.onDisabled(context)
-        searchWidgetLifecycleDelegate.handleOnWidgetDisabled(SEARCH_AND_FAVORITES_WIDGET_DELETED)
+        searchWidgetLifecycleDelegate.handleOnWidgetDisabled(SearchWidgetType.SEARCH_AND_FAVORITES, javaClass)
         appCoroutineScope.launch(dispatchers.io()) {
             faviconPersister.deleteAll(FAVICON_WIDGET_PLACEHOLDERS_DIR)
         }
