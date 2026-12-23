@@ -327,7 +327,7 @@ class TabSwitcherActivity :
     private val switcherOpenHandler = Handler(Looper.getMainLooper())
     private var tabContextMenu: PopupMenu? = null
 
-    private val inactiveTabsTip by lazy { InactiveTabsTipView(binding.inactiveTabsTip, tabsRecycler) }
+    private val inactiveTabsTip by lazy { InactiveTabsTipView(binding.inactiveTabsTip, tabsRecycler, ::inactiveTabsBannerView) }
 
     private val inactiveTabsActivityResult = registerForActivityResult(StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) result.data?.let(::onInactiveTabsResult)
@@ -1039,7 +1039,7 @@ class TabSwitcherActivity :
                 globalActivityStarter.start(this, InactiveTabsSettingsScreen(InactiveTabsSettingsSource.BANNER_MENU))
             is Command.ShowUndoCloseInactiveTabsMessage -> showInactiveTabsClosedSnackbar(command.tabIds)
             is Command.ShowInactiveTabsFireDialog -> showFireDialog(FireDialogOrigin.InactiveTabs(command.tabIds, TAB_SWITCHER))
-            Command.ScrollToInactiveTabsBanner -> inactiveTabsTip.landUnderBanner(::inactiveTabsBannerView)
+            Command.ScrollToInactiveTabsBanner -> inactiveTabsTip.leadToBanner()
             is Command.CloseToNewTab -> newTabTransition.closeToNewTab(command.requestId, command.tabId, command.motion) { animated ->
                 if (animated) finishWithoutAnimation() else finishAfterTransition()
             }

@@ -16,10 +16,11 @@
 
 package com.duckduckgo.app.tabs.ui
 
+import android.animation.ValueAnimator
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.animation.OvershootInterpolator
-import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.LinearSmoothScroller
@@ -28,53 +29,78 @@ import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.browser.databinding.ViewInactiveTabsTipBinding
 import com.duckduckgo.common.ui.view.toPx
 
-/** The one-time tip that floats over the tabs and leads to the Inactive Tabs banner at the top of [tabsRecycler]. */
+/**
+ * The one-time tip that floats over the tabs and leads to the Inactive Tabs banner at the top of [tabsRecycler].
+ * It stays just below the banner, or below the toolbar once the banner is scrolled away.
+ */
 class InactiveTabsTipView(
     private val binding: ViewInactiveTabsTipBinding,
     private val tabsRecycler: RecyclerView,
+    private val bannerView: () -> View?,
 ) {
     private val tip: View = binding.root
     private var isLanding = false
+    private var dropIn: ValueAnimator? = null
+
+    private val keepInPlace = ViewTreeObserver.OnPreDrawListener {
+        if (tabsRecycler.childCount > 0) {
+            if (dropIn == null) startDropIn()
+            place()
+        }
+        true
+    }
 
     fun render(tabCount: Int?) {
         if (isLanding) return
         if (tabCount == null) {
-            tip.animate().cancel()
-            tip.isVisible = false
+            hide()
             return
         }
         val resources = tip.resources
         binding.inactiveTabsTipTitle.text = resources.getQuantityString(R.plurals.inactiveTabsTipTitle, tabCount, tabCount)
         binding.inactiveTabsTipBody.text = resources.getQuantityString(R.plurals.inactiveTabsTipBody, tabCount)
-        if (!tip.isVisible) dropIn()
+        if (!tip.isVisible) show()
     }
 
-    private fun dropIn() {
+    private fun show() {
         tip.alpha = 0f
         tip.isVisible = true
-        tip.doOnLayout {
-            tip.translationY = -tip.height.toFloat()
-            tip.animate().alpha(1f).translationY(0f).setDuration(DROP_IN_MS).start()
+        tabsRecycler.viewTreeObserver.addOnPreDrawListener(keepInPlace)
+    }
+
+    private fun hide() {
+        tabsRecycler.viewTreeObserver.removeOnPreDrawListener(keepInPlace)
+        dropIn?.cancel()
+        dropIn = null
+        tip.animate().cancel()
+        tip.isVisible = false
+    }
+
+    private fun startDropIn() {
+        dropIn = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = DROP_IN_MS
+            addUpdateListener {
+                tip.alpha = it.animatedFraction
+                place()
+            }
+            start()
         }
     }
 
-    fun landUnderBanner(bannerView: () -> View?) {
+    private fun place() {
+        val belowBanner = bannerView()?.let { it.bottom + BANNER_GAP_DP.toPx(tip.context) - tip.top } ?: 0
+        val hiddenFraction = 1f - (dropIn?.animatedFraction ?: 1f)
+        // Dropping in from the toolbar would cross the banner, so below the banner the tip only fades in.
+        tip.translationY = if (belowBanner > 0) belowBanner.toFloat() else -tip.height * hiddenFraction
+    }
+
+    fun leadToBanner() {
         if (isLanding || !tip.isVisible) return
         isLanding = true
         binding.inactiveTabsTipShowMe.isClickable = false
         scrollToTop {
             val banner = bannerView()
-            if (banner == null) {
-                fadeOut {}
-            } else {
-                val target = banner.bottom + BANNER_GAP_DP.toPx(tip.context) - tip.top
-                tip.animate()
-                    .alpha(1f)
-                    .translationY(target.toFloat())
-                    .setDuration(LAND_MS)
-                    .withEndAction { fadeOut { bounce(banner) } }
-                    .start()
-            }
+            fadeOut { banner?.let(::bounce) }
         }
     }
 
@@ -85,8 +111,7 @@ class InactiveTabsTipView(
             .setDuration(FADE_OUT_MS)
             .withEndAction {
                 tip.animate().startDelay = 0
-                tip.isVisible = false
-                tip.translationY = 0f
+                hide()
                 binding.inactiveTabsTipShowMe.isClickable = true
                 isLanding = false
                 onEnd()
@@ -147,7 +172,6 @@ class InactiveTabsTipView(
 
     private companion object {
         const val DROP_IN_MS = 250L
-        const val LAND_MS = 250L
         const val LANDED_PAUSE_MS = 150L
         const val FADE_OUT_MS = 150L
         const val BANNER_GAP_DP = 8
