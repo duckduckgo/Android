@@ -28,6 +28,7 @@ import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.browser.databinding.ActivityGeneralSettingsBinding
 import com.duckduckgo.app.browser.webview.SCAM_PROTECTION_LEARN_MORE_URL
 import com.duckduckgo.app.generalsettings.GeneralSettingsViewModel.Command
+import com.duckduckgo.app.generalsettings.GeneralSettingsViewModel.Command.LaunchInactiveTabsSettings
 import com.duckduckgo.app.generalsettings.GeneralSettingsViewModel.Command.LaunchShowOnAppLaunchScreen
 import com.duckduckgo.app.generalsettings.GeneralSettingsViewModel.Command.OpenMaliciousLearnMore
 import com.duckduckgo.app.generalsettings.showonapplaunch.ShowOnAppLaunchScreenNoParams
@@ -35,6 +36,9 @@ import com.duckduckgo.app.generalsettings.showonapplaunch.model.ShowOnAppLaunchO
 import com.duckduckgo.app.generalsettings.showonapplaunch.model.ShowOnAppLaunchOption.LastOpenedTab
 import com.duckduckgo.app.generalsettings.showonapplaunch.model.ShowOnAppLaunchOption.NewTabPage
 import com.duckduckgo.app.generalsettings.showonapplaunch.model.ShowOnAppLaunchOption.SpecificPage
+import com.duckduckgo.app.tabs.inactive.InactiveTabsSettingsScreen
+import com.duckduckgo.app.tabs.inactive.InactiveTabsSettingsSource
+import com.duckduckgo.app.tabs.inactive.labelRes
 import com.duckduckgo.browser.api.ui.BrowserScreens.WebViewActivityWithParams
 import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
@@ -119,6 +123,7 @@ class GeneralSettingsActivity : DuckDuckGoActivity() {
 
     private fun configureUiEventHandlers() {
         binding.showOnAppLaunchButton.setOnClickListener(showOnAppLaunchClickListener)
+        binding.inactiveTabsSettingsButton.setOnClickListener { viewModel.onInactiveTabsSettingsClick() }
     }
 
     private fun configureEdgeToEdgeInsets() {
@@ -193,6 +198,11 @@ class GeneralSettingsActivity : DuckDuckGoActivity() {
                     } else {
                         binding.showOnAppLaunchButton.setPrimaryText(resources.getText(R.string.showOnAppLaunchOptionTitle))
                     }
+
+                    binding.inactiveTabsSection.isVisible = it.inactiveTabsMoveThreshold != null
+                    it.inactiveTabsMoveThreshold?.let { threshold ->
+                        binding.inactiveTabsSettingsButton.setSecondaryText(getString(threshold.labelRes))
+                    }
                 }
             }.launchIn(lifecycleScope)
 
@@ -215,6 +225,13 @@ class GeneralSettingsActivity : DuckDuckGoActivity() {
         when (command) {
             LaunchShowOnAppLaunchScreen -> {
                 globalActivityStarter.start(this, ShowOnAppLaunchScreenNoParams, fadeTransitionConfig())
+            }
+            LaunchInactiveTabsSettings -> {
+                globalActivityStarter.start(
+                    this,
+                    InactiveTabsSettingsScreen(InactiveTabsSettingsSource.GENERAL_SETTINGS),
+                    fadeTransitionConfig(),
+                )
             }
             OpenMaliciousLearnMore -> {
                 globalActivityStarter.start(

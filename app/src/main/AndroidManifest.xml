@@ -478,6 +478,11 @@
             android:label="@string/showOnAppLaunchOptionTitle"
             android:parentActivityName="com.duckduckgo.app.generalsettings.GeneralSettingsActivity" />
         <activity
+            android:name="com.duckduckgo.app.tabs.inactive.InactiveTabsSettingsActivity"
+            android:exported="false"
+            android:label="@string/inactiveTabsSettingsTitle"
+            android:parentActivityName="com.duckduckgo.app.generalsettings.GeneralSettingsActivity" />
+        <activity
             android:name="com.duckduckgo.app.webtrackingprotection.WebTrackingProtectionActivity"
             android:exported="false"
             android:label="@string/webTrackingProtectionActivityTitle"

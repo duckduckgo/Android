@@ -103,6 +103,18 @@
     <string name="incognitoKeyboardToggle">Incognito Keyboard</string>
     <string name="incognitoKeyboardDescription">Asks your keyboard not to learn from what you type in DuckDuckGo. Fire Tabs always use the incognito keyboard.</string>
 
+    <!-- Inactive Tabs settings -->
+    <string name="inactiveTabsSettingsTitle">Inactive Tabs</string>
+    <string name="inactiveTabsSettingsMoveTitle">Move to Inactive Tabs</string>
+    <string name="inactiveTabsSettingsMoveDescription">Unused tabs move out of your tabs into Inactive Tabs, where you can open them again, close them, or delete them.</string>
+    <string name="inactiveTabsSettingsCloseTitle">Close Inactive Tabs</string>
+    <string name="inactiveTabsSettingsCloseDescription">Automatically close inactive tabs if they remain unused after a period of time.</string>
+    <string name="inactiveTabsSettingsAfter7Days">After 7 days</string>
+    <string name="inactiveTabsSettingsAfter14Days">After 14 days</string>
+    <string name="inactiveTabsSettingsAfter21Days">After 21 days</string>
+    <string name="inactiveTabsSettingsAfter50Days">After 50 days</string>
+    <string name="inactiveTabsSettingsAfter90Days">After 90 days</string>
+
     <string name="duckAiBackButtonContentDescription" instruction="Button in a Duck.ai chat that opens a new tab to search">Back</string>
 
     <!-- Ask Duck.ai about an image, from the long-press menu on a web page, or about open tabs, from the tab switcher -->

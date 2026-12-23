@@ -34,6 +34,9 @@ import com.duckduckgo.app.pixels.AppPixelName.CHAT_SUGGESTIONS_GENERAL_SETTINGS_
 import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
+import com.duckduckgo.app.tabs.inactive.InactiveTabsFeature
+import com.duckduckgo.app.tabs.inactive.InactiveTabsSettingsStore
+import com.duckduckgo.app.tabs.inactive.MoveThreshold
 import com.duckduckgo.browser.api.autocomplete.AutoCompleteSettings
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.codegen.annotations.ContributesViewModel
@@ -50,6 +53,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.launchIn
@@ -76,8 +80,11 @@ class GeneralSettingsViewModel @Inject constructor(
     private val maliciousSiteProtection: MaliciousSiteProtection,
     private val duckChat: DuckChat,
     private val incognitoKeyboard: RealIncognitoKeyboard,
+    private val inactiveTabsFeature: InactiveTabsFeature,
+    private val inactiveTabsSettingsStore: InactiveTabsSettingsStore,
 ) : ViewModel() {
 
+    /** @param inactiveTabsMoveThreshold null when Inactive Tabs is unavailable */
     data class ViewState(
         val autoCompleteSuggestionsEnabled: Boolean,
         val autoCompleteRecentlyVisitedSitesSuggestionsUserEnabled: Boolean,
@@ -93,11 +100,13 @@ class GeneralSettingsViewModel @Inject constructor(
         val showNTPAfterIdleReturn: Boolean = false,
         val showIncognitoKeyboardSetting: Boolean,
         val incognitoKeyboardEnabled: Boolean,
+        val inactiveTabsMoveThreshold: MoveThreshold? = null,
     )
 
     sealed class Command {
         data object LaunchShowOnAppLaunchScreen : Command()
         data object OpenMaliciousLearnMore : Command()
+        data object LaunchInactiveTabsSettings : Command()
     }
 
     private val _viewState = MutableStateFlow<ViewState?>(null)
@@ -133,6 +142,7 @@ class GeneralSettingsViewModel @Inject constructor(
                 showIncognitoKeyboardSetting = incognitoKeyboard.isSettingAvailable,
                 incognitoKeyboardEnabled = incognitoKeyboard.isUserEnabled,
             )
+            observeInactiveTabsMoveThreshold()
         }
 
         observeShowOnAppLaunchOption()
@@ -187,6 +197,10 @@ class GeneralSettingsViewModel @Inject constructor(
         pixel.fire(AppPixelName.SETTINGS_GENERAL_APP_LAUNCH_PRESSED)
     }
 
+    fun onInactiveTabsSettingsClick() {
+        sendCommand(Command.LaunchInactiveTabsSettings)
+    }
+
     fun onMaliciousSiteProtectionSettingChanged(enabled: Boolean) {
         logcat(INFO) { "User changed malicious site setting, is now enabled: $enabled" }
         viewModelScope.launch(dispatcherProvider.io()) {
@@ -233,6 +247,14 @@ class GeneralSettingsViewModel @Inject constructor(
             .onEach { showOnAppLaunchOption ->
                 _viewState.value?.let { state -> _viewState.update { state.copy(showOnAppLaunchSelectedOption = showOnAppLaunchOption) } }
             }.launchIn(viewModelScope)
+    }
+
+    private suspend fun observeInactiveTabsMoveThreshold() {
+        combine(inactiveTabsFeature.self().enabled(), inactiveTabsSettingsStore.moveThreshold) { enabled, threshold ->
+            threshold.takeIf { enabled }
+        }.collect { threshold ->
+            _viewState.update { it?.copy(inactiveTabsMoveThreshold = threshold) }
+        }
     }
 
     private fun sendCommand(newCommand: Command) {

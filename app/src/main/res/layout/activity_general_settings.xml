@@ -118,6 +118,33 @@
                 tools:secondaryText="Last Opened Tab" />
 
             <LinearLayout
+                android:id="@+id/inactiveTabsSection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <com.duckduckgo.common.ui.view.divider.HorizontalDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <com.duckduckgo.common.ui.view.listitem.SectionHeaderListItem
+                    android:id="@+id/inactiveTabsHeading"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/keyline_4"
+                    app:primaryText="@string/tabActivityTitle" />
+
+                <com.duckduckgo.common.ui.view.listitem.TwoLineListItem
+                    android:id="@+id/inactiveTabsSettingsButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:primaryText="@string/inactiveTabsSettingsMoveTitle"
+                    tools:secondaryText="After 21 days" />
+
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/incognitoKeyboardSection"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

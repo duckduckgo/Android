@@ -19,6 +19,7 @@ package com.duckduckgo.app.generalsettings
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import app.cash.turbine.test
 import com.duckduckgo.app.FakeSettingsDataStore
+import com.duckduckgo.app.generalsettings.GeneralSettingsViewModel.Command.LaunchInactiveTabsSettings
 import com.duckduckgo.app.generalsettings.GeneralSettingsViewModel.Command.LaunchShowOnAppLaunchScreen
 import com.duckduckgo.app.generalsettings.GeneralSettingsViewModel.Command.OpenMaliciousLearnMore
 import com.duckduckgo.app.generalsettings.keyboard.RealIncognitoKeyboard
@@ -31,6 +32,9 @@ import com.duckduckgo.app.pixels.AppPixelName
 import com.duckduckgo.app.pixels.AppPixelName.SETTINGS_GENERAL_APP_LAUNCH_PRESSED
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Count
+import com.duckduckgo.app.tabs.inactive.FakeInactiveTabsSettingsStore
+import com.duckduckgo.app.tabs.inactive.InactiveTabsFeature
+import com.duckduckgo.app.tabs.inactive.MoveThreshold
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.browsermode.api.BrowserMode
@@ -52,6 +56,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -97,6 +102,11 @@ internal class GeneralSettingsViewModelTest {
     private val dispatcherProvider = coroutineTestRule.testDispatcherProvider
 
     private val fakeBrowserConfigFeature = FakeFeatureToggleFactory.create(AndroidBrowserConfigFeature::class.java)
+
+    private val inactiveTabsFeature =
+        FakeFeatureToggleFactory.create(InactiveTabsFeature::class.java, ioDispatcher = coroutineTestRule.testDispatcher)
+
+    private val inactiveTabsSettingsStore = FakeInactiveTabsSettingsStore()
 
     private val mockMaliciousSiteProtection: MaliciousSiteProtection = mock()
 
@@ -602,6 +612,41 @@ internal class GeneralSettingsViewModelTest {
         }
     }
 
+    @Test
+    fun whenInactiveTabsMoveSettingChangesThenRowShowsNewValue() = runTest {
+        inactiveTabsFeature.self().setRawStoredState(Toggle.State(enable = true))
+        initTestee()
+
+        testee.viewState.test {
+            assertEquals(MoveThreshold.DAYS_21, expectMostRecentItem()?.inactiveTabsMoveThreshold)
+
+            inactiveTabsSettingsStore.setMoveThreshold(MoveThreshold.NEVER)
+
+            assertEquals(MoveThreshold.NEVER, awaitItem()?.inactiveTabsMoveThreshold)
+        }
+    }
+
+    @Test
+    fun whenInactiveTabsFlagOffThenRowHidden() = runTest {
+        inactiveTabsFeature.self().setRawStoredState(Toggle.State(enable = false))
+        initTestee()
+
+        testee.viewState.test {
+            assertNull(expectMostRecentItem()!!.inactiveTabsMoveThreshold)
+        }
+    }
+
+    @Test
+    fun whenInactiveTabsSettingsClickedThenScreenLaunched() = runTest {
+        initTestee()
+
+        testee.commands.test {
+            testee.onInactiveTabsSettingsClick()
+
+            assertEquals(LaunchInactiveTabsSettings, awaitItem())
+        }
+    }
+
     private fun defaultViewState() = GeneralSettingsViewModel.ViewState(
         autoCompleteSuggestionsEnabled = true,
         autoCompleteRecentlyVisitedSitesSuggestionsUserEnabled = true,
@@ -631,6 +676,8 @@ internal class GeneralSettingsViewModelTest {
             mockMaliciousSiteProtection,
             mockDuckChat,
             incognitoKeyboard(),
+            inactiveTabsFeature,
+            inactiveTabsSettingsStore,
         )
     }
 
