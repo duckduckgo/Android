@@ -394,7 +394,7 @@ class InitMessageHandlerPluginTest {
     }
 
     @Test
-    fun whenSettingsHaveExtraKeysThenConfigPassesThemAsRemoteDefaultsWithoutRules() {
+    fun whenSettingsHaveExtraKeysThenResponsePassesThemAsDefaultsWithoutRules() {
         settingsRepository.userSetting = true
         settingsCache.updateSettings(
             """
@@ -406,12 +406,12 @@ class InitMessageHandlerPluginTest {
         initHandlerPlugin.process(initHandlerPlugin.supportedTypes.first(), message(), webView, mockCallback)
 
         val js = shadowOf(webView).lastEvaluatedJavascript
-        val remoteDefaults = jsonToInitResp(js)!!.config.remoteDefaults!!
-        assertEquals(250.0, remoteDefaults["heuristicPopupSearchTimeout"])
-        assertEquals(true, remoteDefaults["someFutureKey"])
-        assertEquals(listOf("cmp-a"), remoteDefaults["disabledCMPs"])
-        assertEquals(mapOf("a" to listOf("x", false)), remoteDefaults["nested"])
-        assertFalse(remoteDefaults.containsKey("compactRuleList"))
+        val defaults = jsonToInitResp(js)!!.defaults!!
+        assertEquals(250.0, defaults["heuristicPopupSearchTimeout"])
+        assertEquals(true, defaults["someFutureKey"])
+        assertEquals(listOf("cmp-a"), defaults["disabledCMPs"])
+        assertEquals(mapOf("a" to listOf("x", false)), defaults["nested"])
+        assertFalse(defaults.containsKey("compactRuleList"))
         assertFalse(js.contains("compactRuleList"))
     }
 

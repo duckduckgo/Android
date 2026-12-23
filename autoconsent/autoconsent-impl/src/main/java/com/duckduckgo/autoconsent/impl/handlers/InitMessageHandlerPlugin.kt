@@ -97,15 +97,12 @@ class InitMessageHandlerPlugin @Inject constructor(
                     )
 
                     val settings = settingsCache.getSettings() ?: return@launch
-                    val config = buildConfig(
-                        settings.disabledCMPs,
-                        settingsCache.getRemoteDefaults(),
-                        webView,
-                    )
+                    val config = buildConfig(settings.disabledCMPs, webView)
+                    val defaults = settingsCache.getRemoteDefaults()
                     val initResp = if (autoconsentFeature.ruleFiltering().isEnabled()) {
-                        InitResp(config = config, rules = filterCompactRules(settings.compactRuleList, url))
+                        InitResp(config = config, defaults = defaults, rules = filterCompactRules(settings.compactRuleList, url))
                     } else {
-                        InitResp(config = config, rules = AutoconsentRuleset(settings.compactRuleList))
+                        InitResp(config = config, defaults = defaults, rules = AutoconsentRuleset(settings.compactRuleList))
                     }
 
                     val response = ReplyHandler.constructReply(getMessage(initResp))
@@ -133,7 +130,6 @@ class InitMessageHandlerPlugin @Inject constructor(
 
     private fun buildConfig(
         disabledCmps: List<String>,
-        remoteDefaults: Map<String, Any?>?,
         webView: WebView,
     ): Config {
         return Config(
@@ -144,7 +140,6 @@ class InitMessageHandlerPlugin @Inject constructor(
             heuristicMode = heuristicModeProvider.getHeuristicMode(),
             enableHeuristicHitTest = autoconsentFeature.heuristicHitTest().isEnabled(),
             enablePopupMutationObserver = autoconsentFeature.popupMutationObserver().isEnabled(),
-            remoteDefaults = remoteDefaults,
         )
     }
 
@@ -248,8 +243,6 @@ class InitMessageHandlerPlugin @Inject constructor(
         val heuristicMode: String,
         val enableHeuristicHitTest: Boolean,
         val enablePopupMutationObserver: Boolean,
-        // Autoconsent uses these for the config keys that are not set above
-        val remoteDefaults: Map<String, Any?>?,
     )
 
     data class AutoconsentRuleset(val compact: Any?)
@@ -257,6 +250,8 @@ class InitMessageHandlerPlugin @Inject constructor(
     data class InitResp(
         val type: String = "initResp",
         val config: Config,
+        // Autoconsent uses these for the keys that are not set in config
+        val defaults: Map<String, Any?>?,
         val rules: AutoconsentRuleset,
     )
 
