@@ -129,6 +129,7 @@ enum class TabAttachmentSource(val pixelValue: String) {
 
 enum class TabPickerSource(val pixelValue: String) {
     TAB_PICKER("tab_picker"),
+    MENTION("mention"),
 }
 
 enum class TabSubmissionOutcome(val pixelValue: String) {
@@ -311,12 +312,6 @@ interface DuckChatPixels {
     /** [count] is the number of tab pages sent with the prompt; only its bucket leaves the device. */
     fun fireTabsSent(count: Int, surface: DuckChatPixelSurface)
     fun fireTabsSubmissionIncomplete(outcome: TabSubmissionOutcome, surface: DuckChatPixelSurface)
-
-    /** The list of tabs offered for an `@` mention opened. */
-    fun fireTabSuggestionsShown(surface: DuckChatPixelSurface)
-
-    /** The list of tabs offered for an `@` mention closed without a pick. */
-    fun fireTabSuggestionsCancelled(surface: DuckChatPixelSurface)
     fun fireVoiceTapped(surface: DuckChatPixelSurface)
     fun fireVoiceSearchTapped(surface: DuckChatPixelSurface)
     fun fireStopGenerationTapped(surface: DuckChatPixelSurface)
@@ -1486,18 +1481,6 @@ class RealDuckChatPixels @Inject constructor(
         ),
     )
 
-    override fun fireTabSuggestionsShown(surface: DuckChatPixelSurface) = fireCountAndDaily(
-        DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_SUGGESTIONS_SHOWN_COUNT,
-        DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_SUGGESTIONS_SHOWN_DAILY,
-        surfaceParams(surface),
-    )
-
-    override fun fireTabSuggestionsCancelled(surface: DuckChatPixelSurface) = fireCountAndDaily(
-        DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_SUGGESTIONS_CANCELLED_COUNT,
-        DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_SUGGESTIONS_CANCELLED_DAILY,
-        surfaceParams(surface),
-    )
-
     override fun fireInputOutcome(
         surface: DuckChatPixelSurface,
         outcome: InputOutcome,
@@ -2055,10 +2038,6 @@ enum class DuckChatPixelName(override val pixelName: String) : Pixel.PixelName {
     DUCK_CHAT_UNIFIED_INPUT_TABS_SENT_DAILY("m_aichat_unified_input_tabs_sent_daily"),
     DUCK_CHAT_UNIFIED_INPUT_TABS_SUBMISSION_INCOMPLETE_COUNT("m_aichat_unified_input_tabs_submission_incomplete_count"),
     DUCK_CHAT_UNIFIED_INPUT_TABS_SUBMISSION_INCOMPLETE_DAILY("m_aichat_unified_input_tabs_submission_incomplete_daily"),
-    DUCK_CHAT_UNIFIED_INPUT_TAB_SUGGESTIONS_SHOWN_COUNT("m_aichat_unified_input_tab_suggestions_shown_count"),
-    DUCK_CHAT_UNIFIED_INPUT_TAB_SUGGESTIONS_SHOWN_DAILY("m_aichat_unified_input_tab_suggestions_shown_daily"),
-    DUCK_CHAT_UNIFIED_INPUT_TAB_SUGGESTIONS_CANCELLED_COUNT("m_aichat_unified_input_tab_suggestions_cancelled_count"),
-    DUCK_CHAT_UNIFIED_INPUT_TAB_SUGGESTIONS_CANCELLED_DAILY("m_aichat_unified_input_tab_suggestions_cancelled_daily"),
     DUCK_CHAT_UNIFIED_INPUT_VOICE_TAPPED_COUNT("m_aichat_unified_input_voice_tapped_count"),
     DUCK_CHAT_UNIFIED_INPUT_VOICE_TAPPED_DAILY("m_aichat_unified_input_voice_tapped_daily"),
     DUCK_CHAT_UNIFIED_INPUT_VOICE_SEARCH_TAPPED_COUNT("m_aichat_unified_input_voice_search_tapped_count"),

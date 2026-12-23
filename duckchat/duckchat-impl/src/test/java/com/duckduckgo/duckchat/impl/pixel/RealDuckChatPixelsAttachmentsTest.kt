@@ -332,26 +332,13 @@ class RealDuckChatPixelsAttachmentsTest {
     }
 
     @Test
-    fun whenTabSuggestionsShownThenCountAndDaily() = runTest {
-        testee.fireTabSuggestionsShown(DuckChatPixelSurface.ADDRESS_BAR)
+    fun whenTabPickerShownFromAMentionThenSourceParam() = runTest {
+        testee.fireTabPickerShown(TabPickerSource.MENTION, DuckChatPixelSurface.DUCK_AI)
 
-        val params = mapOf("surface" to "address_bar")
-        verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_SUGGESTIONS_SHOWN_COUNT, parameters = params)
+        val params = mapOf("source" to "mention", "surface" to "duck_ai")
+        verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_PICKER_SHOWN_COUNT, parameters = params)
         verify(pixel).fire(
-            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_SUGGESTIONS_SHOWN_DAILY,
-            parameters = params,
-            type = Pixel.PixelType.Daily(),
-        )
-    }
-
-    @Test
-    fun whenTabSuggestionsCancelledThenCountAndDaily() = runTest {
-        testee.fireTabSuggestionsCancelled(DuckChatPixelSurface.DUCK_AI)
-
-        val params = mapOf("surface" to "duck_ai")
-        verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_SUGGESTIONS_CANCELLED_COUNT, parameters = params)
-        verify(pixel).fire(
-            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_SUGGESTIONS_CANCELLED_DAILY,
+            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_PICKER_SHOWN_DAILY,
             parameters = params,
             type = Pixel.PixelType.Daily(),
         )

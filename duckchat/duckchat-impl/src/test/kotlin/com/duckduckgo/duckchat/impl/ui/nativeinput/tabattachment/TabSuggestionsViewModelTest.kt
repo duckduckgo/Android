@@ -35,6 +35,7 @@ import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.pixel.TabAttachmentSource
+import com.duckduckgo.duckchat.impl.pixel.TabPickerSource
 import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabSuggestionsViewModel.ViewState
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
@@ -287,8 +288,8 @@ class TabSuggestionsViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
 
-        verify(duckChatPixels, times(1)).fireTabSuggestionsShown(DuckChatPixelSurface.ADDRESS_BAR)
-        verify(duckChatPixels, never()).fireTabSuggestionsCancelled(any())
+        verify(duckChatPixels, times(1)).fireTabPickerShown(TabPickerSource.MENTION, DuckChatPixelSurface.ADDRESS_BAR)
+        verify(duckChatPixels, never()).fireTabPickerCanceled(any(), any())
     }
 
     @Test
@@ -301,8 +302,8 @@ class TabSuggestionsViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
 
-        verify(duckChatPixels, never()).fireTabSuggestionsShown(any())
-        verify(duckChatPixels, never()).fireTabSuggestionsCancelled(any())
+        verify(duckChatPixels, never()).fireTabPickerShown(any(), any())
+        verify(duckChatPixels, never()).fireTabPickerCanceled(any(), any())
     }
 
     @Test
@@ -316,7 +317,7 @@ class TabSuggestionsViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
 
-        verify(duckChatPixels, times(1)).fireTabSuggestionsCancelled(DuckChatPixelSurface.ADDRESS_BAR)
+        verify(duckChatPixels, times(1)).fireTabPickerCanceled(TabPickerSource.MENTION, DuckChatPixelSurface.ADDRESS_BAR)
     }
 
     @Test
@@ -330,8 +331,8 @@ class TabSuggestionsViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
 
-        verify(duckChatPixels, times(2)).fireTabSuggestionsShown(DuckChatPixelSurface.ADDRESS_BAR)
-        verify(duckChatPixels, times(1)).fireTabSuggestionsCancelled(DuckChatPixelSurface.ADDRESS_BAR)
+        verify(duckChatPixels, times(2)).fireTabPickerShown(TabPickerSource.MENTION, DuckChatPixelSurface.ADDRESS_BAR)
+        verify(duckChatPixels, times(1)).fireTabPickerCanceled(TabPickerSource.MENTION, DuckChatPixelSurface.ADDRESS_BAR)
     }
 
     @Test
@@ -346,8 +347,8 @@ class TabSuggestionsViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
 
-        verify(duckChatPixels, times(1)).fireTabSuggestionsShown(any())
-        verify(duckChatPixels, never()).fireTabSuggestionsCancelled(any())
+        verify(duckChatPixels, times(1)).fireTabPickerShown(any(), any())
+        verify(duckChatPixels, never()).fireTabPickerCanceled(any(), any())
     }
 
     @Test
@@ -361,7 +362,7 @@ class TabSuggestionsViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
 
-        verify(duckChatPixels, never()).fireTabSuggestionsCancelled(any())
+        verify(duckChatPixels, never()).fireTabPickerCanceled(any(), any())
     }
 
     @Test
@@ -375,7 +376,7 @@ class TabSuggestionsViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
 
-        verify(duckChatPixels, times(1)).fireTabSuggestionsCancelled(DuckChatPixelSurface.ADDRESS_BAR)
+        verify(duckChatPixels, times(1)).fireTabPickerCanceled(TabPickerSource.MENTION, DuckChatPixelSurface.ADDRESS_BAR)
     }
 
     @Test
@@ -389,8 +390,8 @@ class TabSuggestionsViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
 
-        verify(duckChatPixels).fireTabSuggestionsShown(DuckChatPixelSurface.DUCK_AI)
-        verify(duckChatPixels).fireTabSuggestionsCancelled(DuckChatPixelSurface.DUCK_AI)
+        verify(duckChatPixels).fireTabPickerShown(TabPickerSource.MENTION, DuckChatPixelSurface.DUCK_AI)
+        verify(duckChatPixels).fireTabPickerCanceled(TabPickerSource.MENTION, DuckChatPixelSurface.DUCK_AI)
     }
 
     /** Types [text] with the caret at its end and waits for the state that answers it, as the view that stays subscribed sees it. */

@@ -29,6 +29,7 @@ import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.pixel.TabAttachmentSource
+import com.duckduckgo.duckchat.impl.pixel.TabPickerSource
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.shouldShowPluginControls
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -133,10 +134,10 @@ class TabSuggestionsViewModel @Inject constructor(
         when {
             showsRows && list == SuggestionList.CLOSED -> {
                 list = SuggestionList.OPEN
-                duckChatPixels.fireTabSuggestionsShown(surface.value)
+                duckChatPixels.fireTabPickerShown(TabPickerSource.MENTION, surface.value)
             }
             !showsRows && list != SuggestionList.CLOSED -> {
-                if (list == SuggestionList.OPEN) duckChatPixels.fireTabSuggestionsCancelled(surface.value)
+                if (list == SuggestionList.OPEN) duckChatPixels.fireTabPickerCanceled(TabPickerSource.MENTION, surface.value)
                 list = SuggestionList.CLOSED
             }
         }
