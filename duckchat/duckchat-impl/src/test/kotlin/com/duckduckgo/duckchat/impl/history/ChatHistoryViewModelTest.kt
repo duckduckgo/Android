@@ -580,6 +580,7 @@ class ChatHistoryViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
         assertEquals(0, duckChat.openDuckChatCalls)
+        assertEquals(listOf(DuckChatEntryPoint.CHAT_HISTORY_NEW_CHAT to false), duckChat.reportedEntries)
     }
 
     @Test
@@ -594,6 +595,7 @@ class ChatHistoryViewModelTest {
             assertEquals(ChatHistoryViewModel.NavigationEvent.OpenExistingTab("selected"), awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
+        assertTrue(duckChat.reportedEntries.isEmpty())
     }
 
     @Test
