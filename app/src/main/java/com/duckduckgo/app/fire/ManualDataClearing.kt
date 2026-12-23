@@ -54,5 +54,12 @@ interface ManualDataClearing {
      * @return [ClearDataResult] indicating whether the operation succeeded or the feature is not supported
      */
     suspend fun clearSingleTabData(tabId: String, replaceCurrentTab: Boolean = true, browserMode: BrowserMode): ClearDataResult
+
+    /**
+     * Same as [clearSingleTabData], for several Regular tabs at once. The tabs are deleted even when their site data can't be.
+     * @return whether the site data of all the tabs was cleared
+     */
+    suspend fun clearTabsData(tabIds: List<String>): ClearDataResult
+
     suspend fun clearTabContextualChat(tabId: String, browserMode: BrowserMode): ClearDataResult
 }

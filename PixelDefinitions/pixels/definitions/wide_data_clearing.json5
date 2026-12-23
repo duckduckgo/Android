@@ -1,7 +1,7 @@
 // Wide event pixel for data clearing flow monitoring
 {
     "wide_data-clearing": {
-        "description": "User clears browsing data through various entry points (Fire button, single tab burn, Duck.ai chat deletion, app shortcuts, automatic clearing)",
+        "description": "User clears browsing data through various entry points (Fire button, single tab burn, inactive tabs burn, Duck.ai chat deletion, app shortcuts, automatic clearing)",
         "owners": ["lmac012"],
         "triggers": ["other"],
         "suffixes": ["daily_count_short", "form_factor"],
@@ -28,6 +28,7 @@
                 "enum": [
                     "single_tab_fire_dialog",
                     "single_tab_burn",
+                    "inactive_tabs_burn",
                     "duckai_chat_deletion",
                     "app_shortcut",
                     "fire_tabs_emptied",

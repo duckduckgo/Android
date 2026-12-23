@@ -64,6 +64,7 @@ interface DataClearingWideEvent {
     enum class EntryPoint(val value: String) {
         ALL_TABS_BURN("single_tab_fire_dialog"),
         SINGLE_TAB_BURN("single_tab_burn"),
+        INACTIVE_TABS_BURN("inactive_tabs_burn"),
         DUCKAI_CHAT_DELETION("duckai_chat_deletion"),
         APP_SHORTCUT("app_shortcut"),
         FIRE_TABS_EMPTIED("fire_tabs_emptied"),
@@ -119,7 +120,7 @@ class DataClearingWideEventImpl @Inject constructor(
             metadata = metadata,
             cleanupPolicy = OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
             samplingProbability = SAMPLING_PROBABILITY,
-            definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
+            definition = WideEventDefinition(version = Version(minor = 1, patch = 1)),
         ).getOrNull()
 
         cachedFlowId?.let { flowId ->

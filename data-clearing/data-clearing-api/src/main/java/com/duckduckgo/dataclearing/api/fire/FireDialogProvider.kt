@@ -82,8 +82,17 @@ interface FireDialogProvider {
         /**
          * Inactive tabs, from the tab switcher or the Inactive Tabs screen. Scopes the clear to [tabIds].
          *
+         * On confirm, tabs that have become active in the meantime are kept. If none is inactive any more, the dialog closes
+         * as if it was cancelled.
+         *
          * @property tabIds The ids of the tabs to delete, with their site data, on confirm.
+         * @property source The screen the dialog is shown from.
          */
-        data class InactiveTabs(val tabIds: List<String>) : FireDialogOrigin()
+        data class InactiveTabs(
+            val tabIds: List<String>,
+            val source: Source,
+        ) : FireDialogOrigin() {
+            enum class Source { TAB_SWITCHER, INACTIVE_TABS_SCREEN }
+        }
     }
 }

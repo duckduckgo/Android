@@ -90,8 +90,25 @@ class DataClearing @Inject constructor(
     // suspension point. Both delete the same files, so the foreground clear waits for the job.
     private val automaticClearMutex = Mutex()
 
-    override suspend fun clearSingleTabData(tabId: String, replaceCurrentTab: Boolean, browserMode: BrowserMode): ClearDataResult {
-        logcat { "Performing single tab clear for tab: $tabId in mode: $browserMode" }
+    override suspend fun clearSingleTabData(tabId: String, replaceCurrentTab: Boolean, browserMode: BrowserMode): ClearDataResult =
+        burnTabs(listOf(tabId), browserMode) { tabRepository, tabUrls ->
+            if (replaceCurrentTab) {
+                val url = getNewTabUrl(tabUrls.firstOrNull())
+                (tabRepository as TabAtomicOperations).replaceTabWithNewTab(tabId, url)
+            } else {
+                tabRepository.deleteTabs(listOf(tabId))
+            }
+        }
+
+    override suspend fun clearTabsData(tabIds: List<String>): ClearDataResult =
+        burnTabs(tabIds, BrowserMode.REGULAR) { tabRepository, _ -> tabRepository.deleteTabs(tabIds) }
+
+    private suspend fun burnTabs(
+        tabIds: List<String>,
+        browserMode: BrowserMode,
+        removeTabs: suspend (tabRepository: TabRepository, tabUrls: List<String>) -> Unit,
+    ): ClearDataResult {
+        logcat { "Performing tab clear for tabs: $tabIds in mode: $browserMode" }
 
         val tabRepository = tabRepositoryProvider.forMode(browserMode)
 
@@ -99,45 +116,40 @@ class DataClearing @Inject constructor(
         // Fire delegates to the site-data plugin.
         val clearDataResult = when (browserMode) {
             BrowserMode.REGULAR -> {
-                val visitedSites = tabVisitedSitesRepository.getVisitedSites(tabId)
+                val visitedSites = tabIds.flatMapTo(mutableSetOf()) { tabVisitedSitesRepository.getVisitedSites(it) }
                 clearDataAction.clearDataForSpecificDomains(visitedSites).also {
-                    dataClearingTrigger.clearData(setOf(ClearableData.Tabs.SingleForMode(tabId, BrowserMode.REGULAR)))
+                    dataClearingTrigger.clearData(tabIds.mapTo(mutableSetOf()) { ClearableData.Tabs.SingleForMode(it, BrowserMode.REGULAR) })
                 }
             }
             BrowserMode.FIRE -> {
-                dataClearingTrigger.clearData(setOf(ClearableData.BrowserData.SingleForMode(tabId, BrowserMode.FIRE)))
+                dataClearingTrigger.clearData(tabIds.mapTo(mutableSetOf()) { ClearableData.BrowserData.SingleForMode(it, BrowserMode.FIRE) })
                 ClearDataResult.Success
             }
         }
-        val tabUrl = tabRepository.getTab(tabId)?.url
-        val contextualTabChatUrl = if (FireClearOption.DUCKAI_CHATS in fireDataStore.getManualClearOptions()) {
-            contextualDataStore.getTabChatUrl(tabId)
+        val tabUrls = tabIds.mapNotNull { tabRepository.getTab(it)?.url }
+        val contextualTabChatUrls = if (FireClearOption.DUCKAI_CHATS in fireDataStore.getManualClearOptions()) {
+            tabIds.mapNotNull { contextualDataStore.getTabChatUrl(it) }
         } else {
-            null
+            emptyList()
         }
 
-        // Reset this tab's URL before dispatching the chat clear: the tabs-cleanup plugin matches
-        // tabs by chatID, and we don't want this tab caught by that match — it stays open with a
+        // Remove these tabs before dispatching the chat clear: the tabs-cleanup plugin matches
+        // tabs by chatID, and a tab that is replaced must not be caught by that match — it stays open with a
         // new chat URL. Other tabs at the same chatID (duplicates) do get closed, which is desired.
-        if (replaceCurrentTab) {
-            val url = getNewTabUrl(tabUrl)
-            (tabRepository as TabAtomicOperations).replaceTabWithNewTab(tabId, url)
-        } else {
-            tabRepository.deleteTabs(listOf(tabId))
-        }
+        removeTabs(tabRepository, tabUrls)
 
-        clearDuckAiChatIfNeeded(tabUrl, browserMode)
-        clearDuckAiChatIfNeeded(contextualTabChatUrl, browserMode)
-        navigationHistory.removeHistoryForTab(tabId)
+        clearDuckAiChatsIfNeeded(tabUrls.toSet(), browserMode)
+        clearDuckAiChatsIfNeeded(contextualTabChatUrls.toSet(), browserMode)
+        tabIds.forEach { navigationHistory.removeHistoryForTab(it) }
 
-        logcat { "Single tab clear completed for tab: $tabId" }
+        logcat { "Tab clear completed for tabs: $tabIds" }
         return clearDataResult
     }
 
     override suspend fun clearTabContextualChat(tabId: String, browserMode: BrowserMode): ClearDataResult {
         suspend fun deleteContextualChat(tabId: String) {
             val contextualTabChatUrl = contextualDataStore.getTabChatUrl(tabId)
-            clearDuckAiChatIfNeeded(contextualTabChatUrl, browserMode)
+            clearDuckAiChatsIfNeeded(setOfNotNull(contextualTabChatUrl), browserMode)
         }
 
         logcat { "Performing contextual sheet clear for tab: $tabId" }
@@ -158,9 +170,9 @@ class DataClearing @Inject constructor(
         }
     }
 
-    private suspend fun clearDuckAiChatIfNeeded(tabUrl: String?, browserMode: BrowserMode) {
-        if (tabUrl == null) return
-        dataClearingTrigger.clearData(setOf(ClearableData.DuckChats.SelectedForMode(setOf(tabUrl), browserMode)))
+    private suspend fun clearDuckAiChatsIfNeeded(tabUrls: Set<String>, browserMode: BrowserMode) {
+        if (tabUrls.isEmpty()) return
+        dataClearingTrigger.clearData(setOf(ClearableData.DuckChats.SelectedForMode(tabUrls, browserMode)))
     }
 
     override suspend fun clearDataUsingManualFireOptions(

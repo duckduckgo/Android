@@ -16,7 +16,9 @@
 
 package com.duckduckgo.app.global.view
 
+import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.cash.turbine.Event
 import app.cash.turbine.test
 import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.browser.api.WebViewCapabilityChecker
@@ -41,7 +43,11 @@ import com.duckduckgo.app.settings.clear.FireClearOption
 import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelParameter.FIRE_ANIMATION
+import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Count
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
+import com.duckduckgo.app.tabs.inactive.FakeInactiveTabsPolicy
+import com.duckduckgo.app.tabs.inactive.InactiveTabsRule
+import com.duckduckgo.app.tabs.inactive.NOW
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browsermode.api.BrowserMode
@@ -50,15 +56,18 @@ import com.duckduckgo.browsermode.api.FireModeAvailability
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.dataclearing.api.fire.FireDialogProvider.FireDialogOrigin
+import com.duckduckgo.dataclearing.api.fire.FireDialogProvider.FireDialogOrigin.InactiveTabs
 import com.duckduckgo.downloads.api.DownloadsRepository
 import com.duckduckgo.downloads.api.model.DownloadItem
 import com.duckduckgo.downloads.store.DownloadStatus
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -68,11 +77,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
 @RunWith(AndroidJUnit4::class)
@@ -98,6 +110,7 @@ class SingleTabFireDialogViewModelTest {
     private val mockDownloadsRepository: DownloadsRepository = mock()
     private val mockDuckChat: DuckChat = mock()
     private val mockDuckAiChatStore: DuckAiChatStore = mock()
+    private val inactiveTabsPolicy = FakeInactiveTabsPolicy(InactiveTabsRule.MoveAfter(days = 21, cutoff = NOW.minusDays(21)))
     private val selectedTabFlow = MutableStateFlow<TabEntity?>(null)
 
     @Before
@@ -139,6 +152,7 @@ class SingleTabFireDialogViewModelTest {
         duckChat = mockDuckChat,
         browserMode = browserMode,
         duckAiChatStore = mockDuckAiChatStore,
+        inactiveTabsPolicy = inactiveTabsPolicy,
     )
 
     // region Initialization
@@ -2371,6 +2385,244 @@ class SingleTabFireDialogViewModelTest {
         assertFalse(state.isChatsSubtitleVisible)
         assertTrue(state.isDataClearingSettingsButtonVisible)
     }
+
+    // endregion
+
+    // region Inactive tabs
+
+    @Test
+    fun `when opened for inactive tabs then only the delete button and the site data line are shown`() = runTest {
+        givenChatsSubtitleEligible()
+        whenever(mockWebViewCapabilityChecker.isSupported(DeleteBrowsingData)).thenReturn(true)
+        whenever(mockDownloadsRepository.getDownloads()).thenReturn(listOf(startedDownload()))
+
+        val state = loadedStateFor(inactiveTabs("old1", "old2"))
+
+        assertEquals(
+            SingleTabFireDialogViewModel.TitleSource.Plural(R.plurals.inactiveTabsFireDialogTitle, count = 2),
+            state.stateData.titleSource,
+        )
+        assertTrue(state.isDeleteAllButtonVisible)
+        assertTrue(state.isInactiveTabsDeletion)
+        assertTrue(state.isSiteDataSubtitleVisible)
+        assertFalse(state.isDeleteThisTabButtonVisible)
+        assertFalse(state.isDownloadsSubtitleVisible)
+        assertFalse(state.isChatsSubtitleVisible)
+        assertFalse(state.isDataClearingSettingsButtonVisible)
+    }
+
+    @Test
+    fun `when site data line reached its limit then it is still shown for inactive tabs`() = runTest {
+        whenever(mockSettingsDataStore.singleTabFireDialogShownCount).thenReturn(2)
+
+        assertTrue(loadedStateFor(inactiveTabs("old1")).isSiteDataSubtitleVisible)
+    }
+
+    @Test
+    fun `when opened for inactive tabs then the limited subtitles are not counted as shown`() = runTest {
+        testee = createViewModel()
+        testee.setOrigin(inactiveTabs("old1"))
+
+        testee.commands().test {
+            assertEquals(Command.OnShow, awaitItem())
+            cancelAndConsumeRemainingEvents()
+        }
+
+        verify(mockSettingsDataStore, never()).singleTabFireDialogShownCount = any()
+        verify(mockSettingsDataStore, never()).fireDialogChatsSubtitleShownCount = any()
+    }
+
+    @Test
+    fun `when inactive tabs deleted then the clear is started, animated and completed without restart`() = runTest {
+        givenRegularTabs()
+
+        assertEquals(
+            listOf(Command.OnClearStarted, Command.PlayAnimation, Command.OnSingleTabClearComplete),
+            commandsAfterDeletingInactiveTabs("old1", "old2"),
+        )
+
+        assertFalse(testee.shouldRestartAfterClearing)
+        verify(mockDataClearing).clearTabsData(listOf("old1", "old2"))
+        verify(mockDataClearing, never()).clearDataUsingManualFireOptions(any(), any(), any())
+    }
+
+    @Test
+    fun `when a tab of the sheet is no longer inactive then it is not burned`() = runTest {
+        givenRegularTabs(selectedTabId = "old2")
+
+        commandsAfterDeletingInactiveTabs("old1", "old2", "recent", "neverUsed", "closed")
+
+        verify(mockDataClearing).clearTabsData(listOf("old1"))
+    }
+
+    @Test
+    fun `when an inactive tab is not on the sheet then it is not burned`() = runTest {
+        givenRegularTabs()
+
+        commandsAfterDeletingInactiveTabs("old1")
+
+        verify(mockDataClearing).clearTabsData(listOf("old1"))
+    }
+
+    @Test
+    fun `when none of the tabs is inactive any more then the sheet closes and nothing is burned`() = runTest {
+        givenRegularTabs()
+
+        assertEquals(listOf(Command.OnCancel), commandsAfterDeletingInactiveTabs("recent"))
+
+        assertNothingBurned()
+    }
+
+    @Test
+    fun `when inactive tabs are turned off while the sheet is open then nothing is burned`() = runTest {
+        givenRegularTabs()
+        inactiveTabsPolicy.currentRule.value = InactiveTabsRule.Unavailable
+
+        assertEquals(listOf(Command.OnCancel), commandsAfterDeletingInactiveTabs("old1", "old2"))
+
+        assertNothingBurned()
+    }
+
+    @Test
+    fun `when site data clearing is not supported then it is reported`() = runTest {
+        givenRegularTabs()
+
+        val commands = commandsAfterDeletingInactiveTabs("old1", result = ClearDataResult.FeatureNotSupported)
+
+        assertEquals(Command.OnSingleTabClearFeatureNotSupported, commands.last())
+        verify(mockDataClearingWideEvent).finishFailure("feature_not_supported")
+    }
+
+    @Test
+    fun `when site data clearing fails then an error is reported`() = runTest {
+        givenRegularTabs()
+        val exception = IllegalStateException("failed")
+
+        val commands = commandsAfterDeletingInactiveTabs("old1", result = ClearDataResult.Error(exception))
+
+        assertEquals(Command.OnSingleTabClearError, commands.last())
+        verify(mockDataClearingWideEvent).finishFailure(exception)
+        verify(mockDataClearingWideEvent, never()).finishSuccess()
+    }
+
+    @Test
+    fun `when deleting inactive tabs throws then an error is reported`() = runTest {
+        givenRegularTabs()
+        val exception = IllegalStateException("failed")
+        whenever(mockDataClearing.clearTabsData(any())).thenThrow(exception)
+        testee = createViewModel()
+        testee.setOrigin(inactiveTabs("old1"))
+
+        testee.commands().test {
+            testee.onDeleteInactiveTabsClicked()
+            assertEquals(Command.OnSingleTabClearError, cancelAndConsumeRemainingEvents().commands().last())
+        }
+
+        verify(mockDataClearingWideEvent).finishFailure(exception)
+    }
+
+    @Test
+    fun `when inactive tabs deleted then the wide event wraps the burn`() = runTest {
+        givenRegularTabs()
+        whenever(mockTabRepository.getOpenTabCount()).thenReturn(4)
+
+        commandsAfterDeletingInactiveTabs("old1")
+
+        inOrder(mockDataClearingWideEvent, mockDataClearing) {
+            verify(mockDataClearingWideEvent).start(
+                entryPoint = DataClearingWideEvent.EntryPoint.INACTIVE_TABS_BURN,
+                clearOptions = setOf(FireClearOption.TABS, FireClearOption.DATA, FireClearOption.DUCKAI_CHATS),
+                browserMode = BrowserMode.REGULAR,
+                tabType = null,
+                tabCount = 4,
+            )
+            verify(mockDataClearing).clearTabsData(listOf("old1"))
+            verify(mockDataClearingWideEvent).finishSuccess()
+        }
+    }
+
+    @Test
+    fun `when the host finishes while inactive tabs are deleted then the burn still completes`() = runTest {
+        givenRegularTabs()
+        var burnCompleted = false
+        testee = createViewModel()
+        whenever(mockDataClearing.clearTabsData(any())).doSuspendableAnswer {
+            testee.viewModelScope.cancel()
+            yield()
+            burnCompleted = true
+            ClearDataResult.Success
+        }
+        testee.setOrigin(inactiveTabs("old1"))
+
+        testee.onDeleteInactiveTabsClicked()
+
+        assertTrue(burnCompleted)
+        verify(mockDataClearingWideEvent).finishSuccess()
+    }
+
+    @Test
+    fun `when inactive tabs deleted then the pixel reports the source and how many tabs were burned`() = runTest {
+        givenRegularTabs()
+
+        commandsAfterDeletingInactiveTabs("old1", "old2", "recent", source = InactiveTabs.Source.TAB_SWITCHER)
+        commandsAfterDeletingInactiveTabs("old1", source = InactiveTabs.Source.INACTIVE_TABS_SCREEN)
+
+        val fromSwitcher = mapOf("source" to "banner_menu", "count_bucket" to "2_5")
+        verify(mockPixel).fire("inactive_tabs_deleted_count", fromSwitcher, type = Count)
+        verify(mockPixel).fire("inactive_tabs_deleted_daily", fromSwitcher, type = Daily())
+        val fromScreen = mapOf("source" to "view_fire_button", "count_bucket" to "1")
+        verify(mockPixel).fire("inactive_tabs_deleted_count", fromScreen, type = Count)
+        verify(mockPixel).fire("inactive_tabs_deleted_daily", fromScreen, type = Daily())
+    }
+
+    private fun inactiveTabs(
+        vararg tabIds: String,
+        source: InactiveTabs.Source = InactiveTabs.Source.INACTIVE_TABS_SCREEN,
+    ) = InactiveTabs(tabIds.toList(), source)
+
+    private suspend fun givenRegularTabs(selectedTabId: String = "recent") {
+        val tabs = listOf(
+            TabEntity(tabId = "old1", lastAccessTime = NOW.minusDays(30)),
+            TabEntity(tabId = "old2", lastAccessTime = NOW.minusDays(40)),
+            TabEntity(tabId = "recent", lastAccessTime = NOW.minusDays(1)),
+            TabEntity(tabId = "neverUsed", lastAccessTime = null),
+        )
+        whenever(mockTabRepository.getTabs()).thenReturn(tabs)
+        whenever(mockTabRepository.getSelectedTab()).thenReturn(tabs.first { it.tabId == selectedTabId })
+    }
+
+    private suspend fun commandsAfterDeletingInactiveTabs(
+        vararg tabIds: String,
+        source: InactiveTabs.Source = InactiveTabs.Source.INACTIVE_TABS_SCREEN,
+        result: ClearDataResult = ClearDataResult.Success,
+    ): List<Command> {
+        whenever(mockDataClearing.clearTabsData(any())).thenReturn(result)
+        testee = createViewModel()
+        testee.setOrigin(inactiveTabs(*tabIds, source = source))
+        lateinit var commands: List<Command>
+        testee.commands().test {
+            testee.onDeleteInactiveTabsClicked()
+            commands = cancelAndConsumeRemainingEvents().commands()
+        }
+        return commands
+    }
+
+    private fun List<Event<Command>>.commands() = filterIsInstance<Event.Item<Command>>().map { it.value } - Command.OnShow
+
+    private suspend fun assertNothingBurned() {
+        verifyNoInteractions(mockDataClearing)
+        verifyNoInteractions(mockDataClearingWideEvent)
+        verify(mockPixel, never()).fire(eq("inactive_tabs_deleted_count"), any(), any(), any())
+    }
+
+    private fun startedDownload() = DownloadItem(
+        downloadId = 1L,
+        downloadStatus = DownloadStatus.STARTED,
+        fileName = "file.zip",
+        contentLength = 1000L,
+        createdAt = "2025-12-15",
+        filePath = "/path/file.zip",
+    )
 
     // endregion
 }

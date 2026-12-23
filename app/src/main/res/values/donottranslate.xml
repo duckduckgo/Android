@@ -86,6 +86,10 @@
         <item quantity="one" instruction="%1$d is the number of chats the user is about to delete.">Delete %1$d chat?</item>
         <item quantity="other" instruction="%1$d is the number of chats the user is about to delete.">Delete %1$d chats?</item>
     </plurals>
+    <plurals name="inactiveTabsFireDialogTitle">
+        <item quantity="one" instruction="%1$d is the number of inactive tabs the user is about to delete.">Delete %1$d tab and site data?</item>
+        <item quantity="other" instruction="%1$d is the number of inactive tabs the user is about to delete.">Delete %1$d tabs and site data?</item>
+    </plurals>
 
     <!-- Device migration (shown once after the user moved their data from their previous phone to this one) -->
     <string name="deviceMigrationDefaultBrowserTitle" instruction="Moving to a new phone made another app the default browser">Your phone switched your default browser</string>

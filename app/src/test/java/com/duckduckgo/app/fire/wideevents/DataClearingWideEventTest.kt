@@ -89,7 +89,7 @@ class DataClearingWideEventTest {
             metadata = mapOf("clear_options" to "tabs,data", "browser_mode" to "regular"),
             cleanupPolicy = OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
             samplingProbability = 0.05f,
-            definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
+            definition = WideEventDefinition(version = Version(minor = 1, patch = 1)),
         )
         verify(wideEventClient).intervalStart(
             wideEventId = 123L,
@@ -111,7 +111,7 @@ class DataClearingWideEventTest {
             metadata = mapOf("clear_options" to "tabs", "browser_mode" to "fire"),
             cleanupPolicy = OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
             samplingProbability = 0.05f,
-            definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
+            definition = WideEventDefinition(version = Version(minor = 1, patch = 1)),
         )
     }
 
@@ -139,7 +139,7 @@ class DataClearingWideEventTest {
             ),
             cleanupPolicy = OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
             samplingProbability = 0.05f,
-            definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
+            definition = WideEventDefinition(version = Version(minor = 1, patch = 1)),
         )
     }
 
@@ -162,7 +162,7 @@ class DataClearingWideEventTest {
                 metadata = mapOf("clear_options" to "", "browser_mode" to "regular", "tab_count" to bucket),
                 cleanupPolicy = OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
                 samplingProbability = 0.05f,
-                definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
+                definition = WideEventDefinition(version = Version(minor = 1, patch = 1)),
             )
         }
     }
@@ -180,7 +180,7 @@ class DataClearingWideEventTest {
             metadata = mapOf("clear_options" to "", "browser_mode" to "regular"),
             cleanupPolicy = OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
             samplingProbability = 0.05f,
-            definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
+            definition = WideEventDefinition(version = Version(minor = 1, patch = 1)),
         )
     }
 
@@ -198,7 +198,7 @@ class DataClearingWideEventTest {
             metadata = mapOf("clear_options" to "duckai_chats", "browser_mode" to "regular"),
             cleanupPolicy = OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
             samplingProbability = 0.05f,
-            definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
+            definition = WideEventDefinition(version = Version(minor = 1, patch = 1)),
         )
     }
 
@@ -216,7 +216,7 @@ class DataClearingWideEventTest {
             metadata = mapOf("clear_options" to "tabs,data,duckai_chats", "browser_mode" to "regular"),
             cleanupPolicy = OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
             samplingProbability = 0.05f,
-            definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
+            definition = WideEventDefinition(version = Version(minor = 1, patch = 1)),
         )
         verify(wideEventClient).intervalStart(
             wideEventId = 124L,

@@ -66,6 +66,7 @@ import com.duckduckgo.common.utils.FragmentViewModelFactory
 import com.duckduckgo.common.utils.extensions.preventWidows
 import com.duckduckgo.dataclearing.api.fire.FireDialog
 import com.duckduckgo.dataclearing.api.fire.FireDialogProvider
+import com.duckduckgo.dataclearing.api.fire.FireDialogProvider.FireDialogOrigin.InactiveTabs
 import com.duckduckgo.di.android.support.AndroidSupportInjection
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.navigation.api.GlobalActivityStarter
@@ -90,6 +91,7 @@ private const val ARG_TAB_ID = "tabId"
 private const val ARG_SELECTED_CHAT_URLS = "selectedChatUrls"
 private const val ARG_CHAT_URL = "chatUrl"
 private const val ARG_INACTIVE_TAB_IDS = "inactiveTabIds"
+private const val ARG_INACTIVE_TABS_SOURCE = "inactiveTabsSource"
 internal const val ORIGIN_BROWSER = "Browser"
 internal const val ORIGIN_SETTINGS = "Settings"
 internal const val ORIGIN_TAB_SWITCHER = "TabSwitcher"
@@ -225,7 +227,7 @@ class SingleTabFireDialog : BottomSheetDialogFragment(), FireDialog {
         when (arguments?.getString(ARG_ORIGIN)) {
             ORIGIN_CHAT_HISTORY -> viewModel.onDeleteSelectedChatsClicked()
             ORIGIN_CHAT_AUTOCOMPLETE -> viewModel.onDeleteSingleChatClicked()
-            ORIGIN_INACTIVE_TABS -> viewModel.onCancel()
+            ORIGIN_INACTIVE_TABS -> viewModel.onDeleteInactiveTabsClicked()
             else -> viewModel.onDeleteAllClicked()
         }
     }
@@ -266,7 +268,7 @@ class SingleTabFireDialog : BottomSheetDialogFragment(), FireDialog {
             is Command.OnShow -> sendFragmentResult(FireDialog.EVENT_ON_SHOW)
             is Command.OnCancel -> {
                 sendFragmentResult(FireDialog.EVENT_ON_CANCEL, arguments?.getString(ARG_ORIGIN))
-                dismiss()
+                dismissAllowingStateLoss()
             }
             is Command.OnClearStarted -> {
                 if (viewModel.shouldRestartAfterClearing) {
@@ -342,7 +344,7 @@ class SingleTabFireDialog : BottomSheetDialogFragment(), FireDialog {
             if (state.isInChatSelectionMode) {
                 binding.deleteAllPrimaryButton.text =
                     requireContext().getString(R.string.singleTabFireDialogDeleteChats)
-            } else if (state.isSingleChatDeletion) {
+            } else if (state.isSingleChatDeletion || state.isInactiveTabsDeletion) {
                 binding.deleteAllPrimaryButton.text =
                     requireContext().getString(com.duckduckgo.mobile.android.R.string.delete)
             }
@@ -527,7 +529,10 @@ class SingleTabFireDialog : BottomSheetDialogFragment(), FireDialog {
                 }
             }
             ORIGIN_INACTIVE_TABS -> {
-                FireDialogProvider.FireDialogOrigin.InactiveTabs(arguments?.getStringArrayList(ARG_INACTIVE_TAB_IDS).orEmpty())
+                InactiveTabs(
+                    tabIds = requireArguments().getStringArrayList(ARG_INACTIVE_TAB_IDS).orEmpty(),
+                    source = InactiveTabs.Source.valueOf(requireArguments().getString(ARG_INACTIVE_TABS_SOURCE).orEmpty()),
+                )
             }
             else -> FireDialogProvider.FireDialogOrigin.Browser
         }
@@ -542,7 +547,8 @@ class SingleTabFireDialog : BottomSheetDialogFragment(), FireDialog {
                     ARG_SELECTED_CHAT_URLS to (origin as? FireDialogProvider.FireDialogOrigin.ChatHistory)
                         ?.selectedChatUrls?.let { ArrayList(it) },
                     ARG_CHAT_URL to (origin as? FireDialogProvider.FireDialogOrigin.ChatAutocomplete)?.chatUrl,
-                    ARG_INACTIVE_TAB_IDS to (origin as? FireDialogProvider.FireDialogOrigin.InactiveTabs)?.tabIds?.let { ArrayList(it) },
+                    ARG_INACTIVE_TAB_IDS to (origin as? InactiveTabs)?.tabIds?.let { ArrayList(it) },
+                    ARG_INACTIVE_TABS_SOURCE to (origin as? InactiveTabs)?.source?.name,
                 )
             }
         }
@@ -555,7 +561,7 @@ class SingleTabFireDialog : BottomSheetDialogFragment(), FireDialog {
             is FireDialogProvider.FireDialogOrigin.Hatch -> ORIGIN_HATCH
             is FireDialogProvider.FireDialogOrigin.ChatHistory -> ORIGIN_CHAT_HISTORY
             is FireDialogProvider.FireDialogOrigin.ChatAutocomplete -> ORIGIN_CHAT_AUTOCOMPLETE
-            is FireDialogProvider.FireDialogOrigin.InactiveTabs -> ORIGIN_INACTIVE_TABS
+            is InactiveTabs -> ORIGIN_INACTIVE_TABS
         }
     }
 }

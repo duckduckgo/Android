@@ -39,6 +39,13 @@ import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelParameter.FIRE_ANIMATION
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
+import com.duckduckgo.app.tabs.inactive.InactiveTabsFireSource
+import com.duckduckgo.app.tabs.inactive.InactiveTabsPixelName
+import com.duckduckgo.app.tabs.inactive.InactiveTabsPixelParameter
+import com.duckduckgo.app.tabs.inactive.InactiveTabsPolicy
+import com.duckduckgo.app.tabs.inactive.affectedTabsBucket
+import com.duckduckgo.app.tabs.inactive.fireInactiveTabs
+import com.duckduckgo.app.tabs.inactive.isInactive
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browsermode.api.BrowserMode
@@ -50,11 +57,13 @@ import com.duckduckgo.dataclearing.api.fire.FireDialogProvider.FireDialogOrigin
 import com.duckduckgo.dataclearing.api.fire.FireDialogProvider.FireDialogOrigin.Browser
 import com.duckduckgo.dataclearing.api.fire.FireDialogProvider.FireDialogOrigin.DuckAiContextualChat
 import com.duckduckgo.dataclearing.api.fire.FireDialogProvider.FireDialogOrigin.Hatch
+import com.duckduckgo.dataclearing.api.fire.FireDialogProvider.FireDialogOrigin.InactiveTabs
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.downloads.api.DownloadsRepository
 import com.duckduckgo.downloads.store.DownloadStatus
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -93,6 +102,7 @@ class SingleTabFireDialogViewModel @Inject constructor(
     private val duckChat: DuckChat,
     private val browserMode: BrowserMode,
     private val duckAiChatStore: DuckAiChatStore,
+    private val inactiveTabsPolicy: InactiveTabsPolicy,
 ) : ViewModel() {
 
     private val isFireMode: Boolean get() = browserMode == BrowserMode.FIRE
@@ -149,18 +159,7 @@ class SingleTabFireDialogViewModel @Inject constructor(
                 type = Daily(),
             )
 
-            val (selectedFireAnimation, fireAnimationEnabled) = withContext(dispatcherProvider.io()) {
-                settingsDataStore.selectedFireAnimation to settingsDataStore.fireAnimationEnabled
-            }
-
-            pixel.enqueueFire(
-                pixel = FIRE_DIALOG_ANIMATION,
-                parameters = mapOf(FIRE_ANIMATION to selectedFireAnimation.getPixelValue()),
-            )
-
-            if (fireAnimationEnabled) {
-                command.send(Command.PlayAnimation)
-            }
+            playFireAnimationIfEnabled()
 
             withContext(dispatcherProvider.io()) {
                 fireButtonStore.incrementFireButtonUseCount()
@@ -283,18 +282,7 @@ class SingleTabFireDialogViewModel @Inject constructor(
 
             command.send(Command.OnClearStarted)
 
-            val (selectedFireAnimation, fireAnimationEnabled) = withContext(dispatcherProvider.io()) {
-                settingsDataStore.selectedFireAnimation to settingsDataStore.fireAnimationEnabled
-            }
-
-            pixel.enqueueFire(
-                pixel = FIRE_DIALOG_ANIMATION,
-                parameters = mapOf(FIRE_ANIMATION to selectedFireAnimation.getPixelValue()),
-            )
-
-            if (fireAnimationEnabled) {
-                command.send(Command.PlayAnimation)
-            }
+            playFireAnimationIfEnabled()
 
             val isContextualChatClear = origin.value == DuckAiContextualChat
             val stateData = (viewState.value as? ViewState.Loaded)?.stateData
@@ -343,28 +331,108 @@ class SingleTabFireDialogViewModel @Inject constructor(
                 }
             }
 
-            when (result) {
-                is ClearDataResult.FeatureNotSupported -> {
-                    dataClearingWideEvent.finishFailure("feature_not_supported")
-                    command.send(Command.OnSingleTabClearFeatureNotSupported)
+            finishTabClear(result) {
+                if (!isContextualChatClear) {
+                    // in case of contextual chat the origin tab is never closed, don't need this
+                    waitForTabsToUpdate(target?.first)
                 }
-                is ClearDataResult.Success -> {
-                    dataClearingWideEvent.finishSuccess()
-                    if (!isContextualChatClear) {
-                        // in case of contextual chat the origin tab is never closed, don't need this
-                        waitForTabsToUpdate(target?.first)
+            }
+        }
+    }
+
+    fun onDeleteInactiveTabsClicked() {
+        val inactiveTabs = origin.value as? InactiveTabs ?: return
+        shouldRestartAfterClearing = false
+        viewModelScope.launch {
+            val tabIds = withContext(dispatcherProvider.io()) { stillInactive(inactiveTabs.tabIds) }
+            if (tabIds.isEmpty()) {
+                command.send(Command.OnCancel)
+                return@launch
+            }
+
+            fireDataClearingSurfacePixels()
+            pixel.fireInactiveTabs(
+                InactiveTabsPixelName.DELETED,
+                mapOf(
+                    InactiveTabsPixelParameter.SOURCE to inactiveTabs.source.toFireSource().pixelValue,
+                    InactiveTabsPixelParameter.COUNT_BUCKET to affectedTabsBucket(tabIds.size),
+                ),
+            )
+            command.send(Command.OnClearStarted)
+            playFireAnimationIfEnabled()
+
+            // The host may finish as soon as its tabs are gone. Their chats and history still have to be deleted.
+            withContext(NonCancellable) {
+                val result = withContext(dispatcherProvider.io()) {
+                    dataClearingWideEvent.start(
+                        entryPoint = DataClearingWideEvent.EntryPoint.INACTIVE_TABS_BURN,
+                        clearOptions = setOf(FireClearOption.TABS, FireClearOption.DATA, FireClearOption.DUCKAI_CHATS),
+                        browserMode = BrowserMode.REGULAR,
+                        tabCount = openTabCountFor(BrowserMode.REGULAR),
+                    )
+                    try {
+                        dataClearing.clearTabsData(tabIds)
+                    } catch (e: Exception) {
+                        ClearDataResult.Error(e)
                     }
-                    command.send(Command.OnSingleTabClearComplete)
                 }
-                else -> {
-                    val error = (result as? ClearDataResult.Error)?.exception
-                    if (error != null) {
-                        dataClearingWideEvent.finishFailure(error)
-                    } else {
-                        dataClearingWideEvent.finishFailure("tab_not_found")
-                    }
-                    command.send(Command.OnSingleTabClearError)
+                finishTabClear(result)
+            }
+        }
+    }
+
+    private suspend fun stillInactive(tabIds: List<String>): List<String> {
+        val regularTabs = tabRepositoryProvider.forMode(BrowserMode.REGULAR)
+        val cutoff = inactiveTabsPolicy.inactiveCutoff()
+        val selectedTabId = regularTabs.getSelectedTab()?.tabId
+        val sheetTabIds = tabIds.toSet()
+        return regularTabs.getTabs()
+            .filter { it.tabId in sheetTabIds && it.isInactive(cutoff, selectedTabId) }
+            .map { it.tabId }
+    }
+
+    private fun InactiveTabs.Source.toFireSource() = when (this) {
+        InactiveTabs.Source.TAB_SWITCHER -> InactiveTabsFireSource.BANNER_MENU
+        InactiveTabs.Source.INACTIVE_TABS_SCREEN -> InactiveTabsFireSource.VIEW_FIRE_BUTTON
+    }
+
+    private suspend fun playFireAnimationIfEnabled() {
+        val (selectedFireAnimation, fireAnimationEnabled) = withContext(dispatcherProvider.io()) {
+            settingsDataStore.selectedFireAnimation to settingsDataStore.fireAnimationEnabled
+        }
+
+        pixel.enqueueFire(
+            pixel = FIRE_DIALOG_ANIMATION,
+            parameters = mapOf(FIRE_ANIMATION to selectedFireAnimation.getPixelValue()),
+        )
+
+        if (fireAnimationEnabled) {
+            command.send(Command.PlayAnimation)
+        }
+    }
+
+    private suspend fun finishTabClear(
+        result: ClearDataResult?,
+        beforeSuccess: suspend () -> Unit = {},
+    ) {
+        when (result) {
+            is ClearDataResult.FeatureNotSupported -> {
+                dataClearingWideEvent.finishFailure("feature_not_supported")
+                command.send(Command.OnSingleTabClearFeatureNotSupported)
+            }
+            is ClearDataResult.Success -> {
+                dataClearingWideEvent.finishSuccess()
+                beforeSuccess()
+                command.send(Command.OnSingleTabClearComplete)
+            }
+            else -> {
+                val error = (result as? ClearDataResult.Error)?.exception
+                if (error != null) {
+                    dataClearingWideEvent.finishFailure(error)
+                } else {
+                    dataClearingWideEvent.finishFailure("tab_not_found")
                 }
+                command.send(Command.OnSingleTabClearError)
             }
         }
     }
@@ -374,7 +442,7 @@ class SingleTabFireDialogViewModel @Inject constructor(
         pixel.fire(AppPixelName.FIRE_DIALOG_SHOWN, mapOf(Pixel.PixelParameter.BROWSER_MODE to browserMode.name.lowercase()))
 
         withContext(dispatcherProvider.io()) {
-            if (state?.isSiteDataSubtitleVisible == true) {
+            if (state?.isSiteDataSubtitleVisible == true && !state.isInactiveTabsDeletion) {
                 settingsDataStore.singleTabFireDialogShownCount++
             }
             if (state?.isChatsSubtitleVisible == true) {
@@ -384,9 +452,10 @@ class SingleTabFireDialogViewModel @Inject constructor(
     }
 
     private suspend fun mapToViewState(dialogOrigin: FireDialogOrigin): ViewState.Loaded {
-        // Non-tab origins skip the tab/download/WebView probes — there's no tab to reason about.
+        // These origins skip the tab/download/WebView probes — the selected tab has no bearing on them.
         val isTabAware = dialogOrigin !is FireDialogOrigin.ChatHistory &&
-            dialogOrigin !is FireDialogOrigin.ChatAutocomplete
+            dialogOrigin !is FireDialogOrigin.ChatAutocomplete &&
+            dialogOrigin !is InactiveTabs
 
         val isDuckAiChatsSelected =
             isTabAware && fireDataStore.isManualClearOptionSelected(FireClearOption.DUCKAI_CHATS)
@@ -413,6 +482,10 @@ class SingleTabFireDialogViewModel @Inject constructor(
                 pluralsId = R.plurals.fireDialogDeleteCountTitle,
                 count = dialogOrigin.count,
             )
+            is InactiveTabs -> TitleSource.Plural(
+                pluralsId = R.plurals.inactiveTabsFireDialogTitle,
+                count = dialogOrigin.tabIds.size,
+            )
             is FireDialogOrigin.ChatAutocomplete -> TitleSource.Static(R.string.singleTabFireDialogTitleDuckAi)
             else -> {
                 val titleResId = when {
@@ -431,7 +504,8 @@ class SingleTabFireDialogViewModel @Inject constructor(
                 isSingleTabEnabled = isDeleteBrowsingDataSupported,
                 isDuckAiTab = isDuckAiTab,
                 tabCount = tabCount,
-                isSiteDataSubtitleEligible = isTabAware && shownCount < DIALOG_WARNING_MESSAGE_SHOWN_LIMIT,
+                isSiteDataSubtitleEligible = dialogOrigin is InactiveTabs ||
+                    (isTabAware && shownCount < DIALOG_WARNING_MESSAGE_SHOWN_LIMIT),
                 isDownloadsSubtitleEligible = downloads.any { download -> download.downloadStatus == DownloadStatus.STARTED },
                 isFirePictogramVisible = settingsDataStore.fireAnimationEnabled,
                 titleSource = titleSource,
@@ -493,6 +567,9 @@ class SingleTabFireDialogViewModel @Inject constructor(
             val isSingleChatDeletion: Boolean
                 get() = origin is FireDialogOrigin.ChatAutocomplete
 
+            val isInactiveTabsDeletion: Boolean
+                get() = origin is InactiveTabs
+
             val isDeleteThisTabButtonVisible: Boolean
                 get() = (stateData.isSingleTabEnabled && origin == Browser) ||
                     origin == DuckAiContextualChat ||
@@ -516,9 +593,12 @@ class SingleTabFireDialogViewModel @Inject constructor(
                     !isSiteDataSubtitleVisible &&
                     !isDownloadsSubtitleVisible
 
-            /** Settings opens the sheet from Data Clearing itself, so the button would lead back to the same screen. */
+            /**
+             * Settings opens the sheet from Data Clearing itself, so the button would lead back to the same screen.
+             * Deleting inactive tabs always takes the tabs and their site data, whatever the settings say.
+             */
             val isDataClearingSettingsButtonVisible: Boolean
-                get() = origin != FireDialogOrigin.Settings
+                get() = origin != FireDialogOrigin.Settings && !isInactiveTabsDeletion
 
             data class StateData(
                 val isDuckAiChatsSelected: Boolean = false,

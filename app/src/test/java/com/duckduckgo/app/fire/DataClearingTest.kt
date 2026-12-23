@@ -65,10 +65,13 @@ import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
@@ -1188,6 +1191,106 @@ class DataClearingTest {
 
         verify(mockClearDataAction).clearDataForSpecificDomains(eq(setOf("example.com")))
         verify(mockNavigationHistory).removeHistoryForTab("tab1")
+    }
+
+    // --- clearTabsData ---
+
+    @Test
+    fun `clearTabsData clears site data, deletes the tabs, then clears the chats and history those tabs had`() = runTest {
+        configureManualOptions(setOf(FireClearOption.DUCKAI_CHATS))
+        givenTab("tab1", url = "https://duck.ai/chat?chatID=a", visitedSites = setOf("duck.ai", "shared.com"), contextualChatUrl = null)
+        givenTab(
+            "tab2",
+            url = "https://example.com",
+            visitedSites = setOf("example.com", "shared.com"),
+            contextualChatUrl = "https://duck.ai/chat?chatID=b",
+        )
+
+        val result = testee.clearTabsData(listOf("tab1", "tab2"))
+
+        assertEquals(ClearDataResult.Success, result)
+        inOrder(mockClearDataAction, mockDataClearingTrigger, mockTabRepository, mockNavigationHistory) {
+            verify(mockClearDataAction).clearDataForSpecificDomains(setOf("duck.ai", "shared.com", "example.com"))
+            verify(mockDataClearingTrigger).clearData(
+                setOf(
+                    ClearableData.Tabs.SingleForMode("tab1", BrowserMode.REGULAR),
+                    ClearableData.Tabs.SingleForMode("tab2", BrowserMode.REGULAR),
+                ),
+            )
+            verify(mockTabRepository).deleteTabs(listOf("tab1", "tab2"))
+            verify(mockDataClearingTrigger).clearData(
+                setOf(
+                    ClearableData.DuckChats.SelectedForMode(
+                        setOf("https://duck.ai/chat?chatID=a", "https://example.com"),
+                        BrowserMode.REGULAR,
+                    ),
+                ),
+            )
+            verify(mockDataClearingTrigger).clearData(
+                setOf(ClearableData.DuckChats.SelectedForMode(setOf("https://duck.ai/chat?chatID=b"), BrowserMode.REGULAR)),
+            )
+            verify(mockNavigationHistory).removeHistoryForTab("tab1")
+            verify(mockNavigationHistory).removeHistoryForTab("tab2")
+        }
+    }
+
+    @Test
+    fun `clearTabsData keeps contextual chats when chats are not selected in the manual options`() = runTest {
+        givenTab("tab1", url = null, visitedSites = emptySet(), contextualChatUrl = "https://duck.ai/chat?chatID=b")
+
+        testee.clearTabsData(listOf("tab1"))
+
+        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.Tabs.SingleForMode("tab1", BrowserMode.REGULAR)))
+        verifyNoMoreInteractions(mockDataClearingTrigger)
+    }
+
+    @Test
+    fun `clearTabsData deletes the tabs when their site data cannot be cleared`() = runTest {
+        givenTab("tab1", url = "https://example.com", visitedSites = setOf("example.com"), contextualChatUrl = null)
+        val results = listOf(ClearDataResult.FeatureNotSupported, ClearDataResult.Error(RuntimeException("test")))
+
+        results.forEach { expected ->
+            whenever(mockClearDataAction.clearDataForSpecificDomains(any())).thenReturn(expected)
+            assertEquals(expected, testee.clearTabsData(listOf("tab1")))
+        }
+
+        verify(mockTabRepository, times(2)).deleteTabs(listOf("tab1"))
+        verify(mockNavigationHistory, times(2)).removeHistoryForTab("tab1")
+    }
+
+    @Test
+    fun `clearTabsData closes the other tabs open on a burned chat`() = runTest {
+        val chatUrl = "https://duck.ai/chat?chatID=a"
+        givenTab("tab1", url = chatUrl, visitedSites = emptySet(), contextualChatUrl = null)
+        whenever(mockDuckChat.isDuckChatUrl(any())).thenReturn(true)
+        whenever(mockTabRepository.getTabs()).thenReturn(
+            listOf(TabEntity(tabId = "sameChat", url = "$chatUrl&extra=1"), TabEntity(tabId = "otherChat", url = "https://duck.ai/chat?chatID=c")),
+        )
+        val cleanupPlugin = DuckAiTabsCleanupPlugin(mockTabRepositoryProvider, mockFireModeAvailability, mockDuckChat)
+        whenever(mockDataClearingTrigger.clearData(any())).doSuspendableAnswer { cleanupPlugin.onClearData(it.getArgument(0)) }
+
+        testee.clearTabsData(listOf("tab1"))
+
+        inOrder(mockTabRepository) {
+            verify(mockTabRepository).deleteTabs(listOf("tab1"))
+            verify(mockTabRepository).deleteTabs(listOf("sameChat"))
+        }
+        verify(mockTabRepository, times(2)).deleteTabs(any())
+    }
+
+    private val deletedTabIds = mutableSetOf<String>()
+
+    /** Like the real stores, these forget a tab as soon as it is deleted. */
+    private suspend fun givenTab(
+        tabId: String,
+        url: String?,
+        visitedSites: Set<String>,
+        contextualChatUrl: String?,
+    ) {
+        doAnswer { deletedTabIds += it.getArgument<List<String>>(0) }.whenever(mockTabRepository).deleteTabs(any())
+        whenever(mockTabVisitedSitesRepository.getVisitedSites(tabId)).thenAnswer { if (tabId in deletedTabIds) emptySet() else visitedSites }
+        whenever(mockTabRepository.getTab(tabId)).thenAnswer { if (tabId in deletedTabIds) null else TabEntity(tabId = tabId, url = url) }
+        whenever(mockContextualDataStore.getTabChatUrl(tabId)).thenAnswer { if (tabId in deletedTabIds) null else contextualChatUrl }
     }
 
     // --- clearSelectedDuckAiChats ---
