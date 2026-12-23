@@ -58,6 +58,7 @@ import com.duckduckgo.app.browser.applinks.AppSchemeInterceptionFeature
 import com.duckduckgo.app.browser.certificates.rootstore.CertificateValidationState
 import com.duckduckgo.app.browser.certificates.rootstore.TrustedCertificateStore
 import com.duckduckgo.app.browser.cookies.ThirdPartyCookieManager
+import com.duckduckgo.app.browser.duckchat.entryPointForLinkOn
 import com.duckduckgo.app.browser.httpauth.WebViewHttpAuthStore
 import com.duckduckgo.app.browser.logindetection.DOMLoginDetector
 import com.duckduckgo.app.browser.logindetection.WebNavigationEvent
@@ -85,7 +86,6 @@ import com.duckduckgo.autofill.api.InternalTestUserChecker
 import com.duckduckgo.browser.api.JsInjectorPlugin
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.utils.AppUrl.ParamKey.QUERY
-import com.duckduckgo.common.utils.AppUrl.Url.HOST
 import com.duckduckgo.common.utils.ConflatedJob
 import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.common.utils.DispatcherProvider
@@ -93,7 +93,6 @@ import com.duckduckgo.common.utils.plugins.PluginPoint
 import com.duckduckgo.contentscopescripts.api.contentscopeExperiments.ContentScopeExperiments
 import com.duckduckgo.cookies.api.CookieManagerProvider
 import com.duckduckgo.duckchat.api.DuckChat
-import com.duckduckgo.duckchat.api.DuckChatEntryPoint
 import com.duckduckgo.malicioussiteprotection.api.MaliciousSiteProtection.Feed
 import com.duckduckgo.privacy.config.api.AmpLinks
 import com.duckduckgo.subscriptions.api.Subscriptions
@@ -395,7 +394,7 @@ class BrowserWebViewClient @Inject constructor(
 
                 is SpecialUrlDetector.UrlType.ShouldLaunchDuckChatLink -> {
                     runCatching {
-                        val entryPoint = duckChatEntryPointFor(webView.originalUrl)
+                        val entryPoint = duckChat.entryPointForLinkOn(webView.originalUrl, duckDuckGoUrlDetector)
                         val query = url.getQueryParameter(QUERY)
                         if (query != null) {
                             duckChat.openDuckChatWithPrefill(query, entryPoint)
@@ -455,7 +454,7 @@ class BrowserWebViewClient @Inject constructor(
                         webView.originalUrl?.toUri()?.let(duckChat::isDuckChatUrl) != true
                     ) {
                         duckChat.reportDuckChatEntry(
-                            entryPoint = duckChatEntryPointFor(webView.originalUrl),
+                            entryPoint = duckChat.entryPointForLinkOn(webView.originalUrl, duckDuckGoUrlDetector),
                             opensNewTab = false,
                             hasPrompt = url.getQueryParameter("prompt") == "1" && !url.getQueryParameter(QUERY).isNullOrBlank(),
                         )
@@ -539,20 +538,6 @@ class BrowserWebViewClient @Inject constructor(
             }
             return false
         }
-    }
-
-    private fun duckChatEntryPointFor(initiatingUrl: String?): DuckChatEntryPoint {
-        val isSerp = initiatingUrl?.let(duckDuckGoUrlDetector::isDuckDuckGoQueryUrl) == true
-        val initiatingUri = initiatingUrl?.toUri()
-        val isDdgRoot = initiatingUri?.run { host == HOST && (path.isNullOrEmpty() || path == "/") } == true
-        val isDuckAiPage = isDdgRoot && initiatingUri?.let(duckChat::isDuckChatUrl) == true
-        val isDdgHomepage = isDdgRoot && !isDuckAiPage
-        val entryPoint = when {
-            isSerp -> DuckChatEntryPoint.SERP
-            isDdgHomepage -> DuckChatEntryPoint.DDG_HOMEPAGE
-            else -> DuckChatEntryPoint.DIRECT_URL
-        }
-        return entryPoint
     }
 
     private fun shouldOverrideWebRequest(

@@ -188,6 +188,7 @@ import com.duckduckgo.app.browser.commands.NavigationCommand
 import com.duckduckgo.app.browser.customtabs.CustomTabPixelNames
 import com.duckduckgo.app.browser.customtabs.CustomTabsFeature
 import com.duckduckgo.app.browser.defaultbrowsing.prompts.AdditionalDefaultBrowserPrompts
+import com.duckduckgo.app.browser.duckchat.entryPointForLinkOn
 import com.duckduckgo.app.browser.duckchat.isEmptyDuckAiChat
 import com.duckduckgo.app.browser.duckplayer.DUCK_PLAYER_FEATURE_NAME
 import com.duckduckgo.app.browser.duckplayer.DUCK_PLAYER_PAGE_FEATURE_NAME
@@ -3878,6 +3879,7 @@ class BrowserTabViewModel @Inject constructor(
                     return true
                 }
                 duckAiSessionCallback.onExitIntent(tabId, DuckAiSessionExitTrigger.NEW_TAB_OPENED)
+                reportDuckAiLinkOpenedInNewTab(requiredAction.url)
                 command.value = GenerateWebViewPreviewImage
                 command.value = OpenInNewTab(query = requiredAction.url, sourceTabId = tabId)
                 true
@@ -3937,6 +3939,16 @@ class BrowserTabViewModel @Inject constructor(
                 false
             }
         }
+    }
+
+    private fun reportDuckAiLinkOpenedInNewTab(linkUrl: String) {
+        val isOnDuckAiPage = url?.toUri()?.let(duckChat::isDuckChatUrl) == true
+        if (isOnDuckAiPage || !duckChat.isDuckChatUrl(linkUrl.toUri())) return
+        duckChat.reportDuckChatEntry(
+            duckChat.entryPointForLinkOn(url, duckDuckGoUrlDetector),
+            opensNewTab = true,
+            hasPrompt = hasAutoSubmittedPrompt(linkUrl),
+        )
     }
 
     suspend fun openInNewBackgroundTab(url: String) {
