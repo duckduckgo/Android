@@ -6344,7 +6344,7 @@ class BrowserTabViewModel @Inject constructor(
             val emptyChats = tabRepository.getTabs().filter { duckChat.isEmptyDuckAiChat(it.url) }
             val emptyChat = emptyChats.firstOrNull { it.tabId == tabId } ?: emptyChats.firstOrNull()
             if (emptyChat != null) {
-                // On the empty chat itself, New Chat only focuses the input.
+                // On the empty chat itself, New Chat only focuses the input, so it doesn't count
                 if (emptyChat.tabId != tabId) {
                     duckChat.reportDuckChatEntry(entryPoint, opensNewTab = false, hasPrompt = false)
                 }
