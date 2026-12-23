@@ -231,7 +231,7 @@ class NewTabTransitionSelectionFlowTest {
 
     private fun viewModel(): BrowserViewModel {
         val repository: TabRepository = mock()
-        whenever(repository.flowTabs).thenReturn(tabs.asFlow())
+        whenever(repository.flowActiveTabs).thenReturn(tabs.asFlow())
         whenever(repository.flowSelectedTab).thenReturn(selectedTab.asFlow().distinctUntilChanged())
         whenever(repository.liveTabs).thenReturn(MutableLiveData())
         whenever(repository.liveSelectedTab).thenReturn(MutableLiveData())

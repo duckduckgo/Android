@@ -49,7 +49,7 @@ class BrowserNavigationBarViewModelTest {
 
     @Before
     fun setUp() {
-        whenever(tabRepositoryMock.flowTabs).thenReturn(flowOf(listOf(TabEntity("abc"))))
+        whenever(tabRepositoryMock.flowActiveTabs).thenReturn(flowOf(listOf(TabEntity("abc"))))
 
         testee = BrowserNavigationBarViewModel(
             pixel = pixelMock,
@@ -322,6 +322,20 @@ class BrowserNavigationBarViewModelTest {
             Assert.assertEquals(EnabledState.FIRE_BUTTON_ONLY, awaitItem().enabledState)
             testee.setFireButtonHighlight(false)
             Assert.assertEquals(EnabledState.NONE, awaitItem().enabledState)
+        }
+    }
+
+    @Test
+    fun `when some tabs are inactive, then count and unread dot only cover active tabs`() = runTest {
+        whenever(tabRepositoryMock.flowTabs).thenReturn(flowOf(listOf(TabEntity("active"), TabEntity("inactive", viewed = false))))
+        whenever(tabRepositoryMock.flowActiveTabs).thenReturn(flowOf(listOf(TabEntity("active"))))
+        testee = BrowserNavigationBarViewModel(pixelMock, tabRepositoryMock, coroutineTestRule.testDispatcherProvider, BrowserMode.REGULAR)
+
+        testee.viewState.test {
+            val viewState = expectMostRecentItem()
+            Assert.assertEquals(1, viewState.tabsCount)
+            Assert.assertFalse(viewState.hasUnreadTabs)
+            cancelAndIgnoreRemainingEvents()
         }
     }
 }

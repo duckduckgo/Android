@@ -221,7 +221,7 @@ class TabSwitcherViewModel @Inject constructor(
         tabRepositoryFlow.flatMapLatest { it.tabSwitcherData },
         duckAiFeatureState.showOmnibarShortcutOnNtpAndOnFocus,
         currentMode,
-        tabRepositoryProvider.forMode(BrowserMode.REGULAR).flowTabs.map { it.size },
+        tabRepositoryProvider.forMode(BrowserMode.REGULAR).flowActiveTabs.map { it.size },
     ) { viewState, tabItems, tabSwitcherData, showDuckAiButton, browserMode, regularTabCount ->
         viewState.copy(
             tabItems = tabItems,

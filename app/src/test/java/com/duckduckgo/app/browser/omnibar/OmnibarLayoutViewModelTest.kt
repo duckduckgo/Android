@@ -132,7 +132,7 @@ class OmnibarLayoutViewModelTest {
 
     @Before
     fun before() {
-        whenever(tabRepository.flowTabs).thenReturn(flowOf(emptyList()))
+        whenever(tabRepository.flowActiveTabs).thenReturn(flowOf(emptyList()))
         whenever(tabRepository.flowSelectedTab).thenReturn(selectedTabFlow)
         whenever(voiceSearchAvailability.shouldShowVoiceSearch(any(), any(), any(), any())).thenReturn(true)
         whenever(voiceSearchAvailability.observeVoiceSearchAvailability()).thenReturn(emptyFlow())
@@ -168,8 +168,22 @@ class OmnibarLayoutViewModelTest {
     }
 
     @Test
+    fun whenSomeTabsAreInactiveThenCountAndUnreadDotOnlyCoverActiveTabs() = runTest {
+        whenever(tabRepository.flowTabs).thenReturn(flowOf(listOf(TabEntity(tabId = "0"), TabEntity(tabId = "1", viewed = false))))
+        whenever(tabRepository.flowActiveTabs).thenReturn(flowOf(listOf(TabEntity(tabId = "0"))))
+
+        initializeViewModel()
+
+        testee.viewState.test {
+            val viewState = awaitItem()
+            assertEquals(1, viewState.tabCount)
+            assertFalse(viewState.hasUnreadTabs)
+        }
+    }
+
+    @Test
     fun whenViewModelAttachedAndTabsOpenedThenTabsRetrieved() = runTest {
-        whenever(tabRepository.flowTabs).thenReturn(flowOf(listOf(TabEntity(tabId = "0", position = 0))))
+        whenever(tabRepository.flowActiveTabs).thenReturn(flowOf(listOf(TabEntity(tabId = "0", position = 0))))
 
         initializeViewModel()
 

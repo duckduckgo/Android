@@ -77,6 +77,7 @@ class TabSwitcherNewTabTransitionFlowTest {
 
     private val repository: TabRepository = mock {
         on { flowTabs } doAnswer { flowOf(emptyList()) }
+        on { flowActiveTabs } doAnswer { flowOf(emptyList()) }
     }
     private val duckChat: DuckChat = mock()
     private var swiping = true

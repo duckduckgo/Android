@@ -148,7 +148,7 @@ class BrowserViewModelTest {
 
         doReturn(MutableLiveData<AppEnjoymentPromptOptions>()).whenever(mockAppEnjoymentPromptEmitter).promptType
         whenever(mockTabRepository.flowSelectedTab).thenReturn(selectedTabFlow)
-        whenever(mockTabRepository.flowTabs).thenReturn(tabsFlow)
+        whenever(mockTabRepository.flowActiveTabs).thenReturn(tabsFlow)
 
         configureSkipUrlConversionInNewTabState(enabled = true)
         fakeAndroidBrowserConfigFeature.showNTPAfterIdleReturn().setRawStoredState(State(enable = true))

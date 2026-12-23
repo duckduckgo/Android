@@ -213,7 +213,7 @@ class BrowserViewModel @Inject constructor(
 
     val selectedTabFlow: Flow<String> = if (isSelectedTabDebounceRemoved) distinctSelectedTabFlow else lastAccessedTabFlow
 
-    val tabsFlow: Flow<List<TabModel>> = tabRepository.flowTabs
+    val tabsFlow: Flow<List<TabModel>> = tabRepository.flowActiveTabs
         .map { tabs -> tabs.map { tab -> TabModel(tab.tabId, tab.url, tab.skipHome, tab.sourceTabId) } }
         .distinctUntilChanged()
 

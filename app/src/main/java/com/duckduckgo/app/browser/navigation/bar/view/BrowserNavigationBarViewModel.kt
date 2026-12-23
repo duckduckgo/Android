@@ -73,7 +73,7 @@ class BrowserNavigationBarViewModel @Inject constructor(
 
     val viewState = combine(
         _viewState.asStateFlow(),
-        tabRepository.flowTabs,
+        tabRepository.flowActiveTabs,
     ) { state, tabs ->
         state.copy(
             tabsCount = tabs.size,

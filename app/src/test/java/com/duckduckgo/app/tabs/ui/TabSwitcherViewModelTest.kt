@@ -241,6 +241,7 @@ class TabSwitcherViewModelTest {
     private fun initializeMockTabEntitesData() {
         runBlocking { whenever(mockTabRepository.getTabs()).thenReturn(tabList) }
         whenever(mockTabRepository.flowTabs).thenReturn(flowOf(tabList))
+        whenever(mockTabRepository.flowActiveTabs).thenReturn(flowOf(tabList))
         whenever(mockTabRepository.liveSelectedTab).thenReturn(liveData { tabList.first() })
         whenever(mockTabRepository.flowSelectedTab).thenReturn(flowOf(tabList.first()))
     }
@@ -2969,14 +2970,16 @@ class TabSwitcherViewModelTest {
     }
 
     @Test
-    fun `regularTabCount reflects regular repo tab count`() = runTest {
-        // @Before wires mockTabRepository.flowTabs to flowOf(tabList) and forMode(REGULAR) -> mockTabRepository
+    fun `regularTabCount counts only the active tabs of the regular repo`() = runTest {
+        val activeTabs = tabList.dropLast(1)
+        whenever(mockTabRepository.flowActiveTabs).thenReturn(flowOf(activeTabs))
+        initializeViewModel()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             testee.viewState.collect()
         }
         advanceUntilIdle()
 
-        assertEquals(tabList.size, testee.viewState.value.regularTabCount)
+        assertEquals(activeTabs.size, testee.viewState.value.regularTabCount)
     }
 
     @Test

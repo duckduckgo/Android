@@ -43,6 +43,7 @@ import com.duckduckgo.settings.api.AfterInactivitySettings
 import com.duckduckgo.settings.api.AfterInactivitySettingsDataProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -100,7 +101,9 @@ class NewTabReturnHatchViewModelTest {
     @Before
     fun setup() {
         whenever(mockTabRepository.flowTabs).thenReturn(tabsFlow)
+        whenever(mockTabRepository.flowActiveTabs).thenReturn(tabsFlow)
         whenever(mockFireTabRepository.flowTabs).thenReturn(fireTabsFlow)
+        whenever(mockFireTabRepository.flowActiveTabs).thenReturn(fireTabsFlow)
         whenever(mockNtpAfterIdleManager.isAfterIdleReturn).thenReturn(afterIdleReturnFlow)
         whenever(mockAfterInactivitySettingsDataProvider.settings).thenReturn(providerSettings)
         whenever(mockDuckChat.observeNativeInputNavBarEnabled()).thenReturn(navBarEnabledFlow)
@@ -532,6 +535,19 @@ class NewTabReturnHatchViewModelTest {
         testee.viewState.test {
             returnFromIdleWith(tab)
             assertFalse(expectMostRecentItem().showTabsButton)
+        }
+    }
+
+    @Test
+    fun whenSomeTabsAreInactiveThenViewStateCountsOnlyActiveTabs() = runTest {
+        val tab = TabEntity(tabId = "tab1", url = "https://example.com", title = "Example")
+        whenever(mockTabRepository.flowActiveTabs).thenReturn(flowOf(listOf(tab)))
+        whenever(mockTabRepository.flowTabs).thenReturn(flowOf(listOf(tab, TabEntity(tabId = "inactive"))))
+
+        testee.viewState.test {
+            assertEquals(1, expectMostRecentItem().tabs)
+            returnFromIdleWith(tab)
+            assertEquals(1, expectMostRecentItem().tabs)
         }
     }
 

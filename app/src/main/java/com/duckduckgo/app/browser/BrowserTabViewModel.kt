@@ -710,7 +710,7 @@ class BrowserTabViewModel @Inject constructor(
     @VisibleForTesting
     internal var suppressDuckAiOnboardingCta = false
     private var duckAiOnboardingCtaUnblockJob: Job? = null
-    val tabs: LiveData<List<TabEntity>> = tabRepository.liveTabs
+    val activeTabs: LiveData<List<TabEntity>> = tabRepository.flowActiveTabs.asLiveData()
     val liveSelectedTab: LiveData<TabEntity> = tabRepository.liveSelectedTab
     val command: SingleLiveEvent<Command> = SingleLiveEvent()
     private var refreshOnViewVisible = MutableStateFlow(true)

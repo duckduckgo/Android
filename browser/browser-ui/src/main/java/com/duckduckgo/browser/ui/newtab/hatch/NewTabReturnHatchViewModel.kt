@@ -132,11 +132,9 @@ class NewTabReturnHatchViewModel @Inject constructor(
     }
 
     // Driven by the captured [snapshot] target (not the live last-accessed flow) so the displayed tab
-    // is stable across the close/undo toggle. For a Regular target, flowTabs both supplies the live
-    // tabs count and gates visibility: the hatch hides as soon as the snapshot tab leaves the
+    // is stable across the close/undo toggle. flowTabs gates visibility: the hatch hides as soon as the snapshot tab leaves the
     // repository (burned, closed, or purged), so every live ViewModel instance stays in sync without
-    // per-instance burn tracking. For a Fire target, visibility tracks the fire repo's flowTabs,
-    // while the activity-mode repo supplies the tabs count shown in the tab button.
+    // per-instance burn tracking. The activity-mode repo's active tabs supply the count shown in the tab button.
     // The tabs button shows only when the address bar isn't search-only, which has no tabs entry here.
     // It is also hidden when the nav bar flag is on: those users get a tabs button in the input-mode
     // nav bar instead, so the hatch shouldn't duplicate it.
@@ -150,7 +148,7 @@ class NewTabReturnHatchViewModel @Inject constructor(
     val viewState = snapshot.flatMapLatest { (target, isSettled) ->
         if (target == null) {
             combine(
-                currentTabRepository.flowTabs,
+                currentTabRepository.flowActiveTabs,
                 shouldShowTabsButton,
                 afterInactivitySettingsDataProvider.settings,
             ) { tabs, showTabs, afterInactivitySettings ->
@@ -168,7 +166,7 @@ class NewTabReturnHatchViewModel @Inject constructor(
             combine(
                 pendingClose,
                 tabRepositoryProvider.forMode(target.mode).flowTabs,
-                currentTabRepository.flowTabs,
+                currentTabRepository.flowActiveTabs,
                 shouldShowTabsButton,
                 afterInactivitySettingsDataProvider.settings,
             ) { closed, targetTabs, activityTabs, showTabs, afterInactivitySettings ->

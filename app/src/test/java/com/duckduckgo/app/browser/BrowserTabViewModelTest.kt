@@ -899,6 +899,7 @@ class BrowserTabViewModelTest {
             whenever(mockDuckPlayer.observeUserPreferences()).thenReturn(flowOf(UserPreferences(false, Disabled)))
             whenever(mockDismissedCtaDao.dismissedCtas()).thenReturn(dismissedCtaDaoChannel.consumeAsFlow())
             whenever(mockTabRepository.flowTabs).thenReturn(flowOf(emptyList()))
+            whenever(mockTabRepository.flowActiveTabs).thenReturn(flowOf(emptyList()))
             whenever(mockTabRepository.getTabs()).thenReturn(emptyList())
             whenever(mockTabRepository.flowSelectedTab).thenReturn(flowSelectedTab)
             whenever(mockTabRepository.liveTabs).thenReturn(tabsLiveData)

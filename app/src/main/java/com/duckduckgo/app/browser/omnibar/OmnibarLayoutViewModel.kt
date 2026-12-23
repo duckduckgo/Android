@@ -143,7 +143,7 @@ class OmnibarLayoutViewModel @Inject constructor(
 
     val viewState = combine(
         _viewState,
-        tabRepository.flowTabs,
+        tabRepository.flowActiveTabs,
         addressBarTrackersAnimationManager.softwareRenderingModeEnabled,
     ) { state, tabs, useSoftwareRenderingMode ->
         state.copy(

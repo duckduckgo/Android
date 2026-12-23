@@ -1527,7 +1527,7 @@ class BrowserTabFragment :
             tabId = tabId,
             layoutInflater = layoutInflater,
             lifecycleOwner = viewLifecycleOwner,
-            tabs = viewModel.tabs,
+            tabs = viewModel.activeTabs,
             currentTabUrl = viewModel.siteLiveData.asFlow().map { it?.url },
             query = query,
             onSearchResultsPage = viewModel.isOnSearchResultsPage(),
@@ -3747,7 +3747,7 @@ class BrowserTabFragment :
     }
 
     private fun openInNewBackgroundTab() {
-        viewModel.tabs.removeObservers(this)
+        viewModel.activeTabs.removeObservers(this)
     }
 
     private fun showAppLinkSnackBar(appLink: SpecialUrlDetector.UrlType.AppLink) {
