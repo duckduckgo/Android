@@ -83,6 +83,7 @@ import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.app.tabs.inactive.EXTRA_CLOSED_TAB_IDS
 import com.duckduckgo.app.tabs.inactive.EXTRA_FIRE_ERROR_EVENT
 import com.duckduckgo.app.tabs.inactive.EXTRA_OPENED_TAB_ID
+import com.duckduckgo.app.tabs.inactive.EXTRA_UNDOABLE_TAB_ID
 import com.duckduckgo.app.tabs.inactive.InactiveTabsScreen
 import com.duckduckgo.app.tabs.inactive.InactiveTabsSettingsScreen
 import com.duckduckgo.app.tabs.inactive.InactiveTabsSettingsSource
@@ -1294,6 +1295,7 @@ class TabSwitcherActivity :
     private fun onInactiveTabsResult(result: Intent) {
         result.getStringExtra(EXTRA_OPENED_TAB_ID)?.let { viewModel.onInactiveTabOpenedInView(it) }
         result.getStringArrayListExtra(EXTRA_CLOSED_TAB_IDS)?.let { viewModel.onInactiveTabsClosedInView(it) }
+        result.getStringExtra(EXTRA_UNDOABLE_TAB_ID)?.let { viewModel.onInactiveTabClosedInView(it) }
         showFireDialogError(result.getStringExtra(EXTRA_FIRE_ERROR_EVENT))
     }
 
@@ -1323,7 +1325,8 @@ class TabSwitcherActivity :
             showAction = true,
             onAction = { viewModel.onUndoCloseInactiveTabs(tabIds) },
             onDismiss = { viewModel.onUndoCloseInactiveTabsExpired(tabIds) },
-            onReplaced = { viewModel.onUndoCloseInactiveTabsReplaced(tabIds) },
+            // After a rotation, the recreated activity offers the same undo again and its snackbar replaces this one.
+            onReplaced = { if (!isDestroyed) viewModel.onUndoCloseInactiveTabsReplaced(tabIds) },
         )
         lastSnackbar?.show()
     }

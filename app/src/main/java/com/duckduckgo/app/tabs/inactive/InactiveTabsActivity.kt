@@ -37,6 +37,7 @@ import com.duckduckgo.app.browser.urldisplay.UrlDisplayRepository
 import com.duckduckgo.app.tabs.inactive.InactiveTabsViewModel.Command
 import com.duckduckgo.app.tabs.inactive.InactiveTabsViewModel.ViewState
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType
+import com.duckduckgo.app.tabs.ui.DefaultSnackbar
 import com.duckduckgo.app.tabs.ui.GridViewColumnCalculator
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter
 import com.duckduckgo.app.tabs.ui.TabSwitcherListener
@@ -129,6 +130,7 @@ class InactiveTabsActivity : DuckDuckGoActivity(), TabSwitcherListener {
 
         listenToFireDialog()
         observeViewModel()
+        if (savedInstanceState != null) viewModel.onViewRecreated()
     }
 
     private fun configureInsets() {
@@ -209,7 +211,10 @@ class InactiveTabsActivity : DuckDuckGoActivity(), TabSwitcherListener {
     private fun processCommand(command: Command) {
         when (command) {
             is Command.Close -> {
-                command.fireErrorEvent?.let { setResult(RESULT_OK, Intent().putExtra(EXTRA_FIRE_ERROR_EVENT, it)) }
+                val result = Intent()
+                    .putExtra(EXTRA_FIRE_ERROR_EVENT, command.fireErrorEvent)
+                    .putExtra(EXTRA_UNDOABLE_TAB_ID, command.undoableTabId)
+                setResult(RESULT_OK, result)
                 finish()
             }
             is Command.CloseWithOpenedTab -> {
@@ -220,6 +225,7 @@ class InactiveTabsActivity : DuckDuckGoActivity(), TabSwitcherListener {
                 setResult(RESULT_OK, Intent().putStringArrayListExtra(EXTRA_CLOSED_TAB_IDS, ArrayList(command.tabIds)))
                 finish()
             }
+            is Command.ShowUndoCloseTab -> showUndoCloseTab(command.tabId)
             is Command.ShowFireDialog -> showFireDialog(command.tabIds)
             is Command.ShowFireError -> showFireError(command.event)
             Command.ShowAutoCloseTurnedOn -> showSnackbar(R.string.inactiveTabsAutoCloseTurnedOn)
@@ -261,6 +267,34 @@ class InactiveTabsActivity : DuckDuckGoActivity(), TabSwitcherListener {
             },
         )
     }
+
+    private fun showUndoCloseTab(tabId: String) {
+        // Leaving with Back while Undo is on offer hands it to the caller.
+        setResult(RESULT_OK, Intent().putExtra(EXTRA_UNDOABLE_TAB_ID, tabId))
+        DefaultSnackbar(
+            parentView = binding.root,
+            message = getString(R.string.tabClosed),
+            anchor = binding.inactiveTabsButtons,
+            action = getString(R.string.tabClosedUndo),
+            showAction = true,
+            onAction = { onUndoCloseTabOver { viewModel.onUndoCloseTab(tabId) } },
+            onDismiss = { onUndoCloseTabOver { viewModel.onUndoCloseTabExpired(tabId) } },
+            // Another snackbar has taken its place. When that one offers to undo the next close, its result has to stay.
+            onReplaced = { if (ownsClosedTab()) viewModel.onUndoCloseTabExpired(tabId) },
+        ).show()
+    }
+
+    private fun onUndoCloseTabOver(block: () -> Unit) {
+        if (!ownsClosedTab()) return
+        setResult(RESULT_CANCELED)
+        block()
+    }
+
+    /**
+     * Once this activity is finishing the caller owns the closed tab, and once it is recreated the new one does. Their snackbar replaces
+     * the one shown here, which must not delete the tab they still offer to bring back.
+     */
+    private fun ownsClosedTab() = !isFinishing && !isDestroyed
 
     private fun showSnackbar(messageId: Int) {
         Snackbar.make(binding.root, messageId, Snackbar.LENGTH_LONG)
