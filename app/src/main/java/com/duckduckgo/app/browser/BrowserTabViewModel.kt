@@ -6344,6 +6344,10 @@ class BrowserTabViewModel @Inject constructor(
             val emptyChats = tabRepository.getTabs().filter { duckChat.isEmptyDuckAiChat(it.url) }
             val emptyChat = emptyChats.firstOrNull { it.tabId == tabId } ?: emptyChats.firstOrNull()
             if (emptyChat != null) {
+                // Staying on the current tab isn't an entry, and an entry that switches to no tab would never be resolved.
+                if (!fromDuckAiChat && emptyChat.tabId != tabId) {
+                    duckChat.reportDuckChatEntry(entryPoint, opensNewTab = false, hasPrompt = false)
+                }
                 command.value = Command.FocusEmptyDuckAiChat(emptyChat.tabId)
                 return@launch
             }
