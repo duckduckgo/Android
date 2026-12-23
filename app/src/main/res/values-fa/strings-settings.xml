@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  ~ Copyright (c) 2026 DuckDuckGo
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+
+<!-- smartling.entity_escaping = false -->
+<!-- smartling.instruction_attributes = instruction -->
+<resources>
+    <string name="showExperimentalBrowserMenu">منوی آزمایشی مرورگر</string>
+
+    <!-- Inactivity timeout -->
+    <string name="afterInactivityOptionTitle">پس از بی‌فعالیتی</string>
+    <string name="afterInactivityTimeoutTitle">تایمر بی‌فعالیتی</string>
+    <string name="afterInactivityScreenDescription">انتخاب کنید هنگام بازگشت به DuckDuckGo پس از بی‌فعالیتی، چه چیزی ببینید</string>
+    <string name="afterInactivityOptionMessage" instruction="'%1$s' is a placeholder and will be replaced with the number of minutes, e.g. 'after 5 minutes of inactivity'">انتخاب کنید که پس از %1$s دقیقه بی‌فعالیتی، هنگام بازگشت چه چیزی ببینید.</string>
+    <string name="afterInactivityTimeoutAlways">همیشه</string>
+    <string name="afterInactivityTimeout1Minute">۱ دقیقه</string>
+    <string name="afterInactivityTimeoutXMinutes" instruction="'%1$d' is a placeholder and will be replaced with the number of minutes, e.g. '5 minutes'">%1$d دقیقه</string>
+    <string name="afterInactivityTimeout1Hour">۱ ساعت</string>
+    <string name="afterInactivityTimeoutXHours" instruction="'%1$d' is a placeholder and will be replaced with the number of hours, e.g. '2 hours'">%1$d ساعت</string>
+    <string name="returnToLastTabShortcutSettingTitle">میان‌بر «بازگشت به»</string>
+    <string name="returnToLastTabShortcutSettingSubtitle">هنگام اجرای برنامه پس از بی‌فعالیتی، پیوندی برای بازگشت به آخرین زبانهٔ استفاده‌شده نمایش می‌دهد.</string>
+</resources>
