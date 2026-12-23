@@ -66,7 +66,7 @@ class InactiveTabsSettingsViewModelTest {
     fun whenMoveSettingChangedThenPixelsSentWithNewValue() = runTest {
         testee.onMoveThresholdSelected(MoveThreshold.DAYS_14)
 
-        verifyPixels("inactive_tabs_move_setting_changed", mapOf("value" to "14_days"))
+        verifyPixels("inactive_tabs_move_setting_changed", mapOf("value" to "14"))
     }
 
     @Test
@@ -97,7 +97,7 @@ class InactiveTabsSettingsViewModelTest {
         testee.viewState.test {
             assertEquals(ViewState(MoveThreshold.DAYS_21, CloseThreshold.DAYS_90), awaitItem())
         }
-        verifyPixels("inactive_tabs_close_setting_changed", mapOf("value" to "90_days"))
+        verifyPixels("inactive_tabs_close_setting_changed", mapOf("value" to "90"))
     }
 
     @Test

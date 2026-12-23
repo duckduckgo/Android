@@ -68,7 +68,7 @@ class InactiveTabsDailyPixelSenderTest {
 
         verifyDaily(
             InactiveTabsPixelName.STATE,
-            mapOf("move_setting" to "21_days", "close_setting" to "50_days", "inactive_bucket" to "11_20"),
+            mapOf("move_setting" to "21", "close_setting" to "50", "inactive_bucket" to "11_20"),
         )
         verifyDaily(InactiveTabsPixelName.NO_LAST_ACCESS, mapOf("no_last_access_bucket" to "1_5"))
     }

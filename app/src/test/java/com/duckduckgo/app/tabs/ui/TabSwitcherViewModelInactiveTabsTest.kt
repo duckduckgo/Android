@@ -81,6 +81,7 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -351,6 +352,21 @@ class TabSwitcherViewModelInactiveTabsTest {
     }
 
     @Test
+    fun whenOneTabIsClosedInTheViewThenUndoIsOfferedWithoutClosedAllPixels() = test {
+        givenTabs(inactive("old"), active("a"), selected = "a")
+        openSwitcher()
+        dao.markTabsAsDeletable(listOf("old"))
+
+        testee.onInactiveTabClosedInView("old")
+
+        assertEquals(listOf<Command>(Command.ShowUndoCloseInactiveTabsMessage(listOf("old"))), commands)
+        testee.onUndoCloseInactiveTabs(listOf("old"))
+        assertEquals(listOf("old"), banner().tabIds)
+        verify(pixel, never()).fire(eq("inactive_tabs_closed_count"), any(), any(), any())
+        verify(pixel, never()).fire(eq("inactive_tabs_close_undone_count"), any(), any(), any())
+    }
+
+    @Test
     fun whenATabIsOpenedInTheViewThenTheSwitcherClosesWithoutSelectingItAgain() = test {
         givenTabs(inactive("old"), active("a"), selected = "a")
         openSwitcher()
@@ -417,7 +433,7 @@ class TabSwitcherViewModelInactiveTabsTest {
         assertNull(state().inactiveTabsBanner)
         assertEquals(listOf("old1", "old2", "a"), gridTabIds())
         assertEquals("a", dao.tabs().maxByOrNull { it.lastAccessTime!! }!!.tabId)
-        verifyPixel("inactive_tabs_restored_all")
+        verifyPixel("inactive_tabs_restored_all", mapOf("count_bucket" to "2_5"))
     }
 
     @Test
@@ -464,7 +480,7 @@ class TabSwitcherViewModelInactiveTabsTest {
         testee.onInactiveTabsBannerVisible()
         testee.onInactiveTabsBannerVisible()
 
-        verifyPixel("inactive_tabs_banner_shown")
+        verifyPixel("inactive_tabs_banner_shown", mapOf("count_bucket" to "1"))
     }
 
     @Test

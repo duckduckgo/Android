@@ -959,8 +959,12 @@ class TabSwitcherViewModel @Inject constructor(
 
     fun onInactiveTabsBannerVisible() {
         if (isInactiveTabsBannerReported) return
+        val tabCount = viewState.value.inactiveTabsBanner?.tabIds?.size ?: return
         isInactiveTabsBannerReported = true
-        pixel.fireInactiveTabs(InactiveTabsPixelName.BANNER_SHOWN)
+        pixel.fireInactiveTabs(
+            InactiveTabsPixelName.BANNER_SHOWN,
+            mapOf(InactiveTabsPixelParameter.COUNT_BUCKET to affectedTabsBucket(tabCount)),
+        )
     }
 
     fun onInactiveTabsBannerClicked() {
@@ -992,7 +996,10 @@ class TabSwitcherViewModel @Inject constructor(
             val tabIds = banner.tabIdsStillInactive()
             if (tabIds.isEmpty()) return@launch
             inactiveTabs.restore(tabIds)
-            pixel.fireInactiveTabs(InactiveTabsPixelName.RESTORED_ALL)
+            pixel.fireInactiveTabs(
+                InactiveTabsPixelName.RESTORED_ALL,
+                mapOf(InactiveTabsPixelParameter.COUNT_BUCKET to affectedTabsBucket(tabIds.size)),
+            )
         }
     }
 
@@ -1036,6 +1043,9 @@ class TabSwitcherViewModel @Inject constructor(
         if (tabIds.isNotEmpty()) onInactiveTabsClosed(tabIds, InactiveTabsClosedSource.VIEW_BUTTON)
     }
 
+    /** The Inactive Tabs view has already marked the tab as deletable. */
+    fun onInactiveTabClosedInView(tabId: String) = offerUndoCloseInactiveTabs(listOf(tabId), closedAllFrom = null)
+
     private fun onInactiveTabsClosed(
         tabIds: List<String>,
         source: InactiveTabsClosedSource,
@@ -1047,7 +1057,14 @@ class TabSwitcherViewModel @Inject constructor(
                 InactiveTabsPixelParameter.COUNT_BUCKET to affectedTabsBucket(tabIds.size),
             ),
         )
-        undoableInactiveTabsClose = UndoableInactiveTabsClose(tabIds, source)
+        offerUndoCloseInactiveTabs(tabIds, closedAllFrom = source)
+    }
+
+    private fun offerUndoCloseInactiveTabs(
+        tabIds: List<String>,
+        closedAllFrom: InactiveTabsClosedSource?,
+    ) {
+        undoableInactiveTabsClose = UndoableInactiveTabsClose(tabIds, closedAllFrom)
         command.value = Command.ShowUndoCloseInactiveTabsMessage(tabIds)
     }
 
@@ -1057,10 +1074,10 @@ class TabSwitcherViewModel @Inject constructor(
     }
 
     fun onUndoCloseInactiveTabs(tabIds: List<String>) {
-        takeUndoableInactiveTabsClose(tabIds)?.let {
+        takeUndoableInactiveTabsClose(tabIds)?.closedAllFrom?.let { source ->
             pixel.fireInactiveTabs(
                 InactiveTabsPixelName.CLOSE_UNDONE,
-                mapOf(InactiveTabsPixelParameter.SOURCE to it.source.pixelValue),
+                mapOf(InactiveTabsPixelParameter.SOURCE to source.pixelValue),
             )
         }
         appCoroutineScope.launch { regularTabRepository.undoDeletable(tabIds) }
@@ -1168,7 +1185,8 @@ class TabSwitcherViewModel @Inject constructor(
 
     private data class UndoableInactiveTabsClose(
         val tabIds: List<String>,
-        val source: InactiveTabsClosedSource,
+        /** Null when a single tab was closed from its card, which the pixels about closing all inactive tabs don't count. */
+        val closedAllFrom: InactiveTabsClosedSource?,
     )
 
     sealed class TabItems {

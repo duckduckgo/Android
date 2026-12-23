@@ -32,16 +32,16 @@ import javax.inject.Inject
 /** How long a tab stays unused before it moves to Inactive Tabs. */
 enum class MoveThreshold(val days: Int?, val pixelValue: String) {
     NEVER(null, "never"),
-    DAYS_7(7, "7_days"),
-    DAYS_14(14, "14_days"),
-    DAYS_21(21, "21_days"),
+    DAYS_7(7, "7"),
+    DAYS_14(14, "14"),
+    DAYS_21(21, "21"),
 }
 
 /** How long a tab stays unused before it is closed automatically. */
 enum class CloseThreshold(val days: Int?, val pixelValue: String) {
     NEVER(null, "never"),
-    DAYS_50(50, "50_days"),
-    DAYS_90(90, "90_days"),
+    DAYS_50(50, "50"),
+    DAYS_90(90, "90"),
 }
 
 interface InactiveTabsSettingsStore {
