@@ -119,12 +119,14 @@ import com.duckduckgo.common.ui.view.hide
 import com.duckduckgo.common.ui.view.show
 import com.duckduckgo.common.ui.view.toPx
 import com.duckduckgo.common.ui.viewbinding.viewBinding
+import com.duckduckgo.common.utils.ConflatedJob
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.dataclearing.api.fire.FireDialogProvider
 import com.duckduckgo.dataclearing.api.fire.FireDialogProvider.FireDialogOrigin.TabSwitcher
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.downloads.api.DownloadsScreens.DownloadsScreenNoParams
+import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckAiChatsMenu
 import com.duckduckgo.duckchat.api.DuckChatHistorySource
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemRenderer
@@ -210,6 +212,9 @@ class TabSwitcherActivity :
 
     @Inject
     lateinit var pendingSwitcherOpen: PendingSwitcherOpen
+
+    @Inject
+    lateinit var duckAiAskActions: DuckAiAskActions
 
     private val viewModel: TabSwitcherViewModel by bindViewModel()
 
@@ -310,6 +315,7 @@ class TabSwitcherActivity :
     private val switcherOpenTimeout = Runnable { playSwitcherOpen(timedOut = true) }
     private val switcherOpenHandler = Handler(Looper.getMainLooper())
     private var tabContextMenu: PopupMenu? = null
+    private val tabContextMenuJob = ConflatedJob()
 
     private val binding: ActivityTabSwitcherBinding by viewBinding()
     private val popupMenu by lazy {
@@ -373,6 +379,8 @@ class TabSwitcherActivity :
 
         configureEdgeToEdgeInsets()
         coverWithSwitcherOpenCapture()
+
+        viewModel.onDuckAiAskActionsAvailable(duckAiAskActions)
 
         configureObservers()
         observeBrowserModeChanges()
@@ -996,6 +1004,7 @@ class TabSwitcherActivity :
                 finishAfterTransition()
             }
             Command.ShowDuckAiChatsMenu -> showDuckAiChatsMenu()
+            Command.ShowTabsNotAttachableMessage -> showMessageSnackbar(getString(R.string.askAboutPagesNotAttachableMessage))
             is Command.CloseToNewTab -> newTabTransition.closeToNewTab(command.requestId, command.tabId, command.motion) { animated ->
                 if (animated) finishWithoutAnimation() else finishAfterTransition()
             }
@@ -1049,6 +1058,15 @@ class TabSwitcherActivity :
         lastSnackbar?.show()
     }
 
+    private fun showMessageSnackbar(message: String) {
+        lastSnackbar = DefaultSnackbar(
+            parentView = binding.root,
+            message = message,
+            anchor = snackbarAnchorView,
+        )
+        lastSnackbar?.show()
+    }
+
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_tab_switcher_activity, menu)
 
@@ -1087,6 +1105,7 @@ class TabSwitcherActivity :
         popupMenu.onMenuItemClicked(popupMenu.contentView.findViewById(R.id.deselectAllMenuItem)) { viewModel.onDeselectAllTabs() }
         popupMenu.onMenuItemClicked(popupMenu.contentView.findViewById(R.id.shareSelectedLinksMenuItem)) { viewModel.onShareSelectedTabs() }
         popupMenu.onMenuItemClicked(popupMenu.contentView.findViewById(R.id.bookmarkSelectedTabsMenuItem)) { viewModel.onBookmarkSelectedTabs() }
+        popupMenu.onMenuItemClicked(popupMenu.contentView.findViewById(R.id.askAboutSelectedTabsMenuItem)) { viewModel.onAskAboutSelectedTabs() }
         popupMenu.onMenuItemClicked(popupMenu.contentView.findViewById(R.id.selectTabsMenuItem)) { viewModel.onSelectionModeRequested() }
         popupMenu.onMenuItemClicked(popupMenu.contentView.findViewById(R.id.closeSelectedTabsMenuItem)) {
             viewModel.onCloseSelectedTabsRequested(
@@ -1201,16 +1220,25 @@ class TabSwitcherActivity :
 
     private fun showTabContextMenu(viewHolder: RecyclerView.ViewHolder): Boolean {
         val tabId = tabsAdapter.getTabSwitcherItem(viewHolder.bindingAdapterPosition)?.id ?: return false
-        val menu = viewModel.tabContextMenu(tabId) ?: return false
-        tabContextMenu = PopupMenu(layoutInflater, R.layout.popup_tab_context_menu).apply {
-            bindTabContextMenu(menu) { action -> viewModel.onTabContextMenuItemClicked(menu.tabId, action) }
-            showNextToTab(binding.root, viewHolder.itemView)
+        if (!viewModel.hasTabContextMenu(tabId)) return false
+        tabContextMenuJob += lifecycleScope.launch {
+            val menu = viewModel.tabContextMenu(tabId) ?: return@launch
+            // The card can be scrolled away and rebound to another tab while the menu is built, and the menu opens beside it.
+            val anchorShowsTab = viewHolder.itemView.isAttachedToWindow &&
+                tabsAdapter.getTabSwitcherItem(viewHolder.bindingAdapterPosition)?.id == tabId
+            if (!anchorShowsTab) return@launch
+            tabContextMenu = PopupMenu(layoutInflater, R.layout.popup_tab_context_menu).apply {
+                bindTabContextMenu(menu) { action -> viewModel.onTabContextMenuItemClicked(menu.tabId, action) }
+                showNextToTab(binding.root, viewHolder.itemView)
+            }
+            viewModel.onTabContextMenuShown(showsAskDuckAi = menu.showAskAboutPage)
         }
-        viewModel.onTabContextMenuShown()
         return true
     }
 
     private fun onTabDragged() {
+        // A drag that starts while the menu is still being built must not get the menu on top of it.
+        tabContextMenuJob.cancel()
         tabContextMenu?.dismiss()
         viewModel.onTabDragged()
     }

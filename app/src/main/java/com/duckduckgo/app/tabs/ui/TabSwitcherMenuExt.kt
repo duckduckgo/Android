@@ -65,6 +65,7 @@ fun Menu.createDynamicInterface(
     popupMenu.selectionActionsDivider.isVisible = dynamicMenu.isSelectionActionsDividerVisible
     popupMenu.shareSelectedLinksMenuItem.isVisible = dynamicMenu.isShareSelectedLinksVisible
     popupMenu.bookmarkSelectedTabsMenuItem.isVisible = dynamicMenu.isBookmarkSelectedTabsVisible
+    popupMenu.askAboutSelectedTabsMenuItem.isVisible = dynamicMenu.isAskAboutSelectedTabsVisible
     popupMenu.selectTabsDivider.isVisible = dynamicMenu.isSelectTabsDividerVisible
     popupMenu.selectTabsMenuItem.isVisible = dynamicMenu.isSelectTabsVisible
     popupMenu.closeSelectedTabsMenuItem.isVisible = dynamicMenu.isCloseSelectedTabsVisible
@@ -141,6 +142,7 @@ fun PopupMenu.bindTabContextMenu(
         isVisible = menu.showBookmark
         setPrimaryText(resources.getQuantityString(R.plurals.bookmarkTabsMenuItem, 1, 1))
     }
+    binding.askAboutPageMenuItem.isVisible = menu.showAskAboutPage
     binding.closeTabMenuItem.apply {
         setPrimaryText(resources.getQuantityString(R.plurals.closeTabsMenuItem, 1, 1))
     }
@@ -149,6 +151,7 @@ fun PopupMenu.bindTabContextMenu(
 
     onMenuItemClicked(binding.shareTabMenuItem) { onItemClicked(TabContextMenuAction.SHARE) }
     onMenuItemClicked(binding.bookmarkTabMenuItem) { onItemClicked(TabContextMenuAction.BOOKMARK) }
+    onMenuItemClicked(binding.askAboutPageMenuItem) { onItemClicked(TabContextMenuAction.ASK_ABOUT_PAGE) }
     onMenuItemClicked(binding.selectTabsMenuItem) { onItemClicked(TabContextMenuAction.SELECT) }
     onMenuItemClicked(binding.closeTabMenuItem) { onItemClicked(TabContextMenuAction.CLOSE) }
     onMenuItemClicked(binding.closeOtherTabsMenuItem) { onItemClicked(TabContextMenuAction.CLOSE_OTHERS) }

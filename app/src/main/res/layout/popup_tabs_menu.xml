@@ -63,6 +63,12 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
+    <com.duckduckgo.common.ui.view.PopupMenuItemView
+        android:id="@+id/askAboutSelectedTabsMenuItem"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:primaryText="@string/askDuckAiMenuItem" />
+
     <com.duckduckgo.common.ui.view.divider.HorizontalDivider
         android:id="@+id/selectTabsDivider"
         android:layout_width="match_parent"

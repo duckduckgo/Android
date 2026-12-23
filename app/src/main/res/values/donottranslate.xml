@@ -112,4 +112,8 @@
 
     <!-- Placeholder copy for the Search Box widget, pending product sign-off and translation -->
     <string name="searchBoxWidgetLabel">Search Bar</string>
+
+    <!-- Ask Duck.ai about open tabs, from the tab switcher -->
+    <string name="askAboutPagesNotAttachableMessage" instruction="Shown when none of the pages the user chose could be attached to a new Duck.ai chat">These pages can’t be attached yet</string>
+
 </resources>
