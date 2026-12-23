@@ -1240,7 +1240,7 @@
                 "key": "item",
                 "type": "string",
                 "description": "The attach menu item the user selected",
-                "enum": ["camera", "photo_library", "file_picker", "page", "tabs"]
+                "enum": ["camera", "photo_library", "file_picker", "page", "tab_picker"]
             }
         ]
     },
@@ -1316,7 +1316,7 @@
                 "key": "source",
                 "type": "string",
                 "description": "Where the user attached the tab from",
-                "enum": ["attach_menu", "mention", "tab_manager"]
+                "enum": ["tab_picker", "mention", "tab_manager"]
             }
         ]
     },
@@ -1327,7 +1327,39 @@
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
-    "m_aichat_unified_input_prompt_submitted_with_tabs": {
+    "m_aichat_unified_input_tab_picker_shown": {
+        "description": "A list of open tabs to attach opened in the Unified Input: the Add Tabs picker, or the list shown for an @ mention. Sent once each time a list opens, not for each character typed.",
+        "owners": ["YoussefKeyrouz"],
+        "triggers": ["user_interaction", "impression"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": [
+            "appVersion",
+            "unifiedInputSurface",
+            {
+                "key": "source",
+                "type": "string",
+                "description": "Which list opened: the Add Tabs picker, which opens on a tap, or the @ mention list, which opens only when a matching tab can be attached",
+                "enum": ["tab_picker", "mention"]
+            }
+        ]
+    },
+    "m_aichat_unified_input_tab_picker_canceled": {
+        "description": "A list of open tabs to attach in the Unified Input closed without a pick: the Add Tabs picker closed without a confirm, or the @ mention list closed without a tab picked",
+        "owners": ["YoussefKeyrouz"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": [
+            "appVersion",
+            "unifiedInputSurface",
+            {
+                "key": "source",
+                "type": "string",
+                "description": "Which list closed",
+                "enum": ["tab_picker", "mention"]
+            }
+        ]
+    },
+    "m_aichat_unified_input_tabs_sent": {
         "description": "User submitted a prompt from the Unified Input that carried the page of one or more attached browser tabs",
         "owners": ["YoussefKeyrouz"],
         "triggers": ["user_interaction"],
@@ -1336,14 +1368,14 @@
             "appVersion",
             "unifiedInputSurface",
             {
-                "key": "count",
+                "key": "payload_tab_count",
                 "type": "string",
                 "description": "Bucketed number of tab pages sent with the prompt: one, some (2 or 3) or many (4 or more)",
                 "enum": ["one", "some", "many"]
             }
         ]
     },
-    "m_aichat_unified_input_tab_submission_incomplete": {
+    "m_aichat_unified_input_tabs_submission_incomplete": {
         "description": "User submitted a prompt from the Unified Input with attached browser tabs, and the page of some or all of them could not be read and was left out",
         "owners": ["YoussefKeyrouz"],
         "triggers": ["user_interaction"],
@@ -1358,20 +1390,6 @@
                 "enum": ["partial", "all"]
             }
         ]
-    },
-    "m_aichat_unified_input_tab_suggestions_shown": {
-        "description": "The list of open tabs to attach opened for an @ mention typed in the Unified Input. Sent once each time the list opens, not for each character typed.",
-        "owners": ["YoussefKeyrouz"],
-        "triggers": ["impression"],
-        "suffixes": ["first_daily_count", "form_factor"],
-        "parameters": ["appVersion", "unifiedInputSurface"]
-    },
-    "m_aichat_unified_input_tab_suggestions_cancelled": {
-        "description": "The list of open tabs shown for an @ mention in the Unified Input closed without the user picking a tab. A pick sends m_aichat_unified_input_tab_attached with source mention instead.",
-        "owners": ["YoussefKeyrouz"],
-        "triggers": ["user_interaction"],
-        "suffixes": ["first_daily_count", "form_factor"],
-        "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_unified_input_pasted_text_attached": {
         "description": "A long paste into the Unified Input became a pasted-text chip",

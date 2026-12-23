@@ -57,6 +57,7 @@ import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.pixel.TabAttachmentSource
+import com.duckduckgo.duckchat.impl.pixel.TabPickerSource
 import com.duckduckgo.duckchat.impl.pixel.TabSubmissionOutcome
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachmentProcessor
@@ -733,6 +734,14 @@ class AttachmentViewModel @Inject constructor(
         )
     }
 
+    fun onTabPickerShown() {
+        duckChatPixels.fireTabPickerShown(TabPickerSource.TAB_PICKER, surface.value)
+    }
+
+    fun onTabPickerCanceled() {
+        duckChatPixels.fireTabPickerCanceled(TabPickerSource.TAB_PICKER, surface.value)
+    }
+
     /** Attaches the ticked [candidates] that weren't attached yet, and removes the attached ones that were unticked. */
     fun onTabPickerConfirmed(
         candidates: List<TabAttachment>,
@@ -741,7 +750,7 @@ class AttachmentViewModel @Inject constructor(
         val inputTabId = tabAttachmentsTabId ?: return
         val attachedTabIds = tabAttachmentRepository.attachments(inputTabId).value.mapTo(HashSet()) { it.tabId }
         candidates.filter { it.tabId in attachedTabIds && it.tabId !in selectedTabIds }.forEach { removeTabAttachment(it.tabId) }
-        candidates.filter { it.tabId in selectedTabIds && it.tabId !in attachedTabIds }.forEach { attachTab(it, TabAttachmentSource.ATTACH_MENU) }
+        candidates.filter { it.tabId in selectedTabIds && it.tabId !in attachedTabIds }.forEach { attachTab(it, TabAttachmentSource.TAB_PICKER) }
     }
 
     /** @return false when the tab was refused: no input is bound, the tab is already attached or the limit is reached. */
@@ -788,7 +797,7 @@ class AttachmentViewModel @Inject constructor(
         duckChatPixels.fireTabsSent(sentCount, submissionSurface)
         if (sentCount < submission.attachedCount) {
             val outcome = if (sentCount == 0) TabSubmissionOutcome.ALL else TabSubmissionOutcome.PARTIAL
-            duckChatPixels.fireTabSubmissionIncomplete(outcome, submissionSurface)
+            duckChatPixels.fireTabsSubmissionIncomplete(outcome, submissionSurface)
         }
         return submission.pages
     }
