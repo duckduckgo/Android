@@ -286,10 +286,10 @@ class RealDuckChatPixelsAttachmentsTest {
 
             testee.fireTabsSent(count, DuckChatPixelSurface.DUCK_AI)
 
-            val params = mapOf("count" to bucket, "surface" to "duck_ai")
-            verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PROMPT_SUBMITTED_WITH_TABS_COUNT, parameters = params)
+            val params = mapOf("payload_tab_count" to bucket, "surface" to "duck_ai")
+            verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TABS_SENT_COUNT, parameters = params)
             verify(pixel).fire(
-                DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PROMPT_SUBMITTED_WITH_TABS_DAILY,
+                DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TABS_SENT_DAILY,
                 parameters = params,
                 type = Pixel.PixelType.Daily(),
             )

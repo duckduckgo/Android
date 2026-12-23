@@ -1359,7 +1359,7 @@
             }
         ]
     },
-    "m_aichat_unified_input_prompt_submitted_with_tabs": {
+    "m_aichat_unified_input_tabs_sent": {
         "description": "User submitted a prompt from the Unified Input that carried the page of one or more attached browser tabs",
         "owners": ["YoussefKeyrouz"],
         "triggers": ["user_interaction"],
@@ -1368,7 +1368,7 @@
             "appVersion",
             "unifiedInputSurface",
             {
-                "key": "count",
+                "key": "payload_tab_count",
                 "type": "string",
                 "description": "Bucketed number of tab pages sent with the prompt: one, some (2 or 3) or many (4 or more)",
                 "enum": ["one", "some", "many"]

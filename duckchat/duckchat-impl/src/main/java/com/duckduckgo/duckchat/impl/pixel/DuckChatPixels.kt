@@ -1461,8 +1461,8 @@ class RealDuckChatPixels @Inject constructor(
             else -> "many"
         }
         fireCountAndDaily(
-            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PROMPT_SUBMITTED_WITH_TABS_COUNT,
-            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PROMPT_SUBMITTED_WITH_TABS_DAILY,
+            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TABS_SENT_COUNT,
+            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TABS_SENT_DAILY,
             mapOf(
                 DuckChatPixelParameters.TAB_COUNT to bucket,
                 DuckChatPixelParameters.SURFACE to surface.value,
@@ -2032,8 +2032,8 @@ enum class DuckChatPixelName(override val pixelName: String) : Pixel.PixelName {
     DUCK_CHAT_UNIFIED_INPUT_TAB_PICKER_SHOWN_DAILY("m_aichat_unified_input_tab_picker_shown_daily"),
     DUCK_CHAT_UNIFIED_INPUT_TAB_PICKER_CANCELED_COUNT("m_aichat_unified_input_tab_picker_canceled_count"),
     DUCK_CHAT_UNIFIED_INPUT_TAB_PICKER_CANCELED_DAILY("m_aichat_unified_input_tab_picker_canceled_daily"),
-    DUCK_CHAT_UNIFIED_INPUT_PROMPT_SUBMITTED_WITH_TABS_COUNT("m_aichat_unified_input_prompt_submitted_with_tabs_count"),
-    DUCK_CHAT_UNIFIED_INPUT_PROMPT_SUBMITTED_WITH_TABS_DAILY("m_aichat_unified_input_prompt_submitted_with_tabs_daily"),
+    DUCK_CHAT_UNIFIED_INPUT_TABS_SENT_COUNT("m_aichat_unified_input_tabs_sent_count"),
+    DUCK_CHAT_UNIFIED_INPUT_TABS_SENT_DAILY("m_aichat_unified_input_tabs_sent_daily"),
     DUCK_CHAT_UNIFIED_INPUT_TABS_SUBMISSION_INCOMPLETE_COUNT("m_aichat_unified_input_tabs_submission_incomplete_count"),
     DUCK_CHAT_UNIFIED_INPUT_TABS_SUBMISSION_INCOMPLETE_DAILY("m_aichat_unified_input_tabs_submission_incomplete_daily"),
     DUCK_CHAT_UNIFIED_INPUT_VOICE_TAPPED_COUNT("m_aichat_unified_input_voice_tapped_count"),
@@ -2135,7 +2135,7 @@ object DuckChatPixelParameters {
     const val FILE_VALIDATION_REASON = "reason"
     const val SURFACE = "surface"
     const val ENTRY_POINT = "entry_point"
-    const val TAB_COUNT = "count"
+    const val TAB_COUNT = "payload_tab_count"
     const val OUTCOME = "outcome"
     const val SUBMIT_METHOD = "submit_method"
     const val TOS_DISCLAIMER_SHOWN = "tos_disclaimer_shown"
