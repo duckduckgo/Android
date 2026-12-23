@@ -32,6 +32,7 @@ class BookmarksQueryListener(
     private val viewModel: BookmarksViewModel,
     private val bookmarksAdapter: BookmarksAdapter,
     private val dispatcherProvider: DispatcherProvider,
+    private val showItems: (List<BookmarksItemTypes>) -> Unit,
 ) {
 
     private var searchJob = ConflatedJob()
@@ -41,18 +42,21 @@ class BookmarksQueryListener(
         searchJob += viewModel.viewModelScope.launch(dispatcherProvider.computation()) {
             delay(DEBOUNCE_PERIOD)
             viewModel.onSearchQueryUpdated(newText)
-            val favorites = viewModel.viewState.value?.favorites
-            viewModel.itemsToDisplay.value.orEmpty().let { bookmarks ->
-                val filteredBookmarks = filterBookmarks(newText, bookmarks, favorites)
-                bookmarksAdapter.setItems(
-                    filteredBookmarks,
-                    showEmptyHint = false,
-                    showEmptySearchHint = true,
-                    // when filtering, we don't need to account for moves because the relative order of items doesn't change,
-                    // this allows to optimize recycler diff calculations
-                    detectMoves = false,
-                )
+            val bookmarks = viewModel.itemsToDisplay.value ?: return@launch
+            // the search bar also reports text changes when its state is restored or it is dismissed
+            if (!bookmarksAdapter.isInSearchMode) {
+                showItems(bookmarks)
+                return@launch
             }
+            val favorites = viewModel.viewState.value?.favorites
+            bookmarksAdapter.setItems(
+                filterBookmarks(newText, bookmarks, favorites),
+                showEmptyHint = false,
+                showEmptySearchHint = true,
+                // when filtering, we don't need to account for moves because the relative order of items doesn't change,
+                // this allows to optimize recycler diff calculations
+                detectMoves = false,
+            )
         }
     }
 
