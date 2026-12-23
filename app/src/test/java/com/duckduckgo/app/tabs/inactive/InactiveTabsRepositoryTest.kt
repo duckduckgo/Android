@@ -34,10 +34,14 @@ import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.test.InstantSchedulersRule
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -48,6 +52,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.spy
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import java.time.LocalDateTime
 
 /** Runs the repository and [RealInactiveTabs] on a real database. */
 @RunWith(AndroidJUnit4::class)
@@ -333,7 +338,7 @@ class InactiveTabsRepositoryTest {
     }
 
     @Test
-    fun whenSelectedTabIsOldThenItIsActiveAndTheTabLeftBehindIsInactiveInTheSameEmission() = runTest {
+    fun whenAnOldTabIsLeftForAnotherOldOneThenNeitherIsEverInactive() = runTest {
         givenTabs(inactive("a"), inactive("b"), selected = "a")
 
         inactiveTabs.state.test {
@@ -341,7 +346,8 @@ class InactiveTabsRepositoryTest {
 
             repository.select("b")
 
-            assertEquals(InactiveTabsState.On(21, setOf("a")), awaitItem())
+            assertEquals(InactiveTabsState.On(21, emptySet()), awaitItem())
+            expectNoEvents()
         }
     }
 
@@ -412,6 +418,109 @@ class InactiveTabsRepositoryTest {
         repository.addNewTabAfterExistingTab("https://example.com", "current")
 
         assertEquals(NOW, dao.tabs().single { it.tabId != "current" }.lastAccessTime)
+    }
+
+    @Test
+    fun whenNewTabOpenedAfterALongBreakThenTheTabLeftBehindCountsAsUsedNow() = runTest {
+        givenTabs(active("other", daysAgo = 1).withPage(), inactive("left").withPage(), selected = "left")
+
+        repository.add()
+
+        assertEquals(NOW, tab("left").lastAccessTime)
+        assertEquals(InactiveTabsState.On(21, emptySet()), inactiveTabs.state.first())
+        assertEquals("left", repository.getLastAccessedTab()?.tabId)
+        assertEquals("left", repository.flowLastAccessedTab.first()?.tabId)
+    }
+
+    @Test
+    fun whenPageOpenedAfterALongBreakThenTheTabLeftBehindCountsAsUsedNow() = runTest {
+        val waysToOpenAPage = listOf<suspend () -> Unit>(
+            { repository.add("https://external.com") },
+            { repository.selectByUrlOrNewTab("https://other.com") },
+            { repository.selectByUrlOrNewTab("https://new.com") },
+            { repository.select("other") },
+        )
+        waysToOpenAPage.forEach { open ->
+            dao.deleteAllTabs()
+            givenTabs(active("other", daysAgo = 1), inactive("left"), selected = "left")
+
+            open()
+
+            assertNotEquals("left", selectedTabId())
+            assertEquals(NOW, tab("left").lastAccessTime)
+        }
+    }
+
+    @Test
+    fun whenTheTabLeftBehindWouldStayActiveThenItsLastAccessIsKept() = runTest {
+        givenTabs(active("left", daysAgo = 20), neverUsed("unknown"), active("other"), selected = "left")
+
+        repository.select("unknown")
+        repository.select("other")
+
+        assertEquals(NOW.minusDays(20), tab("left").lastAccessTime)
+        assertNull(tab("unknown").lastAccessTime)
+    }
+
+    @Test
+    fun whenTheSelectedTabIsSelectedAgainThenItsLastAccessIsKept() = runTest {
+        givenTabs(inactive("selected"), selected = "selected")
+
+        repository.select("selected")
+
+        assertEquals(NOW.minusDays(60), tab("selected").lastAccessTime)
+    }
+
+    @Test
+    fun whenNoTabCanBeInactiveThenTheTabLeftBehindKeepsItsLastAccess() = runTest {
+        val repositories = listOf(
+            repository(BrowserMode.REGULAR, FakeInactiveTabsPolicy(Unavailable)),
+            repository(BrowserMode.REGULAR, FakeInactiveTabsPolicy(NeverMove)),
+            repository(BrowserMode.FIRE, policy = null),
+        )
+        repositories.forEach { repository ->
+            dao.deleteAllTabs()
+            givenTabs(inactive("left"), inactive("other"), selected = "left")
+
+            repository.select("other")
+            repository.add("https://example.com")
+
+            assertEquals(NOW.minusDays(60), tab("left").lastAccessTime)
+            assertEquals(NOW.minusDays(60), tab("other").lastAccessTime)
+        }
+    }
+
+    @Test
+    fun whenTabIsLeftAfterALongBreakThenAutoCloseKeepsItBeforeAndAfter() = runTest {
+        givenTabs(inactive("left"), inactive("old"), selected = "left")
+
+        assertEquals(listOf("old"), repository.deleteTabsLastUsedBefore(NOW.minusDays(50)))
+        repository.add()
+
+        assertTrue(repository.deleteTabsLastUsedBefore(NOW.minusDays(50)).isEmpty())
+        assertNotNull(dao.tab("left"))
+    }
+
+    @Test
+    fun whenTheCallerIsCancelledRightAfterSelectingThenTheTabIsStillSelected() = runTest {
+        givenTabs(active("a"), active("b"), selected = "a")
+        val cutoffRequested = CompletableDeferred<Unit>()
+        val cutoff = CompletableDeferred<LocalDateTime?>()
+        val slowPolicy = object : InactiveTabsPolicy by policy {
+            override suspend fun inactiveCutoff(): LocalDateTime? {
+                cutoffRequested.complete(Unit)
+                return cutoff.await()
+            }
+        }
+        val repository = repository(BrowserMode.REGULAR, slowPolicy)
+
+        val caller = launch { repository.select("b") }
+        cutoffRequested.await()
+        caller.cancel()
+        cutoff.complete(null)
+        caller.join()
+
+        assertEquals("b", selectedTabId())
     }
 
     private fun givenTabs(vararg tabs: TabEntity, selected: String?) {

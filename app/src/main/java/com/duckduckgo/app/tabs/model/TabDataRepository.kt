@@ -61,6 +61,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import logcat.LogPriority.INFO
 import logcat.LogPriority.WARN
@@ -131,6 +133,8 @@ class TabDataRepository(
     // inserted title and never get viewed=true.
     private val lastUpdatedTabState = ConcurrentHashMap<String, TabUpdateState>()
 
+    private val selectionMutex = Mutex()
+
     private var tabInsertionFixesFlag: Boolean? = null
 
     override suspend fun add(
@@ -187,7 +191,6 @@ class TabDataRepository(
             skipHome = false,
             isDefaultTab = true,
             updateIfBlankParent = flag,
-            isInactive = isTabInactive(),
         )
 
         return@withContext tabId
@@ -226,23 +229,22 @@ class TabDataRepository(
         return data
     }
 
-    private fun add(
+    private suspend fun add(
         tabId: String,
         data: MutableLiveData<Site>,
         skipHome: Boolean,
         isDefaultTab: Boolean,
         sourceTabId: String? = null,
         updateIfBlankParent: Boolean = false,
-        isInactive: IsTabInactive = { _, _ -> false },
     ) {
         siteData[tabId] = data
-        databaseExecutor().scheduleDirect {
+        moveSelection { isInactive ->
             logcat(INFO) { "Trying to add tab, is default? $isDefaultTab, current tabs count: ${tabsDao.tabs().size}" }
 
             val selectedTabId = tabsDao.selectedTab()?.tabId
             if (isDefaultTab && tabsDao.tabs().any { !isInactive(it, selectedTabId) }) {
                 logcat(INFO) { "Default tab being added but there are already tabs; will not add this tab" }
-                return@scheduleDirect
+                return@moveSelection
             }
 
             val lastTab = tabsDao.lastTab()
@@ -259,6 +261,7 @@ class TabDataRepository(
                 logcat(WARN) { "Source tab not found in this browser mode; opening the tab without it" }
             }
 
+            keepOutgoingTabActive(isInactive)
             tabsDao.addAndSelectTab(
                 TabEntity(
                     tabId = tabId,
@@ -588,9 +591,32 @@ class TabDataRepository(
         }.distinctUntilChanged()
 
     override suspend fun select(tabId: String) {
-        databaseExecutor().scheduleDirect {
+        moveSelection { isInactive ->
+            keepOutgoingTabActive(isInactive, incomingTabId = tabId)
             val selection = TabSelectionEntity(tabId = tabId)
             tabsDao.insertTabSelection(selection)
+        }
+    }
+
+    /**
+     * Looking up what is inactive suspends, but selections still have to reach the database in the order they were made,
+     * even when the caller goes away right after making one.
+     */
+    private suspend fun moveSelection(move: (isInactive: IsTabInactive) -> Unit) = withContext(NonCancellable) {
+        selectionMutex.withLock {
+            val isInactive = isTabInactive()
+            databaseExecutor().scheduleDirect { move(isInactive) }
+        }
+    }
+
+    /** Being selected is all that keeps a tab active after a long break, so without this it would become inactive on being left. */
+    private fun keepOutgoingTabActive(
+        isInactive: IsTabInactive,
+        incomingTabId: String? = null,
+    ) {
+        val outgoingTab = tabsDao.selectedTab() ?: return
+        if (outgoingTab.tabId != incomingTabId && isInactive(outgoingTab, null)) {
+            tabsDao.updateTabLastAccess(outgoingTab.tabId, timeProvider.localDateTimeNow())
         }
     }
 
