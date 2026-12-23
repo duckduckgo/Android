@@ -103,6 +103,29 @@
     <string name="syncAfterDeviceTransferDaxDialogDescription"><![CDATA[Want to keep your data in sync across your other devices?<br/><br/>Sync &amp; Backup syncs bookmarks, autofill data, and Duck.ai chats with end-to-end encryption.]]></string>
     <string name="syncAfterDeviceTransferDaxDialogPrimaryCta" instruction="Button that opens the screen to set up Sync and Backup">Turn On Sync &amp; Backup</string>
 
+    <!-- Inactive Tabs view -->
+    <string name="inactiveTabsViewTitle">Inactive Tabs</string>
+    <string name="inactiveTabsViewExplainer" instruction="%1$d is a number of days: 7, 14 or 21. Followed by a link to the settings">Tabs you haven’t used in %1$d days or more. Open one to bring it back to your active tabs.</string>
+    <string name="inactiveTabsViewSettingsLink" instruction="Link at the end of the text that explains Inactive Tabs. Opens the Inactive Tabs settings">Change in settings</string>
+    <plurals name="inactiveTabsViewCloseTabs">
+        <item quantity="one" instruction="Button that closes all the inactive tabs. %1$d is how many there are">Close %1$d tab</item>
+        <item quantity="other" instruction="Button that closes all the inactive tabs. %1$d is how many there are">Close %1$d tabs</item>
+    </plurals>
+    <plurals name="inactiveTabsViewDeleteTabs">
+        <item quantity="one" instruction="Read out by screen readers for the Fire Button. %1$d is the number of inactive tabs">Delete %1$d tab and site data</item>
+        <item quantity="other" instruction="Read out by screen readers for the Fire Button. %1$d is the number of inactive tabs">Delete %1$d tabs and site data</item>
+    </plurals>
+    <string name="inactiveTabsAutoCloseCardTitle">Automatically close inactive tabs?</string>
+    <string name="inactiveTabsAutoCloseCardMessage">Close inactive tabs you haven’t used in over 90 days to keep your tabs list tidy.</string>
+    <plurals name="inactiveTabsAutoCloseReminderTitle">
+        <item quantity="one" instruction="%1$d is the number of tabs not used in over 90 days">You have %1$d tab over 90 days old</item>
+        <item quantity="other" instruction="%1$d is the number of tabs not used in over 90 days">You have %1$d tabs over 90 days old</item>
+    </plurals>
+    <string name="inactiveTabsAutoCloseReminderMessage">Want to close inactive tabs automatically after 90 days? You can also adjust in settings.</string>
+    <string name="inactiveTabsAutoCloseDismiss">Dismiss</string>
+    <string name="inactiveTabsAutoCloseTurnOn">Close Automatically</string>
+    <string name="inactiveTabsAutoCloseTurnedOn">Inactive tabs will close after 90 days</string>
+
     <!-- Incognito keyboard setting (General settings) -->
     <string name="incognitoKeyboardToggle">Incognito Keyboard</string>
     <string name="incognitoKeyboardDescription">Asks your keyboard not to learn from what you type in DuckDuckGo. Fire Tabs always use the incognito keyboard.</string>
