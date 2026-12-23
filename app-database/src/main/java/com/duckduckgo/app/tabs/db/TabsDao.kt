@@ -322,6 +322,12 @@ abstract class TabsDao {
         lastAccessTime: LocalDateTime,
     )
 
+    @Query("update tabs set lastAccessTime = case when viewed is 1 then :viewed else :neverViewed end where lastAccessTime is null")
+    abstract fun fillInMissingLastAccess(
+        viewed: LocalDateTime,
+        neverViewed: LocalDateTime,
+    )
+
     /**
      * Makes the tabs recently used. Times are stored in whole seconds, so the restored tabs go one second back
      * for the selected tab to stay the most recent.

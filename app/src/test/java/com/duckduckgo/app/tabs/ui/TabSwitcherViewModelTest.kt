@@ -3214,6 +3214,10 @@ class TabSwitcherViewModelTest {
 
         override fun isTrackersAnimationInfoTileHidden(): Flow<Boolean> = animationTileDismissedFlow
 
+        override fun isMissingLastAccessFilledIn(): Flow<Boolean> = flowOf(true)
+
+        override suspend fun setMissingLastAccessFilledIn() = Unit
+
         override suspend fun setTrackersAnimationInfoTileHidden(isHidden: Boolean) {
             animationTileDismissedFlow.value = isHidden
         }
