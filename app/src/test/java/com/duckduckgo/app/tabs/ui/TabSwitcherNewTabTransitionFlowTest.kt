@@ -38,6 +38,7 @@ import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.ui.tabs.SwipingTabsFeatureProvider
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.DuckChat
+import com.duckduckgo.duckchat.api.DuckChatEntryPoint
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
@@ -219,7 +220,7 @@ class TabSwitcherNewTabTransitionFlowTest {
 
         verify(repository).select(EMPTY_CHAT)
         verify(repository, never()).add(anyOrNull(), any())
-        verify(duckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
+        verify(duckChat).reportDuckChatEntry(DuckChatEntryPoint.TAB_SWITCHER, opensNewTab = false, hasPrompt = false)
         assertEquals(listOf(Command.CloseToNewTab(requestId!!, EMPTY_CHAT, motion = null)), commands)
         assertEquals(listOf("plain"), finishes)
 
