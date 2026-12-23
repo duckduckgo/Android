@@ -1465,7 +1465,7 @@ class TabSwitcherViewModelTest {
 
         verify(mockTabRepository).select("current")
         verify(mockTabRepository, never()).add(any(), any())
-        verify(duckChatMock, never()).reportDuckChatEntry(any(), any(), any(), any())
+        verify(duckChatMock).reportDuckChatEntry(DuckChatEntryPoint.TAB_SWITCHER, opensNewTab = false, hasPrompt = false)
     }
 
     @Test

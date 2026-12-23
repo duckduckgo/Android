@@ -812,10 +812,7 @@ class TabSwitcherViewModel @Inject constructor(
         val emptyChats = repository.getTabs().filter { duckChat.isEmptyDuckAiChat(it.url) }
         val emptyChat = emptyChats.firstOrNull { it.tabId == currentTabId } ?: emptyChats.firstOrNull()
         if (emptyChat != null) {
-            // Staying on the current tab isn't an entry, and an entry that switches to no tab would never be resolved.
-            if (emptyChat.tabId != currentTabId) {
-                duckChat.reportDuckChatEntry(DuckChatEntryPoint.TAB_SWITCHER, opensNewTab = false, hasPrompt = false)
-            }
+            duckChat.reportDuckChatEntry(DuckChatEntryPoint.TAB_SWITCHER, opensNewTab = false, hasPrompt = false)
             repository.select(emptyChat.tabId)
             closeToTab(emptyChat.tabId, newTabRequestId, reused = true)
         } else {
