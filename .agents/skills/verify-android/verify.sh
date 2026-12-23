@@ -54,7 +54,7 @@ EVIDENCE_ROOT="${VERIFY_EVIDENCE_ROOT:-$HOME/.cache/ddg-verify-android/evidence}
 VERIFY_AVD="ddg_verify_api34"
 SETTLED_MARKER="$HOME/.android/avd/$VERIFY_AVD.avd/verify-settled"
 SETTLE_SECS="${SETTLE_SECS:-240}"
-VERIFY_EMULATOR_PIN="${VERIFY_EMULATOR_PIN:-0000}"
+VERIFY_EMULATOR_PIN="${VERIFY_EMULATOR_PIN:-}"
 if [[ "$(uname -m)" == x86_64 ]]; then VERIFY_ABI=x86_64 VERIFY_ARCH=x86_64; else VERIFY_ABI=arm64-v8a VERIFY_ARCH=arm64; fi
 VERIFY_IMAGE="system-images/android-34/google_apis_playstore/$VERIFY_ABI/"
 
@@ -248,7 +248,8 @@ $(user_avds | sed 's/^/  /')"
 }
 
 # A user's AVD can have a lock-screen PIN. Until someone enters it, the app can't start ("Activity class ... does
-# not exist"), and swipes don't help. Emulators are usually set up with 0000, so on an emulator try that once.
+# not exist"), and swipes don't help. Type a PIN only when VERIFY_EMULATOR_PIN is set: a guessed PIN that is wrong
+# counts as a failed attempt, and the user knows their own PIN.
 # Read it whole first: grep -q on the live pipe can make dumpsys fail with SIGPIPE under pipefail.
 keyguard_up() { local dump; dump="$(a shell dumpsys window)"; [[ "$dump" == *isKeyguardShowing=true* ]]; }
 # Right after a cold boot, unlocking takes several seconds, so wait for the lock screen to go rather than sleep.
@@ -258,12 +259,13 @@ ensure_unlocked() {
   a shell input keyevent KEYCODE_WAKEUP
   a shell wm dismiss-keyguard   # enough for a lock screen without a PIN; with one, it opens the PIN pad
   keyguard_gone 2 && { echo "unlocked $(serial)"; return 0; }
-  if [[ "$(serial)" == emulator-* ]]; then
+  if [[ "$(serial)" == emulator-* && -n "$VERIFY_EMULATOR_PIN" ]]; then
     a shell input text "$VERIFY_EMULATOR_PIN"
     a shell input keyevent KEYCODE_ENTER
-    keyguard_gone 15 && { echo "unlocked $(serial) with PIN $VERIFY_EMULATOR_PIN"; return 0; }
-    die "$(serial) is locked and PIN $VERIFY_EMULATOR_PIN didn't open it: ask the user to unlock it in the emulator window (or set VERIFY_EMULATOR_PIN), then run the command again"
+    keyguard_gone 15 && { echo "unlocked $(serial) with VERIFY_EMULATOR_PIN"; return 0; }
+    die "$(serial) is locked and VERIFY_EMULATOR_PIN didn't open it: ask the user to unlock it in the emulator window (or fix VERIFY_EMULATOR_PIN), then run the command again"
   fi
+  [[ "$(serial)" == emulator-* ]] && die "$(serial) is locked: ask the user to unlock it in the emulator window, or to set VERIFY_EMULATOR_PIN, then run the command again"
   die "$(serial) is locked: ask the user to unlock the phone, then run the command again"
 }
 
@@ -493,7 +495,7 @@ cmd_doctor() {
       en|en-*|en_*) echo "PASS device language $locale" ;;
       *) echo "FAIL device language is $locale: proofs and recipes match English UI text, so set the device language to English"; ok=0 ;;
     esac
-    if keyguard_up; then echo "WARN $s shows its lock screen: launch and reset try to unlock it (PIN $VERIFY_EMULATOR_PIN on an emulator)"
+    if keyguard_up; then echo "WARN $s shows its lock screen: launch and reset try to unlock it (with VERIFY_EMULATOR_PIN on an emulator, if set)"
     else echo "PASS $s unlocked"; fi
   else echo "FAIL $s not online"; ok=0; fi
   if owned "$s"; then
