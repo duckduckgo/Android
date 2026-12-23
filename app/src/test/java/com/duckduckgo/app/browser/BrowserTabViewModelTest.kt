@@ -15197,7 +15197,7 @@ class BrowserTabViewModelTest {
         testee.openNewDuckChatFromChatMenu()
 
         assertCommandIssued<Command.FocusEmptyDuckAiChat> { assertEquals("empty", tabId) }
-        verify(mockDuckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
+        verify(mockDuckChat).reportDuckChatEntry(DuckChatEntryPoint.DUCK_AI_NEW_CHAT, opensNewTab = false, hasPrompt = false)
         verify(mockDuckAiSessionCallback, never()).onNewChatCreated(any())
         verify(mockDuckAiSessionCallback, never()).onExitIntent(any(), any())
     }
@@ -15236,13 +15236,13 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenDuckAiBrowsingMenuNewChatRequestedAndEmptyChatExistsThenEntryNotReported() = runTest {
+    fun whenDuckAiBrowsingMenuNewChatRequestedAndEmptyChatExistsThenEntryReported() = runTest {
         whenever(mockTabRepository.getTabs()).thenReturn(listOf(TabEntity("empty", url = "https://duck.ai/")))
         whenever(mockDuckChat.isDuckChatUrl("https://duck.ai/".toUri())).thenReturn(true)
 
         testee.openNewDuckChat(ViewMode.DuckAI)
 
-        verify(mockDuckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
+        verify(mockDuckChat).reportDuckChatEntry(DuckChatEntryPoint.BROWSING_MENU_DUCKAI, opensNewTab = false, hasPrompt = false)
     }
 
     @Test
