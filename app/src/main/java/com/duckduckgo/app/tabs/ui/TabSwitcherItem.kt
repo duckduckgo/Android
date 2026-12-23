@@ -58,4 +58,10 @@ sealed class TabSwitcherItem(val id: String) {
             const val TRACKER_ANIMATION_PANEL_ID = "TrackersAnimationInfoPanel"
         }
     }
+
+    data class InactiveTabsBanner(
+        val tabIds: List<String>,
+        val thresholdDays: Int,
+        val canDeleteSiteData: Boolean,
+    ) : TabSwitcherItem("InactiveTabsBanner")
 }

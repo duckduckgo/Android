@@ -77,6 +77,33 @@
     <string name="quickSetupRemoveHomeScreenWidgetStep2Number" translatable="false">2</string>
     <string name="quickSetupRemoveHomeScreenWidgetStep3Number" translatable="false">3</string>
 
+    <!-- Inactive Tabs in the tab switcher -->
+    <plurals name="inactiveTabsBannerTitle">
+        <item quantity="one" instruction="%1$d is the number of tabs the user hasn't used for a while">%1$d Inactive Tab</item>
+        <item quantity="other" instruction="%1$d is the number of tabs the user hasn't used for a while">%1$d Inactive Tabs</item>
+    </plurals>
+    <string name="inactiveTabsBannerSubtitle" instruction="%1$d is a number of days: 7, 14 or 21">Last used %1$d+ days ago</string>
+    <string name="inactiveTabsBannerContentDescription" translatable="false">%1$s, %2$s</string>
+    <string name="inactiveTabsBannerLongClickDescription" instruction="Read by screen readers as: double tap and hold to show options">show options</string>
+    <plurals name="inactiveTabsBannerRestoreMenuItem">
+        <item quantity="one" instruction="%1$d is the number of tabs">Restore Tab</item>
+        <item quantity="other" instruction="%1$d is the number of tabs">Restore %1$d Tabs</item>
+    </plurals>
+    <plurals name="inactiveTabsBannerDeleteMenuItem">
+        <item quantity="one" instruction="%1$d is the number of tabs">Delete Tab</item>
+        <item quantity="other" instruction="%1$d is the number of tabs">Delete %1$d Tabs</item>
+    </plurals>
+    <string name="inactiveTabsBannerSettingsMenuItem">Inactive Tabs Settings</string>
+    <plurals name="inactiveTabsTipTitle">
+        <item quantity="one" instruction="%1$d is the number of tabs">%1$d tab moved to Inactive Tabs</item>
+        <item quantity="other" instruction="%1$d is the number of tabs">%1$d tabs moved to Inactive Tabs</item>
+    </plurals>
+    <plurals name="inactiveTabsTipBody">
+        <item quantity="one">Reopen or close it at any time.</item>
+        <item quantity="other">Reopen or close them at any time.</item>
+    </plurals>
+    <string name="inactiveTabsTipShowMe" instruction="Button that scrolls to the Inactive Tabs banner">Show Me</string>
+
     <!-- Default browser changed survey -->
     <string name="defaultBrowserChangedSurveyNotificationTitle">We noticed a change</string>
     <string name="defaultBrowserChangedSurveyNotificationDescription">DuckDuckGo is no longer your default browser. Mind telling us why?</string>

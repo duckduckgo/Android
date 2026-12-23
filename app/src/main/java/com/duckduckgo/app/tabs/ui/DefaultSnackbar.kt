@@ -30,8 +30,10 @@ class DefaultSnackbar(
     private val action: String? = null,
     private val showAction: Boolean = false,
     @ColorInt private val actionTextColor: Int? = null,
+    private val maxLines: Int = 1,
     private val onAction: () -> Unit = {},
     private val onDismiss: () -> Unit = {},
+    private val onReplaced: () -> Unit = {},
 ) {
     companion object {
         private const val SNACKBAR_DISPLAY_TIME_MS = 3500
@@ -59,9 +61,8 @@ class DefaultSnackbar(
                         BaseTransientBottomBar.BaseCallback.DISMISS_EVENT_SWIPE,
                         BaseTransientBottomBar.BaseCallback.DISMISS_EVENT_TIMEOUT,
                         -> onDismiss()
-                        BaseTransientBottomBar.BaseCallback.DISMISS_EVENT_CONSECUTIVE,
-                        BaseTransientBottomBar.BaseCallback.DISMISS_EVENT_MANUAL,
-                        -> { /* noop */ }
+                        BaseTransientBottomBar.BaseCallback.DISMISS_EVENT_CONSECUTIVE -> onReplaced()
+                        BaseTransientBottomBar.BaseCallback.DISMISS_EVENT_MANUAL -> { /* noop */ }
                     }
                 }
             },
@@ -72,7 +73,7 @@ class DefaultSnackbar(
             }
         }
         .setAnimationMode(BaseTransientBottomBar.ANIMATION_MODE_SLIDE)
-        .apply { view.findViewById<TextView>(materialR.id.snackbar_text).maxLines = 1 }
+        .apply { view.findViewById<TextView>(materialR.id.snackbar_text).maxLines = this@DefaultSnackbar.maxLines }
 
     fun show() {
         snackbar.show()

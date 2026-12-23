@@ -38,6 +38,7 @@ import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.app.statistics.store.StatisticsDataStore
 import com.duckduckgo.app.tabs.TabManagerFeatureFlags
+import com.duckduckgo.app.tabs.inactive.FakeInactiveTabsSettingsStore
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.app.tabs.model.TabSwitcherData
@@ -279,6 +280,9 @@ class TabSwitcherViewModelTest {
             remoteMessageModel,
             tabManagerFeatureFlags,
             newTabTransitionConfigProvider,
+            FakeInactiveTabs(),
+            FakeInactiveTabsSettingsStore(),
+            mock(),
         )
     }
 
@@ -2837,6 +2841,9 @@ class TabSwitcherViewModelTest {
             remoteMessageModel,
             tabManagerFeatureFlags,
             newTabTransitionConfigProvider,
+            FakeInactiveTabs(),
+            FakeInactiveTabsSettingsStore(),
+            mock(),
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             isolatedViewModel.viewState.collect()
@@ -2885,6 +2892,9 @@ class TabSwitcherViewModelTest {
             remoteMessageModel,
             tabManagerFeatureFlags,
             newTabTransitionConfigProvider,
+            FakeInactiveTabs(),
+            FakeInactiveTabsSettingsStore(),
+            mock(),
         )
 
         assertFalse(isolatedViewModel.viewState.value.isBrowserModeToggleVisible)
@@ -2962,6 +2972,9 @@ class TabSwitcherViewModelTest {
             remoteMessageModel,
             tabManagerFeatureFlags,
             newTabTransitionConfigProvider,
+            FakeInactiveTabs(),
+            FakeInactiveTabsSettingsStore(),
+            mock(),
         )
 
         isolatedViewModel.onBrowserModeToggled(BrowserMode.FIRE, BrowserModeSwitchSource.TAB_SWITCHER_TOGGLE)

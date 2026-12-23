@@ -39,9 +39,11 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import com.duckduckgo.app.browser.R
+import com.duckduckgo.app.browser.databinding.PopupInactiveTabsMenuBinding
 import com.duckduckgo.app.browser.databinding.PopupTabContextMenuBinding
 import com.duckduckgo.app.browser.databinding.PopupTabsMenuBinding
 import com.duckduckgo.app.browser.navigation.bar.view.BrowserNavigationBarView
+import com.duckduckgo.app.tabs.ui.TabSwitcherItem.InactiveTabsBanner
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.TabContextMenu
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.TabContextMenuAction
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.ViewState.BackButtonType.ARROW
@@ -154,14 +156,36 @@ fun PopupMenu.bindTabContextMenu(
     onMenuItemClicked(binding.closeOtherTabsMenuItem) { onItemClicked(TabContextMenuAction.CLOSE_OTHERS) }
 }
 
+fun PopupMenu.bindInactiveTabsMenu(
+    banner: InactiveTabsBanner,
+    onItemClicked: (InactiveTabsBannerAction) -> Unit,
+) {
+    val binding = PopupInactiveTabsMenuBinding.bind(contentView)
+    val items = mapOf(
+        InactiveTabsBannerAction.RESTORE to binding.restoreInactiveTabsMenuItem,
+        InactiveTabsBannerAction.CLOSE to binding.closeInactiveTabsMenuItem,
+        InactiveTabsBannerAction.DELETE to binding.deleteInactiveTabsMenuItem,
+        InactiveTabsBannerAction.SETTINGS to binding.inactiveTabsSettingsMenuItem,
+    )
+    val availableActions = banner.availableActions
+    items.forEach { (action, item) ->
+        item.isVisible = action in availableActions
+        item.setPrimaryText(action.label(item.resources, banner.tabIds.size))
+        onMenuItemClicked(item) { onItemClicked(action) }
+    }
+}
+
 /**
- * Shows the menu below [card], or above it if it only fits there, lined up with the card's nearer screen edge.
+ * Shows the menu below [card], or above it if it only fits there, lined up with the card's nearer screen edge,
+ * or with its end when [alwaysAlignToEnd] is set.
  * With no room on either side, it goes on the side with more room and covers part of the card.
  * The rest of the screen is dimmed while the menu is open.
  */
 fun PopupMenu.showNextToTab(
     rootView: View,
     card: View,
+    cardCornerRadius: Float = (card as? CardView)?.radius ?: 0f,
+    alwaysAlignToEnd: Boolean = false,
 ) {
     val screen = rootView.rootView
     val margin = card.resources.getDimensionPixelSize(commonR.dimen.keyline_4)
@@ -183,17 +207,18 @@ fun PopupMenu.showNextToTab(
         areaTop = (insets?.top ?: 0) + margin,
         areaBottom = screen.height - (insets?.bottom ?: 0) - margin,
     )
-    val alignToCardStart = cardLeft + card.width / 2 < screen.width / 2
+    val alignToCardStart = !alwaysAlignToEnd && cardLeft + card.width / 2 < screen.width / 2
     val menuLeft = (if (alignToCardStart) cardLeft else cardLeft + card.width - width)
         .coerceIn(margin, maxOf(margin, screen.width - margin - width))
 
     showAtLocation(rootView, Gravity.NO_GRAVITY, menuLeft, menuTop)
-    dimAroundTab(screen, card)
+    dimAroundTab(screen, card, cardCornerRadius)
 }
 
 private fun PopupMenu.dimAroundTab(
     screen: View,
     card: View,
+    cornerRadius: Float,
 ) {
     val cardLocation = IntArray(2).also(card::getLocationInWindow)
     val hole = RectF(
@@ -202,7 +227,7 @@ private fun PopupMenu.dimAroundTab(
         (cardLocation[0] + card.width).toFloat(),
         (cardLocation[1] + card.height).toFloat(),
     )
-    val dim = DimAroundDrawable(hole, (card as? CardView)?.radius ?: 0f, dimColor(screen)).apply {
+    val dim = DimAroundDrawable(hole, cornerRadius, dimColor(screen)).apply {
         setBounds(0, 0, screen.width, screen.height)
         alpha = 0
     }

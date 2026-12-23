@@ -30,6 +30,7 @@ import androidx.recyclerview.widget.ItemTouchHelper.ACTION_STATE_DRAG
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.RecyclerView.ViewHolder
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType
+import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.InactiveTabsBannerViewHolder
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.ViewState.Mode
 import kotlin.math.abs
 
@@ -69,7 +70,8 @@ class TabTouchHelper(
         isCurrentlyActive: Boolean,
     ) {
         if (actionState == ItemTouchHelper.ACTION_STATE_SWIPE) {
-            val alpha = 1 - (abs(dX) / (recyclerView.width / numberGridColumns))
+            val fadeDistance = if (viewHolder is InactiveTabsBannerViewHolder) viewHolder.itemView.width else recyclerView.width / numberGridColumns
+            val alpha = 1 - (abs(dX) / fadeDistance)
             viewHolder.itemView.alpha = MathUtils.clamp(alpha, 0f, 1f)
         }
         if (actionState == ACTION_STATE_DRAG && isCurrentlyActive && dragDetector.onMove(dX, dY)) {
@@ -138,6 +140,7 @@ class TabTouchHelper(
                 }
             }.start()
         }
+        if (viewHolder is InactiveTabsBannerViewHolder) viewHolder.itemView.alpha = ALPHA_DRAG_MAX
     }
 
     override fun getMovementFlags(
@@ -146,6 +149,9 @@ class TabTouchHelper(
     ): Int {
         if (viewHolder.isTabAnimatedTabViewHolder() || mode is Mode.Selection) {
             return 0
+        }
+        if (viewHolder is InactiveTabsBannerViewHolder) {
+            return makeMovementFlags(0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT)
         }
         return super.getMovementFlags(recyclerView, viewHolder)
     }

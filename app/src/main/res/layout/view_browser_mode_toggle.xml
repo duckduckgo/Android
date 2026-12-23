@@ -14,6 +14,7 @@
   ~ limitations under the License.
   -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     tools:parentTag="android.widget.FrameLayout">
 
@@ -60,6 +61,7 @@
             android:focusable="true">
 
             <ImageView
+                android:id="@+id/regularTabIcon"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:layout_gravity="center"
@@ -80,6 +82,16 @@
                 android:textStyle="bold"
                 tools:ignore="DeprecatedWidgetInXml"
                 tools:text="9" />
+
+            <com.duckduckgo.common.ui.view.text.DaxTextView
+                android:id="@+id/regularTabLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:maxLines="1"
+                android:visibility="gone"
+                app:typography="body2_bold"
+                tools:text="9 Tabs" />
 
         </FrameLayout>
 

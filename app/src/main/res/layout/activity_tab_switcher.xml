@@ -77,6 +77,14 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 
+        <include
+            android:id="@+id/inactiveTabsTip"
+            layout="@layout/view_inactive_tabs_tip"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_margin="@dimen/keyline_4"
+            android:visibility="gone" />
+
     </FrameLayout>
 
     <include

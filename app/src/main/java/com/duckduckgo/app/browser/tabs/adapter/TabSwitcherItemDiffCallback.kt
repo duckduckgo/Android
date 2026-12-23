@@ -49,6 +49,7 @@ class TabSwitcherItemDiffCallback(
                     (oldItem as? SelectableTab)?.isDuckAi == (newItem as? SelectableTab)?.isDuckAi &&
                     oldItem.isRichDuckAiCard == newItem.isRichDuckAiCard
             }
+            oldItem is TabSwitcherItem.InactiveTabsBanner -> oldItem == newItem
             else -> false
         }
     }
@@ -57,6 +58,9 @@ class TabSwitcherItemDiffCallback(
         oldItem: TabSwitcherItem,
         newItem: TabSwitcherItem,
     ): Bundle? {
+        // A swiped-away banner stays off screen until its view is replaced, so a changed banner always gets a new one.
+        if (newItem is TabSwitcherItem.InactiveTabsBanner) return null
+
         if (oldItem is TabSwitcherItem.Tab && newItem is TabSwitcherItem.Tab && oldItem::class != newItem::class) {
             return null
         }

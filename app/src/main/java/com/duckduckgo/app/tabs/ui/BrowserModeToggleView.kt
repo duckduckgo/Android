@@ -27,6 +27,7 @@ import android.widget.FrameLayout
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.view.doOnAttach
 import androidx.core.view.doOnLayout
+import androidx.core.view.isVisible
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import com.duckduckgo.app.browser.R
@@ -35,6 +36,8 @@ import com.duckduckgo.browser.ui.PulseAnimation
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.ui.view.toPx
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /**
  * Segmented pill toggle that lets the user switch between [BrowserMode.FIRE] (left)
@@ -57,7 +60,12 @@ class BrowserModeToggleView @JvmOverloads constructor(
     private val nominalSegmentWidthPx: Int =
         resources.getDimensionPixelSize(R.dimen.browserModeToggleSegmentWidth)
 
+    // The regular segment is wider than the Fire segment when it shows the full label.
     private var effectiveSegmentWidthPx: Int = nominalSegmentWidthPx
+    private var regularSegmentWidthPx: Int = nominalSegmentWidthPx
+
+    private var regularTabCount = 0
+    private var showsLabel = false
 
     private val minSegmentWidthPx: Int = MIN_SEGMENT_WIDTH_DP.toPx()
 
@@ -93,10 +101,15 @@ class BrowserModeToggleView @JvmOverloads constructor(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
             val available = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+            val labelledSegmentWidth = if (showsLabel) labelledSegmentWidth() else nominalSegmentWidthPx
+            val fitsLabel = nominalSegmentWidthPx + labelledSegmentWidth <= available
             val effective = nominalSegmentWidthPx.coerceAtMost((available / 2).coerceAtLeast(minSegmentWidthPx))
+            if (showsLabel) updateLabel(if (fitsLabel) fullLabel() else regularTabCount.toString())
+            regularSegmentWidthPx = if (fitsLabel) labelledSegmentWidth else effective
+            binding.regularSegment.layoutParams.width = regularSegmentWidthPx
             if (effective != effectiveSegmentWidthPx) {
                 effectiveSegmentWidthPx = effective
-                for (segment in listOf(binding.fireSegment, binding.regularSegment, binding.selectionIndicator)) {
+                for (segment in listOf(binding.fireSegment, binding.selectionIndicator)) {
                     segment.layoutParams.width = effective
                 }
                 // An in-flight slide targets coordinates from the old width — clamp it onto
@@ -116,6 +129,28 @@ class BrowserModeToggleView @JvmOverloads constructor(
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        updateIndicatorWidth()
+    }
+
+    private fun updateIndicatorWidth() {
+        val progress = (binding.selectionIndicator.translationX / effectiveSegmentWidthPx).coerceIn(0f, 1f)
+        val width = effectiveSegmentWidthPx + ((regularSegmentWidthPx - effectiveSegmentWidthPx) * progress).roundToInt()
+        binding.selectionIndicator.right = binding.selectionIndicator.left + width
+    }
+
+    private fun fullLabel(): String = resources.getQuantityString(R.plurals.tabSwitcherTitle, regularTabCount, regularTabCount)
+
+    private fun labelledSegmentWidth(): Int {
+        val textWidth = ceil(binding.regularTabLabel.paint.measureText(fullLabel())).toInt()
+        return (textWidth + 2 * LABEL_HORIZONTAL_PADDING_DP.toPx(context)).coerceAtLeast(nominalSegmentWidthPx)
+    }
+
+    private fun updateLabel(label: String) {
+        if (binding.regularTabLabel.text.toString() != label) binding.regularTabLabel.text = label
+    }
+
     fun setMode(mode: BrowserMode) {
         if (mode == currentMode) return
         val previous = currentMode
@@ -123,7 +158,17 @@ class BrowserModeToggleView @JvmOverloads constructor(
         animateIndicatorTo(mode, animated = previous != null)
     }
 
-    fun setRegularTabCount(count: Int) {
+    /** @param asLabel shows "9 Tabs" instead of a tab icon with the number in it, or just the number when there is no room. */
+    fun setRegularTabCount(count: Int, asLabel: Boolean = false) {
+        binding.regularTabLabel.isVisible = asLabel
+        binding.regularTabIcon.isVisible = !asLabel
+        binding.regularTabCount.isVisible = !asLabel
+        if (count != regularTabCount || asLabel != showsLabel) {
+            regularTabCount = count
+            showsLabel = asLabel
+            binding.regularTabLabel.requestLayout()
+        }
+
         val isInfinite = count >= INFINITE_TAB_COUNT_THRESHOLD
         binding.regularTabCount.apply {
             text = if (isInfinite) {
@@ -190,6 +235,7 @@ class BrowserModeToggleView @JvmOverloads constructor(
                 val candidate = initialIndicatorX + (ev.x - initialTouchX)
                 binding.selectionIndicator.translationX =
                     candidate.coerceIn(0f, effectiveSegmentWidthPx.toFloat())
+                updateIndicatorWidth()
                 return true
             }
             MotionEvent.ACTION_UP -> {
@@ -234,11 +280,13 @@ class BrowserModeToggleView @JvmOverloads constructor(
                 .translationX(targetX)
                 .setDuration(SLIDE_DURATION_MS)
                 .setInterpolator(FastOutSlowInInterpolator())
+                .setUpdateListener { updateIndicatorWidth() }
                 .withEndAction { indicatorSliding = false }
                 .start()
         } else {
             indicatorSliding = false
             binding.selectionIndicator.translationX = targetX
+            updateIndicatorWidth()
         }
     }
 
@@ -257,6 +305,7 @@ class BrowserModeToggleView @JvmOverloads constructor(
         const val DIGIT_TEXT_SIZE_SP = 12f
         const val INFINITE_TEXT_SIZE_SP = 13f
         const val INFINITE_VERTICAL_SHIFT_DP = 1
+        const val LABEL_HORIZONTAL_PADDING_DP = 16
 
         // 32dp floor keeps the icon + tab count usable on extreme-narrow windows (<300dp).
         const val MIN_SEGMENT_WIDTH_DP = 32

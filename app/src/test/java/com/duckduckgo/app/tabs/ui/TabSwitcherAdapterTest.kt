@@ -38,11 +38,13 @@ import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType.LIST
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.DUCK_AI_GRID
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.DUCK_AI_LIST
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.GRID_TAB
+import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.INACTIVE_TABS_BANNER
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.LIST_TAB
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.RICH_DUCK_AI_GRID
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.SELECTABLE_DUCK_AI_GRID
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.SELECTABLE_DUCK_AI_LIST
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.SELECTABLE_RICH_DUCK_AI_GRID
+import com.duckduckgo.app.tabs.ui.TabSwitcherItem.InactiveTabsBanner
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.DuckAiTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.NormalTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.SelectableTab
@@ -216,6 +218,16 @@ class TabSwitcherAdapterTest {
     }
 
     // --- NormalTab routing unchanged ---
+
+    @Test
+    fun `InactiveTabsBanner has the same view type in both layouts`() {
+        adapter.updateData(listOf(InactiveTabsBanner(tabIds = listOf("1"), thresholdDays = 21, canDeleteSiteData = true)))
+
+        adapter.onLayoutTypeChanged(GRID)
+        assertEquals(INACTIVE_TABS_BANNER, adapter.getItemViewType(0))
+        adapter.onLayoutTypeChanged(LIST)
+        assertEquals(INACTIVE_TABS_BANNER, adapter.getItemViewType(0))
+    }
 
     @Test
     fun `NormalTab in grid mode returns GRID_TAB`() {

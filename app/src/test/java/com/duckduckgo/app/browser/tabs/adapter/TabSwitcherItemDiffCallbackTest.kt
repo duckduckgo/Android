@@ -20,6 +20,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.app.browser.tabs.adapter.TabSwitcherItemDiffCallback.Companion.DIFF_KEY_TITLE
 import com.duckduckgo.app.browser.tabs.adapter.TabSwitcherItemDiffCallback.Companion.DIFF_KEY_URL
 import com.duckduckgo.app.tabs.model.TabEntity
+import com.duckduckgo.app.tabs.ui.TabSwitcherItem.InactiveTabsBanner
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.DuckAiTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.NormalTab
 import org.junit.Assert.assertFalse
@@ -91,4 +92,15 @@ class TabSwitcherItemDiffCallbackTest {
         isActive = false,
         isRichDuckAiCard = isRichDuckAiCard,
     )
+
+    @Test
+    fun `when inactive tabs banner changes then it is shown in a new view`() {
+        val banner = InactiveTabsBanner(tabIds = listOf("1"), thresholdDays = 21, canDeleteSiteData = true)
+        val changed = banner.copy(tabIds = listOf("2"))
+
+        assertTrue(callback.areItemsTheSame(banner, changed))
+        assertTrue(callback.areContentsTheSame(banner, banner.copy()))
+        assertFalse(callback.areContentsTheSame(banner, changed))
+        assertNull(callback.getChangePayload(banner, changed))
+    }
 }

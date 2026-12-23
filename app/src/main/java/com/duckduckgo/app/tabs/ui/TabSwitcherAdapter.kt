@@ -26,11 +26,16 @@ import android.view.LayoutInflater
 import android.view.TouchDelegate
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.annotation.AttrRes
 import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.drawable.toDrawable
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.core.view.doOnLayout
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
@@ -47,6 +52,7 @@ import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
 import com.duckduckgo.app.browser.AddressDisplayFormatter
 import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.browser.databinding.ItemDuckAiTabGridBinding
+import com.duckduckgo.app.browser.databinding.ItemInactiveTabsBannerBinding
 import com.duckduckgo.app.browser.databinding.ItemTabGridBinding
 import com.duckduckgo.app.browser.databinding.ItemTabListBinding
 import com.duckduckgo.app.browser.databinding.ItemTabSwitcherAnimationInfoPanelBinding
@@ -67,6 +73,7 @@ import com.duckduckgo.app.tabs.model.isAboutBlank
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.DUCK_AI_GRID
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.DUCK_AI_LIST
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.GRID_TAB
+import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.INACTIVE_TABS_BANNER
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.LIST_TAB
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.RICH_DUCK_AI_GRID
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.SELECTABLE_DUCK_AI_GRID
@@ -125,6 +132,7 @@ class TabSwitcherAdapter(
 
     private var layoutType: LayoutType = GRID
     private var onAnimationTileCloseClickListener: (() -> Unit)? = null
+    private var inactiveTabsBannerListener: InactiveTabsBannerListener? = null
 
     private val differ = AsyncListDiffer(this, TabSwitcherItemDiffCallback(isDragging = { isDragging }))
 
@@ -181,6 +189,9 @@ class TabSwitcherAdapter(
                 }
                 TabSwitcherViewHolder.TrackerAnimationInfoPanelViewHolder(binding)
             }
+            INACTIVE_TABS_BANNER -> {
+                TabSwitcherViewHolder.InactiveTabsBannerViewHolder(ItemInactiveTabsBannerBinding.inflate(inflater, parent, false))
+            }
             else -> throw IllegalArgumentException("Unknown viewType: $viewType")
         }
     }
@@ -204,6 +215,7 @@ class TabSwitcherAdapter(
                 LIST -> LIST_TAB
             }
             is TabSwitcherItem.TrackersAnimationInfoPanel -> TRACKER_ANIMATION_TILE_INFO_PANEL
+            is TabSwitcherItem.InactiveTabsBanner -> INACTIVE_TABS_BANNER
         }
 
     override fun getItemCount(): Int = differ.currentList.size
@@ -244,7 +256,46 @@ class TabSwitcherAdapter(
                     onAnimationTileCloseClickListener?.invoke()
                 }
             }
+            is TabSwitcherViewHolder.InactiveTabsBannerViewHolder -> {
+                bindInactiveTabsBanner(holder, differ.currentList[position] as TabSwitcherItem.InactiveTabsBanner)
+            }
             else -> throw IllegalArgumentException("Unknown ViewHolder type: $holder")
+        }
+    }
+
+    private fun bindInactiveTabsBanner(
+        holder: TabSwitcherViewHolder.InactiveTabsBannerViewHolder,
+        banner: TabSwitcherItem.InactiveTabsBanner,
+    ) {
+        val view = holder.binding.root
+        val resources = view.resources
+        val title = resources.getQuantityString(R.plurals.inactiveTabsBannerTitle, banner.tabIds.size, banner.tabIds.size)
+        val subtitle = resources.getString(R.string.inactiveTabsBannerSubtitle, banner.thresholdDays)
+        holder.binding.inactiveTabsBannerTitle.text = title
+        holder.binding.inactiveTabsBannerSubtitle.text = subtitle
+        view.contentDescription = resources.getString(R.string.inactiveTabsBannerContentDescription, title, subtitle)
+        view.setOnClickListener {
+            if (!isDragging) inactiveTabsBannerListener?.onInactiveTabsBannerClicked()
+        }
+        view.setOnLongClickListener {
+            // Keeps the rest of the gesture from swiping the banner away behind the menu.
+            view.parent?.requestDisallowInterceptTouchEvent(true)
+            inactiveTabsBannerListener?.onInactiveTabsBannerLongClicked(banner)
+            true
+        }
+
+        ViewCompat.replaceAccessibilityAction(
+            view,
+            AccessibilityActionCompat.ACTION_LONG_CLICK,
+            resources.getString(R.string.inactiveTabsBannerLongClickDescription),
+            null,
+        )
+        holder.menuAccessibilityActionIds.forEach { ViewCompat.removeAccessibilityAction(view, it) }
+        holder.menuAccessibilityActionIds = banner.availableActions.map { action ->
+            ViewCompat.addAccessibilityAction(view, action.label(resources, banner.tabIds.size)) { _, _ ->
+                inactiveTabsBannerListener?.onInactiveTabsBannerActionSelected(banner, action)
+                true
+            }
         }
     }
 
@@ -770,6 +821,10 @@ class TabSwitcherAdapter(
         onAnimationTileCloseClickListener = onClick
     }
 
+    fun setInactiveTabsBannerListener(listener: InactiveTabsBannerListener) {
+        inactiveTabsBannerListener = listener
+    }
+
     private fun View.resolveThemedDrawableAttr(@AttrRes attr: Int): Int {
         val typedValue = TypedValue()
         context.theme.resolveAttribute(attr, typedValue, true)
@@ -800,6 +855,7 @@ class TabSwitcherAdapter(
             const val SELECTABLE_DUCK_AI_LIST = 6
             const val RICH_DUCK_AI_GRID = 7
             const val SELECTABLE_RICH_DUCK_AI_GRID = 8
+            const val INACTIVE_TABS_BANNER = 9
 
             const val EXTRA_CLOSE_BUTTON_TOUCH_AREA = 6 // dp
         }
@@ -900,6 +956,27 @@ class TabSwitcherAdapter(
         data class TrackerAnimationInfoPanelViewHolder(
             val binding: ItemTabSwitcherAnimationInfoPanelBinding,
         ) : TabSwitcherViewHolder(binding.root)
+
+        class InactiveTabsBannerViewHolder(
+            val binding: ItemInactiveTabsBannerBinding,
+        ) : TabSwitcherViewHolder(binding.root) {
+            var menuAccessibilityActionIds: List<Int> = emptyList()
+
+            init {
+                ViewCompat.setAccessibilityDelegate(
+                    binding.root,
+                    object : AccessibilityDelegateCompat() {
+                        override fun onInitializeAccessibilityNodeInfo(
+                            host: View,
+                            info: AccessibilityNodeInfoCompat,
+                        ) {
+                            super.onInitializeAccessibilityNodeInfo(host, info)
+                            info.className = Button::class.java.name
+                        }
+                    },
+                )
+            }
+        }
 
         class RichDuckAiGridViewHolder(
             val item: DuckAiTabGridItemView,

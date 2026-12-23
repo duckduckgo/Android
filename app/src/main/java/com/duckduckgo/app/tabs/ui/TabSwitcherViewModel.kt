@@ -22,6 +22,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.viewModelScope
 import com.duckduckgo.app.browser.api.OmnibarRepository
+import com.duckduckgo.app.browser.api.WebViewCapabilityChecker
+import com.duckduckgo.app.browser.api.WebViewCapabilityChecker.WebViewCapability.DeleteBrowsingData
 import com.duckduckgo.app.browser.duckchat.isEmptyDuckAiChat
 import com.duckduckgo.app.browser.favicon.FaviconManager
 import com.duckduckgo.app.browser.omnibar.OmnibarType
@@ -37,12 +39,22 @@ import com.duckduckgo.app.pixels.duckchat.createWasUsedBeforePixelParams
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.app.tabs.TabManagerFeatureFlags
+import com.duckduckgo.app.tabs.inactive.InactiveTabs
+import com.duckduckgo.app.tabs.inactive.InactiveTabsClosedSource
+import com.duckduckgo.app.tabs.inactive.InactiveTabsFireSource
+import com.duckduckgo.app.tabs.inactive.InactiveTabsPixelName
+import com.duckduckgo.app.tabs.inactive.InactiveTabsPixelParameter
+import com.duckduckgo.app.tabs.inactive.InactiveTabsSettingsStore
+import com.duckduckgo.app.tabs.inactive.InactiveTabsState
+import com.duckduckgo.app.tabs.inactive.affectedTabsBucket
+import com.duckduckgo.app.tabs.inactive.fireInactiveTabs
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType.GRID
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType.LIST
 import com.duckduckgo.app.tabs.store.TabSwitcherDataStore
+import com.duckduckgo.app.tabs.ui.TabSwitcherItem.InactiveTabsBanner
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.DuckAiTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.NormalTab
@@ -91,8 +103,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
@@ -127,6 +141,9 @@ class TabSwitcherViewModel @Inject constructor(
     private val remoteMessageModel: RemoteMessageModel,
     private val tabManagerFeatureFlags: TabManagerFeatureFlags,
     private val newTabTransitionConfigProvider: NewTabTransitionConfigProvider,
+    private val inactiveTabs: InactiveTabs,
+    private val inactiveTabsSettings: InactiveTabsSettingsStore,
+    private val webViewCapabilityChecker: WebViewCapabilityChecker,
 ) : ViewModel() {
 
     private val fireModeAvailable = fireModeAvailability.isAvailable()
@@ -167,7 +184,15 @@ class TabSwitcherViewModel @Inject constructor(
     private var isTabHeld = false
     private var isLongPressPixelPending = false
 
+    private val regularTabRepository: TabRepository
+        get() = tabRepositoryProvider.forMode(BrowserMode.REGULAR)
+
+    private var isInactiveTabsBannerReported = false
+    private var undoableInactiveTabsClose: UndoableInactiveTabsClose? = null
+
     init {
+        inactiveTabs.refresh()
+        viewModelScope.launch { showInactiveTabsTipOnce() }
         viewModelScope.launch {
             val showPromo = withContext(dispatcherProvider.io()) {
                 val activeMessage = remoteMessageModel.getActiveMessage()
@@ -199,18 +224,36 @@ class TabSwitcherViewModel @Inject constructor(
 
     private val tabSwitcherItemsFlow: Flow<TabItems> = tabRepositoryFlow.flatMapLatest { repo ->
         combine(
-            repo.flowTabs.debounce(100.milliseconds),
+            currentMode.flatMapLatest { mode -> tabsSnapshot(repo, mode).debounce(100.milliseconds) },
             repo.flowSelectedTab,
             // Only the mode shapes the items; other view state changes would otherwise rebuild the whole list.
             _viewState.map { it.mode }.distinctUntilChanged(),
             tabSwitcherDataStore.isTrackersAnimationInfoTileHidden(),
             currentMode,
             repo.tabSwitcherData.map { it.layoutType }.distinctUntilChanged(),
-        ) { tabEntities, activeTab, mode, isAnimationTileDismissed, browserMode, layoutType ->
-            getTabItems(tabEntities, activeTab, isAnimationTileDismissed, mode, browserMode, layoutType)
+        ) { tabs, activeTab, mode, isAnimationTileDismissed, browserMode, layoutType ->
+            val items = getTabItems(tabs.activeTabs, tabs.inactive, activeTab, isAnimationTileDismissed, mode, browserMode, layoutType)
+            TabItems.Loaded(items, tabs.activeTabPositions)
         }
-            .map<List<TabSwitcherItem>, TabItems> { TabItems.Loaded(it) }
+            .map<TabItems.Loaded, TabItems> { it }
             .onStart { emit(TabItems.NotInitialized) }
+    }
+
+    private fun tabsSnapshot(
+        repo: TabRepository,
+        mode: BrowserMode,
+    ): Flow<TabsSnapshot> {
+        if (mode == BrowserMode.FIRE) {
+            return repo.flowTabs.map { TabsSnapshot(activeTabs = it, activeTabPositions = it.indices.toList(), inactive = null) }
+        }
+        return combine(repo.flowTabs, repo.flowActiveTabs, inactiveTabs.state) { allTabs, activeTabs, inactiveTabs ->
+            val activeTabIds = activeTabs.mapTo(mutableSetOf()) { it.tabId }
+            TabsSnapshot(
+                activeTabs = activeTabs,
+                activeTabPositions = allTabs.indices.filter { allTabs[it].tabId in activeTabIds },
+                inactive = inactiveTabs as? InactiveTabsState.On,
+            )
+        }
     }
 
     val tabSwitcherItemsLiveData: LiveData<List<TabSwitcherItem>> = tabSwitcherItemsFlow.map { it.itemsOrEmpty }.asLiveData()
@@ -221,14 +264,17 @@ class TabSwitcherViewModel @Inject constructor(
         tabRepositoryFlow.flatMapLatest { it.tabSwitcherData },
         duckAiFeatureState.showOmnibarShortcutOnNtpAndOnFocus,
         currentMode,
-        tabRepositoryProvider.forMode(BrowserMode.REGULAR).flowActiveTabs.map { it.size },
-    ) { viewState, tabItems, tabSwitcherData, showDuckAiButton, browserMode, regularTabCount ->
+        regularTabRepository.flowActiveTabs.map { it.size },
+        inactiveTabs.state.map { it != InactiveTabsState.Unavailable }.distinctUntilChanged(),
+    ) { viewState, tabItems, tabSwitcherData, showDuckAiButton, browserMode, regularTabCount, isInactiveTabsAvailable ->
         viewState.copy(
             tabItems = tabItems,
+            mode = viewState.mode.withoutTabsMissingFrom(tabItems),
             layoutType = tabSwitcherData.layoutType,
             isDuckAIButtonVisible = showDuckAiButton,
             browserMode = browserMode,
             regularTabCount = regularTabCount,
+            isRegularTabCountLabelled = isInactiveTabsAvailable,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -275,6 +321,11 @@ class TabSwitcherViewModel @Inject constructor(
         data object DismissSnackbar : Command()
         data object SwitchToRegularModeAndClose : Command()
         data object ShowDuckAiChatsMenu : Command()
+        data object OpenInactiveTabs : Command()
+        data object OpenInactiveTabsSettings : Command()
+        data class ShowUndoCloseInactiveTabsMessage(val tabIds: List<String>) : Command()
+        data class ShowInactiveTabsFireDialog(val tabIds: List<String>) : Command()
+        data object ScrollToInactiveTabsBanner : Command()
 
         /**
          * Closes the tab manager and shows [tabId], growing it in with [motion].
@@ -332,6 +383,7 @@ class TabSwitcherViewModel @Inject constructor(
         val repo = tabRepository
         appCoroutineScope.launch { repo.purgeDeletableTabs() }
 
+        undoableInactiveTabsClose = null
         command.value = Command.DismissSnackbar
 
         browserModeStateHolder.switchTo(mode)
@@ -717,11 +769,16 @@ class TabSwitcherViewModel @Inject constructor(
         fromIndex: Int,
         toIndex: Int,
     ) {
+        // The repository orders all tabs, inactive ones included. Several moves of one drag can use the same positions, because
+        // the dragged tab always lands exactly on one of them.
+        val positions = (viewState.value.tabItems as? TabItems.Loaded)?.activeTabPositions.orEmpty()
+        val fromPosition = positions.getOrNull(fromIndex) ?: return
+        val toPosition = positions.getOrNull(toIndex) ?: return
         // Capture the repo for the current mode and run on appCoroutineScope
         // so the DB write isn't canceled when the user immediately taps a tab to leave
         val repo = tabRepository
         appCoroutineScope.launch(dispatcherProvider.io()) {
-            repo.updateTabPosition(fromIndex, toIndex)
+            repo.updateTabPosition(fromPosition, toPosition)
         }
     }
 
@@ -875,8 +932,161 @@ class TabSwitcherViewModel @Inject constructor(
         trackersAnimationInfoPanelPixels.fireInfoPanelImpression()
     }
 
+    private suspend fun showInactiveTabsTipOnce() {
+        if (inactiveTabsSettings.firstTimeTipShown.first()) return
+        val inactive = currentMode
+            .flatMapLatest { if (it == BrowserMode.REGULAR) inactiveTabs.state else flowOf(InactiveTabsState.Unavailable) }
+            .filterIsInstance<InactiveTabsState.On>()
+            .first { it.tabIds.isNotEmpty() }
+        inactiveTabsSettings.setFirstTimeTipShown()
+        _viewState.update { it.copy(isInactiveTabsTipPending = true) }
+        pixel.fireInactiveTabs(
+            InactiveTabsPixelName.TIP_SHOWN,
+            mapOf(InactiveTabsPixelParameter.COUNT_BUCKET to affectedTabsBucket(inactive.tabIds.size)),
+        )
+    }
+
+    fun onInactiveTabsTipShowMeClicked() {
+        pixel.fireInactiveTabs(InactiveTabsPixelName.TIP_SHOW_ME)
+        command.value = Command.ScrollToInactiveTabsBanner
+        dismissInactiveTabsTip()
+    }
+
+    private fun dismissInactiveTabsTip() {
+        _viewState.update { it.copy(isInactiveTabsTipPending = false) }
+    }
+
+    fun onInactiveTabsBannerVisible() {
+        if (isInactiveTabsBannerReported) return
+        isInactiveTabsBannerReported = true
+        pixel.fireInactiveTabs(InactiveTabsPixelName.BANNER_SHOWN)
+    }
+
+    fun onInactiveTabsBannerClicked() {
+        dismissInactiveTabsTip()
+        command.value = Command.OpenInactiveTabs
+    }
+
+    fun onInactiveTabsBannerMenuShown() {
+        dismissInactiveTabsTip()
+        pixel.fireInactiveTabs(InactiveTabsPixelName.BANNER_MENU_SHOWN)
+    }
+
+    fun onInactiveTabsBannerSwiped(banner: InactiveTabsBanner) = closeInactiveTabs(banner, InactiveTabsClosedSource.BANNER_SWIPE)
+
+    fun onInactiveTabsBannerActionSelected(
+        banner: InactiveTabsBanner,
+        action: InactiveTabsBannerAction,
+    ) {
+        when (action) {
+            InactiveTabsBannerAction.RESTORE -> restoreInactiveTabs(banner)
+            InactiveTabsBannerAction.CLOSE -> closeInactiveTabs(banner, InactiveTabsClosedSource.BANNER_MENU)
+            InactiveTabsBannerAction.DELETE -> requestInactiveTabsDeletion(banner)
+            InactiveTabsBannerAction.SETTINGS -> command.value = Command.OpenInactiveTabsSettings
+        }
+    }
+
+    private fun restoreInactiveTabs(banner: InactiveTabsBanner) {
+        viewModelScope.launch {
+            val tabIds = banner.tabIdsStillInactive()
+            if (tabIds.isEmpty()) return@launch
+            inactiveTabs.restore(tabIds)
+            pixel.fireInactiveTabs(InactiveTabsPixelName.RESTORED_ALL)
+        }
+    }
+
+    private fun closeInactiveTabs(
+        banner: InactiveTabsBanner,
+        source: InactiveTabsClosedSource,
+    ) {
+        dismissInactiveTabsTip()
+        viewModelScope.launch {
+            val tabIds = banner.tabIdsStillInactive()
+            if (tabIds.isEmpty()) return@launch
+            regularTabRepository.markDeletable(tabIds)
+            onInactiveTabsClosed(tabIds, source)
+        }
+    }
+
+    private fun requestInactiveTabsDeletion(banner: InactiveTabsBanner) {
+        viewModelScope.launch {
+            val tabIds = banner.tabIdsStillInactive()
+            if (tabIds.isEmpty()) return@launch
+            pixel.fireInactiveTabs(
+                InactiveTabsPixelName.FIRE_SHOWN,
+                mapOf(InactiveTabsPixelParameter.SOURCE to InactiveTabsFireSource.BANNER_MENU.pixelValue),
+            )
+            command.value = Command.ShowInactiveTabsFireDialog(tabIds)
+        }
+    }
+
+    private suspend fun InactiveTabsBanner.tabIdsStillInactive(): List<String> {
+        val inactiveTabIds = (inactiveTabs.state.first() as? InactiveTabsState.On)?.tabIds.orEmpty()
+        return tabIds.filter { it in inactiveTabIds }
+    }
+
+    /** The Inactive Tabs view has already selected the tab. */
+    fun onInactiveTabOpenedInView(tabId: String) {
+        command.value = Command.CloseAndSelectTab(tabId)
+    }
+
+    /** The Inactive Tabs view has already marked the tabs as deletable. */
+    fun onInactiveTabsClosedInView(tabIds: List<String>) {
+        if (tabIds.isNotEmpty()) onInactiveTabsClosed(tabIds, InactiveTabsClosedSource.VIEW_BUTTON)
+    }
+
+    private fun onInactiveTabsClosed(
+        tabIds: List<String>,
+        source: InactiveTabsClosedSource,
+    ) {
+        pixel.fireInactiveTabs(
+            InactiveTabsPixelName.CLOSED,
+            mapOf(
+                InactiveTabsPixelParameter.SOURCE to source.pixelValue,
+                InactiveTabsPixelParameter.COUNT_BUCKET to affectedTabsBucket(tabIds.size),
+            ),
+        )
+        undoableInactiveTabsClose = UndoableInactiveTabsClose(tabIds, source)
+        command.value = Command.ShowUndoCloseInactiveTabsMessage(tabIds)
+    }
+
+    /** A recreated activity has lost its snackbar, so an undo that was still on offer is offered again. */
+    fun onSwitcherRecreated() {
+        undoableInactiveTabsClose?.let { command.value = Command.ShowUndoCloseInactiveTabsMessage(it.tabIds) }
+    }
+
+    fun onUndoCloseInactiveTabs(tabIds: List<String>) {
+        takeUndoableInactiveTabsClose(tabIds)?.let {
+            pixel.fireInactiveTabs(
+                InactiveTabsPixelName.CLOSE_UNDONE,
+                mapOf(InactiveTabsPixelParameter.SOURCE to it.source.pixelValue),
+            )
+        }
+        appCoroutineScope.launch { regularTabRepository.undoDeletable(tabIds) }
+    }
+
+    fun onUndoCloseInactiveTabsExpired(tabIds: List<String>) {
+        takeUndoableInactiveTabsClose(tabIds)
+        appCoroutineScope.launch { regularTabRepository.purgeDeletableTabs(tabIds) }
+    }
+
+    /** The tabs stay hidden and are deleted when the tab switcher closes. */
+    fun onUndoCloseInactiveTabsReplaced(tabIds: List<String>) {
+        takeUndoableInactiveTabsClose(tabIds)
+    }
+
+    private fun takeUndoableInactiveTabsClose(tabIds: List<String>): UndoableInactiveTabsClose? =
+        undoableInactiveTabsClose?.takeIf { it.tabIds == tabIds }?.also { undoableInactiveTabsClose = null }
+
+    private fun Mode.withoutTabsMissingFrom(tabItems: TabItems): Mode {
+        if (this !is Selection || tabItems !is TabItems.Loaded) return this
+        val tabIds = tabItems.items.filterIsInstance<Tab>().mapTo(mutableSetOf()) { it.id }
+        return copy(selectedTabs = selectedTabs.filter { it in tabIds })
+    }
+
     private suspend fun getTabItems(
         tabEntities: List<TabEntity>,
+        inactive: InactiveTabsState.On?,
         activeTab: TabEntity?,
         isTrackersAnimationInfoPanelHidden: Boolean,
         mode: Mode,
@@ -911,11 +1121,20 @@ class TabSwitcherViewModel @Inject constructor(
             }
         }
 
-        return if (!isTrackersAnimationInfoPanelHidden && browserMode != BrowserMode.FIRE) {
-            val trackerCountForLast7Days = webTrackersBlockedHistory.trackerCountForLast7Days()
-            listOf(TrackersAnimationInfoPanel(trackerCountForLast7Days)) + tabs
-        } else {
-            tabs
+        return buildList {
+            if (!isTrackersAnimationInfoPanelHidden && browserMode != BrowserMode.FIRE) {
+                add(TrackersAnimationInfoPanel(webTrackersBlockedHistory.trackerCountForLast7Days()))
+            }
+            if (inactive != null && inactive.tabIds.isNotEmpty() && browserMode != BrowserMode.FIRE) {
+                add(
+                    InactiveTabsBanner(
+                        tabIds = inactive.tabIds.toList(),
+                        thresholdDays = inactive.thresholdDays,
+                        canDeleteSiteData = webViewCapabilityChecker.isSupported(DeleteBrowsingData),
+                    ),
+                )
+            }
+            addAll(tabs)
         }
     }
 
@@ -940,9 +1159,25 @@ class TabSwitcherViewModel @Inject constructor(
         CLOSE_OTHERS("close_others"),
     }
 
+    private class TabsSnapshot(
+        val activeTabs: List<TabEntity>,
+        val activeTabPositions: List<Int>,
+        val inactive: InactiveTabsState.On?,
+    )
+
+    private data class UndoableInactiveTabsClose(
+        val tabIds: List<String>,
+        val source: InactiveTabsClosedSource,
+    )
+
     sealed class TabItems {
         data object NotInitialized : TabItems()
-        data class Loaded(val items: List<TabSwitcherItem>) : TabItems()
+
+        /** @param activeTabPositions where each tab of [items] sits among all the tabs, inactive ones included. */
+        data class Loaded(
+            val items: List<TabSwitcherItem>,
+            val activeTabPositions: List<Int> = emptyList(),
+        ) : TabItems()
 
         val itemsOrEmpty: List<TabSwitcherItem>
             get() = (this as? Loaded)?.items.orEmpty()
@@ -959,9 +1194,13 @@ class TabSwitcherViewModel @Inject constructor(
         val isBrowserModeToggleVisible: Boolean = false,
         val isFireTabsPromoVisible: Boolean = false,
         val isDuckAiChatsMenuEnabled: Boolean = false,
+        val isRegularTabCountLabelled: Boolean = false,
+        val isInactiveTabsTipPending: Boolean = false,
     ) {
         val tabSwitcherItems: List<TabSwitcherItem> = tabItems.itemsOrEmpty
         val tabs: List<Tab> = tabSwitcherItems.filterIsInstance<Tab>()
+        val inactiveTabsBanner: InactiveTabsBanner? = tabSwitcherItems.firstNotNullOfOrNull { it as? InactiveTabsBanner }
+        val inactiveTabsTipCount: Int? = inactiveTabsBanner?.tabIds?.size?.takeIf { isInactiveTabsTipPending }
         val numSelectedTabs: Int = (mode as? Selection)?.selectedTabs?.size ?: 0
 
         val showFireTabsEmptyState: Boolean = browserMode == BrowserMode.FIRE && tabItems is TabItems.Loaded && tabs.isEmpty()
