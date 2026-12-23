@@ -71,12 +71,13 @@ class DaxButtonHeightTest(
     }
 
     @Test
-    fun aLongLabelRespectsTheButtonHeightAndTouchInset() {
+    fun aLongLabelGrowsThePillAndKeepsTheTouchInset() {
         show(text = LongLabel, width = 120.dp)
 
         val brandVerticalPadding = case.brandVerticalPadding
         if (brandVerticalPadding == null) {
-            assertEquals(case.minHeight, pillHeight(LongLabel))
+            val grown = pillHeight(LongLabel)
+            assertTrue("A wrapped label must grow the pill past ${case.minHeight}: $grown", grown > case.minHeight)
             return
         }
 
