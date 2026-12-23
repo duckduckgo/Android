@@ -23,7 +23,6 @@ import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 /** Base names. Fire them with [fireInactiveTabs], except the ones reported once a day, which use [fireInactiveTabsDaily]. */
 enum class InactiveTabsPixelName(override val pixelName: String) : Pixel.PixelName {
     STATE("inactive_tabs_state"),
-    NO_LAST_ACCESS("inactive_tabs_no_last_access"),
     AUTOCLOSED("inactive_tabs_autoclosed"),
     BANNER_SHOWN("inactive_tabs_banner_shown"),
     BANNER_MENU_SHOWN("inactive_tabs_banner_menu_shown"),
@@ -48,7 +47,6 @@ object InactiveTabsPixelParameter {
     const val MOVE_SETTING = "move_setting"
     const val CLOSE_SETTING = "close_setting"
     const val INACTIVE_BUCKET = "inactive_bucket"
-    const val NO_LAST_ACCESS_BUCKET = "no_last_access_bucket"
     const val COUNT_BUCKET = "count_bucket"
     const val SOURCE = "source"
     const val PROMPT = "prompt"

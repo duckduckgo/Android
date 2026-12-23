@@ -20,8 +20,6 @@ import androidx.lifecycle.LifecycleOwner
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.lifecycle.MainProcessLifecycleObserver
 import com.duckduckgo.app.statistics.pixels.Pixel
-import com.duckduckgo.app.tabs.model.TabRepository
-import com.duckduckgo.browsermode.api.RegularMode
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
@@ -38,7 +36,6 @@ import javax.inject.Inject
 class InactiveTabsDailyPixelSender @Inject constructor(
     private val inactiveTabs: InactiveTabs,
     private val settingsStore: InactiveTabsSettingsStore,
-    @RegularMode private val tabRepository: TabRepository,
     private val pixel: Pixel,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
     private val dispatchers: DispatcherProvider,
@@ -61,13 +58,6 @@ class InactiveTabsDailyPixelSender @Inject constructor(
                     InactiveTabsPixelParameter.MOVE_SETTING to moveThreshold.pixelValue,
                     InactiveTabsPixelParameter.CLOSE_SETTING to closeThreshold.pixelValue,
                     InactiveTabsPixelParameter.INACTIVE_BUCKET to openTabsBucket(inactiveCount),
-                ),
-            )
-            pixel.fireInactiveTabsDaily(
-                InactiveTabsPixelName.NO_LAST_ACCESS,
-                mapOf(
-                    InactiveTabsPixelParameter.NO_LAST_ACCESS_BUCKET to
-                        openTabsBucket(tabRepository.getTabs().count { it.lastAccessTime == null }),
                 ),
             )
         }

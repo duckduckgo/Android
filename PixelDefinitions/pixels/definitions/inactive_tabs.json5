@@ -26,21 +26,6 @@
             }
         ]
     },
-    "inactive_tabs_no_last_access": {
-        "description": "Sent at most once a day, on app start, with how many regular tabs have no known last access time",
-        "owners": ["anikiki"],
-        "triggers": ["startup"],
-        "suffixes": ["form_factor"],
-        "parameters": [
-            "appVersion",
-            {
-                "key": "no_last_access_bucket",
-                "type": "string",
-                "description": "Number of tabs with no known last access time, bucketed",
-                "enum": ["0", "1_5", "6_10", "11_20", "21_plus"]
-            }
-        ]
-    },
     "inactive_tabs_autoclosed": {
         "description": "Inactive tabs were closed automatically because they stayed unused for longer than the user's setting",
         "owners": ["anikiki"],

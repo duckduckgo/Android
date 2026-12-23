@@ -18,8 +18,6 @@ package com.duckduckgo.app.tabs.inactive
 
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
-import com.duckduckgo.app.tabs.model.TabEntity
-import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.common.test.CoroutineTestRule
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -28,7 +26,6 @@ import org.junit.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
-import org.mockito.kotlin.whenever
 
 class InactiveTabsDailyPixelSenderTest {
 
@@ -41,12 +38,10 @@ class InactiveTabsDailyPixelSenderTest {
         override fun refresh() = Unit
     }
     private val settingsStore = FakeInactiveTabsSettingsStore()
-    private val tabRepository: TabRepository = mock()
     private val pixel: Pixel = mock()
     private val testee = InactiveTabsDailyPixelSender(
         inactiveTabs,
         settingsStore,
-        tabRepository,
         pixel,
         coroutineRule.testScope,
         coroutineRule.testDispatcherProvider,
@@ -56,13 +51,6 @@ class InactiveTabsDailyPixelSenderTest {
     fun whenAppStartedThenSettingsAndBucketedCountsReported() = runTest {
         inactiveTabs.state.value = InactiveTabsState.On(thresholdDays = 21, tabIds = List(12) { "old$it" }.toSet())
         settingsStore.closeThreshold.value = CloseThreshold.DAYS_50
-        whenever(tabRepository.getTabs()).thenReturn(
-            listOf(
-                TabEntity("neverUsed1", lastAccessTime = null),
-                TabEntity("neverUsed2", lastAccessTime = null),
-                TabEntity("used", lastAccessTime = NOW),
-            ),
-        )
 
         testee.onStart(mock())
 
@@ -70,14 +58,12 @@ class InactiveTabsDailyPixelSenderTest {
             InactiveTabsPixelName.STATE,
             mapOf("move_setting" to "21", "close_setting" to "50", "inactive_bucket" to "11_20"),
         )
-        verifyDaily(InactiveTabsPixelName.NO_LAST_ACCESS, mapOf("no_last_access_bucket" to "1_5"))
     }
 
     @Test
     fun whenTabsNeverMoveThenReportedWithNoInactiveTabs() = runTest {
         inactiveTabs.state.value = InactiveTabsState.NeverMove
         settingsStore.setMoveThreshold(MoveThreshold.NEVER)
-        whenever(tabRepository.getTabs()).thenReturn(emptyList())
 
         testee.onStart(mock())
 
@@ -85,7 +71,6 @@ class InactiveTabsDailyPixelSenderTest {
             InactiveTabsPixelName.STATE,
             mapOf("move_setting" to "never", "close_setting" to "never", "inactive_bucket" to "0"),
         )
-        verifyDaily(InactiveTabsPixelName.NO_LAST_ACCESS, mapOf("no_last_access_bucket" to "0"))
     }
 
     @Test
