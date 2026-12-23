@@ -30,6 +30,8 @@ import com.duckduckgo.app.pixels.AppPixelName.*
 import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
+import com.duckduckgo.app.tabs.inactive.InactiveTabOpenedSource
+import com.duckduckgo.app.tabs.inactive.fireInactiveTabOpened
 import com.duckduckgo.browser.api.autocomplete.AutoComplete
 import com.duckduckgo.browser.api.autocomplete.AutoComplete.AutoCompleteResult
 import com.duckduckgo.browser.api.autocomplete.AutoComplete.AutoCompleteSuggestion
@@ -365,6 +367,7 @@ class SystemSearchViewModel @Inject constructor(
             is AutoCompleteSwitchToTabSuggestion -> {
                 command.value = Command.LaunchBrowserAndSwitchToTab(suggestion.phrase, suggestion.tabId)
                 pixel.fire(INTERSTITIAL_LAUNCH_BROWSER_QUERY)
+                if (suggestion.isInactive) pixel.fireInactiveTabOpened(InactiveTabOpenedSource.SUGGESTION)
             }
 
             is AutoCompleteSuggestion.AutoCompleteDuckAIPrompt -> {

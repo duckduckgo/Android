@@ -25,6 +25,8 @@ import com.duckduckgo.app.autocomplete.AutocompleteSpeedFeature
 import com.duckduckgo.app.autocomplete.impl.AutoCompletePixelNames
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelParameter
+import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Count
+import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.app.systemsearch.DeviceApp
 import com.duckduckgo.app.systemsearch.DeviceAppLookup
 import com.duckduckgo.app.tabs.model.TabEntity
@@ -74,6 +76,7 @@ import org.mockito.Mockito
 import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
@@ -127,6 +130,7 @@ class AutoCompleteApiTest {
         MockitoAnnotations.openMocks(this)
         whenever(mockTabRepository.flowSelectedTab).thenReturn(flowOf(TabEntity("0", position = 0)))
         whenever(mockTabRepository.flowTabs).thenReturn(flowOf(listOf(TabEntity("1", position = 1))))
+        whenever(mockTabRepository.flowActiveTabs).thenAnswer { mockTabRepository.flowTabs }
         whenever(mockNavigationHistory.getHistory()).thenReturn(flowOf(emptyList()))
         whenever(mockTabRepository.liveTabs).thenReturn(tabsLiveData)
         whenever(mockTabRepositoryProvider.forMode(BrowserMode.REGULAR)).thenReturn(mockTabRepository)
@@ -608,6 +612,51 @@ class AutoCompleteApiTest {
                 value.suggestions,
             )
         }
+
+    @Test
+    fun whenActiveAndInactiveTabsMatchThenActiveTabsAreSuggestedFirstAndWinDuplicateUrls() = runTest {
+        whenever(mockAutoCompleteService.autoComplete("title")).thenReturn(emptyList())
+        whenever(mockSavedSitesRepository.getFavorites()).thenReturn(flowOf(emptyList()))
+        whenever(mockSavedSitesRepository.getBookmarks()).thenReturn(flowOf(emptyList()))
+        val inactive = TabEntity(tabId = "inactive", position = 1, title = "title", url = "https://foo.com")
+        val inactiveDuplicate = TabEntity(tabId = "inactiveDuplicate", position = 2, title = "title", url = "https://bar.com")
+        val active = TabEntity(tabId = "active", position = 3, title = "title", url = "https://bar.com")
+        whenever(mockTabRepository.flowTabs).thenReturn(flowOf(listOf(inactive, inactiveDuplicate, active)))
+        // Not whenever(): reading flowActiveTabs would run its default answer and stub flowTabs instead.
+        doReturn(flowOf(listOf(active))).whenever(mockTabRepository).flowActiveTabs
+
+        val suggestions = testee.autoComplete("title").first().suggestions
+
+        assertEquals(
+            listOf(
+                AutoCompleteSwitchToTabSuggestion(phrase = "bar.com", title = "title", url = "https://bar.com", tabId = "active"),
+                AutoCompleteSwitchToTabSuggestion(
+                    phrase = "foo.com",
+                    title = "title",
+                    url = "https://foo.com",
+                    tabId = "inactive",
+                    isInactive = true,
+                ),
+            ),
+            suggestions,
+        )
+    }
+
+    @Test
+    fun whenInactiveTabSuggestionSelectedThenInactiveTabOpenedPixelFired() = runTest {
+        whenever(mockSavedSitesRepository.hasBookmarks()).thenReturn(false)
+        whenever(mockSavedSitesRepository.hasFavorites()).thenReturn(false)
+        whenever(mockHistory.hasHistory()).thenReturn(false)
+        val active = AutoCompleteSwitchToTabSuggestion("bar.com", "title", "https://bar.com", tabId = "1")
+
+        testee.fireAutocompletePixel(listOf(active), active)
+        verify(mockPixel, never()).fire(eq("inactive_tabs_tab_opened_count"), any(), any(), any())
+
+        val inactive = active.copy(isInactive = true)
+        testee.fireAutocompletePixel(listOf(inactive), inactive)
+        verify(mockPixel).fire("inactive_tabs_tab_opened_count", mapOf("source" to "suggestion"), type = Count)
+        verify(mockPixel).fire("inactive_tabs_tab_opened_daily", mapOf("source" to "suggestion"), type = Daily())
+    }
 
     @Test
     fun whenAutoCompleteReturnsMultipleVariousResultsThenOnlyMax12AreShown() = runTest {

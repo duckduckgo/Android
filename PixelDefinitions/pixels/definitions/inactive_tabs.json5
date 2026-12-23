@@ -1,0 +1,284 @@
+{
+    "inactive_tabs_state": {
+        "description": "Sent at most once a day, on app start, with the Inactive Tabs settings and how many regular tabs are inactive",
+        "owners": ["anikiki"],
+        "triggers": ["startup"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "move_setting",
+                "type": "string",
+                "description": "How long tabs stay unused before moving to Inactive Tabs",
+                "enum": ["never", "7_days", "14_days", "21_days"]
+            },
+            {
+                "key": "close_setting",
+                "type": "string",
+                "description": "How long tabs stay unused before being closed automatically",
+                "enum": ["never", "50_days", "90_days"]
+            },
+            {
+                "key": "inactive_bucket",
+                "type": "string",
+                "description": "Number of inactive tabs, bucketed",
+                "enum": ["0", "1_5", "6_10", "11_20", "21_plus"]
+            }
+        ]
+    },
+    "inactive_tabs_no_last_access": {
+        "description": "Sent at most once a day, on app start, with how many regular tabs have no known last access time",
+        "owners": ["anikiki"],
+        "triggers": ["startup"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "no_last_access_bucket",
+                "type": "string",
+                "description": "Number of tabs with no known last access time, bucketed",
+                "enum": ["0", "1_5", "6_10", "11_20", "21_plus"]
+            }
+        ]
+    },
+    "inactive_tabs_autoclosed": {
+        "description": "Inactive tabs were closed automatically because they stayed unused for longer than the user's setting",
+        "owners": ["anikiki"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["first_daily_count"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "count_bucket",
+                "type": "string",
+                "description": "Number of tabs affected, bucketed",
+                "enum": ["1", "2_5", "6_10", "11_20", "21_50", "51_plus"]
+            }
+        ]
+    },
+    "inactive_tabs_banner_shown": {
+        "description": "The Inactive Tabs banner was shown in the tab switcher",
+        "owners": ["anikiki"],
+        "triggers": ["impression"],
+        "suffixes": ["first_daily_count"],
+        "parameters": ["appVersion"]
+    },
+    "inactive_tabs_banner_menu_shown": {
+        "description": "The user long-pressed the Inactive Tabs banner and its menu opened",
+        "owners": ["anikiki"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count"],
+        "parameters": ["appVersion"]
+    },
+    "inactive_tabs_view_opened": {
+        "description": "The user opened the Inactive Tabs screen",
+        "owners": ["anikiki"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count"],
+        "parameters": ["appVersion"]
+    },
+    "inactive_tabs_tab_opened": {
+        "description": "The user opened an inactive tab",
+        "owners": ["anikiki"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "source",
+                "type": "string",
+                "description": "Where the tab was opened from",
+                "enum": ["view", "suggestion"]
+            }
+        ]
+    },
+    "inactive_tabs_restored_all": {
+        "description": "The user moved all inactive tabs back to their active tabs",
+        "owners": ["anikiki"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count"],
+        "parameters": ["appVersion"]
+    },
+    "inactive_tabs_closed": {
+        "description": "The user closed all inactive tabs",
+        "owners": ["anikiki"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "source",
+                "type": "string",
+                "description": "Where the tabs were closed from",
+                "enum": ["banner_swipe", "banner_menu", "view_button"]
+            },
+            {
+                "key": "count_bucket",
+                "type": "string",
+                "description": "Number of tabs affected, bucketed",
+                "enum": ["1", "2_5", "6_10", "11_20", "21_50", "51_plus"]
+            }
+        ]
+    },
+    "inactive_tabs_close_undone": {
+        "description": "The user undid closing inactive tabs",
+        "owners": ["anikiki"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "source",
+                "type": "string",
+                "description": "Where the tabs were closed from",
+                "enum": ["banner_swipe", "banner_menu", "view_button"]
+            }
+        ]
+    },
+    "inactive_tabs_tip_shown": {
+        "description": "The one-time tip about tabs having moved to Inactive Tabs was shown",
+        "owners": ["anikiki"],
+        "triggers": ["impression"],
+        "suffixes": ["first_daily_count"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "count_bucket",
+                "type": "string",
+                "description": "Number of tabs affected, bucketed",
+                "enum": ["1", "2_5", "6_10", "11_20", "21_50", "51_plus"]
+            }
+        ]
+    },
+    "inactive_tabs_tip_show_me": {
+        "description": "The user tapped the button on the one-time tip to see their inactive tabs",
+        "owners": ["anikiki"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count"],
+        "parameters": ["appVersion"]
+    },
+    "inactive_tabs_fire_shown": {
+        "description": "The user opened the sheet for deleting inactive tabs and their site data",
+        "owners": ["anikiki"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "source",
+                "type": "string",
+                "description": "Where the delete sheet was opened from",
+                "enum": ["banner_menu", "view_fire_button"]
+            }
+        ]
+    },
+    "inactive_tabs_deleted": {
+        "description": "The user confirmed deleting inactive tabs and their site data",
+        "owners": ["anikiki"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "source",
+                "type": "string",
+                "description": "Where the delete sheet was opened from",
+                "enum": ["banner_menu", "view_fire_button"]
+            },
+            {
+                "key": "count_bucket",
+                "type": "string",
+                "description": "Number of tabs affected, bucketed",
+                "enum": ["1", "2_5", "6_10", "11_20", "21_50", "51_plus"]
+            }
+        ]
+    },
+    "inactive_tabs_autoclose_prompt_shown": {
+        "description": "A prompt offering to close inactive tabs automatically was shown",
+        "owners": ["anikiki"],
+        "triggers": ["impression"],
+        "suffixes": ["first_daily_count"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "prompt",
+                "type": "string",
+                "description": "Which auto-close prompt this is",
+                "enum": ["card", "reminder"]
+            }
+        ]
+    },
+    "inactive_tabs_autoclose_prompt_dismissed": {
+        "description": "The user dismissed a prompt offering to close inactive tabs automatically",
+        "owners": ["anikiki"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "prompt",
+                "type": "string",
+                "description": "Which auto-close prompt this is",
+                "enum": ["card", "reminder"]
+            }
+        ]
+    },
+    "inactive_tabs_autoclose_prompt_turned_on": {
+        "description": "The user turned on closing inactive tabs automatically from a prompt",
+        "owners": ["anikiki"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "prompt",
+                "type": "string",
+                "description": "Which auto-close prompt this is",
+                "enum": ["card", "reminder"]
+            }
+        ]
+    },
+    "inactive_tabs_settings_opened": {
+        "description": "The user opened the Inactive Tabs settings",
+        "owners": ["anikiki"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "source",
+                "type": "string",
+                "description": "Where the settings were opened from",
+                "enum": ["general_settings", "banner_menu", "view_explainer"]
+            }
+        ]
+    },
+    "inactive_tabs_move_setting_changed": {
+        "description": "The user changed how long tabs stay unused before moving to Inactive Tabs",
+        "owners": ["anikiki"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "value",
+                "type": "string",
+                "description": "The new setting",
+                "enum": ["never", "7_days", "14_days", "21_days"]
+            }
+        ]
+    },
+    "inactive_tabs_close_setting_changed": {
+        "description": "The user changed how long tabs stay unused before being closed automatically, from settings rather than a prompt",
+        "owners": ["anikiki"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "value",
+                "type": "string",
+                "description": "The new setting",
+                "enum": ["never", "50_days", "90_days"]
+            }
+        ]
+    }
+}

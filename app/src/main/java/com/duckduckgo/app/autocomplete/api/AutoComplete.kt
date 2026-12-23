@@ -27,6 +27,8 @@ import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelParameter
 import com.duckduckgo.app.systemsearch.DeviceApp
 import com.duckduckgo.app.systemsearch.DeviceAppLookup
+import com.duckduckgo.app.tabs.inactive.InactiveTabOpenedSource
+import com.duckduckgo.app.tabs.inactive.fireInactiveTabOpened
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browser.api.autocomplete.AutoComplete
@@ -356,6 +358,10 @@ class AutoCompleteApi constructor(
         experimentalInputScreen: Boolean,
         duckAiSurface: Boolean,
     ) {
+        if (suggestion is AutoCompleteSwitchToTabSuggestion && suggestion.isInactive) {
+            pixel.fireInactiveTabOpened(InactiveTabOpenedSource.SUGGESTION)
+        }
+
         val hasBookmarks = withContext(dispatchers.io()) {
             savedSitesRepository.hasBookmarks()
         }
@@ -434,8 +440,8 @@ class AutoCompleteApi constructor(
     private fun getAutocompleteSwitchToTabResults(query: String): Flow<List<RankedSuggestion<AutoCompleteSwitchToTabSuggestion>>> =
         runCatching {
             val repo = tabRepositoryProvider.forMode(browserMode)
-            combine(repo.flowTabs, repo.flowSelectedTab) { tabs, selectedTab ->
-                rankTabs(query, tabs.filter { it.tabId != selectedTab?.tabId })
+            combine(repo.flowTabs, repo.flowActiveTabs, repo.flowSelectedTab) { tabs, activeTabs, selectedTab ->
+                rankTabs(query, tabs.filter { it.tabId != selectedTab?.tabId }, activeTabs.mapTo(mutableSetOf()) { it.tabId })
             }.distinctUntilChanged()
         }.getOrElse { flowOf(emptyList()) }
 
@@ -506,11 +512,13 @@ class AutoCompleteApi constructor(
     private fun rankTabs(
         query: String,
         tabs: List<TabEntity>,
+        activeTabIds: Set<String>,
     ): List<RankedSuggestion<AutoCompleteSwitchToTabSuggestion>> {
         return tabs.asSequence()
             .filter { it.url != null }
+            .sortedBy { it.tabId !in activeTabIds }
             .distinctBy { it.url }
-            .sortTabsByRank(query)
+            .sortTabsByRank(query, activeTabIds)
     }
 
     private fun rankBookmarks(
@@ -535,7 +543,10 @@ class AutoCompleteApi constructor(
         return history.asSequence().sortHistoryByRank(query)
     }
 
-    private fun Sequence<TabEntity>.sortTabsByRank(query: String): List<RankedSuggestion<AutoCompleteSwitchToTabSuggestion>> {
+    private fun Sequence<TabEntity>.sortTabsByRank(
+        query: String,
+        activeTabIds: Set<String>,
+    ): List<RankedSuggestion<AutoCompleteSwitchToTabSuggestion>> {
         return this.map { tabEntity ->
             RankedSuggestion(
                 AutoCompleteSwitchToTabSuggestion(
@@ -543,6 +554,7 @@ class AutoCompleteApi constructor(
                     title = tabEntity.title.orEmpty(),
                     url = tabEntity.url.orEmpty(),
                     tabId = tabEntity.tabId,
+                    isInactive = tabEntity.tabId !in activeTabIds,
                 ),
             )
         }

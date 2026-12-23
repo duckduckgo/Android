@@ -68,6 +68,7 @@ interface AutoComplete {
                 override val title: String,
                 override val url: String,
                 val tabId: String,
+                val isInactive: Boolean = false,
             ) : AutoCompleteUrlSuggestion(phrase, title, url)
         }
 

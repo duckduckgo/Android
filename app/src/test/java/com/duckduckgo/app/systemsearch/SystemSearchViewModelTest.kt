@@ -313,6 +313,16 @@ class SystemSearchViewModelTest {
     }
 
     @Test
+    fun whenUserSubmitsInactiveTabSuggestionThenInactiveTabOpenedPixelSent() = runTest {
+        testee.userSubmittedAutocompleteResult(
+            AutoCompleteSwitchToTabSuggestion("phrase", "title", "https://example.com", "tabId", isInactive = true),
+        )
+
+        verify(mockPixel).fire("inactive_tabs_tab_opened_count", mapOf("source" to "suggestion"), type = Pixel.PixelType.Count)
+        verify(mockPixel).fire("inactive_tabs_tab_opened_daily", mapOf("source" to "suggestion"), type = Pixel.PixelType.Daily())
+    }
+
+    @Test
     fun whenUserSubmitsDeviceAppSuggestionThenAppLaunchedAndPixelSent() = runTest {
         val deviceAppSuggestion = AutoCompleteDeviceAppSuggestion("Test App", "Test App", "com.test.app", Intent())
 
