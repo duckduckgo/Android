@@ -53,6 +53,7 @@ code) or not attempted.
 | [tabs.md](tabs.md) | Tab switcher, opening, switching and closing tabs | a loaded page, Tab switcher |
 | [fire-button.md](fire-button.md) | Clearing tabs and site data, and deleting one Duck.ai chat | a loaded page, Duck.ai chat |
 | [browser-menu.md](browser-menu.md) | Browser menu: every entry and where it lands | Browser menu |
+| [bookmarks.md](bookmarks.md) | Bookmarks: the empty screen, list, folders, search, sorting and reordering, editing and moving, favorites, deleting with Undo, HTML import and export | Browser menu, a loaded page |
 | [duck-ai.md](duck-ai.md) | Duck.ai chat: open, ask, pickers, history | Duck.ai chat |
 | [ai-settings.md](ai-settings.md) | AI Features settings: Search Only vs Search & Duck.ai, New Tab Toggle Position, Duck.ai on/off, shortcuts, Without AI | AI Features |
 | [app-tracking-protection.md](app-tracking-protection.md) | App Tracking Protection: onboarding and VPN consent, on/off, per-app protection, report forms, dev settings, blocking trackers in another app | App Tracking Protection |
@@ -65,7 +66,7 @@ code) or not attempted.
 | [page-translation.md](page-translation.md) | Page translation: the Translate banner on a foreign-language page, the language pack download, progress, Show Original, the offline error, swiping the banner, and Settings > Translations (Ask to Translate Pages, language packs) | a Spanish Wikipedia article (URLs in the recipe), Settings > Translations |
 | [pir.md](pir.md) | Personal Information Removal: Settings rows, dev settings, the free scan (landing page, profile steps, scan-only run, results, notification), the subscriber scan with opt-outs, the exported database, a rescan comparison, expiry, re-subscribing, scheduled runs and the staging backend switch | PIR dev settings, Settings |
 
-Without a recipe yet: bookmarks, page forms, the rest of Settings, onboarding, autofill and downloads.
+Without a recipe yet: page forms, the rest of Settings, onboarding, autofill and downloads.
 Paid plans: the debug build is subscribed only when its account already is, as in [vpn.md](vpn.md), and can't
 change tier. To check a change per tier (Duck.ai's paid models, PIR, ITR) or to buy, switch or drop a plan, use the
 subscriptions staging app (`$V build --staging <patch>`, `$V install --staging`) with a Play sandbox purchase; see
