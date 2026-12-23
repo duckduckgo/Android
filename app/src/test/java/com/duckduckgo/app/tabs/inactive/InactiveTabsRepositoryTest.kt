@@ -45,6 +45,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.spy
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 
 /** Runs the repository and [RealInactiveTabs] on a real database. */
 @RunWith(AndroidJUnit4::class)
@@ -80,6 +83,20 @@ class InactiveTabsRepositoryTest {
     @After
     fun tearDown() {
         db.close()
+    }
+
+    @Test
+    fun whenActiveTabsHaveTwoReadersThenTheyShareOneSource() = runTest {
+        givenTabs(active("a"), active("b"), inactive("c"), selected = "a")
+        dao = spy(dao)
+        repository = repository(BrowserMode.REGULAR, policy)
+
+        repository.flowActiveTabs.test {
+            assertEquals(listOf("a", "b"), awaitItem().map { it.tabId })
+            assertEquals(listOf("a", "b"), repository.flowActiveTabs.first().map { it.tabId })
+        }
+
+        verify(dao, times(1)).flowTabsWithSelection()
     }
 
     @Test

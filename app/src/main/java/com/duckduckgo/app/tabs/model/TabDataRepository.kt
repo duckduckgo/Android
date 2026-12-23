@@ -20,6 +20,7 @@ import android.net.Uri
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.asFlow
+import androidx.lifecycle.asLiveData
 import androidx.lifecycle.distinctUntilChanged
 import com.duckduckgo.adclick.api.AdClickManager
 import com.duckduckgo.app.browser.favicon.FaviconManager
@@ -96,6 +97,7 @@ class TabDataRepository(
     override val flowTabs: Flow<List<TabEntity>> = liveTabs.asFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
+    // Shared like flowTabs: with a query per reader, the browser can be told to show a tab before its pager has it.
     override val flowActiveTabs: Flow<List<TabEntity>> = inactiveTabsPolicy?.rule
         ?.map { it.cutoff }
         ?.distinctUntilChanged()
@@ -103,6 +105,8 @@ class TabDataRepository(
             if (cutoff == null) flowTabs else tabsDao.flowTabsWithSelection().map { it.activeTabs(cutoff) }
         }
         ?.distinctUntilChanged()
+        ?.asLiveData()
+        ?.asFlow()
         ?: flowTabs
 
     private val childTabClosedSharedFlow = MutableSharedFlow<String>()
