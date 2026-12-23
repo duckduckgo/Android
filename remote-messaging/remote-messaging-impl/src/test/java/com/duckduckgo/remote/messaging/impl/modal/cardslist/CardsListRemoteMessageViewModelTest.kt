@@ -28,6 +28,7 @@ import com.duckduckgo.remote.messaging.api.RemoteMessage
 import com.duckduckgo.remote.messaging.api.RemoteMessageModel
 import com.duckduckgo.remote.messaging.api.Surface
 import com.duckduckgo.remote.messaging.impl.RemoteMessagingRepository
+import com.duckduckgo.remote.messaging.impl.YouTubeShortcutExperimentMetrics
 import com.duckduckgo.remote.messaging.impl.modal.cardslist.CardsListRemoteMessageViewModel.Command
 import com.duckduckgo.remote.messaging.impl.pixels.RemoteMessagingPixelName
 import kotlinx.coroutines.test.runTest
@@ -53,6 +54,7 @@ class CardsListRemoteMessageViewModelTest {
     private val commandActionMapper: CommandActionMapper = mock()
     private val cardsListPixelHelper: CardsListRemoteMessagePixelHelper = mock()
     private val pixel: Pixel = mock()
+    private val youTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics = mock()
 
     @Before
     fun setup() {
@@ -63,13 +65,14 @@ class CardsListRemoteMessageViewModelTest {
             dispatchers = coroutineTestRule.testDispatcherProvider,
             cardsListPixelHelper = cardsListPixelHelper,
             pixel = pixel,
+            youTubeShortcutExperimentMetrics = youTubeShortcutExperimentMetrics,
         )
     }
 
     @Test
     fun whenInitCalledWithNullMessageIdThenDismissMessageCommandEmitted() = runTest {
         viewModel.commands.test {
-            viewModel.init(null)
+            viewModel.init(null, launchedFromSettings = false)
 
             val command = awaitItem()
             assertTrue(command is Command.DismissMessage)
@@ -83,7 +86,7 @@ class CardsListRemoteMessageViewModelTest {
         viewModel.viewState.test {
             assertNull(awaitItem()) // Initial state
 
-            viewModel.init(null)
+            viewModel.init(null, launchedFromSettings = false)
 
             // Wait briefly for any potential state updates
             expectNoEvents()
@@ -125,7 +128,7 @@ class CardsListRemoteMessageViewModelTest {
         viewModel.viewState.test {
             assertNull(awaitItem()) // Initial state
 
-            viewModel.init(messageId)
+            viewModel.init(messageId, launchedFromSettings = false)
 
             val viewState = awaitItem()
             assertNotNull(viewState)
@@ -184,7 +187,7 @@ class CardsListRemoteMessageViewModelTest {
         viewModel.viewState.test {
             assertNull(awaitItem()) // Initial state
 
-            viewModel.init(messageId)
+            viewModel.init(messageId, launchedFromSettings = false)
 
             val viewState = awaitItem()
             assertNotNull(viewState)
@@ -224,7 +227,7 @@ class CardsListRemoteMessageViewModelTest {
         viewModel.viewState.test {
             assertNull(awaitItem()) // Initial state
 
-            viewModel.init(messageId)
+            viewModel.init(messageId, launchedFromSettings = false)
 
             // View state should remain null for non-CardsList content
             expectNoEvents()
@@ -241,7 +244,7 @@ class CardsListRemoteMessageViewModelTest {
         viewModel.viewState.test {
             assertNull(awaitItem()) // Initial state
 
-            viewModel.init(messageId)
+            viewModel.init(messageId, launchedFromSettings = false)
 
             expectNoEvents()
 
@@ -297,7 +300,7 @@ class CardsListRemoteMessageViewModelTest {
         )
         whenever(remoteMessagingRepository.getMessageById(eq(messageId))).thenReturn(message)
 
-        viewModel.init(messageId)
+        viewModel.init(messageId, launchedFromSettings = false)
 
         viewModel.onMessageShown()
 
@@ -337,7 +340,7 @@ class CardsListRemoteMessageViewModelTest {
         )
         whenever(remoteMessagingRepository.getMessageById(eq(messageId))).thenReturn(message)
 
-        viewModel.init(messageId)
+        viewModel.init(messageId, launchedFromSettings = false)
 
         viewModel.commands.test {
             viewModel.onCloseButtonClicked()
@@ -349,6 +352,7 @@ class CardsListRemoteMessageViewModelTest {
         }
 
         verify(cardsListPixelHelper).dismissCardsListMessage(eq(messageId), any())
+        verify(youTubeShortcutExperimentMetrics, never()).onPromptCtaTapped()
     }
 
     @Test
@@ -386,7 +390,7 @@ class CardsListRemoteMessageViewModelTest {
         whenever(commandActionMapper.asCommand(eq(primaryAction))).thenReturn(expectedCommand)
 
         // Initialize view state
-        viewModel.init(messageId)
+        viewModel.init(messageId, launchedFromSettings = false)
 
         viewModel.commands.test {
             viewModel.onActionButtonClicked()
@@ -399,6 +403,46 @@ class CardsListRemoteMessageViewModelTest {
         }
 
         verify(remoteMessagingModel).onPrimaryActionClicked(eq(message))
+        verify(youTubeShortcutExperimentMetrics).onPromptCtaTapped()
+    }
+
+    @Test
+    fun whenOnActionButtonClickedFromSettingsThenCommandEmittedAndPromptCtaTappedMetricNotSent() = runTest {
+        val messageId = "message-123"
+        val primaryAction = Action.Url("https://example.com")
+        val cardsList = Content.CardsList(
+            titleText = "Test Cards",
+            descriptionText = "Description",
+            listItems = emptyList(),
+            placeholder = Content.Placeholder.DDG_ANNOUNCE,
+            primaryAction = primaryAction,
+            primaryActionText = "Action",
+        )
+        val message = RemoteMessage(
+            id = messageId,
+            content = cardsList,
+            matchingRules = emptyList(),
+            exclusionRules = emptyList(),
+            surfaces = listOf(Surface.MODAL),
+        )
+        val expectedCommand = Command.SubmitUrl("https://example.com")
+        whenever(remoteMessagingRepository.getMessageById(eq(messageId))).thenReturn(message)
+        whenever(commandActionMapper.asCommand(eq(primaryAction))).thenReturn(expectedCommand)
+
+        viewModel.init(messageId, launchedFromSettings = true)
+
+        viewModel.commands.test {
+            viewModel.onActionButtonClicked()
+
+            val command = awaitItem()
+            assertTrue(command is Command.SubmitUrl)
+            assertEquals("https://example.com", (command as Command.SubmitUrl).url)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(remoteMessagingModel).onPrimaryActionClicked(eq(message))
+        verify(youTubeShortcutExperimentMetrics, never()).onPromptCtaTapped()
     }
 
     @Test
@@ -459,7 +503,7 @@ class CardsListRemoteMessageViewModelTest {
         whenever(remoteMessagingRepository.getMessageById(eq(messageId))).thenReturn(message)
         whenever(commandActionMapper.asCommand(eq(itemAction))).thenReturn(expectedCommand)
 
-        viewModel.init(messageId)
+        viewModel.init(messageId, launchedFromSettings = false)
 
         viewModel.commands.test {
             viewModel.onItemClicked(cardItem)
@@ -504,7 +548,7 @@ class CardsListRemoteMessageViewModelTest {
         )
         whenever(remoteMessagingRepository.getMessageById(eq(messageId))).thenReturn(message)
 
-        viewModel.init(messageId)
+        viewModel.init(messageId, launchedFromSettings = false)
 
         viewModel.commands.test {
             viewModel.onItemClicked(cardItem)
@@ -562,7 +606,7 @@ class CardsListRemoteMessageViewModelTest {
         whenever(commandActionMapper.asCommand(eq(itemAction1))).thenReturn(Command.SubmitUrl("https://example1.com"))
         whenever(commandActionMapper.asCommand(eq(itemAction2))).thenReturn(Command.SubmitUrl("https://example2.com"))
 
-        viewModel.init(messageId)
+        viewModel.init(messageId, launchedFromSettings = false)
 
         viewModel.commands.test {
             viewModel.onItemClicked(cardItem1)
@@ -612,7 +656,7 @@ class CardsListRemoteMessageViewModelTest {
         whenever(remoteMessagingRepository.getMessageById(eq(messageId))).thenReturn(message)
         whenever(commandActionMapper.asCommand(eq(action))).thenReturn(Command.LaunchDefaultBrowser)
 
-        viewModel.init(messageId)
+        viewModel.init(messageId, launchedFromSettings = false)
 
         viewModel.onItemClicked(cardItem)
 
@@ -652,7 +696,7 @@ class CardsListRemoteMessageViewModelTest {
         viewModel.viewState.test {
             assertNull(awaitItem()) // Initial state
 
-            viewModel.init(messageId)
+            viewModel.init(messageId, launchedFromSettings = false)
 
             val viewState = awaitItem()
             assertNotNull(viewState)
@@ -714,7 +758,7 @@ class CardsListRemoteMessageViewModelTest {
         viewModel.viewState.test {
             assertNull(awaitItem()) // Initial state
 
-            viewModel.init(messageId)
+            viewModel.init(messageId, launchedFromSettings = false)
 
             val viewState = awaitItem()
             assertNotNull(viewState)
@@ -748,7 +792,7 @@ class CardsListRemoteMessageViewModelTest {
         )
         whenever(remoteMessagingRepository.getMessageById(eq(messageId))).thenReturn(message)
 
-        viewModel.init(messageId)
+        viewModel.init(messageId, launchedFromSettings = false)
         viewModel.onImageLoadSuccess(ImageLoadSource.Header)
 
         verify(pixel).fire(
@@ -777,7 +821,7 @@ class CardsListRemoteMessageViewModelTest {
         )
         whenever(remoteMessagingRepository.getMessageById(eq(messageId))).thenReturn(message)
 
-        viewModel.init(messageId)
+        viewModel.init(messageId, launchedFromSettings = false)
         viewModel.onImageLoadFailed(ImageLoadSource.Header)
 
         verify(pixel).fire(
@@ -806,7 +850,7 @@ class CardsListRemoteMessageViewModelTest {
         )
         whenever(remoteMessagingRepository.getMessageById(eq(messageId))).thenReturn(message)
 
-        viewModel.init(messageId)
+        viewModel.init(messageId, launchedFromSettings = false)
         viewModel.onImageLoadSuccess(ImageLoadSource.CardItem("card-1"))
 
         verify(pixel).fire(
@@ -835,7 +879,7 @@ class CardsListRemoteMessageViewModelTest {
         )
         whenever(remoteMessagingRepository.getMessageById(eq(messageId))).thenReturn(message)
 
-        viewModel.init(messageId)
+        viewModel.init(messageId, launchedFromSettings = false)
         viewModel.onImageLoadFailed(ImageLoadSource.CardItem("card-1"))
 
         verify(pixel).fire(

@@ -25,6 +25,7 @@ import android.content.res.Configuration
 import android.os.Build.VERSION.SDK_INT
 import android.os.Bundle
 import android.provider.Settings
+import android.view.ContextThemeWrapper
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResult
@@ -38,12 +39,15 @@ import androidx.lifecycle.lifecycleScope
 import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
+import com.duckduckgo.common.ui.view.addBottomShadow
 import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
+import com.duckduckgo.common.utils.extensions.preventWidows
 import com.duckduckgo.daxprompts.api.DaxPromptBrowserComparisonParams
 import com.duckduckgo.daxprompts.api.LaunchSource
 import com.duckduckgo.daxprompts.impl.R
 import com.duckduckgo.daxprompts.impl.databinding.ActivityDaxPromptBrowserComparisonBinding
+import com.duckduckgo.daxprompts.impl.databinding.ActivityDaxPromptBrowserComparisonBrandDesignBinding
 import com.duckduckgo.daxprompts.impl.ui.DaxPromptBrowserComparisonViewModel.Command
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.navigation.api.GlobalActivityStarter
@@ -53,6 +57,7 @@ import kotlinx.coroutines.flow.onEach
 import logcat.LogPriority.WARN
 import logcat.logcat
 import javax.inject.Inject
+import com.duckduckgo.mobile.android.R as CommonR
 
 @InjectWith(ActivityScope::class)
 @ContributeToActivityStarter(DaxPromptBrowserComparisonParams::class)
@@ -99,6 +104,11 @@ class DaxPromptBrowserComparisonActivity : DuckDuckGoActivity() {
 
         enableTransparentEdgeToEdge()
 
+        if (viewModel.isBrandDesign) {
+            setupBrandDesign()
+            return
+        }
+
         setContentView(binding.root)
         // Full-bleed background on the root, no separate toolbar, everything else constrained to
         // "parent" - a single root padding call clears the close button (top), the comparison card's
@@ -136,6 +146,44 @@ class DaxPromptBrowserComparisonActivity : DuckDuckGoActivity() {
             @Suppress("DEPRECATION")
             overridePendingTransition(0, R.anim.slide_to_bottom)
         }
+    }
+
+    private fun setupBrandDesign() {
+        // Picks the card theme and horizon from the in-app theme, not the system night mode. Onboarding's card
+        // theme does the same, but its horizon is still a -night resource.
+        val isDarkTheme = isDarkThemeEnabled()
+        val themeRes = if (isDarkTheme) CommonR.style.Theme_DuckDuckGo_Dark_Onboarding else CommonR.style.Theme_DuckDuckGo_Light_Onboarding
+        val inflater = layoutInflater.cloneInContext(ContextThemeWrapper(this, themeRes))
+        val brandBinding = ActivityDaxPromptBrowserComparisonBrandDesignBinding.inflate(inflater)
+        brandBinding.daxPromptBrowserComparisonBackground.setImageResource(
+            if (isDarkTheme) CommonR.drawable.onboarding_background_horizon_dark else CommonR.drawable.onboarding_background_horizon_light,
+        )
+        brandBinding.daxPromptBrowserComparisonTitle.text = getString(R.string.dax_prompt_browser_comparison_message_title).preventWidows()
+        brandBinding.daxPromptBrowserComparisonChart.browserComparisonChartChromeCard.addBottomShadow()
+        brandBinding.daxPromptBrowserComparisonChart.browserComparisonChartDdgCard.addBottomShadow()
+        // addBottomShadow() turns off clipToPadding on every ancestor. Turn it back on so scrolled content doesn't draw under the system bars.
+        brandBinding.daxPromptBrowserComparisonScrollView.clipToPadding = true
+        edgeToEdgeHandler.applyStatusBarAndHorizontalInsets(brandBinding.daxPromptBrowserComparisonScrollView, installScrim = false)
+        setContentView(brandBinding.root)
+
+        if (SDK_INT >= 34) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, R.anim.slide_to_bottom)
+        }
+
+        brandBinding.daxPromptBrowserComparisonCloseButton.setOnClickListener {
+            viewModel.onCloseButtonClicked()
+        }
+        brandBinding.daxPromptBrowserComparisonPrimaryButton.setOnClickListener {
+            viewModel.onPrimaryButtonClicked()
+        }
+        brandBinding.daxPromptBrowserComparisonSecondaryButton.setOnClickListener {
+            viewModel.onGhostButtonClicked()
+        }
+        setupObservers()
+        setupOnBackNavigation()
+        setupOrientationMode()
+
+        viewModel.onPromptShown()
     }
 
     private fun setupListeners() {

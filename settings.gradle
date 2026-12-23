@@ -7,7 +7,7 @@ pluginManagement {
 
 plugins {
     id("de.fayard.refreshVersions") version "0.60.5"
-    id("com.gradle.develocity") version "4.6.1"
+    id("com.gradle.develocity") version "4.6.2"
     id("com.gradle.common-custom-user-data-gradle-plugin") version "2.8.0"
 }
 
@@ -109,7 +109,14 @@ buildCache {
 
     remote(develocity.buildCache) {
         enabled = true
+        push = isCI && providers.of(DevelocityAccessKeyPresent) {}.get()
+    }
+}
+
+abstract class DevelocityAccessKeyPresent implements ValueSource<Boolean, org.gradle.api.provider.ValueSourceParameters.None> {
+    @Override
+    Boolean obtain() {
         def accessKey = System.getenv("DEVELOCITY_ACCESS_KEY")
-        push = isCI && accessKey != null && !accessKey.isEmpty()
+        return accessKey != null && !accessKey.isEmpty()
     }
 }

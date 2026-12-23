@@ -19,60 +19,23 @@
 <resources>
     <!-- DRM Permission -->
     <string name="drmSitePermissionDialogTitle" instruction="Placeholder is the name of a website">»%1$s« želi odpreti vašo programsko opremo za upravljanje digitalnih pravic (DRM)</string>
-    <string name="drmSitePermissionDialogSubtitle" instruction="Placeholder is the name of a website">Če izberete »Zavrni«, videoposnetkov na spletnem mestu morda ne bo mogoče predvajati, vendar spletno mesto %1$s ne bo imelo dostopa do identifikatorjev naprav, ki jih zagotavlja programska oprema DRM. Dovoljenja lahko kadar koli upravljate v nastavitvah. <annotation type="drm_learn_more_link">Več o tem</annotation></string>
-    <string name="drmSiteDialogAllowAlways">Vedno</string>
-    <string name="drmSiteDialogAllowOnce">Samo za to sejo</string>
-    <string name="drmSiteDialogDenyAlways">Vedno zavrni</string>
-    <string name="drmSiteDialogDenyOnce">Zavrni za to sejo</string>
 
     <!-- Location Permission -->
-    <string name="sitePermissionsLocationDialogTitle" instruction="Placeholder is a website">»%1$s« želi dostopati do vaše lokacije</string>
-    <string name="sitePermissionsDialogRememberMeCheckBox">Zapomni si mojo izbiro</string>
-    <string name="preciseLocationDDGDialogSubtitle">Vašo anonimno lokacijo uporabljamo le za zagotavljanje boljših rezultatov, bližje vam. Dovoljenja za dostop do lokacije, ki ste jih podelili posameznim spletnim mestom, lahko upravljate v nastavitvah.</string>
-    <string name="preciseLocationSiteDialogSubtitle">Dovoljenja za dostop do lokacije, ki ste jih podelili posameznim spletnim mestom, lahko upravljate v nastavitvah.</string>
-    <string name="systemPermissionDialogLocationDeniedTitle">Dovolite DuckDuckGo, da zahteva dostop do lokacije v tej napravi</string>
-    <string name="systemPermissionDialogLocationDeniedContent">Spletna mesta lahko uporabljajo vašo lokacijo le, če dovolite, da DuckDuckGo zaprosi za dostop.</string>
-    <string name="sitePermissionsLocationDeniedSnackBarMessage">Dovolite, da lahko spletno mesto DuckDuckGo zahteva dostop do lokacije</string>
 
     <!-- Site Permission -->
     <string name="settingsSitePermissions">Dovoljenja za spletno mesto</string>
-    <string name="sitePermissionsMicAndCameraDialogSubtitle">Dovoljenja za dostop do mikrofona in fotoaparata, ki ste jih podelili posameznim spletnim mestom, lahko upravljate v nastavitvah.</string>
-    <string name="sitePermissionsMicDialogSubtitle">Dovoljenja za dostop do mikrofona, ki ste jih podelili posameznim spletnim mestom, lahko upravljate v nastavitvah.</string>
-    <string name="sitePermissionsCameraDialogSubtitle">Dovoljenja za dostop do fotoaparata, ki ste jih podelili posameznim spletnim mestom, lahko upravljate v nastavitvah.</string>
-    <string name="sitePermissionsMicAndCameraDialogTitle" instruction="Placeholder is a website">»%1$s« želi dostopati do kamere in mikrofona</string>
-    <string name="sitePermissionsMicDialogTitle" instruction="Placeholder is a website">»%1$s« želi dostopati do mikrofona</string>
-    <string name="sitePermissionsCameraDialogTitle" instruction="Placeholder is a website">»%1$s« želi dostopati do kamere</string>
     <string name="sitePermissionsDialogContent">Upravljanje podeljenih dovoljenj v nastavitvah</string>
     <string name="sitePermissionsDialogDenyButton">Zavrni</string>
-    <string name="sitePermissionsDialogAllowButton">Dovoli</string>
-    <string name="sitePermissionsCameraAndMicDeniedSnackBarMessage">Dovolite, da lahko spletno mesto DuckDuckGo zahteva dostop do kamere in mikrofona</string>
-    <string name="sitePermissionsCameraDeniedSnackBarMessage">Dovolite, da lahko spletno mesto DuckDuckGo zahteva dostop do kamere</string>
-    <string name="sitePermissionsMicDeniedSnackBarMessage">Dovolite, da lahko spletno mesto DuckDuckGo zahteva dostop do mikrofona</string>
     <string name="sitePermissionsDeniedSnackBarAction">Dovoli</string>
-    <string name="systemPermissionDialogCameraDeniedTitle">Dovolite, da lahko spletno mesto DuckDuckGo zahteva dostop do kamere v tej napravi</string>
-    <string name="systemPermissionDialogCameraDeniedContent">Spletna mesta lahko uporabljajo vašo kamero le, če dovolite, da DuckDuckGo zaprosi za dostop.</string>
-    <string name="systemPermissionDialogAudioDeniedTitle">Dovolite, da lahko spletno mesto DuckDuckGo zahteva dostop do mikrofona v tej napravi</string>
-    <string name="systemPermissionDialogAudioDeniedContent">Spletna mesta lahko uporabljajo vaš mikrofon le, če dovolite, da DuckDuckGo zaprosi za dostop.</string>
-    <string name="systemPermissionDialogCameraAndAudioDeniedTitle">Dovolite, da lahko spletno mesto DuckDuckGo zahteva dostop do kamere in mikrofona v tej napravi</string>
-    <string name="systemPermissionDialogCameraAndAudioDeniedContent">Spletna mesta lahko uporabljajo vašo kamero in mikrofon le, če dovolite, da DuckDuckGo zaprosi za dostop.</string>
-    <string name="systemPermissionsDeniedDialogPositiveButton">Odpri nastavitve</string>
     <string name="systemPermissionsDeniedDialogNegativeButton">Preklic</string>
     <string name="duckAiMicPermissionDeniedSnackBarMessage">Za glasovne funkcije je potrebno dovoljenje za mikrofon</string>
     <string name="duckAiMicPermissionDeniedDialogTitle">DuckDuckGo potrebuje dostop do mikrofona</string>
     <string name="duckAiMicPermissionDeniedDialogContent">Dovoljenja za mikrofon so potrebna, če želite uporabljati glasovni klepet v Duck.ai</string>
 
-    <string name="sitePermissionsSettingsDescription">Spletna mesta, ki jih obiščete, lahko zahtevajo dostop do lokacije, kamere, mikrofona ali programske opreme DRM (Digital Rights Management) vaše naprave. Do njih ne bodo mogla dostopati, razen če jim to izrecno dovolite.</string>
-    <string name="sitePermissionsSettingsEnablePermissionTitle">Dovoli vsem mestom, da zahtevajo:</string>
     <string name="sitePermissionsSettingsLocation">Lokacija</string>
     <string name="sitePermissionsSettingsCamera">Kamera</string>
     <string name="sitePermissionsSettingsMicrophone">Mikrofon</string>
     <string name="sitePermissionsSettingsAllowedSitesTitle">Upravljanje spletnih mest</string>
-    <string name="sitePermissionsSettingsEmptyText">Spletnih mest še ni</string>
-    <string name="sitePermissionsRemoveAllWebsitesSnackbarText">Dovoljenja so odstranjena za vsa spletna mesta</string>
-    <string name="permissionPerWebsiteText" instruction="Placeholder is the name of a website">Dovoljenja za »%1$s« </string>
-    <string name="permissionsPerWebsiteAskSetting">Vprašaj vsakič</string>
-    <string name="permissionsPerWebsiteDenySetting">Zavrni</string>
-    <string name="permissionsPerWebsiteAllowSetting">Dovoli</string>
     <string name="permissionsPerWebsiteAskDisabledSetting">Onemogočeno za vsa spletna mesta</string>
     <string name="permissionsPerWebsiteSelectorDialogTitle" instruction="%1$s is the name of a permissions and %2$s is the name of a website, i.e. Camera permission for example.com">%1$s dovoljenje za %2$s</string>
 

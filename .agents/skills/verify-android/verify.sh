@@ -92,15 +92,34 @@ serial() {
   esac
 }
 
-# prove.py points VERIFY_EVIDENCE_DIR at its attempt folder, so a proof's captures never mix with another run's.
+# prove.py points VERIFY_PROOF_DIR at its attempt folder, so a proof's captures never mix with another run's. Only a
+# proof writes into a caller's evidence directory: captures driven by hand stay in the cache, so they can't be uploaded
+# as a PR's evidence.
 evidence_dir() {
-  if [[ -n "${VERIFY_EVIDENCE_DIR:-}" ]]; then mkdir -p "$VERIFY_EVIDENCE_DIR"; echo "$VERIFY_EVIDENCE_DIR"; return; fi
+  if [[ -n "${VERIFY_PROOF_DIR:-}" ]]; then mkdir -p "$VERIFY_PROOF_DIR"; echo "$VERIFY_PROOF_DIR"; return; fi
+  [[ -z "${VERIFY_EVIDENCE_DIR:-}" ]] || echo "verify.sh: VERIFY_EVIDENCE_DIR ignored: captures driven by hand are for exploring, not a PR's evidence, so they stay in $EVIDENCE_ROOT. A PR's evidence is a proof: prove.py compare <proof> --evidence-dir <dir>" >&2
   local s; s="$(serial)"
   local d="$EVIDENCE_ROOT/$(run_id)/$(label "$s" | LC_ALL=C tr -c 'A-Za-z0-9._\n-' '_')"
   mkdir -p "$d"; echo "$d"
 }
 # prove.py sets VERIFY_UI_LOG to the run's ui.log, so a failed run shows every device command and its exit code.
 uilog() { [[ -z "${VERIFY_UI_LOG:-}" ]] || printf '  %s -> %s\n' "$1" "$2" >> "$VERIFY_UI_LOG"; }
+# The android CLI reports usage and crashes to Google on every run unless told not to, and has no global switch.
+# Every call goes through here; doctor fails on one that doesn't (bare_android_calls).
+# The log leaves out --device <serial>, as a() does: on a phone that is the hardware serial, and ui.log is published.
+acli() {
+  local rc=0; android --no-metrics "$@" || rc=$?
+  uilog "android --no-metrics $(sed -E 's/ ?--device [^ ]+//' <<<"$*")" "$rc"; return "$rc"
+}
+# Lines in this skill that run the android CLI without acli or `$V android`: a backticked subcommand with arguments
+# (a bare `android layout` is the command's name in prose), a subcommand where a shell command starts, or the CLI
+# named as a subprocess argument.
+bare_android_calls() {
+  local sub="android (create|describe|docs|emulator|help|info|init|layout|run|screen|sdk|skills|studio|update)"
+  local call="\`$sub [^\`]|(^|;|&&|\||[\$][(])[[:space:]]*$sub( |$)|[\"']android[\"'] *,"
+  (cd "$HERE" && grep -rnE "$call" . --include='*.sh' --include='*.py' --include='*.mjs' --include='*.md') \
+    | sed -E 's/(\$V|verify\.sh) android /\1 <wrapped> /g' | grep -E "${call/(^|/(^[^:]+:[0-9]+:|}" || true
+}
 # The app under test on the device: the one verify.sh last installed there (debug or staging), else the debug app.
 pkg() {
   [[ -n "${VERIFY_PKG:-}" ]] && { echo "$VERIFY_PKG"; return; }
@@ -364,7 +383,7 @@ cmd_build_staging() {
   while IFS= read -r -d '' rel; do mkdir -p "$tree/$(dirname "$rel")"; cp "$REPO/$rel" "$tree/$rel"; done \
     < <(git -C "$REPO" ls-files -z --others --exclude-standard -- . "${ex[@]}")
   git -C "$tree" apply --whitespace=nowarn "$patch" \
-    || die "the staging patch doesn't apply to $(git -C "$REPO" rev-parse --short HEAD); get the latest pinned patch from the Asana task, or ask the subscriptions team"
+    || die "the staging patch doesn't apply to $(git -C "$REPO" rev-parse --short HEAD); make one that fits with: P=\$(verify.sh staging-patch refresh \"$patch\")"
   grep -q "applicationId \"$STAGING_PKG\"" "$tree/app/build.gradle" \
     || die "the patch didn't set applicationId $STAGING_PKG; it isn't the subscriptions staging patch this tool expects"
   for e in ${extras[@]+"${extras[@]}"}; do git -C "$tree" apply --whitespace=nowarn "$e" || die "$(basename "$e") doesn't apply on top of the staging patch"; done
@@ -420,7 +439,7 @@ cmd_install_apk() {
 
 # Read-only: the device, the toolchain, and that the app on it is the build of the current source this tool installed.
 cmd_doctor() {
-  local ok=1 s rec locale; s="$(serial)"
+  local ok=1 s rec locale cli_version bare; s="$(serial)"
   if "$ADB" devices | grep -q "^$s[[:space:]]*device"; then
     echo "PASS $s online ($(label "$s"))"
     # Proofs and recipes select by English UI text; on another language they would fail checks the app passes.
@@ -437,7 +456,14 @@ cmd_doctor() {
     kill -0 "$(cat "$STATE/dev/$s/pid")" 2>/dev/null && echo "INFO emulator started by this run" || { echo "FAIL emulator process gone"; ok=0; }
   else echo "INFO user's device: no reset, uninstall or data clearing without asking"
        echo "INFO user's device: screenshots and video can show notifications; turn on Do Not Disturb before a run you publish"; fi
-  command -v android >/dev/null && echo "PASS android CLI for driving" || { echo "FAIL android CLI not on PATH"; ok=0; }
+  # The SDK's old tools/android also answers to `android` but has no layout command, so check it reports a version.
+  if ! command -v android >/dev/null; then echo "FAIL android CLI not on PATH"; ok=0
+  elif cli_version="$(acli --version 2>/dev/null | grep -Eo '^[0-9]+\.[0-9]+[0-9.]*' | head -1)" && [[ -n "$cli_version" ]]; then
+    echo "PASS android CLI $cli_version for driving"
+  else echo "FAIL $(command -v android) is not the Android CLI (likely the SDK's old tools/android): put the Android CLI first on PATH"; ok=0; fi
+  bare="$(bare_android_calls)"
+  if [[ -z "$bare" ]]; then echo "PASS every android CLI call in verify-android passes --no-metrics"
+  else echo "FAIL android CLI called without --no-metrics; use acli in scripts, \$V android in docs:"; sed 's/^/  /' <<<"$bare"; ok=0; fi
   command -v node >/dev/null && echo "PASS node $(node --version) for web commands" || { echo "FAIL node not on PATH"; ok=0; }
   echo "INFO worktree $(git -C "$REPO" rev-parse --abbrev-ref HEAD)@$(git -C "$REPO" rev-parse --short HEAD), dirty files: $(git -C "$REPO" status --porcelain | wc -l | tr -d ' ')"
   echo "INFO evidence -> $(evidence_dir)"
@@ -461,19 +487,16 @@ cmd_doctor() {
 
 layout_json() {
   local out rc=0
-  out="$(android layout --device "$(serial)" 2>/dev/null)" || rc=$?
-  uilog "android layout" "$rc"
+  out="$(acli layout --device "$(serial)" 2>/dev/null)" || rc=$?
   if [[ -z "$out" || "${out:0:1}" != "[" ]]; then
     # The VPN globe can keep the UI from becoming idle even when its controls are ready.
-    rc=0; out="$(android layout --device "$(serial)" --no-idle 2>/dev/null)" || rc=$?
-    uilog "android layout --no-idle" "$rc"
+    rc=0; out="$(acli layout --device "$(serial)" --no-idle 2>/dev/null)" || rc=$?
   fi
   if [[ -z "$out" || "${out:0:1}" != "[" ]]; then
-    sleep 1; rc=0; out="$(android layout --device "$(serial)" 2>/dev/null)" || rc=$?
-    uilog "android layout (retry)" "$rc"
+    sleep 1; rc=0; out="$(acli layout --device "$(serial)" 2>/dev/null)" || rc=$?
   fi
   [[ -n "$out" && "${out:0:1}" == "[" ]] \
-    || die "android layout returned nothing (an animation or a WebView can block it); take a shot or use 'android screen capture --annotate'"
+    || die "android layout returned nothing (an animation or a WebView can block it); take a shot or use 'verify.sh android screen capture --annotate'"
   printf '%s' "$out"
 }
 # Captured first so an empty layout returns non-zero instead of handing layout.py empty input.
@@ -582,6 +605,9 @@ cmd_ui() { lp ui; }
 
 # The raw element tree from android layout, as JSON.
 cmd_layout() { layout_json; }
+
+# Any other android CLI command, with usage metrics off: verify.sh android screen capture --annotate --device <serial>
+cmd_android() { acli "$@"; }
 
 # Every element with text (id, text, interactions and state), or one id's text; exit 15 when absent.
 cmd_text() { lp text "$@"; }
@@ -957,7 +983,7 @@ play_pay() {
     if [[ "$f" == *com.android.vending* ]]; then
       xy="$(cmd_windows 2>/dev/null | awk -F'\t' '$2=="Not now"{print $1}' | tail -1)"; [[ -n "$xy" ]] && a shell input tap $xy
     elif [[ "$f" == *"$(pkg)"* ]]; then
-      snap 2>/dev/null || true; PAYMSG="$(snap_text textAlertDialogMessage)"; [[ -n "$PAYMSG" ]] && break
+      snap 2>/dev/null || true; PAYMSG="$(snap_text textAlertDialogMessage || true)"; [[ -n "$PAYMSG" ]] && break
     fi
     sleep 1
   done
@@ -1064,7 +1090,16 @@ cmd_subs() {
 
 # The subscriptions staging patch from its Asana task: staging_patch.py picks the one of the pinned comment from the
 # agent's connector output (--listing, --stories) or, without it, lists the task with ASANA_ACCESS_TOKEN or the Keychain.
-cmd_staging_patch() { python3 -I "$HERE/staging_patch.py" --out "$VERIFY_ROOT/staging-patches" "$@"; }
+# refresh prints a patch that fits this branch (patch_refresh.py); publish posts one on the task after its PR merges;
+# remind adds an Asana subtask for that publish while the PR is open.
+cmd_staging_patch() {
+  case "${1:-}" in
+    refresh) shift; python3 -I "$HERE/patch_refresh.py" --repo "$REPO" --out "$VERIFY_ROOT/staging-patches" "$@" ;;
+    publish) shift; python3 -I "$HERE/staging_patch.py" publish "$@" ;;
+    remind) shift; python3 -I "$HERE/staging_patch.py" remind "$@" ;;
+    *) python3 -I "$HERE/staging_patch.py" --out "$VERIFY_ROOT/staging-patches" "$@" ;;
+  esac
+}
 
 # Records where a patch came from when staging_patch.py left a <patch>.source.json beside it.
 patch_source() { [[ -f "$1.source.json" ]] && cat "$1.source.json" || echo null; }
@@ -1100,13 +1135,16 @@ cmd_cleanup() {
 
 case "${1:-}" in
   staging-patch) shift; cmd_staging_patch "$@" ;;
-  devices|use|on|each|boot|build|install|doctor|subs|tap|type|key|scroll|swipe|where|assert|wait|ui|layout|windows|text|checked|rows|shot|record|launch|restart|open|reset|web|probe|logcat|sdk|jdk|cleanup) c="$1"; shift; "cmd_$c" "$@" ;;
+  devices|use|on|each|boot|build|install|doctor|subs|tap|type|key|scroll|swipe|where|assert|wait|ui|layout|android|windows|text|checked|rows|shot|record|launch|restart|open|reset|web|probe|logcat|sdk|jdk|cleanup) c="$1"; shift; "cmd_$c" "$@" ;;
   *) cat >&2 <<EOF
 usage: verify.sh devices                      attached devices and AVDs on this machine
        verify.sh use <serial>...              choose the device(s) to verify on
        verify.sh boot [<avd>]                 start a user AVD, or the fallback when there are none
        verify.sh build [--base <ref>] [--staging <patch>] | install [--base] [--staging] | install --apk <path>
        verify.sh staging-patch [--listing <attachments.json> --stories <stories.json>]   download the pinned subscriptions staging patch
+       verify.sh staging-patch refresh <patch> [--base <ref>]   a staging patch that fits this branch (prints its path)
+       verify.sh staging-patch publish <patch> <PR>   after that PR merges into develop, post the patch on the staging task
+       verify.sh staging-patch remind <patch> <PR>   while that PR is open, add an Asana subtask to publish it after merge
        verify.sh subs state|buy [plus|pro]|upgrade|remove|restore   subscription state on the staging app (features/subscriptions.md)
        verify.sh doctor | cleanup
        verify.sh each <command>...            run a command on every selected device
@@ -1119,6 +1157,7 @@ usage: verify.sh devices                      attached devices and AVDs on this 
        verify.sh assert visible|not-visible <selector> | text <selector> <expected> | where <Activity>
        verify.sh wait <selector> [secs]       verify.sh where
        verify.sh ui | layout | windows | text [<id>] | checked <id> [index]
+       verify.sh android <command>...         any other android CLI command, with usage metrics off
        verify.sh shot <name>.png              verify.sh record start <name>.mp4 | stop
        verify.sh launch | restart | open <url>
        verify.sh web targets | eval '<js>' [url-regex] | tap '<css selector>' | type '<text>'

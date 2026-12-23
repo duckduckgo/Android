@@ -252,6 +252,7 @@
     <string name="singleTabFireDialogTitleDuckAi">Smazat tento chat?</string>
     <string name="singleTabFireDialogSubtitleSiteData">Když vymažeš data stránek, může dojít ke tvému odhlášení z účtů.</string>
     <string name="singleTabFireDialogSubtitleDownloads">Tím se zruší probíhající stahování.</string>
+    <string name="singleTabFireDialogSubtitleChatsNotDeletedTapSettings" instruction="Shown under the Fire Button confirmation title. %1$s is an icon of the settings button at the top of this sheet, which opens Settings &gt; Data Clearing, where the user can choose to also delete Duck.ai chats">Chaty v Duck.ai se nesmažou. Změníš to klepnutím na %1$s.</string>
     <plurals name="tabsClearedSnackbarMessage">
         <item quantity="one" instruction="Placeholder is the number of tabs deleted, e.g. 1 tab and its data deleted">Došlo ke smazání %1$d karty a jejích dat</item>
         <item quantity="few">Došlo ke smazání %1$d karet a jejich dat</item>
@@ -285,8 +286,8 @@
     <string name="settingsAutomaticallyClearWhenAppExit15Minutes">Ukončení aplikace, neaktivní po dobu 15 minut</string>
     <string name="settingsAutomaticallyClearWhenAppExit30Minutes">Ukončení aplikace, neaktivní po dobu 30 minut</string>
     <string name="settingsAutomaticallyClearWhenAppExit60Minutes">Ukončení aplikace, neaktivní po dobu 1 hodiny</string>
-    <string name="settingsClearAiDataTitle">Mazání chatů Duck.ai</string>
-    <string name="settingsClearAiDataDeleteMessage">Tlačítko Fire Button taky smaže historii Duck.ai, včetně připnutých chatů.</string>
+    <string name="settingsDeleteAllIncludesAiChatsTitle" instruction="Title of a switch in Settings &gt; Data Clearing. Delete All is the button in the Fire Button confirmation that deletes all tabs and site data; translate it exactly as that button is translated. When the switch is on, that button also deletes Duck.ai chats">Smazat vše včetně chatů Duck.ai</string>
+    <string name="settingsDeleteAllIncludesAiChatsMessage" instruction="Description under the Delete All Includes Duck.ai Chats switch in Settings &gt; Data Clearing. Delete All is the button in the Fire Button confirmation that deletes all tabs and site data; translate it exactly as that button is translated">Když je tahle možnost zapnutá, volba Smazat vše pomocí funkce Fire Button smaže i tvoje chaty Duck.ai, včetně připnutých chatů.</string>
     <!-- About Activity -->
     <string name="aboutActivityTitle">O DuckDuckGo</string>
     <string name="aboutActivityTitleNew">Informace</string>
@@ -980,6 +981,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Vyzkoušej náš widget na domovskou obrazovku.</string>
     <string name="preOnboardingWidgetPromptBody">Přidejte náš vyhledávací widget na domovskou obrazovku a získejte rychlý a snadný přístup.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Přidej si na plochu náš widget Vyhledávání a Duck.ai, ať máš naše funkce rychle a snadno po ruce.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Přidat widget</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Přeskočit</string>
 
@@ -1029,7 +1031,7 @@
     <string name="aiPathModelChoiceTitle" instruction="Title above a list of AI models such as ChatGPT and Claude">Vyber si AI, kterou chceš vyzkoušet jako první</string>
     <string name="aiPathModelChoiceBody" instruction="Swap means switching to a different AI model. Duck.ai is the name of the AI chat feature">S Duck.ai můžeš modely kdykoli přepínat.</string>
     <string name="aiPathTogglePositionTitle" instruction="Asks whether new tabs should open in AI chat mode instead of search mode">Chceš, aby se nové karty otevíraly v AI chatu?</string>
-    <string name="aiPathTogglePositionPictogramCaption" instruction="Search is the name of the search mode of a toggle in the address bar">Můžeš jedním klepnutím přepnout na Vyhledávání</string>
+    <string name="aiPathTogglePositionPictogramCaptionV2" instruction="Search is the name of the search mode of a toggle in the address bar">Na Vyhledávání můžeš přepnout jedním klepnutím.</string>
     <string name="aiPathWithToggleEnabledContextualEndDescription" instruction="Search is the name of the search mode of a toggle in the address bar">Začni soukromý chat s AI Duck.ai, nebo přepni na Vyhledávání a začni s chráněným prohlížením.</string>
 
     <string name="noAiPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo with other browsers"><![CDATA[Jsi na správném místě!<br/>Funkce AI jsou vypnuté.]]></string>
@@ -1080,4 +1082,12 @@
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[Certifikát pro tento server není platný. Možná se dokonce připojuješ k serveru, který předstírá, že je <b>%1$s</b>. Tvoje důvěrné informace by mohly být ohrožené.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">Nebo to mělo být <annotation type="redirect_link">^1</annotation>?</string>
     <string name="webViewErrorTimeout" instruction="Message shown when a website is taking too long to load">Načítání této stránky trvá příliš dlouho.</string>
+
+    <!-- YouTube shortcut prompt and notification -->
+    <string name="youTubeShortcutPromptTitle" instruction="Title of a bottom sheet asking the user to add a Home screen shortcut that opens YouTube in the DuckDuckGo browser, where YouTube ads are blocked">Přidej si zkratku na YouTube bez reklam</string>
+    <string name="youTubeShortcutPromptDescription">Přes naši zkratku na ploše se dostaneš přímo na YouTube, které můžeš v DuckDuckGo sledovat bez reklam.</string>
+    <string name="youTubeShortcutPromptAddButton" instruction="Button that adds a shortcut to the device&apos;s Home screen. The shortcut opens YouTube in DuckDuckGo">Přidat zkratku na plochu</string>
+    <string name="youTubeShortcutPromptNoThanks" instruction="Button that closes the YouTube shortcut prompt without adding a shortcut">Ne, děkuji</string>
+    <string name="youTubeShortcutNotificationTitle" instruction="Title of a push notification offering a Home screen shortcut that opens YouTube in DuckDuckGo, where YouTube ads are blocked">Už tě nebaví reklamy na YouTube?</string>
+    <string name="youTubeShortcutNotificationDescription">Přidej si zkratku na plochu, ať můžeš sledovat YouTube v DuckDuckGo bez reklam.</string>
 </resources>

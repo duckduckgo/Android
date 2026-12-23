@@ -312,10 +312,11 @@
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Pašalinti failą</string>
-    <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">Viename pokalbyje gali pridėti tik %1$d failus (-ų)</string>
-    <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">Failas viršija didžiausią leistiną %1$d MB dydį.</string>
-    <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">Vienas iš pridėtų failų turi daugiau puslapių, nei palaikoma. Įkelk failus, turinčius %1$d ar mažiau puslapių.</string>
-    <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">Pridėti failai viršija bendrą %1$d MB dydžio ribą.</string>
+    <string name="duckChatFileAttachmentLimitPerConversationError" instruction="%1$d is the maximum number of files allowed in a single conversation.">Viename pokalbyje galite pridėti ne daugiau failų nei %1$d.</string>
+    <string name="duckChatFileAttachmentTooLargeError" instruction="%1$d is the maximum file size in MB.">Šis failas yra per didelis. Didžiausias leidžiamas failo dydis – %1$d MB.</string>
+    <string name="duckChatFileAttachmentTooManyPagesError" instruction="%1$d is the maximum number of pages per file.">Vienas iš pridėtų failų turi daugiau puslapių, nei palaikome. Pridėkite failus, kuriuose yra ne daugiau kaip %1$d psl.</string>
+    <string name="duckChatFileAttachmentTotalSizeLimitExceededError" instruction="%1$d is the total size limit in MB.">Pridėtų failų bendras dydis viršija %1$d MB ribą.</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">Šio puslapio nepavyksta nuskaityti. Pabandyk pridėti jį dar kartą.</string>
     <string name="fileCaptureBrowseDisambiguationTitle">Įkelti failą</string>
 
     <!-- Options button -->
@@ -431,8 +432,27 @@
     <string name="duckChatModelProviderOpenAi" translatable="false">ChatGPT</string>
     <string name="duckChatModelProviderAnthropic" translatable="false">Claude</string>
     <string name="duckChatModelGemma" translatable="false">Gemma</string>
-    <string name="duckChatOnboardingNewTabTogglePositionDuckAi" instruction="Onboarding button. Makes new tabs open in Duck.ai chat mode instead of search">Atidaryk korteles su DI pokalbiu</string>
+    <string name="duckChatOnboardingNewTabTogglePositionDuckAiV2" instruction="Onboarding button. Makes new tabs open in Duck.ai chat mode instead of search">Atidaryti skirtukus su DI pokalbiu</string>
     <string name="duckChatOnboardingNewTabTogglePositionLastUsed" instruction="Onboarding button. Declines opening new tabs in Duck.ai chat mode">Ne dabar</string>
     <string name="duckChatOnboardingDuckAiStateOn" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Įjunk „Duck.ai“</string>
     <string name="duckChatOnboardingDuckAiStateOff" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Palik „Duck.ai“ išjungtą</string>
+
+    <!-- Duck.ai pasted text -->
+    <string name="duckAiPastedTextChipTitle" instruction="Label of a pasted text attachment in the Duck.ai input. Placeholder is the first line of the pasted text, shown in quotation marks. Long text is cut off at the end">„%1$s“</string>
+    <string name="duckAiPastedTextRemoveContentDescription">Pašalinti įklijuotą tekstą</string>
+    <string name="duckAiPastedTextEditTitle" instruction="Title of the sheet where the user edits a pasted text attachment">Redaguoti tekstą</string>
+    <string name="duckAiPastedTextViewTitle" instruction="Title of the sheet showing a pasted text attachment that cannot be edited">Įklijuotas tekstas</string>
+    <string name="duckAiPastedTextCounter" instruction="Character counter. First placeholder is the characters used, second is the maximum allowed">%1$d/%2$d</string>
+    <plurals name="duckAiPastedTextOverLimit" instruction="Counter in the pasted text sheet when the whole message is too long. First placeholder is the pasted text&apos;s character count, second is how many characters the whole message is over the limit">
+        <item quantity="one">Simbolių: %1$d – žinutė viršija limitą %2$d.</item>
+        <item quantity="few">Simbolių: %1$d – žinutė viršija limitą %2$d.</item>
+        <item quantity="many">Simbolių: %1$d – žinutė viršija limitą %2$d.</item>
+        <item quantity="other">Simbolių: %1$d – žinutė viršija limitą %2$d.</item>
+    </plurals>
+    <plurals name="duckAiPromptTooLong" instruction="Error under the Duck.ai input when the message is too long. Placeholder is how many characters the message is over the limit">
+        <item quantity="one">Limitas viršytas %1$d simoliu., įskaitant įklijuotą tekstą ir failus.</item>
+        <item quantity="few">Limitas viršytas %1$d simboliais, įskaitant įklijuotą tekstą ir failus.</item>
+        <item quantity="many">Limitas viršytas %1$d simbolio, įskaitant įklijuotą tekstą ir failus.</item>
+        <item quantity="other">Limitas viršytas %1$d simbolių, įskaitant įklijuotą tekstą ir failus.</item>
+    </plurals>
 </resources>

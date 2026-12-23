@@ -526,7 +526,7 @@ class RealSubscriptionsManager @Inject constructor(
             logcat(ERROR) { "Subs: Failed to switch subscription plan: $error" }
             pendingBillingFlow = BillingFlowType.PURCHASE
             _currentPurchaseState.emit(CurrentPurchase.Failure("Failed to switch subscription plan: $error"))
-            subscriptionSwitchWideEvent.onSwitchFailed(javaClass.simpleName)
+            subscriptionSwitchWideEvent.onSwitchFailed(e.javaClass.simpleName)
         }
     }
 
@@ -744,14 +744,7 @@ class RealSubscriptionsManager @Inject constructor(
         val body = ConfirmationBody(packageName = packageName, purchaseToken = purchaseToken)
         if (pendingBillingFlow == BillingFlowType.CANCELLATION_UNDO) return body
         return try {
-            if (subscriptionsFeature.value.subscriptionConcurrentExperiments().isEnabled()) {
-                body.copy(experiments = buildExperimentsToReport())
-            } else {
-                body.copy(
-                    experimentName = experimentsAssigned.legacyExperiment?.name,
-                    experimentCohort = experimentsAssigned.legacyExperiment?.cohort,
-                )
-            }
+            body.copy(experiments = buildExperimentsToReport())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

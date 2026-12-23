@@ -41,6 +41,7 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRe
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiEntryWideEvent
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
 import com.duckduckgo.duckchat.impl.wideevents.SelectionTerminalReason
+import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.js.messaging.api.SubscriptionEventData
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -50,11 +51,13 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -68,6 +71,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.robolectric.RuntimeEnvironment
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -99,6 +103,7 @@ class DuckChatContextualWebViewViewModelTest {
     private val promoRecordEvents = MutableSharedFlow<SubscriptionEventData>()
     private val promoCampaignJSHelper: PromoCampaignJSHelper = mock()
     private val sheetCloseRequests = ContextualSheetCloseRequests()
+    private val errorStore = FakeNativeInputErrorStore()
 
     private val serializedPageData =
         """
@@ -117,6 +122,7 @@ class DuckChatContextualWebViewViewModelTest {
         whenever(contextualFireButtonToggle.isEnabled()).thenReturn(false)
         whenever(chatHistoryRepository.observeChats()).thenReturn(recentChatsFlow)
         whenever(promoCampaignJSHelper.promoRecordEvents).thenReturn(promoRecordEvents)
+        whenever(duckChatJSHelper.localModelEvents(any(), any())).thenReturn(emptyFlow())
         whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(true)
         whenever(textSelectionRepository.selections(any())).thenReturn(MutableStateFlow(emptyList()))
         whenever(duckChatJSHelper.onNativeAction(NativeAction.NEW_CHAT)).thenReturn(
@@ -505,6 +511,58 @@ class DuckChatContextualWebViewViewModelTest {
     }
 
     @Test
+    fun `entry prompt with a local task carries localTask once web app is ready`() = runTest {
+        val prompt = NativeInputPrompt("Summarize this page.", "model-1", "high", null, null, null, localTask = "summarize")
+        whenever(contextualEntryPromptStore.consume("tab-1")).thenReturn(ContextualEntryPrompt("tab-1", prompt, null))
+        (duckChat as FakeDuckChat).nextUrl = "https://duckduckgo.com/?ia=chat"
+
+        testee.onSheetOpened("tab-1")
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+
+        testee.subscriptionEventDataFlow.test {
+            testee.onWebAppReady()
+
+            val query = awaitItem().params.getJSONObject("query")
+            assertEquals("summarize", query.getString("localTask"))
+            assertEquals(true, query.getBoolean("autoSubmit"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `entry prompt from a suggestion carries suggestionId once web app is ready`() = runTest {
+        val prompt = NativeInputPrompt("What are the key takeaways?", "model-1", "high", null, null, null, suggestionId = "key-takeaways")
+        whenever(contextualEntryPromptStore.consume("tab-1")).thenReturn(ContextualEntryPrompt("tab-1", prompt, null))
+        (duckChat as FakeDuckChat).nextUrl = "https://duckduckgo.com/?ia=chat"
+
+        testee.onSheetOpened("tab-1")
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+
+        testee.subscriptionEventDataFlow.test {
+            testee.onWebAppReady()
+
+            val query = awaitItem().params.getJSONObject("query")
+            assertEquals("key-takeaways", query.getString("suggestionId"))
+            assertFalse(query.has("localTask"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `onPromptSent sends no localTask`() = runTest {
+        testee.onSheetOpened("tab-1")
+
+        testee.subscriptionEventDataFlow.test {
+            testee.onPromptSent("hello")
+
+            val query = expectMostRecentItem().params.getJSONObject("query")
+            assertFalse(query.has("localTask"))
+            assertFalse(query.has("suggestionId"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `entry prompt with pasted texts carries textPasted once web app is ready`() = runTest {
         val pasted = JSONArray().apply { put(JSONObject().apply { put("content", "long paste") }) }
         val prompt = NativeInputPrompt("hello", "model-1", "high", null, null, null, pastedJson = pasted)
@@ -557,6 +615,28 @@ class DuckChatContextualWebViewViewModelTest {
 
         assertFalse(testee.viewState.value.showContext)
         verify(duckChatPixels, never()).reportContextualPageContextAutoAttached()
+    }
+
+    @Test
+    fun `onPageContextReceived does not auto-attach while an image asked about is in the input`() = runTest {
+        whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(true)
+        testee.onImageAttached()
+
+        testee.onPageContextReceived("tab-1", serializedPageData)
+
+        assertFalse(testee.viewState.value.showContext)
+        verify(duckChatPixels, never()).reportContextualPageContextAutoAttached()
+    }
+
+    @Test
+    fun `onPageContextReceived auto-attaches again once the image asked about is sent`() = runTest {
+        whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(true)
+        testee.onImageAttached()
+        testee.onPromptSent("prompt")
+
+        testee.onPageContextReceived("tab-1", serializedPageData)
+
+        assertTrue(testee.viewState.value.showContext)
     }
 
     @Test
@@ -1015,8 +1095,177 @@ class DuckChatContextualWebViewViewModelTest {
         }
     }
 
+    @Test
+    fun `when a local model event arrives for the sheet's tab then it is sent to the web app`() = runTest {
+        val event = SubscriptionEventData(RealDuckChatJSHelper.DUCK_CHAT_FEATURE_NAME, "submitAIChatLocalRunChunk", JSONObject())
+        val sheetEvents = MutableSharedFlow<SubscriptionEventData>()
+        whenever(duckChatJSHelper.localModelEvents("tab-1", contextual = true)).thenReturn(sheetEvents)
+
+        testee.subscriptionEventDataFlow.test {
+            testee.onSheetOpened("tab-1")
+            coroutineRule.testScope.testScheduler.runCurrent()
+            sheetEvents.emit(event)
+
+            assertEquals(event, expectMostRecentItem())
+        }
+    }
+
+    @Test
+    fun `ask about page without a readable page shows the error after the timeout`() = runTest {
+        testee.onSheetOpened("tab-1")
+
+        testee.onAskAboutPageClicked()
+        coroutineRule.testScope.testScheduler.advanceTimeBy(4_999)
+        assertNull(errorStore.shownMessage("tab-1"))
+        coroutineRule.testScope.testScheduler.advanceTimeBy(2)
+
+        assertEquals("This page can't be read. Try adding it again.", errorStore.shownMessage("tab-1"))
+        assertFalse(testee.viewState.value.showContext)
+    }
+
+    @Test
+    fun `ask about page attaches a page that arrives before the timeout`() = runTest {
+        whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(false)
+        testee.onSheetOpened("tab-1")
+
+        testee.onAskAboutPageClicked()
+        testee.commands.test {
+            assertEquals(DuckChatContextualWebViewViewModel.Command.RequestPageContext, expectMostRecentItem())
+        }
+        testee.onPageContextReceived("tab-1", serializedPageData)
+        coroutineRule.testScope.testScheduler.advanceTimeBy(10_000)
+
+        assertTrue(testee.viewState.value.showContext)
+        assertNull(errorStore.shownMessage("tab-1"))
+    }
+
+    @Test
+    fun `ask about page attaches a page that arrives after the timeout and clears the error`() = runTest {
+        whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(false)
+        testee.onSheetOpened("tab-1")
+
+        testee.onAskAboutPageClicked()
+        coroutineRule.testScope.testScheduler.advanceTimeBy(5_001)
+        assertEquals("This page can't be read. Try adding it again.", errorStore.shownMessage("tab-1"))
+        testee.onPageContextReceived("tab-1", serializedPageData)
+
+        assertTrue(testee.viewState.value.showContext)
+        assertNull(errorStore.shownMessage("tab-1"))
+    }
+
+    @Test
+    fun `ask about page with auto attach attaches the arriving page once`() = runTest {
+        whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(true)
+        testee.onSheetOpened("tab-1")
+
+        testee.onAskAboutPageClicked()
+        testee.onPageContextReceived("tab-1", serializedPageData)
+        coroutineRule.testScope.testScheduler.advanceUntilIdle()
+
+        assertTrue(testee.viewState.value.showContext)
+        verify(duckChatPixels).reportContextualPageContextAutoAttached()
+        verify(duckChatPixels, never()).reportContextualPageContextManuallyAttachedNative()
+    }
+
+    @Test
+    fun `web composer page request waits for a page still loading`() = runTest {
+        testee.onSheetOpened("tab-1")
+        val request = coroutineRule.testScope.launch {
+            testee.awaitPageForJsCall(RealDuckChatJSHelper.METHOD_GET_PAGE_CONTEXT, JSONObject().put("reason", "userAction"))
+        }
+
+        coroutineRule.testScope.testScheduler.advanceTimeBy(1_000)
+        assertFalse(request.isCompleted)
+        testee.onPageContextReceived("tab-1", serializedPageData)
+        coroutineRule.testScope.testScheduler.runCurrent()
+
+        assertTrue(request.isCompleted)
+        assertEquals(serializedPageData, testee.currentPageContext)
+    }
+
+    @Test
+    fun `web composer page request stops waiting after the timeout`() = runTest {
+        testee.onSheetOpened("tab-1")
+        val request = coroutineRule.testScope.launch {
+            testee.awaitPageForJsCall(RealDuckChatJSHelper.METHOD_GET_PAGE_CONTEXT, JSONObject().put("reason", "userAction"))
+        }
+
+        coroutineRule.testScope.testScheduler.advanceTimeBy(4_999)
+        assertFalse(request.isCompleted)
+        coroutineRule.testScope.testScheduler.advanceTimeBy(2)
+
+        assertTrue(request.isCompleted)
+    }
+
+    @Test
+    fun `web composer init request does not wait for a page`() = runTest {
+        testee.onSheetOpened("tab-1")
+        val request = coroutineRule.testScope.launch {
+            testee.awaitPageForJsCall(RealDuckChatJSHelper.METHOD_GET_PAGE_CONTEXT, JSONObject().put("reason", "init"))
+        }
+
+        coroutineRule.testScope.testScheduler.runCurrent()
+
+        assertTrue(request.isCompleted)
+    }
+
+    @Test
+    fun `web composer page request on a PDF does not wait`() = runTest {
+        whenever(pdfPageContextResolver.getMetadata("tab-1")).thenReturn(
+            DuckAiPdfMetadata("document.pdf", "https://example.com/document.pdf", DuckAiPdfMetadata.Availability.AVAILABLE),
+        )
+        testee.onSheetOpened("tab-1")
+        val request = coroutineRule.testScope.launch {
+            testee.awaitPageForJsCall(RealDuckChatJSHelper.METHOD_GET_PAGE_CONTEXT, JSONObject().put("reason", "userAction"))
+        }
+
+        coroutineRule.testScope.testScheduler.runCurrent()
+
+        assertTrue(request.isCompleted)
+    }
+
+    @Test
+    fun `ask about page on a PDF that is too large shows the file size error`() = runTest {
+        whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(false)
+        val pdf = """{"title":"document.pdf","url":"https://example.com/document.pdf","mimeType":"application/pdf","attachable":false}"""
+        whenever(pdfPageContextResolver.getMetadata("tab-1")).thenReturn(
+            DuckAiPdfMetadata("document.pdf", "https://example.com/document.pdf", DuckAiPdfMetadata.Availability.TOO_LARGE),
+        )
+        testee.onPageContextReceived("tab-1", pdf)
+
+        testee.onAskAboutPageClicked()
+
+        assertEquals("This file is too large. The maximum file size is 30MB.", errorStore.shownMessage("tab-1"))
+        assertFalse(testee.viewState.value.showContext)
+    }
+
+    @Test
+    fun `attaching a PDF that can't be read shows the error`() = runTest {
+        whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(false)
+        val pdf = """{"title":"document.pdf","url":"https://example.com/document.pdf","mimeType":"application/pdf","attachable":true}"""
+        whenever(pdfPageContextResolver.resolve("tab-1", pdf, true, PageContextTrigger.USER_REQUEST)).thenReturn(
+            PdfPageContextResolver.Result.Pdf(
+                DuckAiPdfMetadata("document.pdf", "https://example.com/document.pdf", DuckAiPdfMetadata.Availability.UNAVAILABLE),
+            ),
+        )
+        testee.onPageContextReceived("tab-1", pdf)
+
+        testee.onAskAboutPageClicked()
+
+        assertEquals("This page can't be read. Try adding it again.", errorStore.shownMessage("tab-1"))
+        assertFalse(testee.viewState.value.showContext)
+    }
+
     private fun buildViewModel() = DuckChatContextualWebViewViewModel(
         pdfPageContextResolver = pdfPageContextResolver,
+        attachErrors = PageContextAttachErrors(
+            RuntimeEnvironment.getApplication(),
+            errorStore,
+            duckChatPixels,
+            FakeFeatureToggleFactory.create(DuckChatFeature::class.java).apply {
+                nativeInputErrorFooter().setRawStoredState(Toggle.State(enable = true))
+            },
+        ),
         sheetCloseRequests = sheetCloseRequests,
         dispatchers = coroutineRule.testDispatcherProvider,
         duckChat = duckChat,
@@ -1066,6 +1315,8 @@ class DuckChatContextualWebViewViewModelTest {
 
         override suspend fun setInputScreenUserSetting(enabled: Boolean) = Unit
         override suspend fun isInputScreenEverEnabled(): Boolean = false
+
+        override suspend fun isAskDuckAiSuggestionHighlightEnabled(): Boolean = false
         override suspend fun setCosmeticInputScreenUserSetting(enabled: Boolean) = Unit
         override fun observeInputScreenUserSettingEnabled(): Flow<Boolean> = emptyFlow()
         override fun observeCosmeticInputScreenUserSettingEnabled(): Flow<Boolean?> = emptyFlow()

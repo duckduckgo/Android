@@ -17,9 +17,10 @@
 package com.duckduckgo.pir.impl.integration.fakes
 
 import com.duckduckgo.pir.impl.common.PirWebViewDataCleaner
+import com.duckduckgo.pir.impl.common.PirWebViewProfile
 
 class FakeWebViewDataCleaner : PirWebViewDataCleaner {
-    override fun cleanWebViewData() {
+    override fun cleanWebViewData(profile: PirWebViewProfile) {
         // No-op for testing
     }
 }

@@ -1,7 +1,7 @@
 {
   "name": "Quick Public Records",
   "url": "quickpublicrecords.com",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "parent": "kidslivesafe.com",
   "addedDatetime": 1796207833081,
   "optOutUrl": "https://www.quickpublicrecords.com/help-center/privacy-requests",
@@ -64,6 +64,37 @@
           "id": "ab3e5bfa-f09b-4610-92c3-f7032539bc69"
         },
         {
+          "actionType": "executeScript",
+          "_comment": "Arm Turnstile for the solve below when it gives no token, as the parent does (kidslivesafe.com 0.8.0: 3s wait on desktop, no wait on Android, no solve on iOS).",
+          "script": "// Arms kidslivesafe.com's Turnstile widget for getCaptchaInfo and solveCaptcha\n// when it gives no token by itself, which is most Android scans. On desktop it\n// first waits up to WAIT_MS for the widget's own token, and where that arrives\n// nothing changes and the condition that follows does not solve. On Android and\n// iOS it checks once and does not wait: their scans run in a background WebView\n// where timers can stall, and on Android a stalled wait hits the 60s per-action\n// timeout.\n//\n// Arming adds the data-callback solveCaptcha needs. The callback writes the\n// token into the value attribute, which the Turnstile check reads, since\n// solveCaptcha sets only the property. It is defined from a script element\n// because executeScript runs in an isolated world on macOS and iOS.\n// iPadOS reports a Mac user agent, so a Mac with a touchscreen is an iPad.\nconst IOS =\n  /iPhone|iPad/.test(navigator.userAgent) ||\n  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);\nconst ANDROID = /Android/.test(navigator.userAgent);\nconst WAIT_MS = ANDROID ? 0 : 3000;\nconst CALLBACK = \"pirKidsLiveSafeTurnstile\";\n\nreturn (async () => {\n  if (IOS) return;\n  const container = root.querySelector(\".cf-turnstile\");\n  const input =\n    container && container.querySelector(\"input[name='cf-turnstile-response']\");\n  if (!input) return;\n  for (let waited = 0; !input.value && waited < WAIT_MS; waited += 500) {\n    await new Promise((resolve) => setTimeout(resolve, 500));\n  }\n  if (input.value) return;\n\n  const script = root.createElement(\"script\");\n  script.textContent = `window.${CALLBACK} = (token) =>\n    document.querySelector(\".cf-turnstile input[name='cf-turnstile-response']\").setAttribute(\"value\", token);`;\n  (root.head || root.documentElement).appendChild(script);\n  script.remove();\n  container.setAttribute(\"data-callback\", CALLBACK);\n})();\n",
+          "id": "f34641c4-26cb-4d34-bc1d-49809caa53ca"
+        },
+        {
+          "actionType": "condition",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//div[contains(@class, 'cf-turnstile') and @data-callback]",
+              "failSilently": true
+            }
+          ],
+          "actions": [
+            {
+              "actionType": "getCaptchaInfo",
+              "captchaType": "cloudFlareTurnstile",
+              "selector": "//div[contains(@class, 'cf-turnstile') and @data-callback]",
+              "id": "61ab9b0a-7b4a-45c3-beb1-be8c5373710f"
+            },
+            {
+              "actionType": "solveCaptcha",
+              "captchaType": "cloudFlareTurnstile",
+              "selector": "//div[contains(@class, 'cf-turnstile') and @data-callback]",
+              "id": "2ca134be-3f80-4301-a7db-fdbdaf2ed3ba"
+            }
+          ],
+          "id": "10dd30f8-6334-469c-8275-9decc82ed60a"
+        },
+        {
           "actionType": "expectation",
           "expectations": [
             {
@@ -109,6 +140,37 @@
             }
           ],
           "id": "7d2231ef-591f-4f5f-8402-2bb8bfd22da9"
+        },
+        {
+          "actionType": "executeScript",
+          "_comment": "Arm Turnstile for the solve below when it gives no token, as the parent does (kidslivesafe.com 0.8.0: 3s wait on desktop, no wait on Android, no solve on iOS).",
+          "script": "// Arms kidslivesafe.com's Turnstile widget for getCaptchaInfo and solveCaptcha\n// when it gives no token by itself, which is most Android scans. On desktop it\n// first waits up to WAIT_MS for the widget's own token, and where that arrives\n// nothing changes and the condition that follows does not solve. On Android and\n// iOS it checks once and does not wait: their scans run in a background WebView\n// where timers can stall, and on Android a stalled wait hits the 60s per-action\n// timeout.\n//\n// Arming adds the data-callback solveCaptcha needs. The callback writes the\n// token into the value attribute, which the Turnstile check reads, since\n// solveCaptcha sets only the property. It is defined from a script element\n// because executeScript runs in an isolated world on macOS and iOS.\n// iPadOS reports a Mac user agent, so a Mac with a touchscreen is an iPad.\nconst IOS =\n  /iPhone|iPad/.test(navigator.userAgent) ||\n  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);\nconst ANDROID = /Android/.test(navigator.userAgent);\nconst WAIT_MS = ANDROID ? 0 : 3000;\nconst CALLBACK = \"pirKidsLiveSafeTurnstile\";\n\nreturn (async () => {\n  if (IOS) return;\n  const container = root.querySelector(\".cf-turnstile\");\n  const input =\n    container && container.querySelector(\"input[name='cf-turnstile-response']\");\n  if (!input) return;\n  for (let waited = 0; !input.value && waited < WAIT_MS; waited += 500) {\n    await new Promise((resolve) => setTimeout(resolve, 500));\n  }\n  if (input.value) return;\n\n  const script = root.createElement(\"script\");\n  script.textContent = `window.${CALLBACK} = (token) =>\n    document.querySelector(\".cf-turnstile input[name='cf-turnstile-response']\").setAttribute(\"value\", token);`;\n  (root.head || root.documentElement).appendChild(script);\n  script.remove();\n  container.setAttribute(\"data-callback\", CALLBACK);\n})();\n",
+          "id": "79024bce-ef86-4164-9409-936fd6aa5370"
+        },
+        {
+          "actionType": "condition",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//div[contains(@class, 'cf-turnstile') and @data-callback]",
+              "failSilently": true
+            }
+          ],
+          "actions": [
+            {
+              "actionType": "getCaptchaInfo",
+              "captchaType": "cloudFlareTurnstile",
+              "selector": "//div[contains(@class, 'cf-turnstile') and @data-callback]",
+              "id": "fa1a55f1-5f96-4ddd-8406-1fbdfae7c466"
+            },
+            {
+              "actionType": "solveCaptcha",
+              "captchaType": "cloudFlareTurnstile",
+              "selector": "//div[contains(@class, 'cf-turnstile') and @data-callback]",
+              "id": "24574a01-0ca9-49bb-af9d-7cf26f41459e"
+            }
+          ],
+          "id": "89bb5d79-15e1-4e44-b704-6a94f97cb77b"
         },
         {
           "actionType": "expectation",
@@ -160,6 +222,37 @@
             }
           ],
           "id": "c6fb82de-6955-432a-b248-3f526195b1fb"
+        },
+        {
+          "actionType": "executeScript",
+          "_comment": "Arm Turnstile for the solve below when it gives no token, as the parent does (kidslivesafe.com 0.8.0: 3s wait on desktop, no wait on Android, no solve on iOS).",
+          "script": "// Arms kidslivesafe.com's Turnstile widget for getCaptchaInfo and solveCaptcha\n// when it gives no token by itself, which is most Android scans. On desktop it\n// first waits up to WAIT_MS for the widget's own token, and where that arrives\n// nothing changes and the condition that follows does not solve. On Android and\n// iOS it checks once and does not wait: their scans run in a background WebView\n// where timers can stall, and on Android a stalled wait hits the 60s per-action\n// timeout.\n//\n// Arming adds the data-callback solveCaptcha needs. The callback writes the\n// token into the value attribute, which the Turnstile check reads, since\n// solveCaptcha sets only the property. It is defined from a script element\n// because executeScript runs in an isolated world on macOS and iOS.\n// iPadOS reports a Mac user agent, so a Mac with a touchscreen is an iPad.\nconst IOS =\n  /iPhone|iPad/.test(navigator.userAgent) ||\n  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);\nconst ANDROID = /Android/.test(navigator.userAgent);\nconst WAIT_MS = ANDROID ? 0 : 3000;\nconst CALLBACK = \"pirKidsLiveSafeTurnstile\";\n\nreturn (async () => {\n  if (IOS) return;\n  const container = root.querySelector(\".cf-turnstile\");\n  const input =\n    container && container.querySelector(\"input[name='cf-turnstile-response']\");\n  if (!input) return;\n  for (let waited = 0; !input.value && waited < WAIT_MS; waited += 500) {\n    await new Promise((resolve) => setTimeout(resolve, 500));\n  }\n  if (input.value) return;\n\n  const script = root.createElement(\"script\");\n  script.textContent = `window.${CALLBACK} = (token) =>\n    document.querySelector(\".cf-turnstile input[name='cf-turnstile-response']\").setAttribute(\"value\", token);`;\n  (root.head || root.documentElement).appendChild(script);\n  script.remove();\n  container.setAttribute(\"data-callback\", CALLBACK);\n})();\n",
+          "id": "6d3b1d2f-abaf-4e41-8abd-e569937978ae"
+        },
+        {
+          "actionType": "condition",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//div[contains(@class, 'cf-turnstile') and @data-callback]",
+              "failSilently": true
+            }
+          ],
+          "actions": [
+            {
+              "actionType": "getCaptchaInfo",
+              "captchaType": "cloudFlareTurnstile",
+              "selector": "//div[contains(@class, 'cf-turnstile') and @data-callback]",
+              "id": "b50fdcb5-343e-4778-9116-dbe4a1fbca9b"
+            },
+            {
+              "actionType": "solveCaptcha",
+              "captchaType": "cloudFlareTurnstile",
+              "selector": "//div[contains(@class, 'cf-turnstile') and @data-callback]",
+              "id": "4e2cc603-0759-4ff4-9c70-e67f3c32cd28"
+            }
+          ],
+          "id": "75f6da4a-9840-4271-bf7a-ab4a5844f0cb"
         },
         {
           "actionType": "expectation",

@@ -30,6 +30,7 @@ import com.duckduckgo.pir.impl.common.FakePirGatedActionDelayProvider
 import com.duckduckgo.pir.impl.common.PirJob.RunType
 import com.duckduckgo.pir.impl.common.PirWebViewCountProvider
 import com.duckduckgo.pir.impl.common.PirWebViewDataCleaner
+import com.duckduckgo.pir.impl.common.PirWebViewProfile
 import com.duckduckgo.pir.impl.common.RealPirActionsRunner
 import com.duckduckgo.pir.impl.common.RealPirWorkDistributor
 import com.duckduckgo.pir.impl.models.Broker
@@ -351,7 +352,7 @@ class RealPirEmailConfirmationTest {
         )
         verify(mockPirCssScriptLoader).getScript()
         verify(mockPirActionsRunnerFactory).create(mockContext, testScript, RunType.MANUAL)
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.EMAIL_CONFIRMATION)
     }
 
     @Test
@@ -453,7 +454,7 @@ class RealPirEmailConfirmationTest {
         verify(mockPirActionsRunnerFactory).create(mockContext, testScript, RunType.MANUAL)
         verify(mockPirActionsRunner).execute(testProfileQuery, testEmailConfirmationStep)
         verify(mockPirActionsRunner).stop()
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.EMAIL_CONFIRMATION)
     }
 
     @Test
@@ -501,7 +502,7 @@ class RealPirEmailConfirmationTest {
             testEmailConfirmationJobRecord2,
         )
         verify(mockPirCssScriptLoader).getScript()
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.EMAIL_CONFIRMATION)
     }
 
     @Test
@@ -550,7 +551,7 @@ class RealPirEmailConfirmationTest {
             testStepsJson,
             duplicateJobRecord,
         )
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.EMAIL_CONFIRMATION)
     }
 
     @Test
@@ -578,7 +579,7 @@ class RealPirEmailConfirmationTest {
 
         assert(result.isSuccess)
         verify(mockPirActionsRunnerFactory).create(mockContext, testScript, RunType.SCHEDULED)
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.EMAIL_CONFIRMATION)
     }
 
     @Test
@@ -607,7 +608,7 @@ class RealPirEmailConfirmationTest {
         testee.stop()
 
         verify(mockPirActionsRunner, times(2)).stop()
-        verify(mockWebViewDataCleaner, times(2)).cleanWebViewData()
+        verify(mockWebViewDataCleaner, times(2)).cleanWebViewData(PirWebViewProfile.EMAIL_CONFIRMATION)
     }
 
     @Test
@@ -640,7 +641,7 @@ class RealPirEmailConfirmationTest {
         )
 
         verify(mockPirActionsRunner, times(3)).stop()
-        verify(mockWebViewDataCleaner, times(2)).cleanWebViewData()
+        verify(mockWebViewDataCleaner, times(2)).cleanWebViewData(PirWebViewProfile.EMAIL_CONFIRMATION)
     }
 
     @Test
@@ -679,7 +680,7 @@ class RealPirEmailConfirmationTest {
         assert(result.isSuccess)
         verify(mockPirActionsRunner).execute(eq(testProfileQuery), any())
         verify(mockPirActionsRunner, never()).execute(eq(testProfileQuery2), any())
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.EMAIL_CONFIRMATION)
     }
 
     @Test
@@ -712,7 +713,7 @@ class RealPirEmailConfirmationTest {
 
         assert(result.isSuccess)
         verify(mockPirActionsRunner).execute(deprecatedProfile, testEmailConfirmationStep)
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.EMAIL_CONFIRMATION)
     }
 
     @Test

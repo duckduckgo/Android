@@ -30,6 +30,7 @@ import com.duckduckgo.pir.impl.common.PirJob
 import com.duckduckgo.pir.impl.common.PirJob.RunType
 import com.duckduckgo.pir.impl.common.PirWebViewCountProvider
 import com.duckduckgo.pir.impl.common.PirWebViewDataCleaner
+import com.duckduckgo.pir.impl.common.PirWebViewProfile
 import com.duckduckgo.pir.impl.common.PirWorkDistributor
 import com.duckduckgo.pir.impl.common.RealPirActionsRunner
 import com.duckduckgo.pir.impl.models.ProfileQuery
@@ -119,7 +120,7 @@ class RealPirEmailConfirmation @Inject constructor(
 
         pirWorkDistributor.executeAll(runners = runners, work = processedJobRecords)
 
-        webViewDataCleaner.cleanWebViewData()
+        webViewDataCleaner.cleanWebViewData(PirWebViewProfile.EMAIL_CONFIRMATION)
         return@withContext Result.success(Unit)
     }
 
@@ -239,13 +240,13 @@ class RealPirEmailConfirmation @Inject constructor(
         logcat { "PIR-EMAIL-CONFIRMATION: Debug execution completed" }
 
         onJobCompleted()
-        webViewDataCleaner.cleanWebViewData()
+        webViewDataCleaner.cleanWebViewData(PirWebViewProfile.EMAIL_CONFIRMATION)
         return@withContext Result.success(Unit)
     }
 
     override fun stop() {
         logcat { "PIR-EMAIL-CONFIRMATION: Stopping all runners" }
-        webViewDataCleaner.cleanWebViewData()
+        webViewDataCleaner.cleanWebViewData(PirWebViewProfile.EMAIL_CONFIRMATION)
         runners.forEach {
             it.stop()
         }

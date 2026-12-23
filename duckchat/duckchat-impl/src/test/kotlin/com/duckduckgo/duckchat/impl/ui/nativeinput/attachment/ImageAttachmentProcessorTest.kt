@@ -20,6 +20,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.ExifInterface
 import android.net.Uri
 import android.util.Base64
 import androidx.core.graphics.scale
@@ -36,6 +37,7 @@ import org.mockito.kotlin.whenever
 import org.robolectric.annotation.GraphicsMode
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -80,6 +82,16 @@ class ImageAttachmentProcessorTest {
     }
 
     @Test
+    fun whenPhotoHasExifRotationThenAttachmentIsUpright() {
+        val uri = givenPicked(jpegWithExifOrientation(40, 20, ExifInterface.ORIENTATION_ROTATE_90), "image/jpeg")
+
+        val attachment = testee.process(uri)!!
+
+        assertEquals(20, attachment.bitmap.width)
+        assertEquals(40, attachment.bitmap.height)
+    }
+
+    @Test
     fun whenPhotoCannotBeReadThenNull() {
         val uri = Uri.parse("content://photos/1")
         whenever(contentResolver.openInputStream(uri)).thenReturn(null)
@@ -121,6 +133,16 @@ class ImageAttachmentProcessorTest {
     private fun image(width: Int, height: Int, format: Bitmap.CompressFormat): ByteArray = ByteArrayOutputStream().also {
         Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).compress(format, 90, it)
     }.toByteArray()
+
+    private fun jpegWithExifOrientation(width: Int, height: Int, orientation: Int): ByteArray {
+        val file = File.createTempFile("photo", ".jpg").apply { deleteOnExit() }
+        file.writeBytes(image(width, height, Bitmap.CompressFormat.JPEG))
+        ExifInterface(file.absolutePath).apply {
+            setAttribute(ExifInterface.TAG_ORIENTATION, orientation.toString())
+            saveAttributes()
+        }
+        return file.readBytes()
+    }
 
     private fun ImageAttachment.decodedBase64(): Bitmap {
         val bytes = Base64.decode(base64Data, Base64.DEFAULT)

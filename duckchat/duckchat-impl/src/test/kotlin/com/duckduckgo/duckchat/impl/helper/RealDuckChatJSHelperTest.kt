@@ -44,7 +44,6 @@ import com.duckduckgo.duckchat.impl.ReportMetric.USER_DID_SELECT_FIRST_HISTORY_I
 import com.duckduckgo.duckchat.impl.ReportMetric.USER_DID_SUBMIT_FIRST_PROMPT
 import com.duckduckgo.duckchat.impl.ReportMetric.USER_DID_SUBMIT_PROMPT
 import com.duckduckgo.duckchat.impl.ReportMetric.USER_DID_TAP_KEYBOARD_RETURN_KEY
-import com.duckduckgo.duckchat.impl.attention.DuckAiResponseAttentionTracker
 import com.duckduckgo.duckchat.impl.clienttools.AiChatBrowserToolsFeature
 import com.duckduckgo.duckchat.impl.clienttools.ClientToolPermissionDecision
 import com.duckduckgo.duckchat.impl.clienttools.ClientToolPermissionGate
@@ -59,9 +58,13 @@ import com.duckduckgo.duckchat.impl.feature.DuckAiChatHistoryFeature
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper.Companion.DUCK_CHAT_FEATURE_NAME
 import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper.Companion.METHOD_GET_PAGE_CONTEXT
+import com.duckduckgo.duckchat.impl.history.OpenChatRequest
+import com.duckduckgo.duckchat.impl.history.OpenChatRequestStore
+import com.duckduckgo.duckchat.impl.localmodels.LocalModelJsBridge
 import com.duckduckgo.duckchat.impl.models.UserDefaultModelRepository
 import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintsUsage
+import com.duckduckgo.duckchat.impl.pendingresponse.DuckAiPendingResponseTracker
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.LimitsHandler
@@ -75,10 +78,19 @@ import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.js.messaging.api.JsCallbackData
+import com.duckduckgo.js.messaging.api.SubscriptionEventData
+import com.duckduckgo.localmodels.api.LocalModel
+import com.duckduckgo.localmodels.api.LocalModelError
+import com.duckduckgo.localmodels.api.LocalModelRunEvent
+import com.duckduckgo.localmodels.api.LocalModelState
+import com.duckduckgo.localmodels.api.LocalModelTask
+import com.duckduckgo.localmodels.api.LocalModels
 import com.duckduckgo.subscriptions.api.Subscriptions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -154,16 +166,31 @@ class RealDuckChatJSHelperTest {
     private val mockTermsConsent: DuckAiTermsConsent = mock()
     private val chatStateStore = ChatStateStore()
     private val mockResponseWaitWideEvent: DuckAiResponseWaitWideEvent = mock()
-    private val mockAttentionTracker: DuckAiResponseAttentionTracker = mock()
+    private val mockPendingResponseTracker: DuckAiPendingResponseTracker = mock()
 
     private val mockDuckDuckGoUrlDetector: DuckDuckGoUrlDetector = mock {
         on { isDuckDuckGoQueryUrl(SERP_URL) } doReturn true
     }
     private val entryWideEvent: DuckAiEntryWideEvent = mock()
     private val tabSessions: DuckAiTabSessionRepository = mock()
+    private val openChatRequestStore = OpenChatRequestStore()
     private val newChatHintsUsage: NewChatHintsUsage = mock()
 
     private val pdfPageContextResolver: PdfPageContextResolver = mock()
+
+    private val localModels: LocalModels = mock {
+        on { state } doReturn MutableStateFlow(LocalModelState.Ready(LocalModel("gemini-nano", "Gemini Nano"), setOf(LocalModelTask.SUMMARIZE)))
+    }
+
+    private val localModelJsBridge by lazy {
+        LocalModelJsBridge(
+            localModels = localModels,
+            duckChatFeature = mockDuckChatFeature,
+            dataStore = mockDataStore,
+            appCoroutineScope = coroutineRule.testScope,
+            dispatcherProvider = coroutineRule.testDispatcherProvider,
+        )
+    }
 
     private val fakeClientTool = FakeClientTool(name = "listOpenTabs", enabled = false)
     private val allowingPermissionGate: ClientToolPermissionGate = mock {
@@ -206,12 +233,14 @@ class RealDuckChatJSHelperTest {
         termsConsent = mockTermsConsent,
         chatStateStore = chatStateStore,
         responseWaitWideEvent = mockResponseWaitWideEvent,
-        attentionTracker = mockAttentionTracker,
+        pendingResponseTracker = mockPendingResponseTracker,
         duckDuckGoUrlDetector = mockDuckDuckGoUrlDetector,
         tabSessions = tabSessions,
         newChatHintsUsage = newChatHintsUsage,
         clientToolsExecutor = clientToolsExecutor,
         userDefaultModelSetting = UserDefaultModelRepository(lazy { mock() }, mockDuckChatFeature),
+        openChatRequestStore = openChatRequestStore,
+        localModelJsBridge = localModelJsBridge,
     )
 
     init {
@@ -562,10 +591,109 @@ class RealDuckChatJSHelperTest {
     }
 
     @Test
-    fun whenCancelPendingClientToolCallsThenTheTabsWaitingCallsAreCancelled() {
-        testee.cancelPendingClientToolCalls("tab-1", contextual = false)
+    fun whenChatPageGoneThenTheTabsWaitingClientToolCallsAreCancelled() {
+        testee.onChatPageGone("tab-1", contextual = false)
 
         verify(allowingPermissionGate).cancelPending("tab-1", false)
+    }
+
+    @Test
+    fun whenGetAIChatNativeConfigValuesWithLocalModelsOnThenItCarriesTheLocalModel() = runTest {
+        mockDuckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
+        whenever(mockDataStore.observeOnDeviceAiEnabled()).thenReturn(flowOf(true))
+        whenever(mockDataStore.isOnDeviceAiEnabled()).thenReturn(true)
+
+        val result = testee.processJsCallbackMessage("aiChat", "getAIChatNativeConfigValues", "1", null, tabId = "tab-1")
+
+        assertEquals("ready", result!!.params.getJSONObject("localModel").getString("state"))
+    }
+
+    @Test
+    fun whenStartAIChatLocalRunWithLocalModelsOffThenItRepliesUnavailable() = runTest {
+        val result = testee.processJsCallbackMessage("aiChat", "startAIChatLocalRun", "1", JSONObject(), tabId = "tab-1")
+
+        assertEquals("unavailable", result!!.params.getJSONObject("error").getString("message"))
+    }
+
+    @Test
+    fun whenCancelAIChatLocalRunIsSentAsANotificationThenThereIsNoReply() = runTest {
+        val result = testee.processJsCallbackMessage("aiChat", "cancelAIChatLocalRun", "", JSONObject().put("requestId", "r1"), tabId = "tab-1")
+
+        assertNull(result)
+    }
+
+    @Test
+    fun whenRequestAIChatLocalModelAccessWhileReadyAndOptedInThenItRepliesAllowed() = runTest {
+        mockDuckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
+        whenever(mockDataStore.isOnDeviceAiEnabled()).thenReturn(true)
+
+        val result = testee.processJsCallbackMessage("aiChat", "requestAIChatLocalModelAccess", "1", JSONObject(), tabId = "tab-1")
+
+        assertEquals("allowed", result!!.params.getString("result"))
+    }
+
+    @Test
+    fun whenRequestAIChatLocalModelAccessInAFireTabThenItRepliesUnavailable() = runTest {
+        mockDuckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
+        whenever(mockDataStore.isOnDeviceAiEnabled()).thenReturn(true)
+
+        val result = testee.processJsCallbackMessage(
+            "aiChat",
+            "requestAIChatLocalModelAccess",
+            "1",
+            JSONObject(),
+            tabId = "tab-1",
+            browserMode = BrowserMode.FIRE,
+        )
+
+        assertEquals("unavailable", result!!.params.getJSONObject("error").getString("message"))
+    }
+
+    @Test
+    fun whenTheSheetRequestsAccessThenThePromptIsTheSheetsAndLeavingThePageDeclinesIt() = runTest {
+        mockDuckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
+        whenever(mockDataStore.isOnDeviceAiEnabled()).thenReturn(false)
+        whenever(mockDataStore.onDeviceAiPromptDismissedCount()).thenReturn(0)
+        val sheetPrompts = mutableListOf<LocalModelJsBridge.AccessPrompt?>()
+        val tabPrompts = mutableListOf<LocalModelJsBridge.AccessPrompt?>()
+        coroutineRule.testScope.launch { localModelJsBridge.accessPrompt("tab-1", contextual = true).collect { sheetPrompts += it } }
+        coroutineRule.testScope.launch { localModelJsBridge.accessPrompt("tab-1", contextual = false).collect { tabPrompts += it } }
+
+        val reply = coroutineRule.testScope.async {
+            testee.processJsCallbackMessage("aiChat", "requestAIChatLocalModelAccess", "1", JSONObject(), mode = Mode.CONTEXTUAL, tabId = "tab-1")
+        }
+        coroutineRule.testScope.runCurrent()
+        assertNotNull(sheetPrompts.last())
+        assertTrue(tabPrompts.all { it == null })
+
+        testee.onChatPageGone("tab-1", contextual = true)
+
+        assertEquals("declined", reply.await()!!.params.getString("result"))
+    }
+
+    @Test
+    fun whenLocalModelEventsAreObservedThenTheyComeFromTheBridgeForThatPage() = runTest {
+        mockDuckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
+        whenever(mockDataStore.observeOnDeviceAiEnabled()).thenReturn(flowOf(true))
+        whenever(mockDataStore.isOnDeviceAiEnabled()).thenReturn(true)
+        whenever(localModels.run(any())).thenReturn(flowOf(LocalModelRunEvent.Failed(LocalModelError.MODEL_UNAVAILABLE)))
+        val events = mutableListOf<SubscriptionEventData>()
+        coroutineRule.testScope.launch { testee.localModelEvents("tab-1", contextual = false).collect { events += it } }
+        coroutineRule.testScope.launch { testee.localModelEvents("tab-1", contextual = true).collect { error("wrong page") } }
+
+        val params = JSONObject().put("requestId", "r1").put("task", "summarize").put("instruction", "i").put("content", "c")
+        testee.processJsCallbackMessage("aiChat", "startAIChatLocalRun", "1", params, tabId = "tab-1")
+        coroutineRule.testScope.runCurrent()
+
+        assertEquals("submitAIChatLocalRunChunk", events.single().subscriptionName)
+        assertEquals("r1", events.single().params.getString("requestId"))
+    }
+
+    @Test
+    fun whenGetAIChatNativeConfigValuesWithLocalModelsOffThenItHasNoLocalModel() = runTest {
+        val result = testee.processJsCallbackMessage("aiChat", "getAIChatNativeConfigValues", "1", null, tabId = "tab-1")
+
+        assertFalse(result!!.params.has("localModel"))
     }
 
     @Test
@@ -963,6 +1091,76 @@ class RealDuckChatJSHelperTest {
     }
 
     @Test
+    fun `manual PDF that cannot be read returns unavailable error`() = runTest {
+        whenever(pdfPageContextResolver.isEnabled()).thenReturn(true)
+        whenever(pdfPageContextResolver.resolve(eq("tab-1"), anyOrNull(), eq(true), any()))
+            .thenReturn(pdfContextResult(availability = DuckAiPdfMetadata.Availability.UNAVAILABLE))
+
+        val response = testee.processJsCallbackMessage(
+            DUCK_CHAT_FEATURE_NAME,
+            METHOD_GET_PAGE_CONTEXT,
+            "id",
+            JSONObject().put("reason", "userAction"),
+            tabId = "tab-1",
+        )!!
+
+        assertTrue(response.params.isNull("pageContext"))
+        assertEquals("unavailable", response.params.getString("pageContextError"))
+    }
+
+    @Test
+    fun `manual PDF that does not resolve returns unavailable error`() = runTest {
+        whenever(pdfPageContextResolver.isEnabled()).thenReturn(true)
+        whenever(pdfPageContextResolver.resolve(eq("tab-1"), anyOrNull(), eq(true), any())).thenReturn(null)
+
+        val response = testee.processJsCallbackMessage(
+            DUCK_CHAT_FEATURE_NAME,
+            METHOD_GET_PAGE_CONTEXT,
+            "id",
+            JSONObject().put("reason", "userAction"),
+            tabId = "tab-1",
+        )!!
+
+        assertTrue(response.params.isNull("pageContext"))
+        assertEquals("unavailable", response.params.getString("pageContextError"))
+    }
+
+    @Test
+    fun `manual PDF too large still returns metadata without error`() = runTest {
+        whenever(pdfPageContextResolver.isEnabled()).thenReturn(true)
+        whenever(pdfPageContextResolver.resolve(eq("tab-1"), anyOrNull(), eq(true), any()))
+            .thenReturn(pdfContextResult(availability = DuckAiPdfMetadata.Availability.TOO_LARGE))
+
+        val response = testee.processJsCallbackMessage(
+            DUCK_CHAT_FEATURE_NAME,
+            METHOD_GET_PAGE_CONTEXT,
+            "id",
+            JSONObject().put("reason", "userAction"),
+            tabId = "tab-1",
+        )!!
+
+        assertFalse(response.params.getJSONObject("pageContext").getBoolean("attachable"))
+        assertFalse(response.params.has("pageContextError"))
+    }
+
+    @Test
+    fun `PDF initialization that does not resolve returns empty page context without error`() = runTest {
+        whenever(pdfPageContextResolver.isEnabled()).thenReturn(true)
+        whenever(pdfPageContextResolver.resolve(eq("tab-1"), anyOrNull(), any(), any())).thenReturn(null)
+
+        val response = testee.processJsCallbackMessage(
+            DUCK_CHAT_FEATURE_NAME,
+            METHOD_GET_PAGE_CONTEXT,
+            "id",
+            JSONObject().put("reason", "init"),
+            tabId = "tab-1",
+        )!!
+
+        assertTrue(response.params.isNull("pageContext"))
+        assertFalse(response.params.has("pageContextError"))
+    }
+
+    @Test
     fun `PDF initialization with auto attachment off sends unattached metadata`() = runTest {
         whenever(pdfPageContextResolver.isEnabled()).thenReturn(true)
         whenever(mockDuckChat.isAutomaticContextAttachmentEnabled()).thenReturn(false)
@@ -1003,11 +1201,14 @@ class RealDuckChatJSHelperTest {
         verify(pdfPageContextResolver, never()).resolve(eq("tab-1"), anyOrNull(), eq(true), any())
     }
 
-    private fun pdfContextResult(data: String? = null) = PdfPageContextResolver.Result.Pdf(
+    private fun pdfContextResult(
+        data: String? = null,
+        availability: DuckAiPdfMetadata.Availability = DuckAiPdfMetadata.Availability.AVAILABLE,
+    ) = PdfPageContextResolver.Result.Pdf(
         DuckAiPdfMetadata(
             "document.pdf",
             "https://example.com/document.pdf",
-            DuckAiPdfMetadata.Availability.AVAILABLE,
+            availability,
         ),
         data,
     )
@@ -1037,7 +1238,7 @@ class RealDuckChatJSHelperTest {
     }
 
     @Test
-    fun whenGetPageContextWithoutDataThenReturnsEmptyPageContext() = runTest {
+    fun whenGetPageContextUserActionWithoutDataThenReturnsUnavailableError() = runTest {
         whenever(mockDuckChat.isAutomaticContextAttachmentEnabled()).thenReturn(true)
 
         val result =
@@ -1051,8 +1252,43 @@ class RealDuckChatJSHelperTest {
             )
 
         assertNotNull(result)
-        assertTrue(result!!.params.has("pageContext"))
-        assertTrue(result.params.isNull("pageContext"))
+        assertTrue(result!!.params.isNull("pageContext"))
+        assertEquals("unavailable", result.params.getString("pageContextError"))
+    }
+
+    @Test
+    fun whenGetPageContextUserActionWithInvalidContextThenReturnsUnavailableError() = runTest {
+        val result =
+            testee.processJsCallbackMessage(
+                featureName = DUCK_CHAT_FEATURE_NAME,
+                method = METHOD_GET_PAGE_CONTEXT,
+                id = "123",
+                data = JSONObject().apply { put("reason", "userAction") },
+                mode = Mode.CONTEXTUAL,
+                pageContext = "not json",
+            )
+
+        assertTrue(result!!.params.isNull("pageContext"))
+        assertEquals("unavailable", result.params.getString("pageContextError"))
+        verify(mockDuckChatPixels, never()).reportContextualPageContextManuallyAttachedFrontend()
+    }
+
+    @Test
+    fun whenGetPageContextInitWithoutDataThenReturnsEmptyPageContextWithoutError() = runTest {
+        whenever(mockDuckChat.isAutomaticContextAttachmentEnabled()).thenReturn(true)
+
+        val result =
+            testee.processJsCallbackMessage(
+                featureName = DUCK_CHAT_FEATURE_NAME,
+                method = METHOD_GET_PAGE_CONTEXT,
+                id = "123",
+                data = JSONObject().apply { put("reason", "init") },
+                mode = Mode.CONTEXTUAL,
+                pageContext = "",
+            )
+
+        assertTrue(result!!.params.isNull("pageContext"))
+        assertFalse(result.params.has("pageContextError"))
     }
 
     @Test
@@ -1438,7 +1674,7 @@ class RealDuckChatJSHelperTest {
     }
 
     @Test
-    fun `when get AI chat page context without context then return empty page context`() = runTest {
+    fun `when get AI chat page context for user action without context then return unavailable error`() = runTest {
         val featureName = "aiChat"
         val method = "getAIChatPageContext"
         val id = "123"
@@ -1455,8 +1691,8 @@ class RealDuckChatJSHelperTest {
         )
 
         assertNotNull(result)
-        assertTrue(result!!.params.has("pageContext"))
-        assertTrue(result.params.isNull("pageContext"))
+        assertTrue(result!!.params.isNull("pageContext"))
+        assertEquals("unavailable", result.params.getString("pageContextError"))
     }
 
     @Test
@@ -2916,6 +3152,146 @@ class RealDuckChatJSHelperTest {
     }
 
     @Test
+    fun whenOpenChatThenPushesSubmitOpenChatActionWithChatId() = runTest {
+        val pushed = mutableListOf<SubscriptionEventData>()
+
+        val outcome = async { testee.openChat("abc") { pushed += it } }
+        runCurrent()
+
+        assertEquals(1, pushed.size)
+        assertEquals(DUCK_CHAT_FEATURE_NAME, pushed.single().featureName)
+        assertEquals("submitOpenChatAction", pushed.single().subscriptionName)
+        assertEquals("""{"chatId":"abc"}""", pushed.single().params.toString())
+        outcome.cancel()
+    }
+
+    @Test
+    fun whenPageRepliesForTheChatThenOpenChatReturnsItsStatus() = runTest {
+        val expected = mapOf(
+            "opened" to OpenChatOutcome.OPENED,
+            "notFound" to OpenChatOutcome.NOT_FOUND,
+            "failed" to OpenChatOutcome.FAILED,
+            "somethingNew" to OpenChatOutcome.FAILED,
+        )
+        expected.forEach { (status, outcome) ->
+            val result = async { testee.openChat("abc") { } }
+            runCurrent()
+
+            replyOpenChatActionHandled(chatId = "abc", status = status)
+
+            assertEquals(status, outcome, result.await())
+        }
+    }
+
+    @Test
+    fun whenPageRepliesForAnotherChatThenOpenChatTimesOutWithNoOutcome() = runTest {
+        val result = async { testee.openChat("abc") { } }
+        runCurrent()
+
+        replyOpenChatActionHandled(chatId = "other", status = "opened")
+        advanceTimeBy(RealDuckChatJSHelper.OPEN_CHAT_REPLY_TIMEOUT_MS + 1)
+
+        assertTrue(result.isCompleted)
+        assertNull(result.await())
+    }
+
+    @Test
+    fun whenPageDoesNotReplyWithinTimeoutThenOpenChatReturnsNoOutcome() = runTest {
+        val result = async { testee.openChat("abc") { } }
+
+        advanceTimeBy(RealDuckChatJSHelper.OPEN_CHAT_REPLY_TIMEOUT_MS - 1)
+        assertFalse(result.isCompleted)
+        advanceTimeBy(2)
+
+        assertTrue(result.isCompleted)
+        assertNull(result.await())
+    }
+
+    @Test
+    fun whenNewerOpenChatStartsThenOlderReturnsNoOutcomeAndReplyResolvesNewer() = runTest {
+        val older = async { testee.openChat("abc") { } }
+        runCurrent()
+        val newer = async { testee.openChat("def") { } }
+        runCurrent()
+
+        assertTrue(older.isCompleted)
+        assertNull(older.await())
+
+        replyOpenChatActionHandled(chatId = "abc", status = "opened")
+        replyOpenChatActionHandled(chatId = "def", status = "notFound")
+
+        assertEquals(OpenChatOutcome.NOT_FOUND, newer.await())
+    }
+
+    @Test
+    fun whenOpenChatRequestedForTheTabAndPageOpensItThenTabClaimsEntryPointAndLoadsNothing() = runTest {
+        val loaded = mutableListOf<String>()
+        val handling = launch { testee.handleOpenChatRequests("tab-1", push = { }, loadUrl = { loaded += it }) }
+        openChatRequestStore.request(OpenChatRequest(tabId = "tab-1", chatId = "abc", fallbackUrl = OPEN_CHAT_URL))
+        runCurrent()
+
+        replyOpenChatActionHandled(chatId = "abc", status = "opened")
+        runCurrent()
+
+        verify(tabSessions).tryClaimEntryPointSource("tab-1", OPEN_CHAT_URL)
+        assertTrue(loaded.isEmpty())
+        handling.cancel()
+    }
+
+    @Test
+    fun whenOpenChatRequestedForTheTabAndPageCannotOpenItThenTabLoadsChatUrl() = runTest {
+        val loaded = mutableListOf<String>()
+        val handling = launch { testee.handleOpenChatRequests("tab-1", push = { }, loadUrl = { loaded += it }) }
+        openChatRequestStore.request(OpenChatRequest(tabId = "tab-1", chatId = "abc", fallbackUrl = OPEN_CHAT_URL))
+        runCurrent()
+
+        replyOpenChatActionHandled(chatId = "abc", status = "notFound")
+        runCurrent()
+
+        assertEquals(listOf(OPEN_CHAT_URL), loaded)
+        // The page load that follows claims it.
+        verify(tabSessions, never()).tryClaimEntryPointSource(any(), any())
+        handling.cancel()
+    }
+
+    @Test
+    fun whenOpenChatRequestedForTheTabAndPageDoesNotAnswerThenTabLoadsChatUrl() = runTest {
+        val loaded = mutableListOf<String>()
+        val handling = launch { testee.handleOpenChatRequests("tab-1", push = { }, loadUrl = { loaded += it }) }
+        openChatRequestStore.request(OpenChatRequest(tabId = "tab-1", chatId = "abc", fallbackUrl = OPEN_CHAT_URL))
+        runCurrent()
+
+        advanceTimeBy(RealDuckChatJSHelper.OPEN_CHAT_REPLY_TIMEOUT_MS + 1)
+
+        assertEquals(listOf(OPEN_CHAT_URL), loaded)
+        handling.cancel()
+    }
+
+    @Test
+    fun whenOpenChatRequestedForAnotherTabThenNothingIsPushedOrLoaded() = runTest {
+        val pushed = mutableListOf<SubscriptionEventData>()
+        val loaded = mutableListOf<String>()
+        val handling = launch { testee.handleOpenChatRequests("tab-1", push = { pushed += it }, loadUrl = { loaded += it }) }
+        openChatRequestStore.request(OpenChatRequest(tabId = "tab-2", chatId = "abc", fallbackUrl = OPEN_CHAT_URL))
+        runCurrent()
+        advanceTimeBy(RealDuckChatJSHelper.OPEN_CHAT_REPLY_TIMEOUT_MS + 1)
+
+        assertTrue(pushed.isEmpty())
+        assertTrue(loaded.isEmpty())
+        handling.cancel()
+    }
+
+    private suspend fun replyOpenChatActionHandled(chatId: String, status: String) {
+        val result = testee.processJsCallbackMessage(
+            featureName = DUCK_CHAT_FEATURE_NAME,
+            method = "openChatActionHandled",
+            id = null,
+            data = JSONObject().put("chatId", chatId).put("status", status),
+        )
+        assertNull(result)
+    }
+
+    @Test
     fun whenNativeActionHistoryRequestedThenSubscriptionDataSent() = runTest {
         val result = testee.onNativeAction(NativeAction.SIDEBAR)
 
@@ -3172,7 +3548,7 @@ class RealDuckChatJSHelperTest {
         )
 
         verify(mockResponseWaitWideEvent).onResponseState("tab-1", "start_stream:restart_stream")
-        verify(mockAttentionTracker).onResponseState("tab-1", "start_stream:restart_stream", BrowserMode.REGULAR)
+        verify(mockPendingResponseTracker).onResponseState("tab-1", "start_stream:restart_stream", BrowserMode.REGULAR)
     }
 
     @Test
@@ -3187,7 +3563,7 @@ class RealDuckChatJSHelperTest {
             browserMode = BrowserMode.FIRE,
         )
 
-        verify(mockAttentionTracker).onResponseState("tab", "streaming", BrowserMode.FIRE)
+        verify(mockPendingResponseTracker).onResponseState("tab", "streaming", BrowserMode.FIRE)
     }
 
     @Test
@@ -3203,7 +3579,7 @@ class RealDuckChatJSHelperTest {
         )
 
         verifyNoInteractions(mockResponseWaitWideEvent)
-        verifyNoInteractions(mockAttentionTracker)
+        verifyNoInteractions(mockPendingResponseTracker)
     }
 
     @Test
@@ -3222,7 +3598,7 @@ class RealDuckChatJSHelperTest {
         )
 
         verify(mockResponseWaitWideEvent).onNativePromptSubmitted("tab-1", BrowserMode.FIRE, "high", "WebSearch")
-        verify(mockAttentionTracker).onNativePromptSubmitted("tab-1", BrowserMode.FIRE)
+        verify(mockPendingResponseTracker).onNativePromptSubmitted("tab-1", BrowserMode.FIRE)
     }
 
     @Test
@@ -3232,7 +3608,7 @@ class RealDuckChatJSHelperTest {
         testee.processJsCallbackMessage("aiChat", "getAIChatNativePrompt", "123", null, pageContext = viewModel.updatedPageContext, tabId = "tab-1")
 
         verifyNoInteractions(mockResponseWaitWideEvent)
-        verifyNoInteractions(mockAttentionTracker)
+        verifyNoInteractions(mockPendingResponseTracker)
     }
 
     @Test
@@ -3847,5 +4223,6 @@ class RealDuckChatJSHelperTest {
 
     private companion object {
         const val SERP_URL = "https://duckduckgo.com/?q=test"
+        const val OPEN_CHAT_URL = "https://duck.ai/?chatID=abc"
     }
 }

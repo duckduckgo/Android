@@ -190,7 +190,6 @@ enum class AppPixelName(override val pixelName: String) : Pixel.PixelName {
     SETTINGS_FIREPROOF_WEBSITES_PRESSED("ms_fireproof_websites_pressed"),
     SETTINGS_AUTOMATICALLY_CLEAR_WHAT_PRESSED("ms_automatically_clear_what_pressed"),
     SETTINGS_AUTOMATICALLY_CLEAR_WHEN_PRESSED("ms_automatically_clear_when_pressed"),
-    SETTINGS_SITE_PERMISSIONS_PRESSED("ms_site_permissions_pressed"),
     SETTINGS_ABOUT_DDG_LEARN_MORE_PRESSED("ms_about_ddg_learn_more_pressed"),
     SETTINGS_ABOUT_DDG_PRIVACY_POLICY_PRESSED("ms_about_ddg_privacy_policy_pressed"),
     SETTINGS_ABOUT_DDG_VERSION_EASTER_EGG_PRESSED("ms_about_ddg_version_easter_egg_pressed"),
@@ -428,6 +427,9 @@ enum class AppPixelName(override val pixelName: String) : Pixel.PixelName {
     TAB_MANAGER_SELECT_MODE_MENU_CLOSE_OTHER_TABS_DAILY("m_tab_manager_select_mode_menu_close_other_tabs_daily"),
     TAB_MANAGER_SELECT_MODE_MENU_CLOSE_TABS("m_tab_manager_select_mode_menu_close_tabs"),
     TAB_MANAGER_SELECT_MODE_MENU_CLOSE_TABS_DAILY("m_tab_manager_select_mode_menu_close_tabs_daily"),
+    TAB_MANAGER_LONG_PRESS("m_tab_manager_long_press"),
+    TAB_MANAGER_LONG_PRESS_DAILY("m_tab_manager_long_press_daily"),
+    TAB_MANAGER_LONG_PRESS_MENU_ITEM_CLICKED("m_tab_manager_long_press_menu_item_clicked"),
 
     SWIPE_TABS_USED("m_swipe_tabs_used"),
     SWIPE_TABS_USED_DAILY("m_swipe_tabs_used_daily"),
@@ -533,4 +535,8 @@ enum class AppPixelName(override val pixelName: String) : Pixel.PixelName {
     DEVICE_MIGRATION_ALL_SET_PROMPT_BUTTON_CLICKED("m_device_migration_all_set_prompt_button_clicked"),
     DEVICE_MIGRATION_SYNC_PROMPT_SHOWN("m_device_migration_sync_prompt_shown"),
     DEVICE_MIGRATION_SYNC_PROMPT_CLICKED("m_device_migration_sync_prompt_clicked"),
+
+    WORK_MANAGER_JOB_LIMIT_EXCEEDED_COUNT("m_work_manager_job_limit_exceeded_count"),
+    WORK_MANAGER_JOB_LIMIT_EXCEEDED_DAILY("m_work_manager_job_limit_exceeded_daily"),
+    WORK_MANAGER_ORPHANED_JOBS_BY_WORKER("m_work_manager_orphaned_jobs_by_worker"),
 }

@@ -158,7 +158,7 @@ private fun WideEventRepository.WideEventStatus.toParamValue(): String =
 @ContributesIntoSet(AppScope::class)
 class WideEventPixelParamRemovalPlugin @Inject constructor() : PixelParamRemovalPlugin {
     override fun names(): List<Pair<String, Set<PixelParamRemovalPlugin.PixelParameter>>> =
-        listOf(PIXEL_NAME_PREFIX to PixelParamRemovalPlugin.PixelParameter.Companion.removeAll())
+        listOf(PIXEL_NAME_PREFIX to PixelParamRemovalPlugin.PixelParameter.Companion.removeVersion())
 }
 
 private const val PIXEL_NAME_PREFIX = "wide_"

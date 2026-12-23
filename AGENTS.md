@@ -48,6 +48,7 @@ they cover, so don't read one again if it's already in your context; other agent
 | `.claude/docs/contributions.md` | **planning** a change that touches a `-api` surface or spans multiple modules (it may need an API Proposal or Tech Design first). Also read it when naming a branch, writing a commit, or opening a PR |
 | `.claude/docs/api-standards.md` | **any change** to a `-api` module |
 | `.claude/docs/compose-hosting.md` | adding `ComposeView` or `setContent` anywhere, or a Compose lint error blocks the build — where Compose hosts are allowed and how an approved production reference is listed in `lint.xml` |
+| `.claude/docs/ui-component-screenshot-tests.md` | writing or running a screenshot test for a design system component |
 | `.claude/docs/lateinit-hazards.md` | writing or reviewing any `lateinit var`, especially `@Inject lateinit var` in a View |
 | `.claude/docs/plugin-system.md` | declaring a plugin point or contributing a plugin (`PluginPoint` / `ActivePluginPoint`) |
 | `.claude/docs/native-input.md` | **changing** the native input (`NativeInputModeWidget`, its plugins and footers, `NativeInputManager`, the contextual sheet or the edit screen) — adding a control, state-store rules, host gotchas, and the refactor still in flight |
@@ -57,6 +58,7 @@ they cover, so don't read one again if it's already in your context; other agent
 | `.claude/docs/url-classification.md` | routing typed input to navigation vs search — use `QueryUrlPredictor`, not `UriString.isWebUrl()` |
 | `.claude/docs/icons.md` | the change needs an icon the project doesn't have yet — it must be fetched from the internal Icons repository, never invented |
 | `.claude/docs/translations.md` | adding or changing any user-facing string — `donottranslate.xml` vs `strings-<module>.xml`, placeholder/`instruction` rules, how to change or remove already-translated copy |
+| `.claude/docs/quack.md` | adding or changing a Quack action or recipe |
 | `.claude/rules/maestro-ui-tests.md` | writing or running a Maestro flow under `.maestro/`: build type, onboarding, shared flows |
 | `.claude/rules/pixel-definitions.md` | adding or editing a pixel or wide event definition under `PixelDefinitions/pixels/` |
 | `.claude/rules/wide-events.md` | working on a wide event (`**/wideevents/**`, `*WideEvent*.kt`), including when to use one instead of a pixel |

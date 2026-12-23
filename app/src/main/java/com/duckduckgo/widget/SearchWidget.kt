@@ -26,8 +26,6 @@ import android.widget.RemoteViews
 import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.global.DuckDuckGoApplication
-import com.duckduckgo.app.pixels.AppPixelName.SEARCH_WIDGET_ADDED
-import com.duckduckgo.app.pixels.AppPixelName.SEARCH_WIDGET_DELETED
 import com.duckduckgo.app.systemsearch.SystemSearchActivity
 import dev.zacsweers.metro.HasMemberInjections
 import kotlinx.coroutines.CoroutineScope
@@ -50,6 +48,9 @@ open class SearchWidget(
     lateinit var searchWidgetLifecycleDelegate: SearchWidgetLifecycleDelegate
 
     @Inject
+    lateinit var searchBoxWidgetRenderer: SearchBoxWidgetRenderer
+
+    @Inject
     @AppCoroutineScope
     lateinit var appCoroutineScope: CoroutineScope
 
@@ -68,9 +69,7 @@ open class SearchWidget(
 
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
-        appCoroutineScope.launch {
-            searchWidgetLifecycleDelegate.handleOnWidgetEnabled(SEARCH_WIDGET_ADDED)
-        }
+        searchWidgetLifecycleDelegate.handleOnWidgetEnabled(SearchWidgetType.SEARCH)
     }
 
     override fun onUpdate(
@@ -79,6 +78,7 @@ open class SearchWidget(
         appWidgetIds: IntArray,
     ) {
         logcat { "SearchWidget onUpdate" }
+        searchWidgetLifecycleDelegate.handleOnWidgetUpdated(SearchWidgetType.SEARCH)
         // There may be multiple widgets active, so update all of them
         for (appWidgetId in appWidgetIds) {
             logcat { "SearchWidget onUpdate called for widget id = $appWidgetId" }
@@ -104,19 +104,23 @@ open class SearchWidget(
     ) {
         logcat { "SearchWidget updateAppWidget called for widget id = $appWidgetId" }
 
-        val views = RemoteViews(context.packageName, layoutId)
-        views.setOnClickPendingIntent(R.id.widgetContainer, buildPendingIntent(context))
-
         appCoroutineScope.launch {
-            searchWidgetConfigurator.populateRemoteViews(
-                context = context,
-                remoteViews = views,
-                variant = SearchWidgetVariant.SEARCH,
-                widgetTheme = widgetTheme,
-            )
+            val views = searchBoxWidgetRenderer.renderIfEligible(context, appWidgetManager, appWidgetId) ?: classicViews(context)
             appWidgetManager.updateAppWidget(appWidgetId, views)
             logcat { "SearchWidget updateAppWidget completed for widget id = $appWidgetId" }
         }
+    }
+
+    private suspend fun classicViews(context: Context): RemoteViews {
+        val views = RemoteViews(context.packageName, layoutId)
+        views.setOnClickPendingIntent(R.id.widgetContainer, buildPendingIntent(context))
+        searchWidgetConfigurator.populateRemoteViews(
+            context = context,
+            remoteViews = views,
+            variant = SearchWidgetVariant.SEARCH,
+            widgetTheme = widgetTheme,
+        )
+        return views
     }
 
     private fun buildPendingIntent(context: Context): PendingIntent {
@@ -129,9 +133,17 @@ open class SearchWidget(
         )
     }
 
+    override fun onDeleted(
+        context: Context,
+        appWidgetIds: IntArray,
+    ) {
+        appCoroutineScope.launch { searchBoxWidgetRenderer.onWidgetsDeleted(appWidgetIds) }
+        super.onDeleted(context, appWidgetIds)
+    }
+
     override fun onDisabled(context: Context?) {
         super.onDisabled(context)
-        searchWidgetLifecycleDelegate.handleOnWidgetDisabled(SEARCH_WIDGET_DELETED)
+        searchWidgetLifecycleDelegate.handleOnWidgetDisabled(SearchWidgetType.SEARCH, javaClass)
     }
 
     companion object {

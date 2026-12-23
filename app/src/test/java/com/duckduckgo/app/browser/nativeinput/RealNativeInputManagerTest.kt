@@ -27,6 +27,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewPropertyAnimator
+import android.view.ViewTreeObserver
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
@@ -118,10 +119,16 @@ class RealNativeInputManagerTest {
         NativeInputRecalculateContentPaddingOnTabSwitchFeature::class.java,
     )
 
+    private val appForegroundVisits = object : AppForegroundVisits {
+        override val current = MutableStateFlow(1)
+    }
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val layoutResources: Resources = spy(context.resources)
+    private var rootHasWindowFocus = true
     private val rootView: ViewGroup = object : FrameLayout(context) {
         override fun getResources(): Resources = layoutResources
+        override fun hasWindowFocus(): Boolean = rootHasWindowFocus
     }
     private val omnibar: Omnibar = mock()
     private val lifecycleOwner = FakeLifecycleOwner()
@@ -151,6 +158,7 @@ class RealNativeInputManagerTest {
             duckAiChatStore,
             newChatHintsRenderer,
             nativeInputRecalculateContentPaddingOnTabSwitchFeature,
+            appForegroundVisits,
         )
     }
 
@@ -1131,6 +1139,9 @@ class RealNativeInputManagerTest {
         override var onSearchSelected: ((animate: Boolean) -> Unit)? = null
         override var onChatSelected: ((animate: Boolean) -> Unit)? = null
         var selectAllTextCalls = 0
+        var chatTabSelected = false
+
+        override fun isChatTabSelected(): Boolean = chatTabSelected
 
         fun switchToDuckAi() {
             onChatSelected?.invoke(true)
@@ -1142,6 +1153,12 @@ class RealNativeInputManagerTest {
 
         override fun selectAllText() {
             selectAllTextCalls++
+        }
+
+        var focusInputCalled = false
+
+        override fun focusInput(activity: Activity?) {
+            focusInputCalled = true
         }
     }
 
@@ -1255,7 +1272,9 @@ class RealNativeInputManagerTest {
         val voice = DuckAiChat(chatId = "voice", title = "t", model = "voice-mode", lastEdit = "now", pinned = false, isVoice = true)
         val text = DuckAiChat(chatId = "text", title = "t", model = "m", lastEdit = "now", pinned = false)
         whenever(duckAiChatStore.hasMigrated()).thenReturn(true)
-        whenever(duckAiChatStore.getChatsFlow()).thenReturn(flowOf(listOf(voice, text)))
+        whenever(duckAiChatStore.getChatFlow(any())).thenAnswer { invocation ->
+            flowOf(listOf(voice, text).firstOrNull { it.chatId == invocation.getArgument<String>(0) })
+        }
         val widget = showVoiceTestWidget(
             currentTabUrl = flowOf(
                 "https://duck.ai/?chatID=voice",
@@ -1271,6 +1290,22 @@ class RealNativeInputManagerTest {
             assertNull(awaitItem())
             awaitComplete()
         }
+    }
+
+    @Test
+    fun whenWidgetIsRemovedThenItStopsObservingTheStoredChat() = runTest {
+        whenever(duckChat.isDuckChatUrl(any())).thenReturn(true)
+        whenever(duckAiChatStore.hasMigrated()).thenReturn(true)
+        val storedChat = MutableStateFlow<DuckAiChat?>(
+            DuckAiChat(chatId = "text", title = "t", model = "m", lastEdit = "now", pinned = false),
+        )
+        whenever(duckAiChatStore.getChatFlow("text")).thenReturn(storedChat)
+        showVoiceTestWidget(currentTabUrl = flowOf("https://duck.ai/?chatID=text")) { _, _ -> }
+        assertEquals(1, storedChat.subscriptionCount.value)
+
+        testee.hideNativeInput(animate = false, isNavigation = true)
+
+        assertEquals(0, storedChat.subscriptionCount.value)
     }
 
     @Test
@@ -1330,6 +1365,337 @@ class RealNativeInputManagerTest {
         return widget
     }
 
+    @Test
+    fun whenToggleQueryReopenedInSameVisitThenCursorStaysAtEnd() {
+        givenBrowserInputReady()
+        val first = showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        val second = showPrefilledWidget(QUERY, onSearchResultsPage = true)
+
+        assertEquals(1, first.selectAllTextCalls)
+        assertEquals(QUERY, second.text)
+        assertEquals(0, second.selectAllTextCalls)
+    }
+
+    @Test
+    fun whenToggleQuerySearchedFromEmptyInputThenCursorStaysAtEnd() {
+        givenBrowserInputReady()
+        showPrefilledWidget("", onSearchResultsPage = false)
+
+        val reopened = showPrefilledWidget(QUERY, onSearchResultsPage = true)
+
+        assertEquals(QUERY, reopened.text)
+        assertEquals(0, reopened.selectAllTextCalls)
+    }
+
+    @Test
+    fun whenToggleQueryReopenedInNewVisitThenQuerySelected() {
+        givenBrowserInputReady()
+        showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        testee.hideNativeInput(animate = false)
+        appForegroundVisits.current.value++
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(1, showPrefilledWidget(QUERY, onSearchResultsPage = true).selectAllTextCalls)
+    }
+
+    @Test
+    fun whenToggleUrlReopenedInSameVisitThenUrlSelected() {
+        givenBrowserInputReady()
+        showPrefilledWidget(URL, onSearchResultsPage = false)
+
+        assertEquals(1, showPrefilledWidget(URL, onSearchResultsPage = false).selectAllTextCalls)
+    }
+
+    @Test
+    fun whenToggleNonWebAddressReopenedInSameVisitThenAddressSelected() {
+        givenBrowserInputReady()
+        showPrefilledWidget(DUCK_PLAYER_ADDRESS, onSearchResultsPage = false)
+
+        assertEquals(1, showPrefilledWidget(DUCK_PLAYER_ADDRESS, onSearchResultsPage = false).selectAllTextCalls)
+    }
+
+    @Test
+    fun whenSearchOnlyQueryReopenedInSameVisitThenCursorStaysAtEnd() {
+        inputModeCapabilityFlow.value = NativeInputState.InputMode.SEARCH_ONLY
+        givenBrowserInputReady()
+        showPrefilledWidget(QUERY, onSearchResultsPage = true)
+
+        assertEquals(0, showPrefilledWidget(QUERY, onSearchResultsPage = true).selectAllTextCalls)
+    }
+
+    @Test
+    fun whenToggleInputOpenWhileAppReturnsThenTextSelected() {
+        givenBrowserInputReady()
+        showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        val open = showPrefilledWidget(QUERY, onSearchResultsPage = true)
+
+        appForegroundVisits.current.value++
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(1, open.selectAllTextCalls)
+    }
+
+    @Test
+    fun whenHiddenTabInputOpenWhileAppReturnsThenTextUntouched() {
+        givenBrowserInputReady()
+        showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        val open = showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        testee.onTabVisibilityChanged(false)
+
+        appForegroundVisits.current.value++
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(0, open.selectAllTextCalls)
+    }
+
+    @Test
+    fun whenTextSelectedOnReturnThenNextOpenKeepsCursorAtEnd() {
+        givenBrowserInputReady()
+        showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        appForegroundVisits.current.value++
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(0, showPrefilledWidget(QUERY, onSearchResultsPage = true).selectAllTextCalls)
+    }
+
+    @Test
+    fun whenSearchOnlyInputOpenWhileAppReturnsThenTextSelected() {
+        inputModeCapabilityFlow.value = NativeInputState.InputMode.SEARCH_ONLY
+        givenBrowserInputReady()
+        showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        val open = showPrefilledWidget(QUERY, onSearchResultsPage = true)
+
+        appForegroundVisits.current.value++
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(1, open.selectAllTextCalls)
+    }
+
+    @Test
+    fun whenWebsiteAddressOpenWhileAppReturnsThenAddressSelected() {
+        givenBrowserInputReady()
+        val open = showPrefilledWidget(URL, onSearchResultsPage = false)
+
+        appForegroundVisits.current.value++
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(2, open.selectAllTextCalls)
+        assertTrue(open.focusInputCalled)
+    }
+
+    @Test
+    fun whenEditedWebsiteAddressOpenWhileAppReturnsThenEditUntouched() {
+        givenBrowserInputReady()
+        val open = showPrefilledWidget(URL, onSearchResultsPage = false)
+        open.text = "draft"
+
+        appForegroundVisits.current.value++
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(1, open.selectAllTextCalls)
+        assertFalse(open.focusInputCalled)
+    }
+
+    @Test
+    fun whenEditedQueryOpenWhileAppReturnsThenQuerySelected() {
+        givenBrowserInputReady()
+        showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        val open = showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        open.text = "query more"
+
+        appForegroundVisits.current.value++
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(1, open.selectAllTextCalls)
+    }
+
+    @Test
+    fun whenEmptyInputOpenWhileAppReturnsThenQuerySearchedFromItKeepsCursorAtEnd() {
+        givenBrowserInputReady()
+        showPrefilledWidget("", onSearchResultsPage = false)
+        appForegroundVisits.current.value++
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(0, showPrefilledWidget(QUERY, onSearchResultsPage = true).selectAllTextCalls)
+    }
+
+    @Test
+    fun whenEditedWebsiteAddressOpenWhileAppReturnsThenQuerySearchedFromItKeepsCursorAtEnd() {
+        givenBrowserInputReady()
+        showPrefilledWidget(URL, onSearchResultsPage = false).text = "draft"
+        appForegroundVisits.current.value++
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(0, showPrefilledWidget(QUERY, onSearchResultsPage = true).selectAllTextCalls)
+    }
+
+    @Test
+    fun whenDuckAiTabSelectedWhileAppReturnsThenQuerySearchedFromItKeepsCursorAtEnd() {
+        givenBrowserInputReady()
+        showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        showPrefilledWidget(QUERY, onSearchResultsPage = true).chatTabSelected = true
+        appForegroundVisits.current.value++
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(0, showPrefilledWidget(QUERY, onSearchResultsPage = true).selectAllTextCalls)
+    }
+
+    @Test
+    fun whenAppReturnsBeforeWindowHasFocusThenTextSelectedOnceItDoes() {
+        val window = attachRoot()
+        givenBrowserInputReady()
+        showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        val open = showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        rootHasWindowFocus = false
+        val before = window.focusListenerCount()
+
+        appForegroundVisits.current.value++
+        idle()
+        assertEquals(0, open.selectAllTextCalls)
+
+        giveRootWindowFocus()
+
+        assertEquals(1, open.selectAllTextCalls)
+        assertEquals(before, window.focusListenerCount())
+    }
+
+    @Test
+    fun whenTabDestroyedBeforeWindowHasFocusThenFocusListenerRemoved() {
+        val window = attachRoot()
+        givenBrowserInputReady()
+        showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        rootHasWindowFocus = false
+        val before = window.focusListenerCount()
+        appForegroundVisits.current.value++
+        idle()
+        assertEquals(before + 1, window.focusListenerCount())
+
+        lifecycleOwner.destroy()
+
+        assertEquals(before, window.focusListenerCount())
+    }
+
+    @Test
+    fun whenAppReturnsWhileDetachedThenFocusListenerLeavesWindowOnDetach() {
+        givenBrowserInputReady()
+        showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        val open = showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        rootHasWindowFocus = false
+        appForegroundVisits.current.value++
+        idle()
+
+        val window = attachRoot()
+        val attached = window.focusListenerCount()
+        detachRoot()
+
+        assertEquals(attached - 1, window.focusListenerCount())
+        lifecycleOwner.destroy()
+        assertEquals(attached - 1, window.focusListenerCount())
+        assertEquals(0, open.selectAllTextCalls)
+    }
+
+    @Test
+    fun whenAppReturnsWhileDetachedThenTextSelectedOnAttachToFocusedWindow() {
+        givenBrowserInputReady()
+        showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        val open = showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        rootHasWindowFocus = false
+        appForegroundVisits.current.value++
+        idle()
+
+        rootHasWindowFocus = true
+        attachRoot()
+
+        assertEquals(1, open.selectAllTextCalls)
+    }
+
+    @Test
+    fun whenAppReturnsTwiceBeforeWindowHasFocusThenOneFocusListenerPending() {
+        val window = attachRoot()
+        givenBrowserInputReady()
+        showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        val open = showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        rootHasWindowFocus = false
+        val before = window.focusListenerCount()
+
+        appForegroundVisits.current.value++
+        idle()
+        appForegroundVisits.current.value++
+        idle()
+        assertEquals(before + 1, window.focusListenerCount())
+
+        giveRootWindowFocus()
+
+        assertEquals(1, open.selectAllTextCalls)
+    }
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    private fun attachRoot(): ViewTreeObserver {
+        Robolectric.buildActivity(Activity::class.java).setup().get().setContentView(rootView)
+        idle()
+        return rootView.viewTreeObserver
+    }
+
+    private fun detachRoot() {
+        (rootView.parent as ViewGroup).removeView(rootView)
+        idle()
+    }
+
+    private fun giveRootWindowFocus() {
+        rootHasWindowFocus = true
+        ViewTreeObserver::class.java.getDeclaredMethod("dispatchOnWindowFocusChange", Boolean::class.javaPrimitiveType)
+            .apply { isAccessible = true }
+            .invoke(rootView.viewTreeObserver, true)
+        idle()
+    }
+
+    private fun ViewTreeObserver.focusListenerCount(): Int =
+        (
+            ViewTreeObserver::class.java.getDeclaredField("mOnWindowFocusListeners")
+                .apply { isAccessible = true }
+                .get(this) as Collection<*>?
+            )?.size ?: 0
+
+    private fun givenBrowserInputReady() {
+        whenever(duckChat.observeNativeChatInputEnabled()).thenReturn(MutableStateFlow(true))
+        whenever(duckAiFeatureState.showVoiceSearchToggle).thenReturn(MutableStateFlow(false))
+        whenever(duckAiFeatureState.showVoiceChatEntry).thenReturn(MutableStateFlow(false))
+        whenever(omnibar.viewMode).thenReturn(Omnibar.ViewMode.Browser(null))
+        whenever(omnibar.getText()).thenReturn("")
+        testee.init(omnibar, rootView, lifecycleOwner)
+        testee.onTabVisibilityChanged(true)
+    }
+
+    private fun showPrefilledWidget(prefill: String, onSearchResultsPage: Boolean): FakeInput {
+        val input = FakeInput(context).apply { id = com.duckduckgo.duckchat.impl.R.id.inputModeWidget }
+        val widgetView = FrameLayout(context).apply {
+            id = R.id.inputModeRoot
+            addView(input)
+        }
+        val layoutInflater: LayoutInflater = mock()
+        whenever(layoutInflater.inflate(any<Int>(), any<ViewGroup>(), any<Boolean>())).thenReturn(widgetView)
+        testee.showNativeInput(
+            tabId = "tab",
+            layoutInflater = layoutInflater,
+            lifecycleOwner = lifecycleOwner,
+            tabs = mock<LiveData<List<TabEntity>>>(),
+            currentTabUrl = emptyFlow(),
+            query = prefill,
+            onSearchResultsPage = onSearchResultsPage,
+            callbacks = NativeInputCallbacks(
+                onSearchTextChanged = {},
+                onSearchSubmitted = {},
+                onDuckAiChatSubmitted = { _, _, _, _, _, _, _, _ -> },
+                onChatSuggestionSelected = {},
+                onClearAutocomplete = {},
+                onStopTapped = {},
+            ),
+        )
+        return input
+    }
+
     private fun showNativeInput() {
         testee.showNativeInput(
             tabId = "tab",
@@ -1346,11 +1712,16 @@ class RealNativeInputManagerTest {
         private const val URL = "https://example.com"
         private const val OTHER_URL = "https://foo.com"
         private const val QUERY = "query"
+        private const val DUCK_PLAYER_ADDRESS = "duck://player/abc123"
     }
 
     private class FakeLifecycleOwner : LifecycleOwner {
         private val registry = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
         override val lifecycle: Lifecycle get() = registry
+
+        fun destroy() {
+            registry.currentState = Lifecycle.State.DESTROYED
+        }
     }
 
     private class TestNativeInputWidget(

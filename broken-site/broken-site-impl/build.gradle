@@ -39,7 +39,10 @@ dependencies {
     implementation project(path: ':data-store-api')
     implementation project(path: ':design-system')
     implementation project(path: ':di')
-    implementation project(path: ':statistics-api')
+    implementation project(':experiments-api')
+    implementation project(':feature-toggles-api')
+    implementation project(':feature-toggles-internal-api')
+    implementation project(':privacy-config-api')
     implementation "com.squareup.logcat:logcat:_"
     implementation AndroidX.appCompat
     implementation AndroidX.constraintLayout

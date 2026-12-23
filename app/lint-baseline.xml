@@ -1013,16 +1013,6 @@
             column="1"/>
     </issue>
 
-    <issue
-        id="NoImplImportsInAppModule"
-        message="Modules should not import from :*-impl modules.&#xA;Consider using the public API instead: com.duckduckgo.adclick.impl.pixels.AdClickPixelName&#xA;If the API doesn&apos;t expose what you need, extend the API module first."
-        errorLine1="import com.duckduckgo.adclick.impl.pixels.AdClickPixelName"
-        errorLine2="~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/duckduckgo/app/global/api/PixelAdClickAttributionRemovalInterceptor.kt"
-            line="19"
-            column="1"/>
-    </issue>
 
     <issue
         id="NoImplImportsInAppModule"
@@ -1035,38 +1025,8 @@
             column="1"/>
     </issue>
 
-    <issue
-        id="NoImplImportsInAppModule"
-        message="Modules should not import from :*-impl modules.&#xA;Consider using the public API instead: com.duckduckgo.autofill.impl.pixel.AutofillPixelNames&#xA;If the API doesn&apos;t expose what you need, extend the API module first."
-        errorLine1="import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames"
-        errorLine2="~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/duckduckgo/app/global/api/PixelParamRemovalInterceptor.kt"
-            line="26"
-            column="1"/>
-    </issue>
 
-    <issue
-        id="NoImplImportsInAppModule"
-        message="Modules should not import from :*-impl modules.&#xA;Consider using the public API instead: com.duckduckgo.newtabpage.impl.pixels.NewTabPixelNames&#xA;If the API doesn&apos;t expose what you need, extend the API module first."
-        errorLine1="import com.duckduckgo.newtabpage.impl.pixels.NewTabPixelNames"
-        errorLine2="~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/duckduckgo/app/global/api/PixelParamRemovalInterceptor.kt"
-            line="36"
-            column="1"/>
-    </issue>
 
-    <issue
-        id="NoImplImportsInAppModule"
-        message="Modules should not import from :*-impl modules.&#xA;Consider using the public API instead: com.duckduckgo.savedsites.impl.SavedSitesPixelName&#xA;If the API doesn&apos;t expose what you need, extend the API module first."
-        errorLine1="import com.duckduckgo.savedsites.impl.SavedSitesPixelName"
-        errorLine2="~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/duckduckgo/app/global/api/PixelParamRemovalInterceptor.kt"
-            line="38"
-            column="1"/>
-    </issue>
 
     <issue
         id="NoImplImportsInAppModule"
@@ -4740,13 +4700,6 @@
             file="src/internal/java/com/duckduckgo/app/dev/settings/onboarding/OnboardingDevSettingsViewModel.kt"
             line="134"
             column="45"/>
-    </issue>
-
-    <issue
-        id="PrivateResource"
-        message="Overriding `@layout/tool_box_view` which is marked as private in androidx.pdf:pdf-viewer:1.0.0-alpha08. If deliberate, use tools:override=&quot;true&quot;, otherwise pick a different name.">
-        <location
-            file="src/main/res/layout/tool_box_view.xml"/>
     </issue>
 
     <issue
@@ -8447,17 +8400,6 @@
 
     <issue
         id="UnusedResources"
-        message="The resource `R.menu.menu_permissions_per_website_activity` appears to be unused"
-        errorLine1="&lt;menu xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;"
-        errorLine2="^">
-        <location
-            file="src/main/res/menu/menu_permissions_per_website_activity.xml"
-            line="17"
-            column="1"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
         message="The resource `R.raw.new_tab` appears to be unused">
         <location
             file="src/main/res/raw/new_tab.json"/>
@@ -9686,17 +9628,6 @@
 
     <issue
         id="UnusedResources"
-        message="The resource `R.layout.tool_box_view` appears to be unused"
-        errorLine1="&lt;FrameLayout xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;"
-        errorLine2="^">
-        <location
-            file="src/main/res/layout/tool_box_view.xml"
-            line="25"
-            column="1"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
         message="The resource `R.layout.view_location_permissions_toggle` appears to be unused"
         errorLine1="&lt;com.duckduckgo.common.ui.view.listitem.OneLineListItem"
         errorLine2="^">
@@ -10734,17 +10665,6 @@
             file="src/main/res/layout/include_onboarding_in_context_dax_dialog.xml"
             line="33"
             column="10"/>
-    </issue>
-
-    <issue
-        id="ContentDescription"
-        message="Missing `contentDescription` attribute on image"
-        errorLine1="    &lt;com.google.android.material.floatingactionbutton.FloatingActionButton"
-        errorLine2="     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/layout/tool_box_view.xml"
-            line="31"
-            column="6"/>
     </issue>
 
     <issue

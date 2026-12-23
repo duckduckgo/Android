@@ -1533,7 +1533,7 @@ class RealSyncCodeDispatcherTest {
         }
     }
 
-    @Test fun `Presenter - Joiner_AbortedByHost with RecoveryCodeDenied maps to Failed PAIRING_REJECTED`() = runTest {
+    @Test fun `Presenter - Joiner_AbortedByHost with RecoveryCodeDenied maps to Failed PAIRING_REJECTED with peer_left`() = runTest {
         dispatcher.presentV2().test {
             runnerEventsFlow.emit(
                 transition(
@@ -1542,7 +1542,9 @@ class RealSyncCodeDispatcherTest {
                     trigger = ExchangeV2Message.RecoveryCodeDenied.fromJson("{}"),
                 ),
             )
-            assertEquals(PAIRING_REJECTED.code, (awaitItem() as DispatchOutcome.Failed).code)
+            val outcome = awaitItem() as DispatchOutcome.Failed
+            assertEquals(PAIRING_REJECTED.code, outcome.code)
+            assertEquals(SetupCancellationReason.PEER_LEFT, outcome.cancellationReason)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -1555,7 +1557,7 @@ class RealSyncCodeDispatcherTest {
         }
     }
 
-    @Test fun `Scanner - Joiner_AbortedByHost with an unrecognised trigger maps to Failed PAIRING_REJECTED (peer_aborted)`() = runTest {
+    @Test fun `Scanner - Joiner_AbortedByHost with an unrecognised trigger maps to Failed PAIRING_REJECTED peer_aborted with peer_left`() = runTest {
         startLinking().test {
             runnerEventsFlow.emit(
                 transition(
@@ -1567,6 +1569,7 @@ class RealSyncCodeDispatcherTest {
             val outcome = awaitItem() as DispatchOutcome.Failed
             assertEquals(PAIRING_REJECTED.code, outcome.code)
             assertEquals("peer_aborted", outcome.reason)
+            assertEquals(SetupCancellationReason.PEER_LEFT, outcome.cancellationReason)
             cancelAndIgnoreRemainingEvents()
         }
     }

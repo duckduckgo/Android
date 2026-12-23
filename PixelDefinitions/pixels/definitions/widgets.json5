@@ -8,56 +8,56 @@
         "parameters": ["appVersion"]
     },
     "m_search_and_favorites_widget_added": {
-        "description": "Triggered when a Search and Favorites widget is added on home screen",
+        "description": "Triggered when the first widget of this type (Search and Favorites) is added on home screen. Adding more widgets of this type or rebooting does not trigger it",
         "owners": ["anikiki"],
         "triggers": ["other"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_search_and_favorites_widget_deleted": {
-        "description": "Triggered when a Search and Favorites widget is removed from home screen",
+        "description": "Triggered when the last widget of this type (Search and Favorites) is removed from home screen",
         "owners": ["anikiki"],
         "triggers": ["other"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_search_widget_added": {
-        "description": "Triggered when a Simple Search widget is added on home screen",
+        "description": "Triggered when the first widget of this type (Simple Search) is added on home screen. Adding more widgets of this type or rebooting does not trigger it. Light and dark Simple Search widgets count as one type",
         "owners": ["anikiki"],
         "triggers": ["other"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_search_widget_deleted": {
-        "description": "Triggered when a Simple Search widget is removed from home screen",
+        "description": "Triggered when the last widget of this type (Simple Search) is removed from home screen. Light and dark Simple Search widgets count as one type",
         "owners": ["anikiki"],
         "triggers": ["other"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_search_only_widget_added": {
-        "description": "Triggered when a Search Only (no AI) widget is added on home screen",
+        "description": "Triggered when the first widget of this type (Search Only, no AI) is added on home screen. Adding more widgets of this type or rebooting does not trigger it",
         "owners": ["anikiki"],
         "triggers": ["other"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_search_only_widget_deleted": {
-        "description": "Triggered when a Search Only (no AI) widget is removed from home screen",
+        "description": "Triggered when the last widget of this type (Search Only, no AI) is removed from home screen",
         "owners": ["anikiki"],
         "triggers": ["other"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_search_box_widget_added": {
-        "description": "Triggered when a Search Box widget (hosted in the launcher search bar when DuckDuckGo is the default search engine app) is added on home screen",
+        "description": "Triggered once per widget instance showing the search box design: a Search Box widget (hosted in the launcher search bar when DuckDuckGo is the default search engine app), or a classic DuckDuckGo widget docked in the launcher search bar with the search box design. Fires when the instance first shows that design, so existing docked widgets count on their first redraw after the update",
         "owners": ["GerardPaligot"],
         "triggers": ["feature_lifecycle"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_search_box_widget_deleted": {
-        "description": "Triggered when the last Search Box widget is removed from home screen",
+        "description": "Triggered for each widget instance showing the search box design that is removed: a Search Box widget, or a classic DuckDuckGo widget that was docked in the launcher search bar with the search box design. Classic widgets on the home screen or lock screen never fire it",
         "owners": ["GerardPaligot"],
         "triggers": ["feature_lifecycle"],
         "suffixes": ["form_factor"],

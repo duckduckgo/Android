@@ -21,12 +21,15 @@ import androidx.annotation.MainThread
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.pagetranslation.impl.PageTranslationDeviceSupport
 import com.duckduckgo.pagetranslation.impl.PageTranslationFeature
+import com.duckduckgo.pagetranslation.impl.settings
 import dev.zacsweers.metro.ContributesBinding
 import org.json.JSONException
 import org.json.JSONObject
 import javax.inject.Inject
 
-/** The start of a document's visible text, to detect its language, and the `performance.timeOrigin` that identifies the document. */
+/**
+ * A document's visible text to detect its language from, and the `performance.timeOrigin` that identifies the document.
+ */
 data class DocumentSample(val timeOrigin: Double, val text: String)
 
 interface DocumentSampler {
@@ -46,24 +49,38 @@ class RealDocumentSampler @Inject constructor(
     override fun sample(webView: WebView, onSample: (DocumentSample) -> Unit) {
         if (!feature.self().isEnabled() || !feature.translation().isEnabled() || !deviceSupport.isSupported()) return
 
-        webView.evaluateJavascript(SCRIPT) { result -> parse(result)?.let(onSample) }
+        val sampleLength = feature.settings().sampleLength.coerceAtMost(MAX_SAMPLE_LENGTH)
+        val scanLength = sampleLength * SCAN_LENGTH_FACTOR
+        val script = "(() => ({ timeOrigin: performance.timeOrigin, " +
+            "text: document.body ? document.body.innerText.slice(0, $scanLength) : '' }))()"
+        webView.evaluateJavascript(script) { result -> parse(result, sampleLength)?.let(onSample) }
     }
 
     companion object {
-        private const val MAX_TEXT_LENGTH = 4_096
-
-        internal const val SCRIPT =
-            "(() => ({ timeOrigin: performance.timeOrigin, text: document.body ? document.body.innerText.slice(0, $MAX_TEXT_LENGTH) : '' }))()"
+        private const val SCAN_LENGTH_FACTOR = 4
+        private const val MIN_PROSE_LINE_LENGTH = 80
+        private const val MIN_PROSE_LENGTH = 200
+        private const val MIN_PROSE_SHARE = 4
+        private const val MAX_SAMPLE_LENGTH = 65_536
 
         /**
          * Parses the script's result, which evaluateJavascript returns as JSON, or "null" when the page returned nothing. The script
          * runs in the page's context, where the page can replace what it calls, so the text is capped again here.
          */
-        internal fun parse(result: String?): DocumentSample? = try {
+        internal fun parse(result: String?, sampleLength: Int): DocumentSample? = try {
             val sample = JSONObject(result ?: return null)
-            DocumentSample(sample.getDouble("timeOrigin"), sample.optString("text").take(MAX_TEXT_LENGTH))
+            val text = sample.optString("text").take(sampleLength * SCAN_LENGTH_FACTOR)
+            DocumentSample(sample.getDouble("timeOrigin"), selectProse(text).take(sampleLength))
         } catch (_: JSONException) {
             null
+        }
+
+        // navigation, tables and lists of names at the top of a page can outweigh its sentences and make the detection unreliable
+        private fun selectProse(text: String): String {
+            val prose = text.lineSequence().filter { it.trim().length >= MIN_PROSE_LINE_LENGTH }.joinToString("\n")
+            // a page of short lines is sampled as it is, so a long footer in another language can't stand in for it
+            val isPageProse = prose.length >= MIN_PROSE_LENGTH && prose.length * MIN_PROSE_SHARE >= text.length
+            return if (isPageProse) prose else text
         }
     }
 }

@@ -14,16 +14,29 @@
   ~ limitations under the License.
   -->
 
-<androidx.recyclerview.widget.RecyclerView  xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/anrList"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="?attr/daxColorSurface"
-    android:clipToPadding="false"
     android:elevation="4dp"
-    app:layout_behavior="@string/appbar_scrolling_view_behavior"
-    tools:itemCount="3"
-    tools:listitem="@layout/item_anr"
-    tools:visibility="visible" />
+    android:orientation="vertical">
+
+    <com.duckduckgo.common.ui.view.button.DaxButtonSecondary
+        android:id="@+id/copyCrashAnrHistory"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/keyline_4"
+        android:layout_marginTop="@dimen/keyline_2"
+        android:enabled="false"
+        android:text="@string/copy_crash_anr_history" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/anrList"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false"
+        tools:itemCount="3"
+        tools:listitem="@layout/item_vitals" />
+
+</LinearLayout>

@@ -527,7 +527,7 @@
         "parameters": ["appVersion"]
     },
     "m_subscription_play_products_unavailable_d": {
-        "description": "Fired at most once a day when Google Play Billing returns no subscription products for a user without an active subscription. Sent only once the product load reaches a final outcome: billing connect fails with an error that isn't retried or runs out of retries, the product query fails, or the query returns no products. Used to measure how many daily active users can't buy a subscription through Play.",
+        "description": "Fired at most once a day when Google Play Billing returns no subscription products for a user without an active subscription. Sent only once the product load reaches a final outcome: billing connect fails with an error that isn't retried or runs out of retries, the product query fails, or the query returns no products. The F-Droid build has no Play Billing and sends it once a day with installer fdroid and reason no_play_billing_build. Used to measure how many daily active users can't buy a subscription through Play.",
         "owners": ["nalcalag"],
         "triggers": ["feature_lifecycle"],
         "suffixes": ["form_factor"],
@@ -535,15 +535,15 @@
             "appVersion",
             {
                 "key": "installer",
-                "description": "Store that installed the app, mapped from the installer package name. sideload covers package installers and a missing installer.",
+                "description": "Store that installed the app, mapped from the installer package name. sideload covers package installers and a missing installer. fdroid is the F-Droid build.",
                 "type": "string",
-                "enum": ["play", "galaxy_store", "aurora", "oem_store", "sideload", "other"]
+                "enum": ["play", "galaxy_store", "aurora", "oem_store", "sideload", "other", "fdroid"]
             },
             {
                 "key": "reason",
                 "description": "Why Play returned no products",
                 "type": "string",
-                "enum": ["billing_unavailable", "connect_failed", "query_failed", "no_products"]
+                "enum": ["billing_unavailable", "connect_failed", "query_failed", "no_products", "no_play_billing_build"]
             }
         ],
         "expires": "2027-06-30"

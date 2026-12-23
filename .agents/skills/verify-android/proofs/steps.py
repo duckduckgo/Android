@@ -1,4 +1,5 @@
 """Common paths from features/README.md, shared by the proofs. Each raises Error when it can't get there."""
+import html
 import json
 import re
 import time
@@ -6,6 +7,25 @@ from ipaddress import ip_address
 
 import layout
 from prove import Error, verify
+
+
+def bounds(android, selector, index=1):
+    """[left, top, right, bottom] of the index-th match of a layout selector (id:, text:, desc: ...), or None when it
+    isn't on screen. `android layout` gives most elements a centre only and leaves out list containers such as
+    RecyclerViews, so a check on position or overlap reads uiautomator's dump instead."""
+    if selector.partition(":")[0] not in ("id", "text", "text~", "desc", "desc~"):
+        raise Error(f"unknown selector {selector!r}; use id:, text:, text~:, desc: or desc~:")
+    for attempt in range(3):
+        try:
+            xml = android._adb("exec-out", "uiautomator", "dump", "/dev/tty")
+        except Error:
+            xml = ""
+        nodes = [{k: html.unescape(v) for k, v in re.findall(r'([\w-]+)="([^"]*)"', n)} for n in re.findall(r"<node [^>]*>", xml)]
+        if nodes:
+            found = [n for n in nodes if layout.matches(n, selector)]
+            return layout.point(found[index - 1]["bounds"]) if len(found) >= index else None
+        time.sleep(2)
+    raise Error("uiautomator dump failed three times (another UI-automation client on the device kills it)")
 
 
 def dismiss_cookie_prompt(android):
@@ -117,8 +137,12 @@ def entry(android, entry_id):
     android.tap(f"id:{entry_id}")
 
 
+DUCKAI_TARGET = re.compile(r"visible  attached  https://([\w-]+\.)?duck\.ai[/?:\s]")
+
+
 def duckai_attached(android, timeout=30):
-    return android.poll(lambda: "visible  attached  https://duck.ai" in android.web_targets(), bool, timeout)
+    """Covers duck.ai and a dev instance such as euw-serp-dev-testing8.duck.ai."""
+    return android.poll(lambda: DUCKAI_TARGET.search(android.web_targets() + "\n"), bool, timeout)
 
 
 def new_chat(android):

@@ -31,8 +31,8 @@ kotlin {
 }
 
 dependencies {
-    api project(":experiments-api")
     api project(":feature-toggles-internal-api")
+    api project(':url-api')
 
     implementation("com.google.guava:guava:_")
     implementation "org.apache.commons:commons-math3:_"

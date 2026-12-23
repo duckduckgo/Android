@@ -67,7 +67,11 @@ data class BrowserViewState(
     val currentPdfCachedUri: Uri? = null,
     val currentPdfFileName: String? = null,
     val isOmnibarLockedForOnboarding: Boolean = false,
-)
+) {
+    // The browser is also hidden while a certificate or malicious site warning covers it, and that is not the New Tab Page
+    val isNewTabPageShowing: Boolean
+        get() = !browserShowing && sslError == SSLErrorType.NONE && !maliciousSiteBlocked
+}
 
 sealed class HighlightableButton {
     data class Visible(

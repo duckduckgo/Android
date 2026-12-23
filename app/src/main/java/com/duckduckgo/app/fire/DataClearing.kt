@@ -47,6 +47,8 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority.WARN
 import logcat.logcat
 import javax.inject.Inject
@@ -84,6 +86,10 @@ class DataClearing @Inject constructor(
     private val customTabsFeature: CustomTabsFeature,
 ) : ManualDataClearing, AutomaticDataClearing {
 
+    // The background job may already be running when the foreground clear starts: cancelling it only takes effect at its next
+    // suspension point. Both delete the same files, so the foreground clear waits for the job.
+    private val automaticClearMutex = Mutex()
+
     override suspend fun clearSingleTabData(tabId: String, replaceCurrentTab: Boolean, browserMode: BrowserMode): ClearDataResult {
         logcat { "Performing single tab clear for tab: $tabId in mode: $browserMode" }
 
@@ -94,7 +100,9 @@ class DataClearing @Inject constructor(
         val clearDataResult = when (browserMode) {
             BrowserMode.REGULAR -> {
                 val visitedSites = tabVisitedSitesRepository.getVisitedSites(tabId)
-                clearDataAction.clearDataForSpecificDomains(visitedSites)
+                clearDataAction.clearDataForSpecificDomains(visitedSites).also {
+                    dataClearingTrigger.clearData(setOf(ClearableData.Tabs.SingleForMode(tabId, BrowserMode.REGULAR)))
+                }
             }
             BrowserMode.FIRE -> {
                 dataClearingTrigger.clearData(setOf(ClearableData.BrowserData.SingleForMode(tabId, BrowserMode.FIRE)))
@@ -201,7 +209,7 @@ class DataClearing @Inject constructor(
         }
     }
 
-    override suspend fun clearDataUsingAutomaticFireOptions(killProcessIfNeeded: Boolean): Boolean {
+    override suspend fun clearDataUsingAutomaticFireOptions(killProcessIfNeeded: Boolean): Boolean = automaticClearMutex.withLock {
         val options = fireDataStore.getAutomaticClearOptions()
         performRegularModeGranularClear(
             options = options,
@@ -222,9 +230,9 @@ class DataClearing @Inject constructor(
         if (killProcessIfNeeded && wasDataCleared) {
             dataClearingWideEvent.finishSuccess()
             clearDataAction.killProcess()
-            return false
+            false
         } else {
-            return wasDataCleared
+            wasDataCleared
         }
     }
 
@@ -304,8 +312,16 @@ class DataClearing @Inject constructor(
         val shouldClearDuckAiChats = FireClearOption.DUCKAI_CHATS in options &&
             duckAiFeatureState.showClearDuckAIChatHistory.value
 
-        if (shouldClearTabs) clearDataAction.clearTabsOnly()
-        if (shouldClearData) clearDataAction.clearBrowserDataOnly(shouldFireDataClearPixel)
+        if (shouldClearTabs) {
+            clearDataAction.clearTabsOnly()
+
+            // the legacy path clears the tabs itself, so plugins keeping their own state of Regular tabs are only told about it
+            dataClearingTrigger.clearData(setOf(ClearableData.Tabs.AllForMode(BrowserMode.REGULAR)))
+        }
+        if (shouldClearData) {
+            clearDataAction.clearBrowserDataOnly(shouldFireDataClearPixel)
+            dataClearingTrigger.clearData(setOf(ClearableData.BrowserData.AllForMode(BrowserMode.REGULAR)))
+        }
         if (shouldClearDuckAiChats) {
             clearDataAction.clearDuckAiChatsOnly()
             dataClearingTrigger.clearData(setOf(ClearableData.DuckChats.AllForMode(BrowserMode.REGULAR)))

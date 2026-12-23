@@ -27,15 +27,23 @@ android {
 }
 
 dependencies {
+    implementation project(':app-build-config-api')
     implementation project(':browser-api')
+    implementation project(':browser-mode-api')
     implementation project(':codegen-annotations')
     implementation project(':common-utils')
+    implementation project(':data-clearing-api')
     implementation project(':design-system')
     implementation project(':di')
+    implementation project(':duckchat-api')
+    implementation project(':experiments-api')
     implementation project(':feature-toggles-api')
+    implementation project(':feature-toggles-internal-api')
     implementation project(':navigation-api')
     implementation project(':page-translation-api')
+    implementation project(':privacy-config-api')
     implementation project(':settings-api')
+    implementation project(':statistics-api')
     implementation "com.duckduckgo.translatekit:translate-kit-android:_"
     implementation "com.squareup.logcat:logcat:_"
     implementation "com.squareup.moshi:moshi-kotlin:_"
@@ -44,6 +52,7 @@ dependencies {
     implementation AndroidX.dataStore.preferences
     implementation AndroidX.fragment.ktx
     implementation AndroidX.recyclerView
+    implementation AndroidX.webkit
     implementation AndroidX.work.runtimeKtx
     implementation Google.android.material
     implementation KotlinX.coroutines.core

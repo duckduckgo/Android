@@ -32,7 +32,8 @@
         android:id="@+id/youTubeShortcutScroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:clipToPadding="false">
+        android:clipToPadding="false"
+        android:defaultFocusHighlightEnabled="false">
 
         <LinearLayout
             android:id="@+id/youTubeShortcutContent"
@@ -99,7 +100,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:layout_marginHorizontal="24dp"
-                android:text="@string/noThanks"
+                android:text="@string/youTubeShortcutPromptNoThanks"
                 app:daxButtonSize="large" />
 
         </LinearLayout>

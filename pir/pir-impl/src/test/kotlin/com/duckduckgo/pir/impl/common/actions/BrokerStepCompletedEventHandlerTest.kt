@@ -56,11 +56,14 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 class BrokerStepCompletedEventHandlerTest {
     @get:Rule
@@ -242,6 +245,60 @@ class BrokerStepCompletedEventHandlerTest {
         val capturedState = argumentCaptor<BrokerRecordEmailConfirmationNeeded>()
         verify(mockPirRunStateHandler).handleState(capturedState.capture())
         assertEquals("generated@example.com", capturedState.firstValue.generatedEmail)
+    }
+
+    @Test
+    fun whenEmailConfirmationActionHasEmailExpiryThenForwardsItAsDuration() = runTest {
+        assertEquals(3600.seconds, emailExpiryForwardedFor(emailExpiry = "3600"))
+    }
+
+    @Test
+    fun whenEmailConfirmationActionHasEmailExpiryInStoredDecimalFormThenForwardsItAsDuration() = runTest {
+        assertEquals(3600.seconds, emailExpiryForwardedFor(emailExpiry = "3600.0"))
+    }
+
+    @Test
+    fun whenEmailConfirmationActionHasNoEmailExpiryThenForwardsNoExpiry() = runTest {
+        assertNull(emailExpiryForwardedFor(emailExpiry = null))
+    }
+
+    @Test
+    fun whenEmailConfirmationActionHasInvalidEmailExpiryThenForwardsNoExpiry() = runTest {
+        listOf("0", "-60", "", "soon", "NaN", "Infinity").forEach { invalid ->
+            assertNull("emailExpiry=$invalid", emailExpiryForwardedFor(emailExpiry = invalid))
+        }
+    }
+
+    private suspend fun emailExpiryForwardedFor(emailExpiry: String?): Duration? {
+        val optOutStep = OptOutStep(
+            broker = testBroker,
+            step = OptOutStepActions(
+                stepType = "optout",
+                actions = listOf(
+                    testAction1,
+                    BrokerAction.EmailConfirmation(id = "email-confirmation", pollingTime = "30", emailExpiry = emailExpiry),
+                    testAction3,
+                ),
+                optOutType = "form",
+            ),
+            profileToOptOut = testExtractedProfile,
+        )
+        val state = State(
+            runType = RunType.OPTOUT,
+            brokerStep = optOutStep,
+            profileQuery = testProfileQuery,
+            currentActionIndex = 1,
+            stageStatus = PirStageStatus(
+                currentStage = PirStage.EMAIL_CONFIRM_HALTED,
+                stageStartMs = testStageStartMs,
+            ),
+        )
+        val captor = argumentCaptor<BrokerRecordEmailConfirmationNeeded>()
+
+        testee.invoke(state, BrokerStepCompleted(needsEmailConfirmation = true, stepStatus = StepStatus.Success))
+
+        verify(mockPirRunStateHandler, atLeastOnce()).handleState(captor.capture())
+        return captor.lastValue.emailExpiry
     }
 
     @Test

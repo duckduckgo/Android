@@ -73,7 +73,11 @@ class FakeDuckChatInternal(
 
     override fun openDuckChatWithPrefill(query: String, entryPoint: DuckChatEntryPoint) { }
 
-    override fun reportDuckChatEntry(entryPoint: DuckChatEntryPoint, opensNewTab: Boolean, hasPrompt: Boolean, voice: Boolean) { }
+    val reportedEntries = mutableListOf<Pair<DuckChatEntryPoint, Boolean>>()
+
+    override fun reportDuckChatEntry(entryPoint: DuckChatEntryPoint, opensNewTab: Boolean, hasPrompt: Boolean, voice: Boolean) {
+        reportedEntries += entryPoint to opensNewTab
+    }
 
     override fun getDuckChatUrl(query: String, autoPrompt: Boolean, sidebar: Boolean): String {
         return "https://duckduckgo.com/?q=DuckDuckGo+AI+Chat&ia=chat&duckai=5"
@@ -90,6 +94,8 @@ class FakeDuckChatInternal(
     }
 
     override suspend fun isInputScreenEverEnabled(): Boolean = false
+
+    override suspend fun isAskDuckAiSuggestionHighlightEnabled(): Boolean = false
 
     override suspend fun setCosmeticInputScreenUserSetting(enabled: Boolean) {
         cosmeticInputScreenUserSettingEnabled.value = enabled

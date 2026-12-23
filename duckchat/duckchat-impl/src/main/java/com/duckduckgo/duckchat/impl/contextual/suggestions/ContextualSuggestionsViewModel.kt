@@ -60,6 +60,7 @@ class ContextualSuggestionsViewModel @Inject constructor(
     private var suggestionsVisible = false
     private var textSelectionCount: Int = 0
     private var textSelectionsTabId: String? = null
+    private var imageCount: Int = 0
     private var otherAttachmentCount: Int = 0
     private var lastInput: ResolvePageSuggestionsInput? = null
 
@@ -109,6 +110,7 @@ class ContextualSuggestionsViewModel @Inject constructor(
         loadJob?.cancel()
         resolvedSuggestions = emptyList()
         textSelectionCount = 0
+        imageCount = 0
         otherAttachmentCount = 0
         hideSuggestions()
     }
@@ -117,21 +119,38 @@ class ContextualSuggestionsViewModel @Inject constructor(
         textSelections: Int,
         otherAttachments: Int,
         textSelectionsTabId: String? = null,
+        images: Int = 0,
     ) {
-        val modeChanged = (textSelectionCount > 0) != (textSelections > 0)
+        val previousMode = mode()
         textSelectionCount = textSelections
         this.textSelectionsTabId = textSelectionsTabId
+        imageCount = images
         otherAttachmentCount = otherAttachments
+        val modeChanged = mode() != previousMode
         if (!modeChanged) {
             _viewState.update { it.copy(suggestions = visibleSuggestions()) }
             return
         }
         loadJob?.cancel()
+        // Clear the old suggestions right away. If one were tapped while the new ones load, it would send the wrong prompt.
+        resolvedSuggestions = emptyList()
+        _viewState.update { it.copy(suggestions = emptyList()) }
         loadJob = viewModelScope.launch { loadSuggestions() }
     }
 
     private suspend fun loadSuggestions() {
-        if (textSelectionCount > 0) resolveTextSelectionSuggestions() else resolvePageSuggestions()
+        when (mode()) {
+            SuggestionsMode.TEXT_SELECTION -> resolveTextSelectionSuggestions()
+            SuggestionsMode.IMAGE -> resolveImageSuggestions()
+            SuggestionsMode.PAGE -> resolvePageSuggestions()
+        }
+    }
+
+    // When the only attachment is one image, the suggestions are about the image.
+    private fun mode(): SuggestionsMode = when {
+        textSelectionCount > 0 -> SuggestionsMode.TEXT_SELECTION
+        imageCount == 1 && otherAttachmentCount == 0 -> SuggestionsMode.IMAGE
+        else -> SuggestionsMode.PAGE
     }
 
     private suspend fun resolvePageSuggestions() {
@@ -141,6 +160,11 @@ class ContextualSuggestionsViewModel @Inject constructor(
 
     private suspend fun resolveTextSelectionSuggestions() {
         resolvedSuggestions = suggestedPromptsProvider.resolveTextSelectionSuggestions(currentInput())
+        showSuggestions()
+    }
+
+    private suspend fun resolveImageSuggestions() {
+        resolvedSuggestions = suggestedPromptsProvider.resolveImageSuggestions(currentInput())
         showSuggestions()
     }
 
@@ -158,8 +182,12 @@ class ContextualSuggestionsViewModel @Inject constructor(
     }
 
     private fun visibleSuggestions(): List<ContextualSuggestedPrompt> {
-        if (textSelectionCount + otherAttachmentCount > 1) return emptyList()
-        if (textSelectionCount > 0) return resolvedSuggestions.take(MAX_TEXT_SELECTION_SUGGESTIONS)
+        if (textSelectionCount + imageCount + otherAttachmentCount > 1) return emptyList()
+        when (mode()) {
+            SuggestionsMode.TEXT_SELECTION -> return resolvedSuggestions.take(MAX_TEXT_SELECTION_SUGGESTIONS)
+            SuggestionsMode.IMAGE -> return resolvedSuggestions
+            SuggestionsMode.PAGE -> Unit
+        }
         val capacity = (maxSuggestedPrompts - reservedQuickActionSlots).coerceAtLeast(0)
         if (resolvedSuggestions.size <= capacity) return resolvedSuggestions
         val prioritySuggestions = resolvedSuggestions.filter { it.id in prioritySuggestionIds }
@@ -177,12 +205,7 @@ class ContextualSuggestionsViewModel @Inject constructor(
             url = url,
             uiLocale = Locale.getDefault().toLanguageTag(),
         )
-        if (textSelectionCount > 0) {
-            resolveTextSelectionSuggestions()
-            return
-        }
-        fetchSuggestions(url, pageTypeSignals)
-        showSuggestions()
+        loadSuggestions()
     }
 
     private suspend fun fetchSuggestions(
@@ -242,6 +265,8 @@ class ContextualSuggestionsViewModel @Inject constructor(
             lang = signals.optString("lang"),
         )
     }
+
+    private enum class SuggestionsMode { PAGE, TEXT_SELECTION, IMAGE }
 
     companion object {
         private const val TIMEOUT_MS = 5_000L

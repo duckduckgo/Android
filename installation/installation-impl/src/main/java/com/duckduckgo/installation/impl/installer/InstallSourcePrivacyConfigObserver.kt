@@ -24,8 +24,6 @@ import androidx.core.content.edit
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.utils.DispatcherProvider
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin.PixelParameter
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.installation.impl.installer.InstallationPixelName.APP_INSTALLER_FULL_PACKAGE_NAME
 import com.duckduckgo.installation.impl.installer.InstallationPixelName.APP_INSTALLER_PACKAGE_NAME
@@ -123,16 +121,4 @@ class InstallSourcePrivacyConfigObserver @Inject constructor(
 enum class InstallationPixelName(override val pixelName: String) : Pixel.PixelName {
     APP_INSTALLER_PACKAGE_NAME("m_installation_source"),
     APP_INSTALLER_FULL_PACKAGE_NAME("m_installation_installer"),
-}
-
-@ContributesIntoSet(
-    scope = AppScope::class,
-    binding = binding<PixelParamRemovalPlugin>(),
-)
-object InstallerPixelsRequiringDataCleaning : PixelParamRemovalPlugin {
-    override fun names(): List<Pair<String, Set<PixelParameter>>> {
-        return listOf(
-            APP_INSTALLER_FULL_PACKAGE_NAME.pixelName to PixelParameter.removeAtb(),
-        )
-    }
 }

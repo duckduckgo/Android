@@ -48,19 +48,19 @@ class RealDuckChatContextualTest {
     private val contextualEntryPromptStore = RealContextualEntryPromptStore()
     private val globalActivityStarter: GlobalActivityStarter = mock()
     private val textSelectionRepository = RealTextSelectionRepository(lazy { duckChatPixels }, mock())
+    private val pendingImages = RealContextualPendingImages()
     private val anchor: View = mock()
 
     private val testee = RealDuckChatContextual(
         duckChatInternal,
         browserNav,
-        contextualDataStore,
-        sessionTimeoutProvider,
-        timeProvider,
+        RealContextualChatInProgress(contextualDataStore, sessionTimeoutProvider, timeProvider),
         duckChatPixels,
         duckDuckGoUrlDetector,
         contextualEntryPromptStore,
         globalActivityStarter,
         textSelectionRepository,
+        pendingImages,
     )
 
     @Before
@@ -148,6 +148,54 @@ class RealDuckChatContextualTest {
 
         assertEquals(1, askAboutPageCount)
         verify(duckChatPixels, never()).reportContextualAddressBarMenuSkipped(any())
+    }
+
+    @Test
+    fun whenImageWaitsAndChatInProgressThenChatOpensWithoutReportingASkip() = runTest {
+        givenChatInProgress()
+        pendingImages.put("tabId", "token")
+        var askAboutPageCount = 0
+
+        testee.launch("tabId", sourceUrl = "https://example.com", anchor = anchor) { askAboutPageCount++ }
+
+        assertEquals(1, askAboutPageCount)
+        verify(duckChatPixels, never()).reportContextualAddressBarMenuSkipped(any())
+    }
+
+    @Test
+    fun whenImageWaitsAndNoChatInProgressThenEntryOpensInsteadOfTheMenu() = runTest {
+        pendingImages.put("tabId", "token")
+        var askAboutPageCount = 0
+
+        testee.launch("tabId", sourceUrl = "https://example.com", anchor = anchor) { askAboutPageCount++ }
+
+        // A mocked anchor has no fragment to host the entry dialog, so the entry falls back to opening the sheet.
+        assertEquals(1, askAboutPageCount)
+        verify(duckChatPixels, never()).reportContextualAddressBarMenuShown(any())
+    }
+
+    @Test
+    fun whenImageStartsANewChatThenEntryOpensWithoutReopeningTheStoredChat() = runTest {
+        givenChatInProgress()
+        pendingImages.put("tabId", "token", startsNewChat = true)
+        var askAboutPageCount = 0
+
+        testee.launch("tabId", sourceUrl = "https://example.com", anchor = anchor) { askAboutPageCount++ }
+
+        // A mocked anchor has no fragment to host the entry dialog, so the entry falls back to opening the sheet.
+        assertEquals(1, askAboutPageCount)
+        verify(contextualDataStore, never()).getTabChatUrl(any())
+        verify(duckChatPixels, never()).reportContextualAddressBarMenuShown(any())
+    }
+
+    @Test
+    fun whenImageWaitsForAnotherTabThenTheMenuPathIsTaken() = runTest {
+        pendingImages.put("otherTabId", "token")
+        var askAboutPageCount = 0
+
+        testee.launch("tabId", sourceUrl = "https://example.com", anchor = anchor) { askAboutPageCount++ }
+
+        assertEquals(0, askAboutPageCount)
     }
 
     @Test

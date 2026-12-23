@@ -46,6 +46,11 @@ import com.duckduckgo.duckchat.impl.models.ImageLimits
 import com.duckduckgo.duckchat.impl.models.ModelState
 import com.duckduckgo.duckchat.impl.models.Tool
 import com.duckduckgo.duckchat.impl.models.forTab
+import com.duckduckgo.duckchat.impl.nativeinput.EffectiveModel
+import com.duckduckgo.duckchat.impl.nativeinput.EffectiveModelProvider
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputError
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorScope
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorStore
 import com.duckduckgo.duckchat.impl.nativeinput.footer.imagefailure.ImageAttachmentFailures
 import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
@@ -68,6 +73,7 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPa
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.AvailableTools
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.fireToolSelected
+import com.duckduckgo.duckchat.impl.ui.nativeinput.views.modelFor
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -107,6 +113,8 @@ class AttachmentViewModel @Inject constructor(
     private val selectionJourney: DuckAiSelectionJourneyWideEvent,
     private val duckChatFeature: DuckChatFeature,
     availableTools: AvailableTools,
+    effectiveModelProvider: EffectiveModelProvider,
+    private val errorStore: NativeInputErrorStore,
     private val pendingChatAttachmentsStore: PendingChatAttachmentsStore,
     private val imageAttachmentProcessor: ImageAttachmentProcessor,
     private val browserMode: BrowserMode,
@@ -137,6 +145,7 @@ class AttachmentViewModel @Inject constructor(
         val fileLimitError: String? = null,
         val fileSizeError: String? = null,
         val oversizedFileIds: Set<String> = emptySet(),
+        val tooManyPagesFileIds: Set<String> = emptySet(),
         val filePageCountError: String? = null,
         val fileTotalSizeError: String? = null,
         val supportsUpload: Boolean = false,
@@ -148,6 +157,15 @@ class AttachmentViewModel @Inject constructor(
 
         /** A loading image blocks sending. */
         val isImageLoading: Boolean get() = pendingImage != null
+
+        /** True when the send button is disabled: an image is still loading, the prompt is too long, or an attachment is over a limit. */
+        val blocksSending: Boolean get() = isImageLoading || promptLength?.isOverLimit == true || hasAttachments && (
+            imageLimitError != null ||
+                fileLimitError != null ||
+                fileSizeError != null ||
+                filePageCountError != null ||
+                fileTotalSizeError != null
+            )
         val acceptedMimeTypes: List<String> get() {
             val types = mutableListOf<String>()
             if (supportedFileTypes.isNotEmpty()) types.addAll(supportedFileTypes)
@@ -177,6 +195,15 @@ class AttachmentViewModel @Inject constructor(
         .map { DuckChatPixelSurface.from(it.inputContext) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, DuckChatPixelSurface.ADDRESS_BAR)
 
+    /** Attachment limit errors show in the input footer instead of inside the card. */
+    val errorFooterEnabled: StateFlow<Boolean> = duckChatFeature.nativeInputErrorFooter().enabled()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    private var reportedLimitError: Pair<NativeInputErrorScope, NativeInputError>? = null
+
+    // Outlives a detach, so a reattached view does not show a temporary error again while its condition still holds.
+    private var shownTemporaryError: Pair<NativeInputErrorScope, NativeInputError>? = null
+
     /** The attach menu also holds the tools, behind the button's add icon. */
     val isMergedMenu: StateFlow<Boolean> = duckChatFeature.unifiedToggleInputSimplifiedPromptBox().enabled()
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -188,6 +215,17 @@ class AttachmentViewModel @Inject constructor(
         .map { state -> state.selectedTool?.let { Tool.from(it) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    // Starts from the global selection so attachments work before a tab has published any state. An ongoing chat
+    // follows its own model, not the global one, once that model is known.
+    private val attachmentModelState: StateFlow<ModelState> = combine(
+        modelManager.modelState,
+        nativeInputStateProvider.state.onStart<NativeInputState?> { emit(null) },
+        effectiveModelProvider.effectiveModel.onStart { emit(EffectiveModel.Unresolved) },
+    ) { modelState, inputState, effective ->
+        val tabState = inputState?.let(modelState::forTab) ?: modelState
+        effective.modelFor(inputState?.chatId)?.let { tabState.copy(selectedModelId = it) } ?: tabState
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, modelManager.modelState.value)
+
     val attachmentState: StateFlow<AttachmentState> = combine(
         combine(
             combine(imageAttachments, pendingImage, ::Pair),
@@ -198,10 +236,7 @@ class AttachmentViewModel @Inject constructor(
         ) { (images, pending), files, pageContext, selections, limitReached ->
             AttachmentLists(images, pending, files, pageContext, selections, limitReached)
         },
-        // Starts from the global selection so attachments work before a tab has published any state.
-        combine(modelManager.modelState, nativeInputStateProvider.state.onStart<NativeInputState?> { emit(null) }) { modelState, inputState ->
-            inputState?.let(modelState::forTab) ?: modelState
-        },
+        attachmentModelState,
         combine(limitsHandler.conversationImagesSent, limitsHandler.conversationFilesUsed) { imgSent, filesUsed -> Pair(imgSent, filesUsed) },
         isDuckAiModeFlow,
         combine(_pastedTexts, typedLength, pastedTextEnabled, ::Triple),
@@ -246,6 +281,7 @@ class AttachmentViewModel @Inject constructor(
             fileSizeError = computeFileSizeError(files, fileLimits.maxFileSizeBytes),
             oversizedFileIds = files.filter { it.sizeBytes > fileLimits.maxFileSizeBytes }.mapTo(mutableSetOf()) { it.id },
             filePageCountError = computeFilePageCountError(files, fileLimits.maxPagesPerFile),
+            tooManyPagesFileIds = files.filter { (it.pageCount ?: 0) > fileLimits.maxPagesPerFile }.mapTo(mutableSetOf()) { it.id },
             fileTotalSizeError = computeFileTotalSizeError(totalFileSizeBytes, fileLimits.maxTotalFileSizeBytes),
             supportsUpload = supportsImageUpload || supportedFileTypes.isNotEmpty(),
             supportsImageUpload = supportsImageUpload,
@@ -493,7 +529,7 @@ class AttachmentViewModel @Inject constructor(
     private fun attachFromOtherApp(uris: List<Uri>, imageSource: ImageSource, entryPoint: AttachmentEntryPoint) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
-            val modelState = modelManager.modelState.first { it.models.isNotEmpty() }
+            val modelState = attachmentModelState.first { it.models.isNotEmpty() }
             val attachable = withContext(dispatchers.io()) { uris.filter { it.isAllowedSource() && it.isAttachable(modelState) } }
             if (attachable.isNotEmpty()) onMixedAttachmentsPicked(attachable, imageSource, entryPoint)
         }
@@ -501,27 +537,30 @@ class AttachmentViewModel @Inject constructor(
 
     /**
      * Attaches what the app stored under [token] for this chat. The source and model checks in [addAttachments] guard
-     * files that other apps hand over, so they are not applied to it.
+     * files that other apps hand over, so they are not applied to it. When [startsNewChat], the new chat moves to the attachment's
+     * model; a running chat keeps its own.
      */
-    fun addPendingAttachments(tabId: String, token: String) {
+    fun addPendingAttachments(tabId: String, token: String, startsNewChat: Boolean = true) {
         when (val attachment = pendingChatAttachmentsStore.take(token, browserMode)) {
-            is PendingChatAttachment.Image -> loadPendingImage(tabId, attachment)
+            is PendingChatAttachment.Image -> loadPendingImage(tabId, attachment, startsNewChat)
             null -> Unit
         }
     }
 
-    // The input owns the download from here: the input going away, or the user removing the image, cancels it. The pill shows, and blocks sending, from the start
-    // so a prompt cannot go out before the image; with no model that takes images it goes and the chat stays without the image.
-    private fun loadPendingImage(tabId: String, attachment: PendingChatAttachment.Image) {
+    // Sending is blocked until the image arrives. A new chat switches to a model that supports images, and drops the image if there
+    // is none. A running chat keeps its model and always takes the image.
+    private fun loadPendingImage(tabId: String, attachment: PendingChatAttachment.Image, startsNewChat: Boolean) {
         pendingImageJob += viewModelScope.launch {
             imageAttachmentFailures.clear(tabId)
             pendingImage.value = PendingImageAttachment(id = UUID.randomUUID().toString())
-            val model = attachment.model.await()
-            if (model == null) {
-                pendingImage.value = null
-                return@launch
+            if (startsNewChat) {
+                val model = attachment.model.await()
+                if (model == null) {
+                    pendingImage.value = null
+                    return@launch
+                }
+                startNewChatOn(tabId, model)
             }
-            startNewChatOn(tabId, model)
             val image = try {
                 attachment.image.await()
             } catch (e: CancellationException) {
@@ -603,15 +642,26 @@ class AttachmentViewModel @Inject constructor(
     fun onTextInserted(text: CharSequence): Boolean {
         if (!pastedTextEnabled.value || !PromptLimits.convertsToPastedText(text)) return false
         _pastedTexts.update { it + PastedText(id = UUID.randomUUID().toString(), content = text.toString()) }
+        duckChatPixels.firePastedTextAttached(surface.value)
         return true
+    }
+
+    fun onPastedTextSheetOpened() {
+        duckChatPixels.firePastedTextSheetOpened(surface.value)
     }
 
     fun updatePastedText(id: String, content: String) {
         _pastedTexts.update { list -> list.map { if (it.id == id) it.copy(content = content) else it } }
+        duckChatPixels.firePastedTextEdited(surface.value)
     }
 
     fun removePastedText(id: String) {
-        _pastedTexts.update { list -> list.filter { it.id != id } }
+        var removed = false
+        _pastedTexts.update { list ->
+            removed = list.any { it.id == id }
+            list.filter { it.id != id }
+        }
+        if (removed) duckChatPixels.firePastedTextRemoved(surface.value)
     }
 
     fun setTypedLength(length: Int) {
@@ -646,6 +696,29 @@ class AttachmentViewModel @Inject constructor(
         _textSelections.value = emptyList()
         _pastedTexts.value = emptyList()
         viewModelScope.launch { toRecycle.forEach { it.bitmap.recycle() } }
+    }
+
+    /**
+     * Shows [message] as the footer error for [scope], or clears it when either is null. Repeats are dropped, so a
+     * state refresh does not push the limit error back over a newer error, or bring back a temporary one that expired.
+     */
+    fun reportLimitError(
+        scope: NativeInputErrorScope?,
+        message: String?,
+        lifetime: NativeInputError.Lifetime = NativeInputError.Lifetime.PERSISTENT,
+    ) {
+        val next = if (scope != null && message != null) scope to NativeInputError(LIMIT_ERROR_KEY, message, lifetime) else null
+        if (scope != null && message == null) shownTemporaryError = null
+        if (next == reportedLimitError) return
+        reportedLimitError?.let { (previousScope, _) -> errorStore.clear(previousScope, LIMIT_ERROR_KEY) }
+        if (next != null && next != shownTemporaryError) errorStore.show(next.first, next.second)
+        if (next?.second?.lifetime == NativeInputError.Lifetime.TEMPORARY) shownTemporaryError = next
+        reportedLimitError = next
+    }
+
+    override fun onCleared() {
+        reportLimitError(null, null)
+        super.onCleared()
     }
 
     fun clearAttachmentsForNewChat() {
@@ -708,32 +781,43 @@ class AttachmentViewModel @Inject constructor(
         else -> null
     }
 
-    private fun computeFileLimitError(totalFiles: Int, maxPerConversation: Int): String? =
-        if (totalFiles > maxPerConversation) {
-            context.getString(R.string.duckChatFileAttachmentLimitPerConversation, maxPerConversation)
-        } else {
-            null
-        }
+    private fun computeFileLimitError(
+        totalFiles: Int,
+        maxPerConversation: Int,
+    ): String? {
+        if (totalFiles <= maxPerConversation) return null
+        return context.getString(R.string.duckChatFileAttachmentLimitPerConversationError, maxPerConversation)
+    }
 
-    private fun computeFileSizeError(files: List<FileAttachment>, maxFileSizeBytes: Long): String? {
+    private fun computeFileSizeError(
+        files: List<FileAttachment>,
+        maxFileSizeBytes: Long,
+    ): String? {
         if (files.none { it.sizeBytes > maxFileSizeBytes }) return null
         val maxFileSizeMb = (maxFileSizeBytes / (1024 * 1024)).toInt()
-        return context.getString(R.string.duckChatFileAttachmentTooLarge, maxFileSizeMb)
+        return context.getString(R.string.duckChatFileAttachmentTooLargeError, maxFileSizeMb)
     }
 
-    private fun computeFilePageCountError(files: List<FileAttachment>, maxPagesPerFile: Int): String? {
+    private fun computeFilePageCountError(
+        files: List<FileAttachment>,
+        maxPagesPerFile: Int,
+    ): String? {
         if (files.none { (it.pageCount ?: 0) > maxPagesPerFile }) return null
-        return context.getString(R.string.duckChatFileAttachmentTooManyPages, maxPagesPerFile)
+        return context.getString(R.string.duckChatFileAttachmentTooManyPagesError, maxPagesPerFile)
     }
 
-    private fun computeFileTotalSizeError(totalFileSizeBytes: Long, maxTotalFileSizeBytes: Long): String? {
+    private fun computeFileTotalSizeError(
+        totalFileSizeBytes: Long,
+        maxTotalFileSizeBytes: Long,
+    ): String? {
         if (totalFileSizeBytes <= maxTotalFileSizeBytes) return null
         val maxTotalFileSizeMb = (maxTotalFileSizeBytes / (1024 * 1024)).toInt()
-        return context.getString(R.string.duckChatFileAttachmentTotalSizeLimitExceeded, maxTotalFileSizeMb)
+        return context.getString(R.string.duckChatFileAttachmentTotalSizeLimitExceededError, maxTotalFileSizeMb)
     }
 
     companion object {
         private const val PLACEHOLDER_BITMAP_SIZE_PX = 96
+        private const val LIMIT_ERROR_KEY = "attachment_limit"
         private const val FILE_VALIDATION_SIZE_EXCEEDED = "size_exceeded"
         private const val FILE_VALIDATION_COUNT_EXCEEDED = "count_exceeded"
         private const val FILE_VALIDATION_PAGE_COUNT_EXCEEDED = "page_count_exceeded"

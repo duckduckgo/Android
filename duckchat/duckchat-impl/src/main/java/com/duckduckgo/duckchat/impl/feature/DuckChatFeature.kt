@@ -377,9 +377,32 @@ interface DuckChatFeature {
     fun unifiedToggleInputSimplifiedPromptBox(): Toggle
 
     /**
+     * @return `true` when native input errors show as a row in the input footer.
+     * If the remote feature is not present defaults to `internal`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun nativeInputErrorFooter(): Toggle
+
+    /**
      * @return `true` when "Ask Duck.ai" is offered in the image long-press menu.
      * If the remote feature is not present defaults to `internal`.
      */
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun askDuckAiLongPress(): Toggle
+
+    /**
+     * @return `true` when the address bar's Ask Duck.ai suggestion leads with "Ask Duck.ai" above the query and shows the Duck.ai logo,
+     * in full colour when fewer than five suggestions are shown.
+     * If the remote feature is not present defaults to `false`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    fun askDuckAiSuggestionHighlight(): Toggle
+
+    /**
+     * @return `true` when on-device AI is offered: the AI Features setting and the local model Duck.ai can ask to use.
+     * Shares its name with the Windows and macOS flag.
+     * If the remote feature is not present defaults to `true` for internal builds, `false` otherwise.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun localModels(): Toggle
 }

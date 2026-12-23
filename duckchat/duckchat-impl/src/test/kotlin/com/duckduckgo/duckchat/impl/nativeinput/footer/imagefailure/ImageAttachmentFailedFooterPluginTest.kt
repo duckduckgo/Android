@@ -26,9 +26,11 @@ import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.impl.R
 import com.duckduckgo.duckchat.impl.nativeinput.footer.FakeNativeInputFooterHost
+import com.duckduckgo.duckchat.impl.nativeinput.footer.FooterType
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,7 +53,9 @@ class ImageAttachmentFailedFooterPluginTest {
             assertFalse(awaitItem().visible)
 
             failures.report(TAB)
-            assertTrue(awaitItem().visible)
+            val state = awaitItem()
+            assertTrue(state.visible)
+            assertEquals(FooterType.TEMPORARY_ERROR, state.type)
             cancelAndIgnoreRemainingEvents()
         }
     }

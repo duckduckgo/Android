@@ -26,14 +26,13 @@ dependencies {
 	implementation project(path: ':codegen-annotations')
 	implementation project(":custom-tabs-api")
 	implementation project(path: ':di')
-	implementation project(path: ':statistics-api')
 	implementation "androidx.browser:browser:_"
 	implementation "com.squareup.logcat:logcat:_"
 	implementation AndroidX.core.ktx
 	implementation KotlinX.coroutines.android
 
-	testImplementation project(path: ':common-test')
 	testImplementation "org.mockito.kotlin:mockito-kotlin:_"
+	testImplementation AndroidX.test.ext.junit
 	testImplementation CashApp.turbine
 	testImplementation(KotlinX.coroutines.test) {
         // We exclude kotlinx-coroutines-debug because it bundles ByteBuddy, which conflicts with Mockito.

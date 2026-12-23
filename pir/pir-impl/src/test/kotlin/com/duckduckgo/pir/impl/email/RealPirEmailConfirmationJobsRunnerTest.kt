@@ -34,15 +34,25 @@ import com.duckduckgo.pir.impl.store.PirSchedulingRepository
 import com.duckduckgo.pir.impl.store.db.EmailConfirmationEventType
 import com.duckduckgo.pir.impl.store.db.EventType
 import com.duckduckgo.pir.impl.store.db.PirEventLog
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -620,13 +630,6 @@ class RealPirEmailConfirmationJobsRunnerTest {
     }
 
     @Test
-    fun whenStopThenCallsStopOnEmailConfirmation() {
-        testee.stop()
-
-        verify(mockEmailConfirmation).stop()
-    }
-
-    @Test
     fun whenMultipleBrokersThenProcessesJobsForAllActiveBrokers() = runTest {
         val job1 = testEmailConfirmationJobRecord.copy(
             brokerName = testBrokerName,
@@ -866,5 +869,86 @@ class RealPirEmailConfirmationJobsRunnerTest {
             totalFetchAttempts = 0,
             totalEmailConfirmationJobs = 0,
         )
+    }
+
+    @Test
+    fun whenRunRequestedWhileAnotherRunIsInProgressThenSecondRunStartsAfterFirstCompletes() = runTest {
+        val firstRunConfirming = CompletableDeferred<Unit>()
+        whenever(mockCurrentTimeProvider.currentTimeMillis()).thenReturn(testCurrentTime)
+        whenever(mockPirRepository.getAllActiveBrokerObjects()).thenReturn(listOf(testBroker))
+        whenever(mockPirSchedulingRepository.getEmailConfirmationJobsWithNoLink()).thenReturn(emptyList())
+        whenever(mockPirSchedulingRepository.getEmailConfirmationJobsWithLink()).thenReturn(
+            listOf(testEmailConfirmationJobRecordWithLink),
+        )
+        whenever(mockEmailConfirmation.executeForEmailConfirmationJobs(any(), any(), any())).doSuspendableAnswer {
+            firstRunConfirming.await()
+            Result.success(Unit)
+        }
+
+        launch(coroutineRule.testDispatcher) { testee.runEligibleJobs(mockContext) }
+        launch(coroutineRule.testDispatcher) { testee.runEligibleJobs(mockContext) }
+
+        verify(mockPirPixelSender).reportEmailConfirmationStarted()
+        verify(mockEmailConfirmation).executeForEmailConfirmationJobs(any(), any(), any())
+        verify(mockPirPixelSender, never()).reportEmailConfirmationCompleted(any(), any(), any())
+
+        firstRunConfirming.complete(Unit)
+        advanceUntilIdle()
+
+        verify(mockPirPixelSender, times(2)).reportEmailConfirmationStarted()
+        verify(mockEmailConfirmation, times(2)).executeForEmailConfirmationJobs(any(), any(), any())
+        verify(mockPirPixelSender, times(2)).reportEmailConfirmationCompleted(any(), any(), any())
+    }
+
+    @Test
+    fun whenRunWaitingForLockIsCancelledThenRunHoldingLockIsNotStoppedAndCompletes() = runTest {
+        val firstRunConfirming = CompletableDeferred<Unit>()
+        givenOneJobWithLinkConfirming { firstRunConfirming.await() }
+
+        val runA = async(coroutineRule.testDispatcher) { testee.runEligibleJobs(mockContext) }
+        val runB = launch(coroutineRule.testDispatcher) { testee.runEligibleJobs(mockContext) }
+        runB.cancelAndJoin()
+        firstRunConfirming.complete(Unit)
+
+        assertTrue(runA.await().isSuccess)
+        verify(mockEmailConfirmation, never()).stop()
+        verify(mockEmailConfirmation).executeForEmailConfirmationJobs(any(), any(), any())
+        verify(mockPirPixelSender).reportEmailConfirmationCompleted(any(), any(), any())
+    }
+
+    @Test
+    fun whenRunThrowsThenEmailConfirmationIsStoppedAndExceptionPropagates() = runTest {
+        val failure = IllegalStateException("confirmation failed")
+        givenOneJobWithLinkConfirming { throw failure }
+
+        val thrown = runCatching { testee.runEligibleJobs(mockContext) }.exceptionOrNull()
+
+        assertSame(failure, thrown)
+        verify(mockEmailConfirmation).stop()
+    }
+
+    @Test
+    fun whenRunIsCancelledThenEmailConfirmationIsStoppedAndCancellationPropagates() = runTest {
+        givenOneJobWithLinkConfirming { awaitCancellation() }
+        var outcome: Result<Result<Unit>>? = null
+
+        val run = launch(coroutineRule.testDispatcher) { outcome = runCatching { testee.runEligibleJobs(mockContext) } }
+        run.cancelAndJoin()
+
+        assertTrue(outcome!!.exceptionOrNull() is CancellationException)
+        verify(mockEmailConfirmation).stop()
+    }
+
+    private suspend fun givenOneJobWithLinkConfirming(confirm: suspend () -> Unit) {
+        whenever(mockCurrentTimeProvider.currentTimeMillis()).thenReturn(testCurrentTime)
+        whenever(mockPirRepository.getAllActiveBrokerObjects()).thenReturn(listOf(testBroker))
+        whenever(mockPirSchedulingRepository.getEmailConfirmationJobsWithNoLink()).thenReturn(emptyList())
+        whenever(mockPirSchedulingRepository.getEmailConfirmationJobsWithLink()).thenReturn(
+            listOf(testEmailConfirmationJobRecordWithLink),
+        )
+        whenever(mockEmailConfirmation.executeForEmailConfirmationJobs(any(), any(), any())).doSuspendableAnswer {
+            confirm()
+            Result.success(Unit)
+        }
     }
 }

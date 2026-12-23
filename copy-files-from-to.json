@@ -105,6 +105,10 @@
       "to": "malicious-site-protection/malicious-site-protection-impl/src/test/resources/reference_tests/canonicalization/canonicalization_tests.json"
     },
     {
+      "from": "node_modules/@duckduckgo/privacy-reference-tests/malicious-site-protection/canonicalization_tests.json",
+      "to": "url/url-impl/src/test/resources/reference_tests/canonicalization/canonicalization_tests.json"
+    },
+    {
       "from": "node_modules/@duckduckgo/privacy-reference-tests/malicious-site-protection/block_tests.json",
       "to": "malicious-site-protection/malicious-site-protection-impl/src/test/resources/reference_tests/block/block_tests.json"
     },

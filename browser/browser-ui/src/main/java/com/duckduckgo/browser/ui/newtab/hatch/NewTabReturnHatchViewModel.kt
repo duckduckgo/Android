@@ -31,6 +31,7 @@ import com.duckduckgo.browser.ui.R
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.codegen.annotations.ContributesViewModel
+import com.duckduckgo.common.ui.store.AppBrandDesignUpdateToggles
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.ViewScope
 import com.duckduckgo.duckchat.api.DuckChat
@@ -68,6 +69,7 @@ class NewTabReturnHatchViewModel @Inject constructor(
     private val ntpAfterIdleManager: NtpAfterIdleManager,
     private val afterInactivitySettingsDataProvider: AfterInactivitySettingsDataProvider,
     private val newTabReturnHatchFeature: NewTabReturnHatchFeature,
+    private val appBrandDesignUpdateToggles: AppBrandDesignUpdateToggles,
     private val escapeHatchTargetResolver: EscapeHatchTargetResolver,
     private val pixel: Pixel,
 ) : ViewModel(), DefaultLifecycleObserver {
@@ -86,6 +88,7 @@ class NewTabReturnHatchViewModel @Inject constructor(
         val isIdleReturnSettled: Boolean = false,
         val mode: BrowserMode = BrowserMode.REGULAR,
         val isDuckChat: Boolean = false,
+        val showFullColourDuckAiIcon: Boolean = false,
         val isSerp: Boolean = false,
         val tabs: Int = 0,
         val showTabsButton: Boolean = false,
@@ -174,6 +177,7 @@ class NewTabReturnHatchViewModel @Inject constructor(
                     afterInactivitySettings.returnToLastTabShortcutEnabled
                 if (!closed && tab != null && returnToLastTabEnabled) {
                     val url = if (isFireTarget) "" else tab.url.orEmpty()
+                    val isDuckChat = url.isNotEmpty() && duckChat.isDuckChatUrl(Uri.parse(url))
                     ViewState(
                         tabTitle = if (isFireTarget) "" else tab.title.orEmpty(),
                         url = url,
@@ -182,7 +186,8 @@ class NewTabReturnHatchViewModel @Inject constructor(
                         shouldShow = true,
                         isIdleReturnSettled = isSettled,
                         mode = target.mode,
-                        isDuckChat = url.isNotEmpty() && duckChat.isDuckChatUrl(Uri.parse(url)),
+                        isDuckChat = isDuckChat,
+                        showFullColourDuckAiIcon = isDuckChat && appBrandDesignUpdateToggles.daxLogo().isEnabled(),
                         isSerp = url.isNotEmpty() && duckDuckGoUrlDetector.isDuckDuckGoQueryUrl(url),
                         tabs = activityTabs.size,
                         showTabsButton = showTabs,

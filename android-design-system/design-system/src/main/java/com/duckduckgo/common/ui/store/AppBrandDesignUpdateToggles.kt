@@ -64,22 +64,40 @@ interface AppBrandDesignUpdateToggles {
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun pictograms(): Toggle
 
-    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun badges(): Toggle
 
-    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun infoPanels(): Toggle
 
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun browserComparisonPrompt(): Toggle
+
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun dialogSpacing(): Toggle
 
     /** Gates the brand dialog buttons: filled Secondary instead of Ghost, and full-width buttons in stacked dialogs. */
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun dialogButtons(): Toggle
 
-    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun bottomSheets(): Toggle
 
-    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun rmfCards(): Toggle
+
+    /** Gates the Sync multi-device promos moving from PromoMiniMessageView to the design system MiniMessageView. */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun miniMessage(): Toggle
+
+    /** Swaps the What's New modal for its brand design view. Read once when the modal opens; not a theme overlay. */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun whatsNew(): Toggle
+
+    /**
+     * Switches the Duck.ai "Return to" icon on the New Tab Page and the inline autofill suggestion logo.
+     * The other new logos come from internal-flavor drawable overrides independently of this toggle.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun daxLogo(): Toggle
 }

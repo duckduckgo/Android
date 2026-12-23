@@ -48,6 +48,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -63,7 +65,10 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.spy
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import retrofit2.Call
@@ -130,6 +135,125 @@ class SegmentSkipDatasetSchedulerTest {
         WorkManagerTestInitHelper.closeWorkDatabase()
         File(context.filesDir, "sponsor-prefixes.bin").delete()
         Unit
+    }
+
+    @Test fun repeatedCatchUpKeepsTheSameRegularAndEarlyRequests() = runBlocking {
+        setStoredModeAndSuccess(null)
+        scheduler.foreground()
+        val regular = awaitRegular(now)
+        val early = activeEarlyWork().single()
+
+        newScheduler().foreground()
+
+        val unchanged = awaitRegular(now)
+        assertEquals(regular.id, unchanged.id)
+        assertEquals(regular.generation, unchanged.generation)
+        assertEquals(early.id, activeEarlyWork().single().id)
+    }
+
+    @Test fun changedDatasetGenerationUpdatesWorkEvenWhenTheDeadlineMatches() = runBlocking {
+        setStoredModeAndSuccess(null)
+        scheduler.foreground()
+        val regular = awaitRegular(now)
+        preferences.setMode(SegmentSkipMode.OFF)
+        preferences.setMode(SegmentSkipMode.ALWAYS_SKIP)
+
+        scheduler.foreground()
+
+        val updated = awaitRegular(now)
+        assertEquals(regular.id, updated.id)
+        assertEquals(regular.generation + 1, updated.generation)
+    }
+
+    @Test fun failedHourlyUpdateDoesNotSkipTheDueCheck() = runBlocking {
+        setStoredModeAndSuccess(null)
+        scheduler.foreground()
+        val regular = awaitRegular(now)
+        val flakyWorkManager = spy(workManager)
+        doThrow(IllegalStateException("scheduler unavailable")).doCallRealMethod()
+            .whenever(flakyWorkManager).enqueueUniquePeriodicWork(any(), any(), any())
+        scheduler = newScheduler(flakyWorkManager)
+
+        assertEquals(Result.success(), worker(freshness.read().generation, id = regular.id).doWork())
+
+        assertEquals(1, service.requests)
+        assertEquals(now, freshness.read().lastSuccess)
+        assertEquals(regular.id, awaitRegular(now + HOUR).id)
+    }
+
+    @Test fun failedStartupLookupDoesNotLoopOrBlockPendingCatchUp() = runBlocking {
+        setStoredModeAndSuccess(null)
+        val state = freshness.read()
+        freshness.update(state.generation) { it.copy(requestedAt = now) }
+        val unavailable = spy(workManager)
+        doAnswer { flow<List<WorkInfo>> { throw IOException("lookup unavailable") } }
+            .whenever(unavailable).getWorkInfosForUniqueWorkFlow(REGULAR)
+        newScheduler(unavailable).onCreate(owner)
+
+        withTimeout(5_000) {
+            workManager.getWorkInfosByTagFlow(EARLY).first { items -> items.any { !it.state.isFinished } }
+        }
+        verify(unavailable).getWorkInfosForUniqueWorkFlow(REGULAR)
+        assertEquals(1, activeEarlyWork().size)
+    }
+
+    @Test fun failedStartupLookupStillRestoresMissingHourlyWorkWithFreshData() = runBlocking {
+        setStoredModeAndSuccess(now)
+        val unavailable = spy(workManager)
+        doAnswer { flow<List<WorkInfo>> { throw IOException("lookup unavailable") } }
+            .whenever(unavailable).getWorkInfosForUniqueWorkFlow(REGULAR)
+
+        newScheduler(unavailable).onCreate(owner)
+
+        assertEquals(WorkInfo.State.ENQUEUED, awaitRegular(now + HOUR).state)
+    }
+
+    @Test fun clampedNextScheduleTimeDoesNotTriggerAnotherUpdate() = runBlocking {
+        setStoredModeAndSuccess(null)
+        scheduler.foreground()
+        val regular = awaitRegular(now)
+        val clamped = spy(workManager)
+        val shifted = mock<WorkInfo>()
+        whenever(shifted.state).thenReturn(WorkInfo.State.ENQUEUED)
+        whenever(shifted.tags).thenReturn(regular.tags)
+        whenever(shifted.nextScheduleTimeMillis).thenReturn(now + MINUTE)
+        doAnswer { flowOf(listOf(shifted)) }.whenever(clamped).getWorkInfosForUniqueWorkFlow(REGULAR)
+
+        newScheduler(clamped).foreground()
+
+        verify(clamped, never()).enqueueUniquePeriodicWork(any(), any(), any())
+        Unit
+    }
+
+    @Test fun failedScheduleAfterDownloadRetriesWithoutDownloadingTwice() = runBlocking {
+        setStoredModeAndSuccess(null)
+        scheduler.foreground()
+        val regular = awaitRegular(now)
+        scheduler = schedulerWithFailedPeriodicUpdates()
+        val generation = freshness.read().generation
+
+        assertEquals(Result.retry(), worker(generation, id = regular.id).doWork())
+        scheduler = newScheduler()
+        assertEquals(Result.success(), worker(generation, id = regular.id).doWork())
+
+        assertEquals(1, service.requests)
+        assertEquals(regular.id, awaitRegular(now + HOUR).id)
+    }
+
+    @Test fun retryOfCompletedCatchUpRestoresMissingHourlyWork() = runBlocking {
+        setStoredModeAndSuccess(null)
+        scheduler.foreground()
+        val early = activeEarlyWork().single()
+        workManager.cancelUniqueWork(REGULAR).await()
+        scheduler = schedulerWithFailedPeriodicUpdates()
+        val state = freshness.read()
+
+        assertEquals(Result.retry(), worker(state.generation, state.earlyAt, early.id).doWork())
+        scheduler = newScheduler()
+        assertEquals(Result.success(), worker(state.generation, state.earlyAt, early.id).doWork())
+
+        assertEquals(1, service.requests)
+        assertEquals(WorkInfo.State.ENQUEUED, awaitRegular(now + HOUR).state)
     }
 
     @Test fun startupMigratesLegacyJobsAndRetainsLastSuccess() = runBlocking {
@@ -312,6 +436,7 @@ class SegmentSkipDatasetSchedulerTest {
         scheduler.onCreate(owner)
         val start = now
         val regular = awaitRegular(start)
+        service.onRevision = { now += 10 * MINUTE }
         val testDriver = requireNotNull(WorkManagerTestInitHelper.getTestDriver(context))
         testDriver.setAllConstraintsMet(regular.id)
         testDriver.setPeriodDelayMet(regular.id)
@@ -320,8 +445,34 @@ class SegmentSkipDatasetSchedulerTest {
                 items.singleOrNull()?.let { it.state == WorkInfo.State.ENQUEUED && it.nextScheduleTimeMillis == start + HOUR } == true
             }
         }
+        assertEquals(regular.generation + 1, awaitRegular(start + HOUR).generation)
         assertEquals(1, service.requests)
-        assertEquals(start, freshness.read().lastSuccess)
+        assertEquals(start + 10 * MINUTE, freshness.read().lastSuccess)
+    }
+
+    @Test fun startupDuringHourlyDownloadLetsTheWorkerSetItsOwnDeadline() = runBlocking {
+        setStoredModeAndSuccess(null)
+        scheduler.foreground()
+        val regular = awaitRegular(now)
+        val early = activeEarlyWork().single()
+        val start = now
+        service.onRevision = {
+            scheduler.onCreate(owner)
+            // Startup removes the pending catch-up after checking the hourly schedule.
+            withTimeout(5_000) {
+                workManager.getWorkInfoByIdFlow(early.id).first { it?.state == WorkInfo.State.CANCELLED }
+            }
+            now += 10 * MINUTE
+        }
+
+        val driver = requireNotNull(WorkManagerTestInitHelper.getTestDriver(context))
+        driver.setAllConstraintsMet(regular.id)
+        driver.setPeriodDelayMet(regular.id)
+
+        val next = awaitRegular(start + HOUR)
+        assertEquals(1, service.requests)
+        assertEquals(start + 10 * MINUTE, freshness.read().lastSuccess)
+        assertEquals(regular.generation + 1, next.generation)
     }
 
     @Test fun startupRecreatesRegularAndRetryWorkFromPersistedDeadlines() = runBlocking {
@@ -438,7 +589,14 @@ class SegmentSkipDatasetSchedulerTest {
         assertEquals(5 * HOUR, delay.millis(20))
     }
 
-    private fun newScheduler() = SegmentSkipDatasetScheduler(
+    private fun schedulerWithFailedPeriodicUpdates(): SegmentSkipDatasetScheduler {
+        val unavailable = spy(workManager)
+        doThrow(IllegalStateException("scheduler unavailable"))
+            .whenever(unavailable).enqueueUniquePeriodicWork(any(), any(), any())
+        return newScheduler(unavailable)
+    }
+
+    private fun newScheduler(workManager: WorkManager = this.workManager) = SegmentSkipDatasetScheduler(
         workManager, feature, preferences, freshness, binary,
         SegmentSkipDatasetSync(service, binary, mock(), mock()), SegmentSkipRetryDelay(Random(7)), appScope, dispatchers,
     )

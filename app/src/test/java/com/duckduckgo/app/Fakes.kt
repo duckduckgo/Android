@@ -248,6 +248,12 @@ class FakeSettingsDataStore :
             store["singleTabFireDialogShownCount"] = value
         }
 
+    override var fireDialogChatsSubtitleShownCount: Int
+        get() = store["fireDialogChatsSubtitleShownCount"] as Int? ?: 0
+        set(value) {
+            store["fireDialogChatsSubtitleShownCount"] = value
+        }
+
     override var getDesktopBrowserSettingDismissed: Boolean
         get() = store["getDesktopBrowserSettingDismissed"] as Boolean? ?: false
         set(value) {
@@ -285,6 +291,8 @@ class FakeSettingsDataStore :
     override fun isCurrentlySelected(fireAnimation: FireAnimation): Boolean = selectedFireAnimation == fireAnimation
 
     override fun hasBackgroundTimestampRecorded(): Boolean = store.containsKey("appBackgroundedTimestamp")
+
+    override fun hasAppNotificationsStatus(): Boolean = store.containsKey("appNotificationsEnabled")
 
     override fun clearAppBackgroundTimestamp() {
         store.remove("appBackgroundedTimestamp")

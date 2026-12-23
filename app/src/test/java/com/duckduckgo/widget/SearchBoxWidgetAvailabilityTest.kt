@@ -21,7 +21,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.duckduckgo.app.pixels.AppPixelName.SEARCH_BOX_WIDGET_DELETED
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.Toggle
 import kotlinx.coroutines.test.runTest
@@ -51,6 +50,8 @@ class SearchBoxWidgetAvailabilityTest {
         on { getSystemService(AppWidgetManager::class.java) } doReturn appWidgetManager
         on { packageName } doReturn "com.duckduckgo.mobile.android"
     }
+    private val widgetUpdater: WidgetUpdater = mock()
+    private val renderer: SearchBoxWidgetRenderer = mock()
     private val toggle: Toggle = mock()
     private val feature: SearchBoxWidgetFeature = mock {
         on { self() } doReturn toggle
@@ -66,6 +67,8 @@ class SearchBoxWidgetAvailabilityTest {
             feature,
             coroutineTestRule.testDispatcherProvider,
             lifecycleDelegate,
+            widgetUpdater,
+            renderer,
             coroutineTestRule.testScope,
         )
     }
@@ -99,14 +102,15 @@ class SearchBoxWidgetAvailabilityTest {
     }
 
     @Test
-    fun whenFlagOffAndWidgetsPlacedThenDeletedLifecycleReportedAfterDisabling() = runTest {
+    fun whenFlagOffAndWidgetsPlacedThenPlacedWidgetsReportedDeleted() = runTest {
         givenFlag(false)
         givenReceiverState(PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
         whenever(appWidgetManager.getAppWidgetIds(receiver)).thenReturn(intArrayOf(7))
 
         testee.sync()
 
-        verify(lifecycleDelegate).handleOnWidgetDisabled(SEARCH_BOX_WIDGET_DELETED)
+        verify(lifecycleDelegate).handleOnWidgetDisabled()
+        verify(renderer).onWidgetsDeleted(intArrayOf(7))
     }
 
     @Test
@@ -117,7 +121,7 @@ class SearchBoxWidgetAvailabilityTest {
 
         testee.sync()
 
-        verify(lifecycleDelegate, never()).handleOnWidgetDisabled(any())
+        verify(lifecycleDelegate, never()).handleOnWidgetDisabled()
     }
 
     @Test
@@ -127,7 +131,7 @@ class SearchBoxWidgetAvailabilityTest {
 
         testee.sync()
 
-        verify(lifecycleDelegate, never()).handleOnWidgetDisabled(any())
+        verify(lifecycleDelegate, never()).handleOnWidgetDisabled()
     }
 
     @Test
@@ -172,6 +176,36 @@ class SearchBoxWidgetAvailabilityTest {
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
             PackageManager.DONT_KILL_APP,
         )
+    }
+
+    @Test
+    fun whenFlagTurnsOnThenClassicWidgetsAreUpdated() = runTest {
+        givenFlag(true)
+        givenReceiverState(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
+
+        testee.sync()
+
+        verify(widgetUpdater).updateWidgets(context)
+    }
+
+    @Test
+    fun whenFlagTurnsOffThenClassicWidgetsAreUpdated() = runTest {
+        givenFlag(false)
+        givenReceiverState(PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
+
+        testee.sync()
+
+        verify(widgetUpdater).updateWidgets(context)
+    }
+
+    @Test
+    fun whenFlagIsUnchangedThenWidgetsAreNotUpdated() = runTest {
+        givenFlag(true)
+        givenReceiverState(PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
+
+        testee.sync()
+
+        verify(widgetUpdater, never()).updateWidgets(any())
     }
 
     private fun givenFlag(enabled: Boolean) {

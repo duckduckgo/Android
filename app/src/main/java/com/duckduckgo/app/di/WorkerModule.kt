@@ -20,6 +20,7 @@ import android.content.Context
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import androidx.work.WorkerFactory
+import com.duckduckgo.app.job.OrphanedJobCleaner
 import com.duckduckgo.common.utils.plugins.PluginPoint
 import com.duckduckgo.common.utils.plugins.worker.WorkerInjectorPlugin
 import com.duckduckgo.di.scopes.AppScope
@@ -37,13 +38,20 @@ object WorkerModule {
     fun workManager(
         context: Context,
         workerFactory: WorkerFactory,
+        orphanedJobCleaner: OrphanedJobCleaner,
     ): WorkManager {
-        val config = Configuration.Builder()
-            .setWorkerFactory(workerFactory)
-            .build()
+        val config = workManagerConfiguration(workerFactory, orphanedJobCleaner)
         WorkManager.initialize(context, config)
         return WorkManager.getInstance(context)
     }
+
+    internal fun workManagerConfiguration(
+        workerFactory: WorkerFactory,
+        orphanedJobCleaner: OrphanedJobCleaner,
+    ): Configuration = Configuration.Builder()
+        .setWorkerFactory(workerFactory)
+        .setSchedulingExceptionHandler { orphanedJobCleaner.onJobLimitExceeded() }
+        .build()
 
     @Provides
     @SingleIn(AppScope::class)

@@ -40,6 +40,10 @@ sealed interface TranslationMenuViewState {
 
     /**
      * The page is translated and the row switches back to the original.
+     *
+     * @param unseenTranslation the translation the dot is shown for, null when there's no dot.
      */
-    data object ShowOriginal : TranslationMenuViewState
+    data class ShowOriginal(val unseenTranslation: Long? = null) : TranslationMenuViewState {
+        val showDot: Boolean get() = unseenTranslation != null
+    }
 }
