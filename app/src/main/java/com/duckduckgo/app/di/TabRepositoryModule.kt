@@ -27,6 +27,7 @@ import com.duckduckgo.app.fire.store.TabVisitedSitesRepository
 import com.duckduckgo.app.global.model.SiteFactory
 import com.duckduckgo.app.tabs.TabManagerFeatureFlags
 import com.duckduckgo.app.tabs.db.TabsDao
+import com.duckduckgo.app.tabs.inactive.InactiveTabsPolicy
 import com.duckduckgo.app.tabs.model.DuckAiTabSessionRepository
 import com.duckduckgo.app.tabs.model.PageTitleFetcher
 import com.duckduckgo.app.tabs.model.TabAtomicOperations
@@ -108,6 +109,7 @@ abstract class TabRepositoryModule {
             duckAiTabSessionRepository: DuckAiTabSessionRepository,
             pageTitleFetcher: PageTitleFetcher,
             pageContextJSHelper: DuckAiPageContextLifecycle,
+            inactiveTabsPolicy: InactiveTabsPolicy,
         ): TabDataRepository = TabDataRepository(
             tabsDao = tabsDao,
             siteFactory = siteFactory,
@@ -127,6 +129,7 @@ abstract class TabRepositoryModule {
             pageTitleFetcher = pageTitleFetcher,
             browserMode = BrowserMode.REGULAR,
             pageContextJSHelper = pageContextJSHelper,
+            inactiveTabsPolicy = inactiveTabsPolicy,
         )
 
         @Provides
@@ -169,6 +172,7 @@ abstract class TabRepositoryModule {
             pageTitleFetcher = pageTitleFetcher,
             browserMode = BrowserMode.FIRE,
             pageContextJSHelper = pageContextJSHelper,
+            inactiveTabsPolicy = null,
         )
     }
 }

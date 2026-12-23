@@ -22,6 +22,7 @@ import com.duckduckgo.app.global.model.Site
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
+import java.time.LocalDateTime
 
 interface TabRepository {
 
@@ -31,6 +32,12 @@ interface TabRepository {
     val liveTabs: LiveData<List<TabEntity>>
 
     val flowTabs: Flow<List<TabEntity>>
+
+    /**
+     * @return [flowTabs] without the tabs that count as inactive because they haven't been used for a while.
+     * The selected tab is always included. Same as [flowTabs] in Fire mode.
+     */
+    val flowActiveTabs: Flow<List<TabEntity>>
 
     val childClosedTabs: SharedFlow<String>
 
@@ -96,6 +103,21 @@ interface TabRepository {
      * Deletes from the DB all tabs that are marked as "deletable"
      */
     suspend fun purgeDeletableTabs()
+
+    /**
+     * Deletes from the DB those of the given tabs that are still marked as "deletable"
+     *
+     * @return the ids of the deleted tabs
+     */
+    suspend fun purgeDeletableTabs(tabIds: List<String>): List<String>
+
+    /**
+     * Deletes the tabs last accessed before [cutoff], except the selected tab, tabs marked as "deletable"
+     * and tabs with no known last access.
+     *
+     * @return the ids of the deleted tabs
+     */
+    suspend fun deleteTabsLastUsedBefore(cutoff: LocalDateTime): List<String>
 
     suspend fun getDeletableTabIds(): List<String>
 

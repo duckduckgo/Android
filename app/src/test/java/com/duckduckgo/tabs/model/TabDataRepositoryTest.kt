@@ -36,6 +36,7 @@ import com.duckduckgo.app.global.model.Site
 import com.duckduckgo.app.global.model.SiteFactoryImpl
 import com.duckduckgo.app.privacy.db.UserAllowListRepository
 import com.duckduckgo.app.tabs.TabManagerFeatureFlags
+import com.duckduckgo.app.tabs.db.IsTabInactive
 import com.duckduckgo.app.tabs.db.TabsDao
 import com.duckduckgo.app.tabs.model.DuckAiTabSessionRepository
 import com.duckduckgo.app.tabs.model.PageTitleFetcher
@@ -483,7 +484,7 @@ class TabDataRepositoryTest {
 
         testee.delete(TabEntity(addedTabId, position = 0))
 
-        verify(mockDao).deleteTabAndUpdateSelection(any())
+        verify(mockDao).deleteTabAndUpdateSelection(any(), anyOrNull(), any())
         assertNotSame(siteData, testee.retrieveSiteData(addedTabId))
         verifyDeletedTabCleanup(addedTabId)
     }
@@ -493,14 +494,14 @@ class TabDataRepositoryTest {
         val tab = TabEntity(tabId = "deleted", position = 0)
         val testee = tabDataRepository()
         val deletion = launch(start = CoroutineStart.LAZY) { testee.delete(tab) }
-        whenever(mockDao.deleteTabAndUpdateSelection(tab)).thenAnswer {
+        whenever(mockDao.deleteTabAndUpdateSelection(eq(tab), anyOrNull(), any())).thenAnswer {
             deletion.cancel()
             Unit
         }
 
         deletion.join()
 
-        verify(mockDao).deleteTabAndUpdateSelection(tab)
+        verify(mockDao).deleteTabAndUpdateSelection(eq(tab), anyOrNull(), any())
         verify(mockDuckChatContextualDataStore).clearTabState(listOf(tab.tabId))
         verify(mockTabVisitedSitesRepository).clearTab(tab.tabId)
         verify(mockNativeInputStatePublisher).clearTab(tab.tabId)
@@ -519,12 +520,12 @@ class TabDataRepositoryTest {
 
             val purge = launch(start = CoroutineStart.UNDISPATCHED) { testee.purgeDeletableTabs() }
             testScheduler.runCurrent()
-            verify(mockDao, never()).purgeDeletableTabsAndUpdateSelection()
+            verify(mockDao, never()).purgeDeletableTabsAndUpdateSelection(any<IsTabInactive>())
             purge.cancel()
             scheduler.triggerActions()
             purge.join()
 
-            verify(mockDao).purgeDeletableTabsAndUpdateSelection()
+            verify(mockDao).purgeDeletableTabsAndUpdateSelection(any<IsTabInactive>())
             verify(mockDuckChatContextualDataStore).clearTabState(listOf(tabId))
         } finally {
             RxJavaPlugins.setSingleSchedulerHandler(previousScheduler)
@@ -987,7 +988,7 @@ class TabDataRepositoryTest {
         val testee = tabDataRepository()
         testee.purgeDeletableTabs()
 
-        verify(mockDao).purgeDeletableTabsAndUpdateSelection()
+        verify(mockDao).purgeDeletableTabsAndUpdateSelection(any<IsTabInactive>())
     }
 
     @Test
@@ -1211,7 +1212,7 @@ class TabDataRepositoryTest {
 
         testee.deleteTabs(tabIds)
 
-        verify(mockDao).deleteTabsAndUpdateSelection(tabIds)
+        verify(mockDao).deleteTabsAndUpdateSelection(eq(tabIds), any())
         verify(mockDuckChatContextualDataStore).clearTabState(tabIds)
         tabIds.forEach { tabId ->
             assertNull(testee.retrieveSiteData(tabId).value)
@@ -1231,7 +1232,7 @@ class TabDataRepositoryTest {
 
         testee.purgeDeletableTabs()
 
-        verify(mockDao).purgeDeletableTabsAndUpdateSelection()
+        verify(mockDao).purgeDeletableTabsAndUpdateSelection(any<IsTabInactive>())
         verify(mockDuckChatContextualDataStore).clearTabState(tabIds)
         tabIds.forEach { tabId ->
             assertNull(testee.retrieveSiteData(tabId).value)
@@ -1384,6 +1385,7 @@ class TabDataRepositoryTest {
             pageTitleFetcher,
             pageContextJSHelper,
             browserMode,
+            inactiveTabsPolicy = null,
         )
     }
 

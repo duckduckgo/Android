@@ -26,7 +26,17 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import logcat.logcat
 import java.time.LocalDateTime
+import java.util.UUID
 import kotlin.math.max
+
+/** Whether a tab is inactive, given the id of the selected tab. */
+typealias IsTabInactive = (tab: TabEntity, selectedTabId: String?) -> Boolean
+
+private val noTabIsInactive: IsTabInactive = { _, _ -> false }
+
+private val mostRecentlyUsedFirst = compareByDescending<TabEntity, LocalDateTime?>(nullsFirst()) { it.lastAccessTime }
+
+private const val MAX_QUERY_VARIABLES = 900
 
 @Dao
 @SingleIn(AppScope::class)
@@ -46,6 +56,13 @@ abstract class TabsDao {
 
     @Query("select * from tabs where deletable is 0 order by position")
     abstract fun liveTabs(): LiveData<List<TabEntity>>
+
+    /** Reads the tabs and the selection together, so a tab switch is never seen half-applied. */
+    @Query(
+        "select *, exists(select 1 from tab_selection where tab_selection.tabId = tabs.tabId) as selected" +
+            " from tabs where deletable is 0 order by position",
+    )
+    abstract fun flowTabsWithSelection(): Flow<List<TabWithSelection>>
 
     @Query("select * from tabs where deletable is 1 order by position")
     abstract fun flowDeletableTabs(): Flow<List<TabEntity>>
@@ -141,26 +158,69 @@ abstract class TabsDao {
     }
 
     @Transaction
-    open fun purgeDeletableTabsAndUpdateSelection() {
+    open fun purgeDeletableTabsAndUpdateSelection(isInactive: IsTabInactive = noTabIsInactive) {
         deleteTabsMarkedAsDeletable()
-        if (selectedTab() != null) {
-            return
-        }
-        lastTab()?.let {
-            insertTabSelection(TabSelectionEntity(tabId = it.tabId))
-        }
+        ensureTabSelected(preferredTab = lastTab(), isInactive)
+    }
+
+    /**
+     * @return the ids that were deleted. Ids that are no longer marked as deletable are left alone.
+     */
+    @Transaction
+    open fun purgeDeletableTabsAndUpdateSelection(
+        tabIds: List<String>,
+        isInactive: IsTabInactive = noTabIsInactive,
+    ): List<String> {
+        val deletedTabIds = getDeletableTabIds().intersect(tabIds.toSet()).toList()
+        deleteTabsInBatches(deletedTabIds)
+        ensureTabSelected(preferredTab = lastTab(), isInactive)
+        return deletedTabIds
+    }
+
+    /**
+     * Never deletes the selected tab or a tab marked as deletable.
+     *
+     * @return the ids that were deleted
+     */
+    @Transaction
+    open fun deleteTabsLastUsedBefore(cutoff: LocalDateTime): List<String> {
+        val selectedTabId = selectedTab()?.tabId
+        val deletedTabIds = tabs()
+            .filter { it.tabId != selectedTabId && it.lastAccessTime?.isBefore(cutoff) == true }
+            .map { it.tabId }
+        deleteTabsInBatches(deletedTabIds)
+        return deletedTabIds
     }
 
     @Transaction
-    open fun deleteTabsAndUpdateSelection(tabIds: List<String>) {
-        deleteTabs(tabIds)
+    open fun deleteTabsAndUpdateSelection(
+        tabIds: List<String>,
+        isInactive: IsTabInactive = noTabIsInactive,
+    ) {
+        deleteTabsInBatches(tabIds)
+        ensureTabSelected(preferredTab = firstTab(), isInactive)
+    }
 
-        if (selectedTab() != null) {
-            return
-        }
+    private fun deleteTabsInBatches(tabIds: List<String>) {
+        tabIds.chunked(MAX_QUERY_VARIABLES).forEach { deleteTabs(it) }
+    }
 
-        firstTab()?.let {
-            insertTabSelection(TabSelectionEntity(tabId = it.tabId))
+    private fun ensureTabSelected(
+        preferredTab: TabEntity?,
+        isInactive: IsTabInactive,
+    ) {
+        if (selectedTab() != null) return
+
+        val tabs = tabs()
+        val tabToSelect = preferredTab?.takeUnless { isInactive(it, null) }
+            ?: tabs.filterNot { isInactive(it, null) }.sortedWith(mostRecentlyUsedFirst).firstOrNull()
+
+        if (tabToSelect != null) {
+            insertTabSelection(TabSelectionEntity(tabId = tabToSelect.tabId))
+        } else if (tabs.isNotEmpty()) {
+            val newTabPage = TabEntity(tabId = UUID.randomUUID().toString(), position = tabs.last().position + 1)
+            insertTab(newTabPage)
+            insertTabSelection(TabSelectionEntity(tabId = newTabPage.tabId))
         }
     }
 
@@ -198,37 +258,19 @@ abstract class TabsDao {
     }
 
     @Transaction
-    open fun deleteTabAndUpdateSelection(tab: TabEntity) {
-        deleteTab(tab)
-
-        if (selectedTab() != null) {
-            return
-        }
-
-        firstTab()?.let {
-            insertTabSelection(TabSelectionEntity(tabId = it.tabId))
-        }
-    }
-
-    @Transaction
     open fun deleteTabAndUpdateSelection(
         tab: TabEntity,
         newSelectedTab: TabEntity? = null,
+        isInactive: IsTabInactive = noTabIsInactive,
     ) {
         deleteTab(tab)
 
-        if (newSelectedTab != null) {
+        if (newSelectedTab != null && !isInactive(newSelectedTab, selectedTab()?.tabId)) {
             insertTabSelection(TabSelectionEntity(tabId = newSelectedTab.tabId))
             return
         }
 
-        if (selectedTab() != null) {
-            return
-        }
-
-        firstTab()?.let {
-            insertTabSelection(TabSelectionEntity(tabId = it.tabId))
-        }
+        ensureTabSelected(preferredTab = newSelectedTab ?: firstTab(), isInactive)
     }
 
     @Transaction
@@ -261,13 +303,13 @@ abstract class TabsDao {
     }
 
     @Query(
-        "select * from tabs where deletable is 0 and lastAccessTime is not null" +
+        "select * from tabs where deletable is 0 and viewed is 1 and lastAccessTime is not null" +
             " and url is not null and title is not null order by lastAccessTime desc limit 1",
     )
     abstract fun lastAccessedTab(): TabEntity?
 
     @Query(
-        "select * from tabs where deletable is 0 and lastAccessTime is not null" +
+        "select * from tabs where deletable is 0 and viewed is 1 and lastAccessTime is not null" +
             " and url is not null and title is not null order by lastAccessTime desc limit 1",
     )
     abstract fun flowLastAccessedTab(): Flow<TabEntity?>
@@ -277,6 +319,19 @@ abstract class TabsDao {
         tabId: String,
         lastAccessTime: LocalDateTime,
     )
+
+    /**
+     * Makes the tabs recently used. Times are stored in whole seconds, so the restored tabs go one second back
+     * for the selected tab to stay the most recent.
+     */
+    @Transaction
+    open fun restoreTabs(
+        tabIds: List<String>,
+        now: LocalDateTime,
+    ) {
+        tabIds.forEach { updateTabLastAccess(it, now.minusSeconds(1)) }
+        selectedTab()?.let { updateTabLastAccess(it.tabId, now) }
+    }
 
     @Query("update tabs set url=:url, title=:title, viewed=:viewed where tabId=:tabId")
     abstract fun updateUrlAndTitle(

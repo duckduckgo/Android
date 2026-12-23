@@ -68,6 +68,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.io.File
+import java.time.LocalDateTime
 
 /**
  * G3 — Mode isolation safety-net.
@@ -347,6 +348,7 @@ class DataClearingModeIsolationTest {
     private class DaoBackedTabRepository(private val dao: TabsDao) : TabRepository {
         override val liveTabs: LiveData<List<TabEntity>> get() = MutableLiveData(emptyList())
         override val flowTabs: Flow<List<TabEntity>> get() = emptyFlow()
+        override val flowActiveTabs: Flow<List<TabEntity>> get() = emptyFlow()
         override val childClosedTabs: SharedFlow<String> get() = error("not used in test")
         override val flowDeletableTabs: Flow<List<TabEntity>> get() = emptyFlow()
         override val liveSelectedTab: LiveData<TabEntity> get() = MutableLiveData()
@@ -372,6 +374,8 @@ class DataClearingModeIsolationTest {
         override suspend fun undoDeletable(tab: TabEntity) = error("not used in test")
         override suspend fun undoDeletable(tabIds: List<String>, moveActiveTabToEnd: Boolean) = error("not used in test")
         override suspend fun purgeDeletableTabs() = error("not used in test")
+        override suspend fun purgeDeletableTabs(tabIds: List<String>) = error("not used in test")
+        override suspend fun deleteTabsLastUsedBefore(cutoff: LocalDateTime) = error("not used in test")
         override suspend fun getDeletableTabIds(): List<String> = error("not used in test")
         override suspend fun deleteTabAndSelectSource(tabId: String) = error("not used in test")
         override suspend fun getSelectedTab(): TabEntity? = error("not used in test")

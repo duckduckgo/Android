@@ -30,7 +30,11 @@ import com.duckduckgo.app.fire.store.TabVisitedSitesRepository
 import com.duckduckgo.app.global.model.Site
 import com.duckduckgo.app.global.model.SiteFactory
 import com.duckduckgo.app.tabs.TabManagerFeatureFlags
+import com.duckduckgo.app.tabs.db.IsTabInactive
 import com.duckduckgo.app.tabs.db.TabsDao
+import com.duckduckgo.app.tabs.inactive.InactiveTabsPolicy
+import com.duckduckgo.app.tabs.inactive.activeTabs
+import com.duckduckgo.app.tabs.inactive.isInactive
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType
 import com.duckduckgo.app.tabs.model.TabSwitcherData.UserState
 import com.duckduckgo.app.tabs.store.TabSwitcherDataStore
@@ -44,18 +48,23 @@ import com.duckduckgo.duckchat.impl.store.DuckChatContextualDataStore
 import io.reactivex.Scheduler
 import io.reactivex.schedulers.Schedulers
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority.INFO
 import logcat.LogPriority.WARN
 import logcat.logcat
+import java.time.LocalDateTime
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.suspendCoroutine
@@ -79,11 +88,22 @@ class TabDataRepository(
     private val pageTitleFetcher: PageTitleFetcher,
     private val pageContextJSHelper: DuckAiPageContextLifecycle,
     private val browserMode: BrowserMode,
+    private val inactiveTabsPolicy: InactiveTabsPolicy?,
 ) : TabRepository, TabAtomicOperations {
 
     override val liveTabs: LiveData<List<TabEntity>> = tabsDao.liveTabs().distinctUntilChanged()
 
     override val flowTabs: Flow<List<TabEntity>> = liveTabs.asFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override val flowActiveTabs: Flow<List<TabEntity>> = inactiveTabsPolicy?.rule
+        ?.map { it.cutoff }
+        ?.distinctUntilChanged()
+        ?.flatMapLatest { cutoff ->
+            if (cutoff == null) flowTabs else tabsDao.flowTabsWithSelection().map { it.activeTabs(cutoff) }
+        }
+        ?.distinctUntilChanged()
+        ?: flowTabs
 
     private val childTabClosedSharedFlow = MutableSharedFlow<String>()
 
@@ -163,6 +183,7 @@ class TabDataRepository(
             skipHome = false,
             isDefaultTab = true,
             updateIfBlankParent = flag,
+            isInactive = isTabInactive(),
         )
 
         return@withContext tabId
@@ -208,12 +229,14 @@ class TabDataRepository(
         isDefaultTab: Boolean,
         sourceTabId: String? = null,
         updateIfBlankParent: Boolean = false,
+        isInactive: IsTabInactive = { _, _ -> false },
     ) {
         siteData[tabId] = data
         databaseExecutor().scheduleDirect {
             logcat(INFO) { "Trying to add tab, is default? $isDefaultTab, current tabs count: ${tabsDao.tabs().size}" }
 
-            if (isDefaultTab && tabsDao.tabs().isNotEmpty()) {
+            val selectedTabId = tabsDao.selectedTab()?.tabId
+            if (isDefaultTab && tabsDao.tabs().any { !isInactive(it, selectedTabId) }) {
                 logcat(INFO) { "Default tab being added but there are already tabs; will not add this tab" }
                 return@scheduleDirect
             }
@@ -305,6 +328,7 @@ class TabDataRepository(
                 viewed = false,
                 position = position + 1,
                 sourceTabId = tabId,
+                lastAccessTime = timeProvider.localDateTimeNow(),
             )
             tabsDao.insertTabAtPosition(tab)
         }
@@ -372,15 +396,15 @@ class TabDataRepository(
     }
 
     override suspend fun delete(tab: TabEntity) {
-        removeTabs {
-            tabsDao.deleteTabAndUpdateSelection(tab)
+        removeTabs { isInactive ->
+            tabsDao.deleteTabAndUpdateSelection(tab, isInactive = isInactive)
             listOf(tab.tabId)
         }
     }
 
     override suspend fun deleteTabs(tabIds: List<String>) {
-        removeTabs {
-            tabsDao.deleteTabsAndUpdateSelection(tabIds)
+        removeTabs { isInactive ->
+            tabsDao.deleteTabsAndUpdateSelection(tabIds, isInactive)
             tabIds
         }
     }
@@ -406,9 +430,12 @@ class TabDataRepository(
     }.isNotEmpty()
 
     // A tab removal can destroy the caller's ViewModel before its stored state has been cleared.
-    private suspend fun removeTabs(delete: () -> List<String>): List<String> = withContext(dispatchers.io() + NonCancellable) {
+    private suspend fun removeTabs(
+        delete: (isInactive: IsTabInactive) -> List<String>,
+    ): List<String> = withContext(dispatchers.io() + NonCancellable) {
+        val isInactive = isTabInactive()
         val tabIds = awaitTabDatabaseOperation {
-            delete().also { removedTabIds ->
+            delete(isInactive).also { removedTabIds ->
                 removedTabIds.forEach { tabId ->
                     webViewSessionStorage.deleteSession(tabId)
                     adClickManager.clearTabId(tabId)
@@ -428,6 +455,11 @@ class TabDataRepository(
             duckChatContextualDataStore.clearTabState(tabIds)
         }
         tabIds
+    }
+
+    private suspend fun isTabInactive(): IsTabInactive {
+        val cutoff = inactiveTabsPolicy?.inactiveCutoff()
+        return { tab, selectedTabId -> tab.isInactive(cutoff, selectedTabId) }
     }
 
     override suspend fun markDeletable(tab: TabEntity) {
@@ -456,11 +488,19 @@ class TabDataRepository(
     }
 
     override suspend fun purgeDeletableTabs() {
-        removeTabs {
+        removeTabs { isInactive ->
             val tabIds = tabsDao.getDeletableTabIds()
-            tabsDao.purgeDeletableTabsAndUpdateSelection()
+            tabsDao.purgeDeletableTabsAndUpdateSelection(isInactive)
             tabIds
         }
+    }
+
+    override suspend fun purgeDeletableTabs(tabIds: List<String>): List<String> = removeTabs { isInactive ->
+        tabsDao.purgeDeletableTabsAndUpdateSelection(tabIds, isInactive)
+    }
+
+    override suspend fun deleteTabsLastUsedBefore(cutoff: LocalDateTime): List<String> = removeTabs {
+        tabsDao.deleteTabsLastUsedBefore(cutoff)
     }
 
     override suspend fun getDeletableTabIds(): List<String> = withContext(dispatchers.io()) {
@@ -468,14 +508,14 @@ class TabDataRepository(
     }
 
     override suspend fun deleteTabAndSelectSource(tabId: String) {
-        removeTabs {
+        removeTabs { isInactive ->
             val tabToDelete = tabsDao.tab(tabId) ?: return@removeTabs emptyList()
             val tabToSelect = tabToDelete.sourceTabId
                 .takeUnless { it.isNullOrBlank() }
                 ?.let {
                     tabsDao.tab(it)
                 }
-            tabsDao.deleteTabAndUpdateSelection(tabToDelete, tabToSelect)
+            tabsDao.deleteTabAndUpdateSelection(tabToDelete, tabToSelect, isInactive)
             tabToSelect?.let {
                 appCoroutineScope.launch(dispatchers.io()) {
                     childTabClosedSharedFlow.emit(tabToSelect.tabId)
@@ -533,11 +573,15 @@ class TabDataRepository(
     override suspend fun getSelectedTab(): TabEntity? =
         withContext(dispatchers.io()) { tabsDao.selectedTab() }
 
-    override suspend fun getLastAccessedTab(): TabEntity? =
-        withContext(dispatchers.io()) { tabsDao.lastAccessedTab() }
+    override suspend fun getLastAccessedTab(): TabEntity? = withContext(dispatchers.io()) {
+        val isInactive = isTabInactive()
+        tabsDao.lastAccessedTab()?.takeUnless { isInactive(it, tabsDao.selectedTab()?.tabId) }
+    }
 
-    override val flowLastAccessedTab: Flow<TabEntity?> = tabsDao.flowLastAccessedTab()
-        .distinctUntilChanged()
+    override val flowLastAccessedTab: Flow<TabEntity?> =
+        combine(tabsDao.flowLastAccessedTab(), flowActiveTabs) { lastAccessedTab, activeTabs ->
+            lastAccessedTab?.takeIf { tab -> activeTabs.any { it.tabId == tab.tabId } }
+        }.distinctUntilChanged()
 
     override suspend fun select(tabId: String) {
         databaseExecutor().scheduleDirect {

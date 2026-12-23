@@ -55,6 +55,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.time.LocalDateTime
 
 @RunWith(AndroidJUnit4::class)
 class ShowOnAppLaunchOptionHandlerImplTest {
@@ -1208,6 +1209,8 @@ class ShowOnAppLaunchOptionHandlerImplTest {
             it.map { (id, url) -> TabEntity(tabId = id.toString(), url = url, position = id) }
         }
 
+        override val flowActiveTabs: Flow<List<TabEntity>> get() = flowTabs
+
         override val liveTabs: LiveData<List<TabEntity>>
             get() = TODO("Not yet implemented")
         override val childClosedTabs: SharedFlow<String>
@@ -1291,6 +1294,14 @@ class ShowOnAppLaunchOptionHandlerImplTest {
         }
 
         override suspend fun purgeDeletableTabs() {
+            TODO("Not yet implemented")
+        }
+
+        override suspend fun purgeDeletableTabs(tabIds: List<String>): List<String> {
+            TODO("Not yet implemented")
+        }
+
+        override suspend fun deleteTabsLastUsedBefore(cutoff: LocalDateTime): List<String> {
             TODO("Not yet implemented")
         }
 
