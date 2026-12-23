@@ -1379,6 +1379,9 @@ class TabSwitcherViewModelTest {
         verify(mockDuckAiAskActions).askAboutTabs(listOf("1"), DuckChatEntryPoint.TAB_SWITCHER_LONG_PRESS)
         verify(mockCommandObserver).onChanged(commandCaptor.capture())
         assertEquals(Command.Close, commandCaptor.lastValue)
+        val params = mapOf("surface" to "tab_long_press")
+        verify(mockPixel).fire(AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_CLICKED, params)
+        verify(mockPixel).fire(AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_CLICKED_DAILY, params, type = Daily())
     }
 
     @Test
@@ -1425,8 +1428,9 @@ class TabSwitcherViewModelTest {
         testee.onSelectionModeRequested()
         testee.onAskAboutSelectedTabs()
 
-        verify(mockPixel).fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_ASK_DUCK_AI)
-        verify(mockPixel).fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_ASK_DUCK_AI_DAILY, type = Daily())
+        val params = mapOf("surface" to "more")
+        verify(mockPixel).fire(AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_CLICKED, params)
+        verify(mockPixel).fire(AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_CLICKED_DAILY, params, type = Daily())
     }
 
     @Test

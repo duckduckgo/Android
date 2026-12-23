@@ -465,8 +465,7 @@ class TabSwitcherViewModel @Inject constructor(
     }
 
     fun onAskAboutSelectedTabs() {
-        pixel.fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_ASK_DUCK_AI)
-        pixel.fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_ASK_DUCK_AI_DAILY, type = Daily())
+        fireAskDuckAiPixels(AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_CLICKED, AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_CLICKED_DAILY, AskDuckAiMenu.MORE)
 
         (viewState.value.mode as? Selection)?.let { mode ->
             askAboutTabs(mode.selectedTabs, DuckChatEntryPoint.TAB_SWITCHER_SELECT_MODE)
@@ -590,10 +589,17 @@ class TabSwitcherViewModel @Inject constructor(
         if (longPressMenuShowsAskDuckAi) fireAskDuckAiShownPixels(AskDuckAiMenu.TAB_LONG_PRESS)
     }
 
-    private fun fireAskDuckAiShownPixels(menu: AskDuckAiMenu) {
+    private fun fireAskDuckAiShownPixels(menu: AskDuckAiMenu) =
+        fireAskDuckAiPixels(AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_SHOWN, AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_SHOWN_DAILY, menu)
+
+    private fun fireAskDuckAiPixels(
+        pixelName: AppPixelName,
+        dailyPixelName: AppPixelName,
+        menu: AskDuckAiMenu,
+    ) {
         val params = mapOf("surface" to menu.pixelValue)
-        pixel.fire(AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_SHOWN, params)
-        pixel.fire(AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_SHOWN_DAILY, params, type = Daily())
+        pixel.fire(pixelName, params)
+        pixel.fire(dailyPixelName, params, type = Daily())
     }
 
     private enum class AskDuckAiMenu(val pixelValue: String) {
@@ -611,7 +617,14 @@ class TabSwitcherViewModel @Inject constructor(
         when (action) {
             TabContextMenuAction.SHARE -> shareTabs(listOf(tab))
             TabContextMenuAction.BOOKMARK -> command.value = BookmarkTabsRequest(listOf(tabId))
-            TabContextMenuAction.ASK_ABOUT_PAGE -> askAboutTabs(listOf(tabId), DuckChatEntryPoint.TAB_SWITCHER_LONG_PRESS)
+            TabContextMenuAction.ASK_ABOUT_PAGE -> {
+                fireAskDuckAiPixels(
+                    AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_CLICKED,
+                    AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_CLICKED_DAILY,
+                    AskDuckAiMenu.TAB_LONG_PRESS,
+                )
+                askAboutTabs(listOf(tabId), DuckChatEntryPoint.TAB_SWITCHER_LONG_PRESS)
+            }
             TabContextMenuAction.SELECT -> _viewState.update { it.copy(mode = Selection(selectedTabs = listOf(tabId))) }
             TabContextMenuAction.CLOSE -> onTabCloseInNormalModeRequested(tab, firesClosePixel = false)
             TabContextMenuAction.CLOSE_OTHERS -> closeOtherTabs(listOf(tabId))
