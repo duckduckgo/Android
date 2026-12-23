@@ -89,6 +89,7 @@ private const val ARG_ORIGIN = "origin"
 private const val ARG_TAB_ID = "tabId"
 private const val ARG_SELECTED_CHAT_URLS = "selectedChatUrls"
 private const val ARG_CHAT_URL = "chatUrl"
+private const val ARG_INACTIVE_TAB_IDS = "inactiveTabIds"
 internal const val ORIGIN_BROWSER = "Browser"
 internal const val ORIGIN_SETTINGS = "Settings"
 internal const val ORIGIN_TAB_SWITCHER = "TabSwitcher"
@@ -96,6 +97,7 @@ internal const val ORIGIN_DUCK_AI_CONTEXTUAL_CHAT = "DuckAiContextualChat"
 internal const val ORIGIN_HATCH = "Hatch"
 internal const val ORIGIN_CHAT_HISTORY = "ChatHistory"
 internal const val ORIGIN_CHAT_AUTOCOMPLETE = "ChatAutocomplete"
+internal const val ORIGIN_INACTIVE_TABS = "InactiveTabs"
 private const val ICON_PLACEHOLDER = "\uFFFC"
 
 @InjectWith(FragmentScope::class)
@@ -223,6 +225,7 @@ class SingleTabFireDialog : BottomSheetDialogFragment(), FireDialog {
         when (arguments?.getString(ARG_ORIGIN)) {
             ORIGIN_CHAT_HISTORY -> viewModel.onDeleteSelectedChatsClicked()
             ORIGIN_CHAT_AUTOCOMPLETE -> viewModel.onDeleteSingleChatClicked()
+            ORIGIN_INACTIVE_TABS -> viewModel.onCancel()
             else -> viewModel.onDeleteAllClicked()
         }
     }
@@ -523,6 +526,9 @@ class SingleTabFireDialog : BottomSheetDialogFragment(), FireDialog {
                     FireDialogProvider.FireDialogOrigin.Browser
                 }
             }
+            ORIGIN_INACTIVE_TABS -> {
+                FireDialogProvider.FireDialogOrigin.InactiveTabs(arguments?.getStringArrayList(ARG_INACTIVE_TAB_IDS).orEmpty())
+            }
             else -> FireDialogProvider.FireDialogOrigin.Browser
         }
     }
@@ -536,6 +542,7 @@ class SingleTabFireDialog : BottomSheetDialogFragment(), FireDialog {
                     ARG_SELECTED_CHAT_URLS to (origin as? FireDialogProvider.FireDialogOrigin.ChatHistory)
                         ?.selectedChatUrls?.let { ArrayList(it) },
                     ARG_CHAT_URL to (origin as? FireDialogProvider.FireDialogOrigin.ChatAutocomplete)?.chatUrl,
+                    ARG_INACTIVE_TAB_IDS to (origin as? FireDialogProvider.FireDialogOrigin.InactiveTabs)?.tabIds?.let { ArrayList(it) },
                 )
             }
         }
@@ -548,6 +555,7 @@ class SingleTabFireDialog : BottomSheetDialogFragment(), FireDialog {
             is FireDialogProvider.FireDialogOrigin.Hatch -> ORIGIN_HATCH
             is FireDialogProvider.FireDialogOrigin.ChatHistory -> ORIGIN_CHAT_HISTORY
             is FireDialogProvider.FireDialogOrigin.ChatAutocomplete -> ORIGIN_CHAT_AUTOCOMPLETE
+            is FireDialogProvider.FireDialogOrigin.InactiveTabs -> ORIGIN_INACTIVE_TABS
         }
     }
 }

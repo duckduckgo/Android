@@ -78,5 +78,12 @@ interface FireDialogProvider {
          * @property chatUrl The chat URL to clear on confirm.
          */
         data class ChatAutocomplete(val chatUrl: String) : FireDialogOrigin()
+
+        /**
+         * Inactive tabs, from the tab switcher or the Inactive Tabs screen. Scopes the clear to [tabIds].
+         *
+         * @property tabIds The ids of the tabs to delete, with their site data, on confirm.
+         */
+        data class InactiveTabs(val tabIds: List<String>) : FireDialogOrigin()
     }
 }
