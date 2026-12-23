@@ -267,6 +267,19 @@ class RealDuckChatPixelsAttachmentsTest {
     }
 
     @Test
+    fun whenTabAttachedFromAMentionThenSourceParam() = runTest {
+        testee.fireTabAttached(TabAttachmentSource.MENTION, DuckChatPixelSurface.DUCK_AI)
+
+        val params = mapOf("source" to "mention", "surface" to "duck_ai")
+        verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_ATTACHED_COUNT, parameters = params)
+        verify(pixel).fire(
+            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_ATTACHED_DAILY,
+            parameters = params,
+            type = Pixel.PixelType.Daily(),
+        )
+    }
+
+    @Test
     fun whenTabRemovedThenCountAndDaily() = runTest {
         testee.fireTabRemoved(DuckChatPixelSurface.DUCK_AI)
 
@@ -316,6 +329,19 @@ class RealDuckChatPixelsAttachmentsTest {
                 type = Pixel.PixelType.Daily(),
             )
         }
+    }
+
+    @Test
+    fun whenTabPickerShownFromAMentionThenSourceParam() = runTest {
+        testee.fireTabPickerShown(TabPickerSource.MENTION, DuckChatPixelSurface.DUCK_AI)
+
+        val params = mapOf("source" to "mention", "surface" to "duck_ai")
+        verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_PICKER_SHOWN_COUNT, parameters = params)
+        verify(pixel).fire(
+            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_PICKER_SHOWN_DAILY,
+            parameters = params,
+            type = Pixel.PixelType.Daily(),
+        )
     }
 
     @Test

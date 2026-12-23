@@ -747,9 +747,12 @@ class AttachmentViewModel @Inject constructor(
         candidates.filter { it.tabId in selectedTabIds && it.tabId !in attachedTabIds }.forEach { attachTab(it, TabAttachmentSource.TAB_PICKER) }
     }
 
-    fun attachTab(attachment: TabAttachment, source: TabAttachmentSource) {
-        val inputTabId = tabAttachmentsTabId ?: return
-        if (tabAttachmentRepository.add(inputTabId, attachment)) duckChatPixels.fireTabAttached(source, surface.value)
+    /** @return false when the tab was refused: no input is bound, the tab is already attached or the limit is reached. */
+    fun attachTab(attachment: TabAttachment, source: TabAttachmentSource): Boolean {
+        val inputTabId = tabAttachmentsTabId ?: return false
+        val attached = tabAttachmentRepository.add(inputTabId, attachment)
+        if (attached) duckChatPixels.fireTabAttached(source, surface.value)
+        return attached
     }
 
     fun removeTabAttachment(tabId: String) {

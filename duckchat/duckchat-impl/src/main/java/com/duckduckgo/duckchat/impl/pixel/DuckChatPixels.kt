@@ -124,10 +124,12 @@ enum class PageContextErrorShown(val error: String, val outcome: String?) {
 
 enum class TabAttachmentSource(val pixelValue: String) {
     TAB_PICKER("tab_picker"),
+    MENTION("mention"),
 }
 
 enum class TabPickerSource(val pixelValue: String) {
     TAB_PICKER("tab_picker"),
+    MENTION("mention"),
 }
 
 enum class TabSubmissionOutcome(val pixelValue: String) {
