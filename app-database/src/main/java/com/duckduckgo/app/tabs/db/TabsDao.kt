@@ -34,7 +34,9 @@ typealias IsTabInactive = (tab: TabEntity, selectedTabId: String?) -> Boolean
 
 private val noTabIsInactive: IsTabInactive = { _, _ -> false }
 
-private val mostRecentlyUsedFirst = compareByDescending<TabEntity, LocalDateTime?>(nullsFirst()) { it.lastAccessTime }
+/** A tab opened in the background has a last access time without ever having been used, so it comes last like a tab with no time. */
+private val mostRecentlyUsedFirst =
+    compareByDescending<TabEntity, LocalDateTime?>(nullsFirst()) { tab -> tab.lastAccessTime.takeIf { tab.viewed } }
 
 private const val MAX_QUERY_VARIABLES = 900
 

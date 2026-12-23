@@ -125,6 +125,37 @@ class InactiveTabsRepositoryTest {
     }
 
     @Test
+    fun whenSelectedTabClosedThenTabOpenedInTheBackgroundIsNotPreferredOverAUsedOne() = runTest {
+        givenTabs(
+            inactive("next"),
+            active("background").copy(viewed = false),
+            active("used", daysAgo = 5),
+            active("closed"),
+            selected = "closed",
+        )
+
+        repository.delete(tab("closed"))
+
+        assertEquals("used", selectedTabId())
+    }
+
+    @Test
+    fun whenOnlyNeverViewedActiveTabsLeftThenFirstByPositionIsSelected() = runTest {
+        givenTabs(
+            inactive("next"),
+            active("first", daysAgo = 5).copy(viewed = false),
+            neverUsed("second"),
+            active("third").copy(viewed = false),
+            active("closed"),
+            selected = "closed",
+        )
+
+        repository.delete(tab("closed"))
+
+        assertEquals("first", selectedTabId())
+    }
+
+    @Test
     fun whenOnlyActiveTabsLeftHaveNoLastAccessThenFirstByPositionIsSelected() = runTest {
         givenTabs(inactive("next"), neverUsed("first"), neverUsed("second"), active("closed"), selected = "closed")
 
