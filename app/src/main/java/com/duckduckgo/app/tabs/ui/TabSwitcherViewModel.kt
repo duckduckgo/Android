@@ -171,6 +171,8 @@ class TabSwitcherViewModel @Inject constructor(
     private var isTabLongPressMenuEnabled = false
     private var isTabHeld = false
     private var isLongPressPixelPending = false
+    private var longPressMenuShowsAskDuckAi = false
+    private var isSelectionMenuShownPixelPending = false
 
     // Not injected: the actions are bound to one activity's browser mode, and this view model outlives the activity
     // that a mode toggle recreates, so it would keep asking in the mode the tab manager opened in.
@@ -213,6 +215,10 @@ class TabSwitcherViewModel @Inject constructor(
                 .collectLatest { (askActions, tabIds) ->
                     val canAsk = tabIds.isNotEmpty() && askActions.canAskAboutTabs(tabIds)
                     _viewState.update { it.copy(canAskAboutSelectedTabs = canAsk) }
+                    if (isSelectionMenuShownPixelPending) {
+                        isSelectionMenuShownPixelPending = false
+                        if (canAsk) fireAskDuckAiShownPixels(AskDuckAiMenu.MORE)
+                    }
                 }
         }
     }
@@ -567,7 +573,8 @@ class TabSwitcherViewModel @Inject constructor(
         )
     }
 
-    fun onTabContextMenuShown() {
+    fun onTabContextMenuShown(showsAskDuckAi: Boolean) {
+        longPressMenuShowsAskDuckAi = showsAskDuckAi
         // The menu opens while the tab is still held, and a drag closes it, so it only counts as used once the tab is let go without one.
         if (isTabHeld) {
             isLongPressPixelPending = true
@@ -580,6 +587,18 @@ class TabSwitcherViewModel @Inject constructor(
         val params = mapOf(Pixel.PixelParameter.BROWSER_MODE to currentMode.value.name.lowercase())
         pixel.fire(AppPixelName.TAB_MANAGER_LONG_PRESS, params)
         pixel.fire(AppPixelName.TAB_MANAGER_LONG_PRESS_DAILY, params, type = Daily())
+        if (longPressMenuShowsAskDuckAi) fireAskDuckAiShownPixels(AskDuckAiMenu.TAB_LONG_PRESS)
+    }
+
+    private fun fireAskDuckAiShownPixels(menu: AskDuckAiMenu) {
+        val params = mapOf("surface" to menu.pixelValue)
+        pixel.fire(AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_SHOWN, params)
+        pixel.fire(AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_SHOWN_DAILY, params, type = Daily())
+    }
+
+    private enum class AskDuckAiMenu(val pixelValue: String) {
+        TAB_LONG_PRESS("tab_long_press"),
+        MORE("more"),
     }
 
     fun onTabContextMenuItemClicked(
@@ -754,6 +773,8 @@ class TabSwitcherViewModel @Inject constructor(
 
     fun onMenuOpened() {
         if (viewState.value.mode is Selection) {
+            // The menu checks the selection again as it opens, so whether it shows Ask Duck.ai is known once that check finishes.
+            isSelectionMenuShownPixelPending = true
             selectionMenuOpens.tryEmit(Unit)
             pixel.fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_PRESSED)
         } else {

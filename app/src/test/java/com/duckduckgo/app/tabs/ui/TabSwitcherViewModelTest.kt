@@ -1266,7 +1266,7 @@ class TabSwitcherViewModelTest {
     @Test
     fun whenTabContextMenuShownWhileTabHeldThenLongPressPixelsWaitForTheRelease() = runTest {
         testee.onTabDraggingStarted()
-        testee.onTabContextMenuShown()
+        testee.onTabContextMenuShown(showsAskDuckAi = false)
 
         verify(mockPixel, never()).fire(eq(AppPixelName.TAB_MANAGER_LONG_PRESS), any(), any(), any())
 
@@ -1281,7 +1281,7 @@ class TabSwitcherViewModelTest {
     fun whenTabContextMenuShownAfterTabReleasedThenLongPressPixelsSent() = runTest {
         testee.onTabDraggingStarted()
         testee.onTabDraggingFinished()
-        testee.onTabContextMenuShown()
+        testee.onTabContextMenuShown(showsAskDuckAi = false)
 
         val params = mapOf(Pixel.PixelParameter.BROWSER_MODE to "regular")
         verify(mockPixel).fire(AppPixelName.TAB_MANAGER_LONG_PRESS, params)
@@ -1293,7 +1293,7 @@ class TabSwitcherViewModelTest {
         givenTabLongPressMenuEnabled(true)
 
         testee.onTabDraggingStarted()
-        testee.onTabContextMenuShown()
+        testee.onTabContextMenuShown(showsAskDuckAi = false)
         testee.onTabDragged()
         testee.onTabDraggingFinished()
 
@@ -1304,11 +1304,34 @@ class TabSwitcherViewModelTest {
     @Test
     fun whenTabReleasedTwiceThenLongPressPixelsSentOnce() = runTest {
         testee.onTabDraggingStarted()
-        testee.onTabContextMenuShown()
+        testee.onTabContextMenuShown(showsAskDuckAi = false)
         testee.onTabDraggingFinished()
         testee.onTabDraggingFinished()
 
         verify(mockPixel, times(1)).fire(eq(AppPixelName.TAB_MANAGER_LONG_PRESS), any(), any(), any())
+    }
+
+    @Test
+    fun whenTabContextMenuWithAskDuckAiShownThenAskDuckAiShownPixelsSentOnRelease() = runTest {
+        testee.onTabDraggingStarted()
+        testee.onTabContextMenuShown(showsAskDuckAi = true)
+
+        verify(mockPixel, never()).fire(eq(AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_SHOWN), any(), any(), any())
+
+        testee.onTabDraggingFinished()
+
+        val params = mapOf("surface" to "tab_long_press")
+        verify(mockPixel).fire(AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_SHOWN, params)
+        verify(mockPixel).fire(AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_SHOWN_DAILY, params, type = Daily())
+    }
+
+    @Test
+    fun whenTabContextMenuWithoutAskDuckAiShownThenAskDuckAiShownPixelNotSent() = runTest {
+        testee.onTabDraggingStarted()
+        testee.onTabDraggingFinished()
+        testee.onTabContextMenuShown(showsAskDuckAi = false)
+
+        verify(mockPixel, never()).fire(eq(AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_SHOWN), any(), any(), any())
     }
 
     @Test
@@ -1429,6 +1452,30 @@ class TabSwitcherViewModelTest {
         testee.onTabSelected("1")
         assertFalse(testee.viewState.value.dynamicInterface.isAskAboutSelectedTabsVisible)
         verify(mockDuckAiAskActions).canAskAboutTabs(listOf("2", "1"))
+    }
+
+    @Test
+    fun whenSelectionMenuOpensWithAskDuckAiThenAskDuckAiShownPixelsSent() = runTest {
+        givenTabsCanBeAskedAbout(askableTabIds = listOf("1"))
+        testee.onSelectionModeRequested()
+        testee.onTabSelected("1")
+
+        testee.onMenuOpened()
+
+        val params = mapOf("surface" to "more")
+        verify(mockPixel).fire(AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_SHOWN, params)
+        verify(mockPixel).fire(AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_SHOWN_DAILY, params, type = Daily())
+    }
+
+    @Test
+    fun whenSelectionMenuOpensWithoutAskDuckAiThenAskDuckAiShownPixelNotSent() = runTest {
+        givenTabsCanBeAskedAbout(askableTabIds = listOf("1"))
+        testee.onSelectionModeRequested()
+        testee.onTabSelected("2")
+
+        testee.onMenuOpened()
+
+        verify(mockPixel, never()).fire(eq(AppPixelName.TAB_SWITCHER_ASK_DUCK_AI_SHOWN), any(), any(), any())
     }
 
     @Test

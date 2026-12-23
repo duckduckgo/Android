@@ -1231,7 +1231,7 @@ class TabSwitcherActivity :
                 bindTabContextMenu(menu) { action -> viewModel.onTabContextMenuItemClicked(menu.tabId, action) }
                 showNextToTab(binding.root, viewHolder.itemView)
             }
-            viewModel.onTabContextMenuShown()
+            viewModel.onTabContextMenuShown(showsAskDuckAi = menu.showAskAboutPage)
         }
         return true
     }
