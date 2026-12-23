@@ -260,7 +260,9 @@ ensure_unlocked() {
   a shell wm dismiss-keyguard   # enough for a lock screen without a PIN; with one, it opens the PIN pad
   keyguard_gone 2 && { echo "unlocked $(serial)"; return 0; }
   if [[ "$(serial)" == emulator-* && -n "$VERIFY_EMULATOR_PIN" ]]; then
-    a shell input text "$VERIFY_EMULATOR_PIN"
+    local rc=0   # not a(): it logs the full command, and ui.log is published
+    "$ADB" -s "$(serial)" shell input text "$VERIFY_EMULATOR_PIN" || rc=$?
+    uilog "adb shell input text <VERIFY_EMULATOR_PIN>" "$rc"
     a shell input keyevent KEYCODE_ENTER
     keyguard_gone 15 && { echo "unlocked $(serial) with VERIFY_EMULATOR_PIN"; return 0; }
     die "$(serial) is locked and VERIFY_EMULATOR_PIN didn't open it: ask the user to unlock it in the emulator window (or fix VERIFY_EMULATOR_PIN), then run the command again"
