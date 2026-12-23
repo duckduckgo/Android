@@ -14,7 +14,7 @@
   ~ limitations under the License.
   -->
 
-<com.duckduckgo.savedsites.impl.bookmarks.EmptyHintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -24,7 +24,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:layout_marginTop="@dimen/savedSiteEmptyHintOffset"
+        android:layout_marginTop="-56dp"
         android:paddingStart="@dimen/keyline_4"
         android:paddingEnd="@dimen/keyline_4">
 
@@ -78,4 +78,4 @@
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
-</com.duckduckgo.savedsites.impl.bookmarks.EmptyHintLayout>
+</FrameLayout>

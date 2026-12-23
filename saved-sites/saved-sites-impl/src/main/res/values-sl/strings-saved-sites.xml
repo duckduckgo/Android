@@ -93,7 +93,7 @@
     <string name="deleteBookmark" instruction="%1$s is the bookmark name">"Želite izbrisati zaznamek %1$s?"</string>
     <string name="addToFavorites">Dodaj med priljubljene</string>
     <string name="editBookmark">Uredi zaznamek</string>
-    <string name="importBookmarksDescription">Če so zaznamki shranjeni v drugem brskalniku, jih lahko uvozite v DuckDuckGo.</string>
+    <string name="importBookmarksDescription">Če so zaznamki shranjeni v drugem brskalniku, jih lahko\nuvozite v DuckDuckGo.</string>
     <string name="importBookmarks">Uvoz zaznamkov</string>
     <string name="noResultsFor" instruction="%1$s is the search term">Ni rezultatov za »%1$s«</string>
     <string name="removeFromFavorites">Odstranitev iz priljubljenih</string>

@@ -63,6 +63,7 @@ class CardsListRemoteMessageView @JvmOverloads constructor(
 
     var listener: CardsListRemoteMessageListener? = null
     var messageId: String? = null
+    var launchedFromSettings: Boolean = false
 
     /**
      * Insets the content clear of the system bars while the full-bleed background still reaches every edge
@@ -81,7 +82,7 @@ class CardsListRemoteMessageView @JvmOverloads constructor(
         val coroutineScope = findViewTreeLifecycleOwner()?.lifecycleScope
 
         setupUi()
-        viewModel.init(messageId)
+        viewModel.init(messageId, launchedFromSettings)
 
         conflatedStateJob += viewModel.viewState
             .onEach { render(it) }

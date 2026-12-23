@@ -210,10 +210,7 @@ class BookmarksActivity : DuckDuckGoActivity(), BookmarksScreenPromotionPlugin.C
         searchBar.bindIncognitoKeyboard { incognitoKeyboard.shouldRequestIncognitoKeyboard(browserMode) }
         configureImportBookmarksDialog()
 
-        // an active search loads all the bookmarks when it is restored
-        if (savedInstanceState?.containsKey(KEY_SEARCH_QUERY) != true) {
-            viewModel.fetchBookmarksAndFolders(getParentFolderId())
-        }
+        viewModel.fetchBookmarksAndFolders(getParentFolderId())
     }
 
     private fun configureEdgeToEdgeInsets() {
@@ -482,22 +479,14 @@ class BookmarksActivity : DuckDuckGoActivity(), BookmarksScreenPromotionPlugin.C
 
     private fun observeItemsToDisplay() {
         viewModel.itemsToDisplay.filterNotNull().onEach { items ->
-            if (bookmarksAdapter.isInSearchMode && searchBar.query.isNotEmpty()) {
-                searchListener.onQueryTextChange(searchBar.query)
-            } else {
-                showItems(items)
-            }
+            bookmarksAdapter.setItems(
+                items,
+                showEmptyHint = items.isEmpty() && getParentFolderId() == SavedSitesNames.BOOKMARKS_ROOT,
+                showEmptySearchHint = false,
+                detectMoves = true,
+            )
             exportMenuItem?.isEnabled = items.isNotEmpty()
         }.launchIn(lifecycleScope)
-    }
-
-    private fun showItems(items: List<BookmarksAdapter.BookmarksItemTypes>) {
-        bookmarksAdapter.setItems(
-            items,
-            showEmptyHint = items.isEmpty() && getParentFolderId() == SavedSitesNames.BOOKMARKS_ROOT,
-            showEmptySearchHint = false,
-            detectMoves = true,
-        )
     }
 
     private fun showFaviconsPrompt() {
@@ -591,7 +580,7 @@ class BookmarksActivity : DuckDuckGoActivity(), BookmarksScreenPromotionPlugin.C
     }
 
     private fun initializeSearchBar() {
-        searchListener = BookmarksQueryListener(viewModel, bookmarksAdapter, dispatchers, ::showItems)
+        searchListener = BookmarksQueryListener(viewModel, bookmarksAdapter, dispatchers)
         if (bookmarksSortingFeature.self().isEnabled()) {
             binding.searchMenu.setOnClickListener {
                 showSearchBar()
@@ -785,19 +774,8 @@ class BookmarksActivity : DuckDuckGoActivity(), BookmarksScreenPromotionPlugin.C
         )
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        if (searchBar.isVisible) {
-            outState.putString(KEY_SEARCH_QUERY, searchBar.query)
-        }
-    }
-
     override fun onRestoreInstanceState(savedInstanceState: Bundle) {
         super.onRestoreInstanceState(savedInstanceState)
-        savedInstanceState.getString(KEY_SEARCH_QUERY)?.let { query ->
-            showSearchBar()
-            searchBar.query = query
-        }
         with(supportFragmentManager) {
             findFragmentByTag(EDIT_BOOKMARK_FRAGMENT_TAG)?.let { dialog ->
                 (dialog as EditSavedSiteDialogFragment).listener = viewModel
@@ -961,7 +939,6 @@ class BookmarksActivity : DuckDuckGoActivity(), BookmarksScreenPromotionPlugin.C
         private const val EDIT_BOOKMARK_FOLDER_FRAGMENT_TAG = "EDIT_BOOKMARK_FOLDER"
 
         private const val KEY_BOOKMARK_FOLDER_NAME = "KEY_BOOKMARK_FOLDER_NAME"
-        private const val KEY_SEARCH_QUERY = "KEY_SEARCH_QUERY"
 
         private const val IMPORT_BOOKMARKS_REQUEST_CODE = 111
         private const val EXPORT_BOOKMARKS_REQUEST_CODE = 112

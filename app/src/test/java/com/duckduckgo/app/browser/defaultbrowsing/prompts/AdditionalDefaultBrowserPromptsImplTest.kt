@@ -44,6 +44,7 @@ import com.duckduckgo.app.pixels.AppPixelName.SET_AS_DEFAULT_PROMPT_DO_NOT_ASK_A
 import com.duckduckgo.app.pixels.AppPixelName.SET_AS_DEFAULT_PROMPT_IMPRESSION
 import com.duckduckgo.app.pixels.AppPixelName.SET_AS_DEFAULT_SYSTEM_DIALOG_CLICK
 import com.duckduckgo.app.statistics.pixels.Pixel
+import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutExperimentMetrics
 import com.duckduckgo.browser.api.UserBrowserProperties
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DispatcherProvider
@@ -121,6 +122,8 @@ class AdditionalDefaultBrowserPromptsImplTest {
     @Mock private lateinit var nextStepsSetAsDefaultPromptMetricsMock: NextStepsSetAsDefaultPromptMetrics
 
     @Mock private lateinit var nextStepsMock: NextSteps
+
+    @Mock private lateinit var youTubeShortcutExperimentMetricsMock: YouTubeShortcutExperimentMetrics
 
     private lateinit var dataStoreMock: DefaultBrowserPromptsDataStore
 
@@ -996,6 +999,15 @@ class AdditionalDefaultBrowserPromptsImplTest {
     }
 
     @Test
+    fun `if message dialog confirmation clicked, then report the youtube shortcut prompt cta tapped metric`() = runTest {
+        val testee = createTestee()
+
+        testee.onMessageDialogConfirmationButtonClicked()
+
+        verify(youTubeShortcutExperimentMetricsMock).onPromptCtaTapped()
+    }
+
+    @Test
     fun `if menu item clicked, then send a pixel`() = runTest {
         val expectedParams = mapOf(
             PIXEL_PARAM_KEY_STAGE to "stage_1",
@@ -1061,6 +1073,7 @@ class AdditionalDefaultBrowserPromptsImplTest {
         nextStepsSetAsDefaultPromptMetrics = nextStepsSetAsDefaultPromptMetricsMock,
         nextSteps = nextStepsMock,
         migratedInstallCleanup = migratedInstallCleanup,
+        youTubeShortcutExperimentMetrics = youTubeShortcutExperimentMetricsMock,
         moshi = moshi,
     )
 

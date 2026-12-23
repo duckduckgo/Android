@@ -87,7 +87,7 @@
     <string name="deleteBookmark" instruction="%1$s is the bookmark name">"Eliminare segnalibro %1$s?"</string>
     <string name="addToFavorites">Aggiungi ai Preferiti</string>
     <string name="editBookmark">Modifica segnalibro</string>
-    <string name="importBookmarksDescription">Se i segnalibri vengono salvati in un altro browser, è possibile importarli in DuckDuckGo.</string>
+    <string name="importBookmarksDescription">Se i segnalibri vengono salvati in un altro browser,\nè possibile importarli in DuckDuckGo.</string>
     <string name="importBookmarks">Importa segnalibri</string>
     <string name="noResultsFor" instruction="%1$s is the search term">Nessun risultato per \"%1$s\"</string>
     <string name="removeFromFavorites">Rimuovi dai preferiti</string>

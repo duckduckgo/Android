@@ -21,6 +21,8 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.duckduckgo.widget.SearchWidget
+import com.duckduckgo.widget.SearchWidgetLight
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -64,6 +66,23 @@ class AppWidgetCapabilitiesTest {
         givenProvider(DUCK_AI_PROVIDER, placedIds = intArrayOf(7))
 
         assertTrue(testee.hasInstalledWidgets)
+    }
+
+    @Test
+    fun whenOnlyAnotherProviderHasPlacedWidgetThenGivenProvidersHaveNone() {
+        givenProvider(SearchWidget::class.java.name, placedIds = intArrayOf())
+        givenProvider(SearchWidgetLight::class.java.name, placedIds = intArrayOf())
+        givenProvider(DUCK_AI_PROVIDER, placedIds = intArrayOf(7))
+
+        assertFalse(testee.hasInstalledWidgets(listOf(SearchWidget::class.java, SearchWidgetLight::class.java)))
+    }
+
+    @Test
+    fun whenOneOfGivenProvidersHasPlacedWidgetThenTheyHaveInstalledWidgets() {
+        givenProvider(SearchWidget::class.java.name, placedIds = intArrayOf())
+        givenProvider(SearchWidgetLight::class.java.name, placedIds = intArrayOf(7))
+
+        assertTrue(testee.hasInstalledWidgets(listOf(SearchWidget::class.java, SearchWidgetLight::class.java)))
     }
 
     private fun givenProvider(

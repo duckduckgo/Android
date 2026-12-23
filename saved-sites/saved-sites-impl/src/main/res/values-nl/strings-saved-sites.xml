@@ -87,7 +87,7 @@
     <string name="deleteBookmark" instruction="%1$s is the bookmark name">"Bladwijzer '%1$s' verwijderen?"</string>
     <string name="addToFavorites">Toevoegen aan favorieten</string>
     <string name="editBookmark">Bladwijzer bewerken</string>
-    <string name="importBookmarksDescription">Als je bladwijzers in een andere browser zijn opgeslagen, kun je ze in DuckDuckGo importeren.</string>
+    <string name="importBookmarksDescription">Als je bladwijzers in een andere browser zijn opgeslagen,\nkun je ze in DuckDuckGo importeren.</string>
     <string name="importBookmarks">Bladwijzers importeren</string>
     <string name="noResultsFor" instruction="%1$s is the search term">Geen resultaten voor \'%1$s\'</string>
     <string name="removeFromFavorites">Verwijderen uit favorieten</string>

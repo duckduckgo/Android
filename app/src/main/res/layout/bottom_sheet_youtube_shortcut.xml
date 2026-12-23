@@ -32,7 +32,8 @@
         android:id="@+id/youTubeShortcutScroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:clipToPadding="false">
+        android:clipToPadding="false"
+        android:defaultFocusHighlightEnabled="false">
 
         <LinearLayout
             android:id="@+id/youTubeShortcutContent"

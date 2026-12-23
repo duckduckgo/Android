@@ -90,7 +90,7 @@
     <string name="deleteBookmark" instruction="%1$s is the bookmark name">"Dzēst grāmatzīmi %1$s?"</string>
     <string name="addToFavorites">Pievienot izlasei</string>
     <string name="editBookmark">Rediģēt grāmatzīmi</string>
-    <string name="importBookmarksDescription">Ja tavas grāmatzīmes ir saglabātas citā pārlūkā, vari tās importēt DuckDuckGo.</string>
+    <string name="importBookmarksDescription">Ja tavas grāmatzīmes ir saglabātas citā pārlūkā,\nvari tās importēt DuckDuckGo.</string>
     <string name="importBookmarks">Importēt grāmatzīmes</string>
     <string name="noResultsFor" instruction="%1$s is the search term">Vaicājumam “%1$s” nav rezultātu</string>
     <string name="removeFromFavorites">Noņemt no izlases</string>

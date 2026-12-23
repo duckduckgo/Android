@@ -16,5 +16,4 @@
 
 <resources>
     <dimen name="savedSitesBottomSheetMaxWidth">480dp</dimen>
-    <dimen name="savedSiteEmptyHintOffset">0dp</dimen>
 </resources>

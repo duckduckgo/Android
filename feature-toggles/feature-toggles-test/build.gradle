@@ -25,6 +25,7 @@ dependencies {
     api project(':feature-toggles-api')
 
     implementation project(':feature-toggles-internal-api')
+    implementation project(':url-test')
     implementation KotlinX.coroutines.core
 }
 

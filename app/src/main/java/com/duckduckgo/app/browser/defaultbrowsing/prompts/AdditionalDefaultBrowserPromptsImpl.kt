@@ -45,6 +45,7 @@ import com.duckduckgo.app.onboarding.store.AppStage
 import com.duckduckgo.app.onboarding.store.UserStageStore
 import com.duckduckgo.app.pixels.AppPixelName
 import com.duckduckgo.app.statistics.pixels.Pixel
+import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutExperimentMetrics
 import com.duckduckgo.browser.api.UserBrowserProperties
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
@@ -116,6 +117,7 @@ class AdditionalDefaultBrowserPromptsImpl @Inject constructor(
     private val nextStepsSetAsDefaultPromptMetrics: NextStepsSetAsDefaultPromptMetrics,
     private val nextSteps: NextSteps,
     private val migratedInstallCleanup: MigratedInstallCleanup,
+    private val youTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics,
     moshi: Moshi,
 ) : AdditionalDefaultBrowserPrompts, ModalEvaluator, PrivacyConfigCallbackPlugin, MainProcessLifecycleObserver {
 
@@ -347,7 +349,10 @@ class AdditionalDefaultBrowserPromptsImpl @Inject constructor(
 
     override fun onMessageDialogConfirmationButtonClicked() {
         fireInteractionPixel(AppPixelName.SET_AS_DEFAULT_PROMPT_CLICK)
-        appCoroutineScope.launch { nextStepsSetAsDefaultPromptMetrics.onPromptConfirmationClicked() }
+        appCoroutineScope.launch {
+            nextStepsSetAsDefaultPromptMetrics.onPromptConfirmationClicked()
+            youTubeShortcutExperimentMetrics.onPromptCtaTapped()
+        }
         launchBestSelectionWindow(trigger = PROMPT)
     }
 

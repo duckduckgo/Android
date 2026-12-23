@@ -90,7 +90,7 @@
     <string name="deleteBookmark" instruction="%1$s is the bookmark name">"Ștergi marcajul %1$s?"</string>
     <string name="addToFavorites">Adaugă la preferințe</string>
     <string name="editBookmark">Editează marcaj</string>
-    <string name="importBookmarksDescription">Dacă marcajele tale sunt salvate într-un alt browser, le poți importa în DuckDuckGo.</string>
+    <string name="importBookmarksDescription">Dacă marcajele tale sunt salvate într-un alt browser, \nle poți importa în DuckDuckGo.</string>
     <string name="importBookmarks">Importă marcaje</string>
     <string name="noResultsFor" instruction="%1$s is the search term">Nu există rezultate pentru „%1$s”</string>
     <string name="removeFromFavorites">Elimină din favorite</string>

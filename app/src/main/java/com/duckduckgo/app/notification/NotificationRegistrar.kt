@@ -31,6 +31,7 @@ import com.duckduckgo.app.notification.model.SchedulableNotificationPlugin
 import com.duckduckgo.app.pixels.AppPixelName
 import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.app.statistics.pixels.Pixel
+import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutExperimentMetrics
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.plugins.PluginPoint
@@ -55,6 +56,7 @@ class NotificationRegistrar @Inject constructor(
     private val notificationPluginPoint: PluginPoint<NotificationPlugin>,
     private val appBuildConfig: AppBuildConfig,
     private val dispatcherProvider: DispatcherProvider,
+    private val youTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics,
 ) : MainProcessLifecycleObserver {
 
     object NotificationId {
@@ -124,8 +126,15 @@ class NotificationRegistrar @Inject constructor(
 
     @VisibleForTesting
     fun updateStatus(enabled: Boolean) {
+        // The stored status defaults to enabled, so a fresh install without the permission would look like a user turning notifications off.
+        val statusKnown = settingsDataStore.hasAppNotificationsStatus()
         if (settingsDataStore.appNotificationsEnabled != enabled) {
             pixel.fire(if (enabled) AppPixelName.NOTIFICATIONS_ENABLED else AppPixelName.NOTIFICATIONS_DISABLED)
+            settingsDataStore.appNotificationsEnabled = enabled
+            if (!enabled && statusKnown) {
+                appCoroutineScope.launch(dispatcherProvider.io()) { youTubeShortcutExperimentMetrics.onNotificationsDisabled() }
+            }
+        } else if (!statusKnown) {
             settingsDataStore.appNotificationsEnabled = enabled
         }
     }

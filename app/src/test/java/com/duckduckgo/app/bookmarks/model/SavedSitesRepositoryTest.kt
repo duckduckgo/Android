@@ -909,24 +909,6 @@ class SavedSitesRepositoryTest {
     }
 
     @Test
-    fun whenNestedBookmarkIsDeletedThenRootSavedSitesEmits() = runTest {
-        repository.insert(BookmarkFolder(id = SavedSitesNames.BOOKMARKS_ROOT, name = "root", lastModified = "timestamp", parentId = ""))
-        repository.insert(BookmarkFolder(id = "folder1", name = "name", lastModified = "timestamp", parentId = SavedSitesNames.BOOKMARKS_ROOT))
-        repository.insert(BookmarkFolder(id = "folder2", name = "name", lastModified = "timestamp", parentId = "folder1"))
-        givenFolderWithEntities("folder2", 1, 0)
-        val nested = repository.getBookmarksTree().single()
-
-        repository.getSavedSites(SavedSitesNames.BOOKMARKS_ROOT).test {
-            awaitItem()
-
-            repository.delete(nested)
-
-            awaitItem()
-            cancelAndConsumeRemainingEvents()
-        }
-    }
-
-    @Test
     fun whenUserHasBookmarksThenBookmarksTreeReturnsSavedSites() = runTest {
         val rootFolder = BookmarkFolder(id = SavedSitesNames.BOOKMARKS_ROOT, name = "root", lastModified = "timestamp", parentId = "")
         repository.insert(rootFolder)

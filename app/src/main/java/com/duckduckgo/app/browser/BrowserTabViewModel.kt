@@ -225,6 +225,7 @@ import com.duckduckgo.app.browser.omnibar.QueryOrigin
 import com.duckduckgo.app.browser.omnibar.QueryOrigin.FromAutocomplete
 import com.duckduckgo.app.browser.omnibar.QueryUrlPredictor
 import com.duckduckgo.app.browser.omnibar.toBrowserViewMode
+import com.duckduckgo.app.browser.pageload.PageLoadFeature
 import com.duckduckgo.app.browser.pageload.PageLoadWideEvent
 import com.duckduckgo.app.browser.pdf.CachedFileDownloader
 import com.duckduckgo.app.browser.pdf.InlinePdfHandler
@@ -336,6 +337,7 @@ import com.duckduckgo.app.trackerdetection.model.TrackingEvent
 import com.duckduckgo.app.usage.search.SearchCountDao
 import com.duckduckgo.app.youtubeshortcut.RealYouTubeShortcutPrompt.Companion.SHORTCUT_TITLE
 import com.duckduckgo.app.youtubeshortcut.RealYouTubeShortcutPrompt.Companion.SHORTCUT_URL
+import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutExperimentMetrics
 import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutPrompt
 import com.duckduckgo.autoconsent.api.AutoconsentResult
 import com.duckduckgo.autoconsent.impl.pixels.AutoConsentPixel
@@ -513,6 +515,7 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import com.duckduckgo.duckchat.api.PageContextTrigger as Trigger
 import com.duckduckgo.mobile.android.R as CommonR
@@ -651,8 +654,10 @@ class BrowserTabViewModel @Inject constructor(
     private val trackerStatsWriter: TrackerStatsWriter,
     private val suggestQueryTimingProvider: SuggestQueryTimingProvider,
     private val youTubeShortcutPrompt: YouTubeShortcutPrompt,
+    private val youTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics,
     private val duckAiAskActions: DuckAiAskActions,
     private val warningPageCallbackGuardFeature: WarningPageCallbackGuardFeature,
+    private val pageLoadFeature: PageLoadFeature,
 ) : ViewModel(),
     WebViewClientListener,
     EditSavedSiteListener,
@@ -835,6 +840,10 @@ class BrowserTabViewModel @Inject constructor(
                 siteHttpErrorHandler.assignErrorsAndClearCache(value)
             }
         }
+
+    @Volatile
+    private var batchRequestSiteUpdates = false
+    private val siteUpdateSignal = Channel<Unit>(Channel.CONFLATED)
 
     @VisibleForTesting
     internal var previousUrl: String? = null
@@ -1066,6 +1075,18 @@ class BrowserTabViewModel @Inject constructor(
                 command.value = Command.RefreshOmnibar
             }
             .launchIn(viewModelScope)
+
+        pageLoadFeature.batchRequestSiteUpdates().enabled()
+            .onEach { batchRequestSiteUpdates = it }
+            .launchIn(viewModelScope)
+
+        // Reports arriving during a publication or its delay collapse into one trailing publication.
+        viewModelScope.launch(dispatchers.main()) {
+            for (signal in siteUpdateSignal) {
+                publishSiteUpdate()
+                delay(SITE_UPDATE_INTERVAL)
+            }
+        }
     }
 
     fun loadData(
@@ -3171,7 +3192,11 @@ class BrowserTabViewModel @Inject constructor(
         logcat { "Tracker detected while on $url and the document was ${event.documentUrl}" }
         if (site?.domainMatchesUrl(event.documentUrl) == true) {
             site?.trackerDetected(event)
-            onSiteChanged()
+            if (batchRequestSiteUpdates) {
+                scheduleSiteUpdate()
+            } else {
+                onSiteChanged()
+            }
         }
         updateNetworkLeaderboard(event)
     }
@@ -3184,14 +3209,40 @@ class BrowserTabViewModel @Inject constructor(
     override fun pageHasHttpResources(page: String) {
         if (site?.domainMatchesUrl(page) == true) {
             site?.hasHttpResources = true
-            onSiteChanged()
+            if (batchRequestSiteUpdates) {
+                scheduleSiteUpdate()
+            } else {
+                onSiteChanged()
+            }
         }
     }
 
     override fun pageHasHttpResources(page: Uri) {
         if (site?.domainMatchesUrl(page) == true) {
             site?.hasHttpResources = true
-            onSiteChanged()
+            if (batchRequestSiteUpdates) {
+                scheduleSiteUpdate()
+            } else {
+                onSiteChanged()
+            }
+        }
+    }
+
+    // Batched counterpart of onSiteChanged() for request-triggered reports: publication is coalesced by the collector in init.
+    private fun scheduleSiteUpdate() {
+        httpsUpgraded = false // parity with onSiteChanged()
+        siteUpdateSignal.trySend(Unit)
+    }
+
+    // A request-interception worker can replace the site while this runs; the replacement's own onSiteChanged() publishes it.
+    private suspend fun publishSiteUpdate() {
+        val site = site ?: return
+        val privacyShield = withContext(dispatchers.io()) { site.privacyProtection() }
+        withContext(dispatchers.main()) {
+            if (site !== this@BrowserTabViewModel.site) return@withContext
+            siteLiveData.value = site
+            privacyShieldViewState.value =
+                currentPrivacyShieldState().copy(privacyShield = privacyShield, trackersBlocked = site.trackerCount)
         }
     }
 
@@ -4120,11 +4171,13 @@ class BrowserTabViewModel @Inject constructor(
         viewModelScope.launch {
             if (youTubeShortcutPrompt.claimPromptFor(url)) {
                 command.value = ShowYouTubeShortcutPrompt
+                appCoroutineScope.launch { youTubeShortcutExperimentMetrics.onPromptShown() }
             }
         }
     }
 
     fun onYouTubeShortcutAddClicked() {
+        appCoroutineScope.launch { youTubeShortcutExperimentMetrics.onPromptCtaTapped() }
         viewModelScope.launch {
             val favicon = url?.let { faviconManager.loadFromDisk(tabId = tabId, url = it) }
             command.value = AddHomeShortcut(SHORTCUT_TITLE, SHORTCUT_URL, favicon)
@@ -4327,6 +4380,7 @@ class BrowserTabViewModel @Inject constructor(
                     null
                 }
                 is SubscriptionPromoModalCta -> {
+                    appCoroutineScope.launch { youTubeShortcutExperimentMetrics.onPromptCtaTapped() }
                     viewModelScope.launch {
                         command.value = LaunchSubscription("https://duckduckgo.com/pro?origin=${cta.flow.origin}".toUri())
                     }
@@ -6561,6 +6615,7 @@ class BrowserTabViewModel @Inject constructor(
         private const val CHALLENGE_HOLD_CUTOFF_MS = 3000L
 
         private const val REFRESH_TRIGGER_DEBOUNCE_MILLIS = 200L
+        private val SITE_UPDATE_INTERVAL = 16.milliseconds
         private const val AUTOCOMPLETE_DEBOUNCE_MILLIS = 300L
 
         // Minimum progress to show web content again after decided to hide web content (possible spoofing attack).

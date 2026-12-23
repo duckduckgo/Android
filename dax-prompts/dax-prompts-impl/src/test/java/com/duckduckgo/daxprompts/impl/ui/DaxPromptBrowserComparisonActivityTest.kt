@@ -201,6 +201,7 @@ class DaxPromptBrowserComparisonActivityTest {
                             daxPromptsRepository = mock(),
                             pixel = mock(),
                             applicationContext = this@TestApplication,
+                            youTubeShortcutExperimentMetrics = mock(),
                             appBrandDesignUpdateToggles = toggles,
                         ),
                     ).also {

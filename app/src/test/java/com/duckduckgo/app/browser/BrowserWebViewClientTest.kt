@@ -195,7 +195,11 @@ class BrowserWebViewClientTest {
     private val mockAppSchemeInterceptionFeature: AppSchemeInterceptionFeature = mock()
     private val mockPageLoadTimeoutPixels: PageLoadTimeoutPixels = mock()
     private val pageLoadTimeouts = MutableSharedFlow<Event>(extraBufferCapacity = 1)
-    private val pageLoadFeature = FakeFeatureToggleFactory.create(PageLoadFeature::class.java)
+    private val batchRequestSiteUpdatesToggle: Toggle = mock()
+    private val fakePageLoadFeature = FakeFeatureToggleFactory.create(PageLoadFeature::class.java)
+    private val pageLoadFeature = object : PageLoadFeature by fakePageLoadFeature {
+        override fun batchRequestSiteUpdates(): Toggle = batchRequestSiteUpdatesToggle
+    }
     private val mockPageLoadTimeoutWatchdog: RealPageLoadTimeoutWatchdog = mock()
     private val mockPageLoadTimeoutWatchdogFactory: RealPageLoadTimeoutWatchdog.Factory = mock()
     private val appSchemeInterceptionEnabledFlow = MutableStateFlow(true)
@@ -916,6 +920,80 @@ class BrowserWebViewClientTest {
         testee.onPageStarted(webView, "about:blank", null)
 
         verify(listener).onMainFrameNavigationCommitted()
+    }
+
+    @Test
+    fun whenPageStartedThenPageLoadEventGetsTheBatchingValueFromOneRead() {
+        val mockWebView = pageLoadMockWebView()
+        whenever(batchRequestSiteUpdatesToggle.isEnabled()).thenReturn(true, false)
+
+        testee.onPageStarted(mockWebView, EXAMPLE_URL, null)
+
+        val navigationId = startedNavigationId()
+        verify(pageLoadWideEvent).onPageStarted(TAB_ID, EXAMPLE_URL, navigationId, true)
+        verify(batchRequestSiteUpdatesToggle, times(1)).isEnabled()
+    }
+
+    @Test
+    fun whenPageStartedWithBatchingOffThenPageLoadEventIsToldItIsOff() {
+        val mockWebView = pageLoadMockWebView()
+        whenever(batchRequestSiteUpdatesToggle.isEnabled()).thenReturn(false, true)
+
+        testee.onPageStarted(mockWebView, EXAMPLE_URL, null)
+
+        val navigationId = startedNavigationId()
+        verify(pageLoadWideEvent).onPageStarted(TAB_ID, EXAMPLE_URL, navigationId, false)
+    }
+
+    @Test
+    fun whenLoadRedirectsThenEachCommitReadsBatchingAgainForItsPageLoadEvent() {
+        val mockWebView = pageLoadMockWebView()
+        whenever(batchRequestSiteUpdatesToggle.isEnabled()).thenReturn(true, false)
+
+        testee.onPageStarted(mockWebView, EXAMPLE_URL, null)
+        testee.onPageStarted(mockWebView, SECOND_URL, null)
+
+        val navigationIds = startedNavigationIds(2)
+        verify(pageLoadWideEvent).onPageStarted(TAB_ID, EXAMPLE_URL, navigationIds[0], true)
+        verify(pageLoadWideEvent).onPageStarted(TAB_ID, SECOND_URL, navigationIds[1], false)
+        verify(batchRequestSiteUpdatesToggle, times(2)).isEnabled()
+    }
+
+    @Test
+    fun whenPageStartedWithoutHistoryThenPageLoadEventStillGetsTheBatchingValue() {
+        val mockWebView = pageLoadMockWebView()
+        whenever(mockWebView.safeCopyBackForwardList()).thenReturn(null)
+        whenever(batchRequestSiteUpdatesToggle.isEnabled()).thenReturn(true, false)
+
+        testee.onPageStarted(mockWebView, EXAMPLE_URL, null)
+
+        val navigationId = startedNavigationId()
+        verify(pageLoadWideEvent).onPageStarted(TAB_ID, EXAMPLE_URL, navigationId, true)
+        verify(listener, never()).pageStarted(any(), any())
+    }
+
+    @Test
+    fun whenPageStartedWithoutUrlThenPageLoadEventIsNotToldABatchingValue() {
+        val mockWebView = pageLoadMockWebView()
+        whenever(batchRequestSiteUpdatesToggle.isEnabled()).thenReturn(true, false)
+
+        testee.onPageStarted(mockWebView, null, null)
+
+        verify(pageLoadWideEvent, never()).onPageStarted(any(), any(), any(), any())
+    }
+
+    @Test
+    fun whenPageStartedIsInterceptedAsAppSchemeThenPageLoadEventIsNotToldABatchingValue() {
+        val intentUrl = "intent://open/#Intent;scheme=myapp;package=com.example;end"
+        val urlType = SpecialUrlDetector.UrlType.NonHttpAppLink(intentUrl, Intent(), null)
+        whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any())).thenReturn(urlType)
+        whenever(listener.handleNonHttpAppLink(any(), any())).thenReturn(true)
+        whenever(listener.getCurrentTabId()).thenReturn(TAB_ID)
+        whenever(batchRequestSiteUpdatesToggle.isEnabled()).thenReturn(true)
+
+        testee.onPageStarted(webView, intentUrl, null)
+
+        verify(pageLoadWideEvent, never()).onPageStarted(any(), any(), any(), any())
     }
 
     @Test
@@ -2558,7 +2636,7 @@ class BrowserWebViewClientTest {
         whenever(mockWebView.settings).thenReturn(mock())
         whenever(listener.getCurrentTabId()).thenReturn(tabId)
         testee.onPageStarted(mockWebView, EXAMPLE_URL, null)
-        verify(pageLoadWideEvent).onPageStarted(eq(tabId), eq(EXAMPLE_URL), any())
+        verify(pageLoadWideEvent).onPageStarted(eq(tabId), eq(EXAMPLE_URL), any(), any())
     }
 
     @Test
@@ -2576,7 +2654,7 @@ class BrowserWebViewClientTest {
 
         assertEquals(1, pluginsStartedWhenRecorded)
         val navigationId = argumentCaptor<Long>()
-        verify(pageLoadWideEvent).onPageStarted(eq(tabId), eq(EXAMPLE_URL), navigationId.capture())
+        verify(pageLoadWideEvent).onPageStarted(eq(tabId), eq(EXAMPLE_URL), navigationId.capture(), any())
         inOrder(pageLoadWideEvent, listener).apply {
             verify(pageLoadWideEvent).onContentScopeExperimentsResolved(tabId, navigationId.firstValue)
             verify(listener).pageStarted(any(), any())
@@ -2613,7 +2691,7 @@ class BrowserWebViewClientTest {
         testee.onPageStarted(mockWebView, EXAMPLE_URL, null)
 
         val navigationIds = argumentCaptor<Long>()
-        verify(pageLoadWideEvent, times(2)).onPageStarted(eq(tabId), eq(EXAMPLE_URL), navigationIds.capture())
+        verify(pageLoadWideEvent, times(2)).onPageStarted(eq(tabId), eq(EXAMPLE_URL), navigationIds.capture(), any())
         assertNotEquals(navigationIds.firstValue, navigationIds.secondValue)
         verify(pageLoadWideEvent).onJsInjectionComplete(tabId, navigationIds.firstValue)
         verify(pageLoadWideEvent).onJsInjectionComplete(tabId, navigationIds.secondValue)
@@ -2640,7 +2718,7 @@ class BrowserWebViewClientTest {
         whenever(mockWebView.settings).thenReturn(mock())
         whenever(listener.getCurrentTabId()).thenReturn(tabId)
         testee.onPageStarted(mockWebView, "about:blank", null)
-        verify(pageLoadWideEvent, never()).onPageStarted(any(), any(), any())
+        verify(pageLoadWideEvent, never()).onPageStarted(any(), any(), any(), any())
     }
 
     @Test
@@ -2650,7 +2728,7 @@ class BrowserWebViewClientTest {
         whenever(mockWebView.settings).thenReturn(mock())
         whenever(listener.getCurrentTabId()).thenReturn(null)
         testee.onPageStarted(mockWebView, EXAMPLE_URL, null)
-        verify(pageLoadWideEvent, never()).onPageStarted(any(), any(), any())
+        verify(pageLoadWideEvent, never()).onPageStarted(any(), any(), any(), any())
     }
 
     @Test
@@ -2692,8 +2770,8 @@ class BrowserWebViewClientTest {
         testee.onPageStarted(mockWebView, SECOND_URL, null)
 
         val navigationIds = startedNavigationIds(2)
-        verify(pageLoadWideEvent).onPageStarted(TAB_ID, EXAMPLE_URL, navigationIds[0])
-        verify(pageLoadWideEvent).onPageStarted(TAB_ID, SECOND_URL, navigationIds[1])
+        verify(pageLoadWideEvent).onPageStarted(TAB_ID, EXAMPLE_URL, navigationIds[0], false)
+        verify(pageLoadWideEvent).onPageStarted(TAB_ID, SECOND_URL, navigationIds[1], false)
         assertNotEquals(navigationIds[0], navigationIds[1])
     }
 

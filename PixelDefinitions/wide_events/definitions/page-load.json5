@@ -4,7 +4,7 @@
         "owners": ["GerardPaligot"],
         "meta": {
             "type": "android-page-load",
-            "version": "0.1"
+            "version": "0.2"
         },
         "feature": {
             "name": "page-load",
@@ -49,6 +49,11 @@
                     "content_scope_experiments_cached": {
                         "type": "string",
                         "description": "Whether resolved content scope experiments are held between privacy config updates. Temporary: recorded to compare the durations above across kill-switch states during rollout of the content scope performance work.",
+                        "enum": ["true", "false"]
+                    },
+                    "request_site_updates_batched": {
+                        "type": "string",
+                        "description": "Whether request-triggered privacy dashboard updates were batched during this load. Temporary, for the batching rollout.",
                         "enum": ["true", "false"]
                     },
                     "webview_version": {
