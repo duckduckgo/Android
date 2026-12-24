@@ -174,6 +174,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
     private var fullModeRequested = false
     private var pageRequested = false
     private var pageRequestTimeout: Job? = null
+    private var unreadablePage: String? = null
 
     // When the user asks about an image, the page isn't attached automatically until the prompt is sent, the same as for a text selection.
     private var hasAttachedImage = false
@@ -841,12 +842,13 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
             return
         }
         pageRequested = true
+        unreadablePage = null
         pageRequestTimeout?.cancel()
         pageRequestTimeout = viewModelScope.launch {
             commandChannel.trySend(Command.RequestPageContext)
             delay(PageContextAttachErrors.REQUEST_TIMEOUT)
             // The request stays open, so a page that loads late still attaches and clears this error.
-            attachErrors.showTimedOut(_viewState.value.tabId)
+            attachErrors.showTimedOut(_viewState.value.tabId, unreadablePage)
         }
     }
 
@@ -882,6 +884,8 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
     ) {
         if (isContextValid(pageContext)) {
             currentPageContext = pageContext
+        } else if (pageRequested && !PdfPageContextResolver.isPdf(pageContext)) {
+            unreadablePage = pageContext
         }
         if (isContextValid(pageContext, reportInvalidPixels = true)) {
             val json = JSONObject(pageContext)
