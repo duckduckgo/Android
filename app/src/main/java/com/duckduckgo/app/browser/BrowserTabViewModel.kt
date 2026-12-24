@@ -1851,7 +1851,7 @@ class BrowserTabViewModel @Inject constructor(
         return host == duckAiHost || host == "www.$duckAiHost"
     }
 
-    // The search page redirects an AI bang to Duck.ai. The bang can also match a typed address of another site, which stays there.
+    // Only a search redirects to Duck.ai. An address like example.com/!ai also contains the bang, but opens that site.
     private fun isDuckAiBangSearch(input: String, searchUrl: String): Boolean =
         duckChat.isDuckChatUrl(input.toUri()) && duckDuckGoUrlDetector.isDuckDuckGoQueryUrl(searchUrl)
 
