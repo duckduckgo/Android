@@ -3690,7 +3690,7 @@ class RealSubscriptionsManagerTest {
         givenConfirmPurchaseSucceeds()
         givenV2AccessTokenRefreshSucceeds(newAccessToken = "new access token")
 
-        subscriptionsManager.syncPurchase("owned_purchase_token")
+        assertEquals(PurchaseSyncResult.SYNCED, subscriptionsManager.syncPurchase("owned_purchase_token"))
 
         verify(subscriptionsService).confirm(ConfirmationBody(packageName = "packageName", purchaseToken = "owned_purchase_token"))
         assertSubscriptionSynced()
@@ -3732,7 +3732,7 @@ class RealSubscriptionsManagerTest {
         givenFixedPayment()
         givenUserIsNotSignedIn()
 
-        subscriptionsManager.syncPurchase("owned_purchase_token")
+        assertEquals(PurchaseSyncResult.NOT_THIS_ACCOUNT, subscriptionsManager.syncPurchase("owned_purchase_token"))
 
         verify(subscriptionsService, never()).confirm(any())
     }
@@ -3742,7 +3742,7 @@ class RealSubscriptionsManagerTest {
         givenFixedPayment()
         givenOwnedPurchase(externalId = "other")
 
-        subscriptionsManager.syncPurchase("owned_purchase_token")
+        assertEquals(PurchaseSyncResult.NOT_THIS_ACCOUNT, subscriptionsManager.syncPurchase("owned_purchase_token"))
 
         verify(subscriptionsService, never()).confirm(any())
     }
@@ -3751,7 +3751,7 @@ class RealSubscriptionsManagerTest {
     fun whenSyncPurchaseAndTokenIsNotTheLatestPurchaseThenNotConfirmed() = runTest {
         givenFixedPayment()
 
-        subscriptionsManager.syncPurchase("other_purchase_token")
+        assertEquals(PurchaseSyncResult.PURCHASE_NOT_FOUND, subscriptionsManager.syncPurchase("other_purchase_token"))
 
         verify(subscriptionsService, never()).confirm(any())
     }
@@ -3764,7 +3764,7 @@ class RealSubscriptionsManagerTest {
             activeConfirmation()
         }
 
-        subscriptionsManager.syncPurchase("owned_purchase_token")
+        assertEquals(PurchaseSyncResult.NOT_THIS_ACCOUNT, subscriptionsManager.syncPurchase("owned_purchase_token"))
 
         verify(subscriptionsService).confirm(any())
         assertNull(authRepository.getSubscription())
@@ -3778,7 +3778,7 @@ class RealSubscriptionsManagerTest {
             activeConfirmation()
         }
 
-        subscriptionsManager.syncPurchase("owned_purchase_token")
+        assertEquals(PurchaseSyncResult.NOT_THIS_ACCOUNT, subscriptionsManager.syncPurchase("owned_purchase_token"))
 
         verify(subscriptionsService).confirm(any())
         assertEquals(INACTIVE, authRepository.getStatus())
@@ -3792,7 +3792,7 @@ class RealSubscriptionsManagerTest {
             throw RuntimeException()
         }
 
-        subscriptionsManager.syncPurchase("owned_purchase_token")
+        assertEquals(PurchaseSyncResult.NOT_THIS_ACCOUNT, subscriptionsManager.syncPurchase("owned_purchase_token"))
 
         verify(subscriptionsService).confirm(any())
     }
@@ -3815,7 +3815,7 @@ class RealSubscriptionsManagerTest {
         givenConfirmPurchaseFails()
 
         subscriptionsManager.currentPurchaseState.test {
-            subscriptionsManager.syncPurchase("owned_purchase_token")
+            assertEquals(PurchaseSyncResult.FAILED, subscriptionsManager.syncPurchase("owned_purchase_token"))
             expectNoEvents()
         }
 
@@ -3866,10 +3866,10 @@ class RealSubscriptionsManagerTest {
         val confirmation = CompletableDeferred<ConfirmationResponse>()
         whenever(subscriptionsService.confirm(any())).doSuspendableAnswer { confirmation.await() }
 
-        val syncs = List(2) { launch { subscriptionsManager.syncPurchase("owned_purchase_token") } }
+        val syncs = List(2) { async { subscriptionsManager.syncPurchase("owned_purchase_token") } }
         advanceUntilIdle()
         confirmation.complete(activeConfirmation())
-        syncs.joinAll()
+        assertEquals(setOf(PurchaseSyncResult.SYNCED, PurchaseSyncResult.ALREADY_RUNNING), syncs.awaitAll().toSet())
 
         verify(subscriptionsService).confirm(any())
         assertSubscriptionSynced()
@@ -3906,7 +3906,7 @@ class RealSubscriptionsManagerTest {
             .thenThrow(RuntimeException(), RuntimeException(), RuntimeException())
             .thenReturn(lookup)
 
-        subscriptionsManager.syncPurchase("owned_purchase_token")
+        assertEquals(PurchaseSyncResult.FAILED, subscriptionsManager.syncPurchase("owned_purchase_token"))
         verify(subscriptionsService, never()).confirm(any())
 
         subscriptionsManager.syncPurchase("owned_purchase_token")
