@@ -18,6 +18,7 @@ package com.duckduckgo.app.browser
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Build
 import android.os.Message
 import android.print.PrintDocumentAdapter
 import android.util.AttributeSet
@@ -95,6 +96,7 @@ class DuckDuckGoWebView :
     private var isDestroyed: Boolean = false
     private var isSafeWebViewEnabled: Boolean = true
     private var stripImeInsetsEnabled: Boolean = false
+    private var stripSystemBarInsetsEnabled: Boolean = false
 
     @Inject
     lateinit var dispatcherProvider: DispatcherProvider
@@ -135,7 +137,8 @@ class DuckDuckGoWebView :
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
-        val adjustedInsets = if (stripImeInsetsEnabled) stripImeInsets(insets) else insets
+        var adjustedInsets = if (stripImeInsetsEnabled) stripImeInsets(insets) else insets
+        if (stripSystemBarInsetsEnabled) adjustedInsets = stripSystemBarInsets(adjustedInsets)
         return super.onApplyWindowInsets(adjustedInsets)
     }
 
@@ -150,6 +153,10 @@ class DuckDuckGoWebView :
             .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
             .build()
             .toWindowInsets() ?: insets
+    }
+
+    private fun stripSystemBarInsets(insets: WindowInsets): WindowInsets {
+        return WindowInsetsCompat.toWindowInsetsCompat(insets, this).withoutSystemBarInsets().toWindowInsets() ?: insets
     }
 
     override fun destroy() {
@@ -308,6 +315,17 @@ class DuckDuckGoWebView :
      */
     fun setStripImeInsetsEnabled(value: Boolean) {
         stripImeInsetsEnabled = value
+    }
+
+    /**
+     * Enable when the surrounding layout already keeps the WebView clear of the system bars and display
+     * cutout, so pages do not get a `safe-area-inset-*` for them.
+     */
+    fun setStripSystemBarInsetsEnabled(value: Boolean) {
+        if (stripSystemBarInsetsEnabled == value) return
+        stripSystemBarInsetsEnabled = value
+        // The WebView may already have received the insets
+        ViewCompat.requestApplyInsets(this)
     }
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
@@ -648,4 +666,22 @@ class DuckDuckGoWebView :
             logcat(ERROR) { "Error calling addDocumentStartJavaScript: ${e.asLog()}" }
         }
     }
+}
+
+/**
+ * Zeroes the system bar and cutout insets, which the WebView exposes to pages as `env(safe-area-inset-*)`, and leaves the
+ * others (such as the IME's) as they are.
+ *
+ * Does nothing before Android 11, where the system bar and IME insets can't be told apart.
+ */
+internal fun WindowInsetsCompat.withoutSystemBarInsets(): WindowInsetsCompat {
+    if (Build.VERSION.SDK_INT < 30) return this
+
+    val types = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+    if (getInsets(types) == Insets.NONE) return this
+
+    return WindowInsetsCompat.Builder(this)
+        .setInsets(types, Insets.NONE)
+        .setDisplayCutout(null)
+        .build()
 }
