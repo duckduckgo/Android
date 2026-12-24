@@ -101,6 +101,9 @@ import com.duckduckgo.app.tabs.ui.transition.coverPlan
 import com.duckduckgo.app.tabs.ui.transition.planFor
 import com.duckduckgo.browser.api.ui.BrowserScreens.TabSwitcherScreenNoParams
 import com.duckduckgo.browser.api.ui.BrowserScreens.TabSwitcherScreenWithParams
+import com.duckduckgo.browser.ui.GridViewColumnCalculator
+import com.duckduckgo.browser.ui.tabs.card.TabCardType
+import com.duckduckgo.browser.ui.tabs.card.TabCardViewHolder
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
@@ -142,6 +145,7 @@ import logcat.logcat
 import javax.inject.Inject
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.max
+import com.duckduckgo.browser.ui.R as BrowserUiR
 import com.duckduckgo.mobile.android.R as CommonR
 
 @InjectWith(ActivityScope::class)
@@ -173,13 +177,13 @@ class TabSwitcherActivity :
     lateinit var trackerCountAnimator: TrackerCountAnimator
 
     @Inject
-    lateinit var addressDisplayFormatter: com.duckduckgo.app.browser.AddressDisplayFormatter
+    lateinit var addressDisplayFormatter: com.duckduckgo.browser.ui.urldisplay.AddressDisplayFormatter
 
     @Inject
     lateinit var duckAiTabGridItemRenderer: DuckAiTabGridItemRenderer
 
     @Inject
-    lateinit var urlDisplayRepository: com.duckduckgo.app.browser.urldisplay.UrlDisplayRepository
+    lateinit var urlDisplayRepository: com.duckduckgo.browser.ui.urldisplay.UrlDisplayRepository
 
     @Inject
     lateinit var fireDialogProvider: FireDialogProvider
@@ -1073,7 +1077,7 @@ class TabSwitcherActivity :
         menu.findItem(R.id.newTabToolbarButton).setTitle(
             when (currentBrowserMode) {
                 BrowserMode.FIRE -> R.string.fireTabsNewTabButton
-                BrowserMode.REGULAR -> R.string.newTabMenuItem
+                BrowserMode.REGULAR -> BrowserUiR.string.newTabMenuItem
             },
         )
 
@@ -1376,9 +1380,8 @@ class TabSwitcherActivity :
 
     private fun activeCardPreviewRect(tabId: String): Rect? {
         val position = tabsAdapter.getAdapterPositionForTab(tabId).takeIf { it != RecyclerView.NO_POSITION } ?: return null
-        val holder = tabsRecycler.findViewHolderForAdapterPosition(position) as? TabSwitcherAdapter.TabSwitcherViewHolder.GridTabViewHolder
-            ?: return null
-        val preview = holder.tabPreview
+        val holder = tabsRecycler.findViewHolderForAdapterPosition(position) as? TabCardViewHolder
+        val preview = holder?.takeIf { it.type == TabCardType.GRID }?.tabPreview ?: return null
         val location = IntArray(2).also { preview.getLocationInWindow(it) }
         return Rect(location[0], location[1], location[0] + preview.width, location[1] + preview.height)
     }

@@ -14,10 +14,13 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.app.browser.urldisplay
+package com.duckduckgo.browser.ui.urldisplay
 
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
 import com.duckduckgo.app.di.AppCoroutineScope
-import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -66,7 +69,7 @@ interface UrlDisplayRepository {
 )
 @SingleIn(AppScope::class)
 class RealUrlDisplayRepository @Inject constructor(
-    private val settingsDataStore: SettingsDataStore,
+    private val context: Context,
     private val appBuildConfig: AppBuildConfig,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : UrlDisplayRepository {
@@ -86,15 +89,15 @@ class RealUrlDisplayRepository @Inject constructor(
 
     override suspend fun isFullUrlEnabled(): Boolean {
         // User manually set preference - honor it
-        if (settingsDataStore.urlPreferenceSetByUser) {
-            return settingsDataStore.isFullUrlEnabled
+        if (urlPreferenceSetByUser) {
+            return storedFullUrlEnabled
         }
 
         // Treat as manual to preserve user's choice from old app
-        if (settingsDataStore.hasUrlPreferenceSet() && !settingsDataStore.urlPreferenceMigrated) {
-            settingsDataStore.urlPreferenceSetByUser = true
-            settingsDataStore.urlPreferenceMigrated = true
-            return settingsDataStore.isFullUrlEnabled
+        if (hasUrlPreferenceSet() && !urlPreferenceMigrated) {
+            urlPreferenceSetByUser = true
+            urlPreferenceMigrated = true
+            return storedFullUrlEnabled
         }
 
         // Preference was auto-assigned on first launch, we return cached value
@@ -102,22 +105,53 @@ class RealUrlDisplayRepository @Inject constructor(
         // and keep the expected preference for future update where new user
         // won't be considered anymore as new user but has started to use the app
         // after the release of this migration feature.
-        if (settingsDataStore.hasUrlPreferenceSet()) {
-            return settingsDataStore.isFullUrlEnabled
+        if (hasUrlPreferenceSet()) {
+            return storedFullUrlEnabled
         }
 
         // First launch: calculate and persist for future consistency
         val isNewInstall = appBuildConfig.isNewInstall()
         val defaultValue = !isNewInstall
-        settingsDataStore.isFullUrlEnabled = defaultValue
-        settingsDataStore.urlPreferenceMigrated = true
+        storedFullUrlEnabled = defaultValue
+        urlPreferenceMigrated = true
         return defaultValue
     }
 
     override suspend fun setFullUrlEnabled(enabled: Boolean) {
-        settingsDataStore.urlPreferenceSetByUser = true
-        settingsDataStore.urlPreferenceMigrated = true
-        settingsDataStore.isFullUrlEnabled = enabled
+        urlPreferenceSetByUser = true
+        urlPreferenceMigrated = true
+        storedFullUrlEnabled = enabled
         refreshTrigger.emit(Unit)
+    }
+
+    private var storedFullUrlEnabled: Boolean
+        get() = preferences.getBoolean(KEY_IS_FULL_URL_ENABLED, true)
+        set(value) = preferences.edit { putBoolean(KEY_IS_FULL_URL_ENABLED, value) }
+
+    private fun hasUrlPreferenceSet(): Boolean = preferences.contains(KEY_IS_FULL_URL_ENABLED)
+
+    /**
+     * Whether a choice made in an app version older than [urlPreferenceSetByUser] has been converted to it.
+     */
+    private var urlPreferenceMigrated: Boolean
+        get() = preferences.getBoolean(URL_PREFERENCE_MIGRATED, false)
+        set(value) = preferences.edit { putBoolean(URL_PREFERENCE_MIGRATED, value) }
+
+    /**
+     * Whether the user chose the value. [hasUrlPreferenceSet] can't tell, because [isFullUrlEnabled] also stores a default.
+     */
+    private var urlPreferenceSetByUser: Boolean
+        get() = preferences.getBoolean(URL_PREFERENCE_SET_BY_USER, false)
+        set(value) = preferences.edit { putBoolean(URL_PREFERENCE_SET_BY_USER, value) }
+
+    // Shared with SettingsSharedPreferences in :app, where existing installs already have these values.
+    @delegate:SuppressLint("DenyListedApi")
+    private val preferences: SharedPreferences by lazy { context.getSharedPreferences(FILENAME, Context.MODE_PRIVATE) }
+
+    private companion object {
+        const val FILENAME = "com.duckduckgo.app.settings_activity.settings"
+        const val KEY_IS_FULL_URL_ENABLED = "KEY_IS_FULL_URL_ENABLED"
+        const val URL_PREFERENCE_MIGRATED = "URL_PREFERENCE_MIGRATED"
+        const val URL_PREFERENCE_SET_BY_USER = "URL_PREFERENCE_SET_BY_USER"
     }
 }

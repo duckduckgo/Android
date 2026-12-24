@@ -252,7 +252,6 @@ import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Unique
 import com.duckduckgo.app.tabs.DuckChatLaunch
 import com.duckduckgo.app.tabs.TabManagerFeatureFlags
-import com.duckduckgo.app.tabs.ui.GridViewColumnCalculator
 import com.duckduckgo.app.tabs.ui.TabSwitcherActivity
 import com.duckduckgo.app.youtubeshortcut.ui.YouTubeShortcutBottomSheetDialog
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
@@ -298,10 +297,12 @@ import com.duckduckgo.browser.api.ui.BrowserScreens.WebViewActivityWithParams
 import com.duckduckgo.browser.api.webviewcompat.WebViewCompatWrapper
 import com.duckduckgo.browser.api.wideevents.BrowserInteractionsPlugin
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
+import com.duckduckgo.browser.ui.GridViewColumnCalculator
 import com.duckduckgo.browser.ui.autocomplete.BrowserAutoCompleteSuggestionsAdapter
 import com.duckduckgo.browser.ui.browsermenu.BrowserMenuBottomSheet
 import com.duckduckgo.browser.ui.browsermenu.VpnMenuState
 import com.duckduckgo.browser.ui.newtab.hatch.NewTabReturnHatchView
+import com.duckduckgo.browser.ui.urldisplay.AddressDisplayFormatter
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.FireModeAvailability
 import com.duckduckgo.browsermode.api.WebViewModeInitializer
@@ -447,6 +448,7 @@ import javax.inject.Named
 import kotlin.coroutines.CoroutineContext
 import kotlin.getValue
 import kotlin.time.Duration.Companion.seconds
+import com.duckduckgo.browser.ui.R as BrowserUiR
 import com.duckduckgo.mobile.android.R as CommonR
 
 @InjectWith(FragmentScope::class)
@@ -1904,7 +1906,7 @@ class BrowserTabFragment :
             }
 
             BrowserMode.REGULAR -> {
-                bottomSheetMenu?.newTabMenuItem?.label(getString(string.newTabMenuItem))
+                bottomSheetMenu?.newTabMenuItem?.label(getString(BrowserUiR.string.newTabMenuItem))
             }
         }
 

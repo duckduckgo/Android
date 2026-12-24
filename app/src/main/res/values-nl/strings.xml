@@ -100,12 +100,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Tabbladen</string>
     <string name="tabsMenuItem">Tabbladen</string>
-    <string name="newTabMenuItem">Nieuw tabblad</string>
     <string name="openInNewTab">Openen in nieuw tabblad</string>
     <string name="openInNewBackgroundTab">In tabblad op achtergrond openen</string>
     <string name="openImageInNewTab">Afbeelding openen in tabblad op achtergrond</string>
-    <string name="faviconContentDescription">Favicon</string>
-    <string name="closeContentDescription">Sluiten</string>
     <string name="closeAllTabsMenuItem">Alle tabbladen sluiten</string>
     <string name="closeTab">Tabblad sluiten</string>
     <string name="tabClosed">Tabblad gesloten</string>
@@ -616,8 +613,6 @@
     <string name="selectAllTabsMenuItem">Alles selecteren</string>
     <string name="deselectAllTabsMenuItem">Alles deselecteren</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">%1$d geselecteerd</string>
-    <string name="tabSelectedIndicator">Tabblad geselecteerde indicator</string>
-    <string name="tabNotSelectedIndicator">Tabblad niet geselecteerde indicator</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">%1$d links van DuckDuckGo</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1025,7 +1020,6 @@
     <string name="browserModeToggleFireDescription">Overschakelen naar Fire-tabbladen</string>
     <string name="browserModeToggleRegularDescription">Overschakelen naar normale tabbladen</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Fire-tabblad</string>
     <string name="fireTabNewTabPageTitle">Fire-tabblad</string>
     <string name="fireTabsEmptyStateTitle">Fire-tabbladen</string>
     <string name="fireTabsFeatureNoHistory">Bladeren zonder lokale geschiedenis op te slaan</string>

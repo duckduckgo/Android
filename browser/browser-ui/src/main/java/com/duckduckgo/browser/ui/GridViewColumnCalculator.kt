@@ -14,14 +14,18 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.app.tabs.ui
+package com.duckduckgo.browser.ui
 
 import android.content.Context
 import com.duckduckgo.common.ui.view.toDp
 import com.duckduckgo.common.ui.view.toPx
+import com.duckduckgo.di.scopes.AppScope
+import dev.zacsweers.metro.SingleIn
+import javax.inject.Inject
 import kotlin.math.min
 
-class GridViewColumnCalculator(val context: Context) {
+@SingleIn(AppScope::class)
+class GridViewColumnCalculator @Inject constructor(val context: Context) {
 
     fun calculateNumberOfColumns(
         columnWidthDp: Int,

@@ -100,12 +100,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Καρτέλες</string>
     <string name="tabsMenuItem">Καρτέλες</string>
-    <string name="newTabMenuItem">Νέα καρτέλα</string>
     <string name="openInNewTab">Άνοιγμα σε νέα καρτέλα</string>
     <string name="openInNewBackgroundTab">Άνοιγμα στην καρτέλα παρασκηνίου</string>
     <string name="openImageInNewTab">Άνοιγμα εικόνας στην καρτέλα παρασκηνίου</string>
-    <string name="faviconContentDescription">Favicon</string>
-    <string name="closeContentDescription">Κλείσιμο</string>
     <string name="closeAllTabsMenuItem">Κλείσιμο όλων των καρτελών</string>
     <string name="closeTab">Κλείσιμο καρτέλας</string>
     <string name="tabClosed">Η καρτέλα έκλεισε</string>
@@ -616,8 +613,6 @@
     <string name="selectAllTabsMenuItem">Επιλογή όλων</string>
     <string name="deselectAllTabsMenuItem">Αποεπιλογή όλων</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">%1$d επιλέχθηκαν</string>
-    <string name="tabSelectedIndicator">Ένδειξη επιλεγμένης καρτέλας</string>
-    <string name="tabNotSelectedIndicator">Ένδειξη μη επιλεγμένης καρτέλας</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">%1$d σύνδεσμοι από το DuckDuckGo</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1025,7 +1020,6 @@
     <string name="browserModeToggleFireDescription">Μετάβαση σε καρτέλες λειτουργίας Fire</string>
     <string name="browserModeToggleRegularDescription">Αλλαγή σε κανονικές καρτέλες</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Καρτέλα Fire</string>
     <string name="fireTabNewTabPageTitle">Καρτέλα Fire</string>
     <string name="fireTabsEmptyStateTitle">Καρτέλες Fire</string>
     <string name="fireTabsFeatureNoHistory">Περιηγηθείτε χωρίς να αποθηκεύετε το τοπικό ιστορικό</string>

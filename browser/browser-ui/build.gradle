@@ -39,6 +39,7 @@ android {
 }
 
 dependencies {
+    api project(':ad-blocking-api')
     api project(path: ':app-build-config-api')
     api project(':browser-api')
     api project(':browser-mode-api')
@@ -61,6 +62,7 @@ dependencies {
     implementation "androidx.localbroadcastmanager:localbroadcastmanager:_"
     implementation "com.airbnb.android:lottie:_"
     implementation "com.github.bumptech.glide:glide:_"
+    implementation "com.squareup.logcat:logcat:_"
     implementation AndroidX.appCompat
     implementation AndroidX.constraintLayout
     implementation AndroidX.core.splashscreen

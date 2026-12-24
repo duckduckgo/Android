@@ -102,12 +102,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Вкладки</string>
     <string name="tabsMenuItem">Вкладки</string>
-    <string name="newTabMenuItem">Новая вкладка</string>
     <string name="openInNewTab">Открыть в новой вкладке</string>
     <string name="openInNewBackgroundTab">Открыть в фоновой вкладке</string>
     <string name="openImageInNewTab">Открыть изображение в фоновой вкладке</string>
-    <string name="faviconContentDescription">Значок сайта</string>
-    <string name="closeContentDescription">Закрыть</string>
     <string name="closeAllTabsMenuItem">Закрыть все вкладки</string>
     <string name="closeTab">Закрыть вкладку</string>
     <string name="tabClosed">Вкладка закрыта</string>
@@ -622,8 +619,6 @@
     <string name="selectAllTabsMenuItem">Выбрать все</string>
     <string name="deselectAllTabsMenuItem">Снять выделение всех элементов</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">Выбрано: %1$d</string>
-    <string name="tabSelectedIndicator">Указатель выбранной вкладки</string>
-    <string name="tabNotSelectedIndicator">Указатель невыбранной вкладки</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">Ссылок из DuckDuckGo: %1$d</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1061,7 +1056,6 @@
     <string name="browserModeToggleFireDescription">Переключиться на Fire-вкладки</string>
     <string name="browserModeToggleRegularDescription">Перейти на обычные вкладки</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Fire-вкладка</string>
     <string name="fireTabNewTabPageTitle">Fire-вкладка</string>
     <string name="fireTabsEmptyStateTitle">Fire-вкладки</string>
     <string name="fireTabsFeatureNoHistory">Просмотр сайтов без сохранения локальной истории</string>

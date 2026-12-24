@@ -100,12 +100,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Schede</string>
     <string name="tabsMenuItem">Schede</string>
-    <string name="newTabMenuItem">Nuova scheda</string>
     <string name="openInNewTab">Apri in una nuova scheda</string>
     <string name="openInNewBackgroundTab">Apri in una scheda in background</string>
     <string name="openImageInNewTab">Apri l\'immagine in una scheda in background</string>
-    <string name="faviconContentDescription">Favicon</string>
-    <string name="closeContentDescription">Chiudi</string>
     <string name="closeAllTabsMenuItem">Chiudi tutte le schede</string>
     <string name="closeTab">Chiudi scheda</string>
     <string name="tabClosed">Scheda chiusa</string>
@@ -616,8 +613,6 @@
     <string name="selectAllTabsMenuItem">Seleziona tutto</string>
     <string name="deselectAllTabsMenuItem">Deseleziona tutto</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">%1$d selezionata</string>
-    <string name="tabSelectedIndicator">Indicatore selezionato dalla scheda</string>
-    <string name="tabNotSelectedIndicator">Indicatore non selezionato dalla scheda</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">%1$d link da DuckDuckGo</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1025,7 +1020,6 @@
     <string name="browserModeToggleFireDescription">Passa alle schede in modalità Fire</string>
     <string name="browserModeToggleRegularDescription">Passa alle schede normali</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Scheda Fire</string>
     <string name="fireTabNewTabPageTitle">Scheda Fire</string>
     <string name="fireTabsEmptyStateTitle">Schede Fire</string>
     <string name="fireTabsFeatureNoHistory">Sfoglia senza salvare la cronologia locale</string>
