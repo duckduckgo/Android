@@ -1749,7 +1749,7 @@ class BrowserTabViewModel @Inject constructor(
             }
 
             else -> {
-                if (isDuckAiDirectNavigation) {
+                if (isDuckAiDirectNavigation || (isTyped && isDuckAiBangSearch(trimmedInput, urlToNavigate))) {
                     duckChat.reportDuckChatEntry(
                         DuckChatEntryPoint.DIRECT_URL,
                         opensNewTab = false,
@@ -1850,6 +1850,10 @@ class BrowserTabViewModel @Inject constructor(
         val duckAiHost = duckAiHostProvider.getHost().lowercase()
         return host == duckAiHost || host == "www.$duckAiHost"
     }
+
+    // Only a search redirects to Duck.ai. An address like example.com/!ai also contains the bang, but opens that site.
+    private fun isDuckAiBangSearch(input: String, searchUrl: String): Boolean =
+        duckChat.isDuckChatUrl(input.toUri()) && duckDuckGoUrlDetector.isDuckDuckGoQueryUrl(searchUrl)
 
     private fun syncPairingLaunchSource(pairingUrl: String): String? {
         return when (pairingUrl.toUri().host?.lowercase()?.removePrefix("www.")) {
