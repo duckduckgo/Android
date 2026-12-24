@@ -100,12 +100,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Раздели</string>
     <string name="tabsMenuItem">Раздели</string>
-    <string name="newTabMenuItem">Нов раздел</string>
     <string name="openInNewTab">Отваряне в нов раздел</string>
     <string name="openInNewBackgroundTab">Отваряне във фонов подпрозорец</string>
     <string name="openImageInNewTab">Отваряне на изображението във фоновия подпрозорец</string>
-    <string name="faviconContentDescription">Фавикон</string>
-    <string name="closeContentDescription">Затваряне</string>
     <string name="closeAllTabsMenuItem">Затваряне на всички раздели</string>
     <string name="closeTab">Затваряне на раздел</string>
     <string name="tabClosed">Разделът е затворен</string>
@@ -616,8 +613,6 @@
     <string name="selectAllTabsMenuItem">Избиране на всички</string>
     <string name="deselectAllTabsMenuItem">Премахване на избора на всички</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">%1$d избрани</string>
-    <string name="tabSelectedIndicator">Индикатор за избран раздел</string>
-    <string name="tabNotSelectedIndicator">Индикатор за неизбран раздел</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">%1$d връзки от DuckDuckGo</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1025,7 +1020,6 @@
     <string name="browserModeToggleFireDescription">Превключване към раздели в режим Fire</string>
     <string name="browserModeToggleRegularDescription">Превключване към обикновени раздели</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Раздел Fire</string>
     <string name="fireTabNewTabPageTitle">Раздел Fire</string>
     <string name="fireTabsEmptyStateTitle">Раздели Fire</string>
     <string name="fireTabsFeatureNoHistory">Сърфиране без запазване на локалната история</string>

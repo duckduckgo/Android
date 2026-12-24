@@ -47,9 +47,6 @@
     <!-- Skip Onboarding (not user-facing) -->
     <string name="skipOnboarding">Skip Onboarding</string>
 
-    <!-- Browser tab -->
-    <string name="browserDuckPlayerShortUrl">Duck Player</string>
-
     <!-- DuckChat -->
     <string name="duckChatMenuItem">@string/duck_chat_title</string>
 

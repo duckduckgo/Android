@@ -44,7 +44,6 @@ import com.bumptech.glide.load.Transformation
 import com.bumptech.glide.load.engine.Resource
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
-import com.duckduckgo.app.browser.AddressDisplayFormatter
 import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.browser.databinding.ItemDuckAiTabGridBinding
 import com.duckduckgo.app.browser.databinding.ItemTabGridBinding
@@ -79,6 +78,7 @@ import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.DuckAiTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.SelectableTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.TrackersAnimationInfoPanel.Companion.ANIMATED_TILE_DEFAULT_ALPHA
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.TrackersAnimationInfoPanel.Companion.ANIMATED_TILE_NO_REPLACE_ALPHA
+import com.duckduckgo.browser.ui.urldisplay.AddressDisplayFormatter
 import com.duckduckgo.common.ui.isRebrandAreaEnabled
 import com.duckduckgo.common.ui.view.alignToFirstLine
 import com.duckduckgo.common.ui.view.gone
@@ -377,10 +377,10 @@ class TabSwitcherAdapter(
             is SelectableTab -> {
                 if (tab.isSelected) {
                     holder.selectionIndicator.setImageResource(CommonR.drawable.ic_check_circle_accent_24)
-                    holder.selectionIndicator.contentDescription = holder.rootView.resources.getString(R.string.tabSelectedIndicator)
+                    holder.selectionIndicator.contentDescription = holder.rootView.resources.getString(BrowserUiR.string.tabSelectedIndicator)
                 } else {
                     holder.selectionIndicator.setImageResource(CommonR.drawable.ic_shape_circle_24)
-                    holder.selectionIndicator.contentDescription = holder.rootView.resources.getString(R.string.tabNotSelectedIndicator)
+                    holder.selectionIndicator.contentDescription = holder.rootView.resources.getString(BrowserUiR.string.tabNotSelectedIndicator)
                 }
                 holder.selectionIndicator.show()
                 holder.close.isClickable = false

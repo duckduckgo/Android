@@ -100,12 +100,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Tabs</string>
     <string name="tabsMenuItem">Tabs</string>
-    <string name="newTabMenuItem">Neuer Tab</string>
     <string name="openInNewTab">In neuem Tab öffnen</string>
     <string name="openInNewBackgroundTab">In Hintergrund-Tab öffnen</string>
     <string name="openImageInNewTab">Bild in Hintergrund-Tab öffnen</string>
-    <string name="faviconContentDescription">Favicon</string>
-    <string name="closeContentDescription">Schließen</string>
     <string name="closeAllTabsMenuItem">Alle Tabs schließen</string>
     <string name="closeTab">Tab schließen</string>
     <string name="tabClosed">Tab geschlossen</string>
@@ -616,8 +613,6 @@
     <string name="selectAllTabsMenuItem">Alle auswählen</string>
     <string name="deselectAllTabsMenuItem">Alle abwählen</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">%1$d ausgewählt</string>
-    <string name="tabSelectedIndicator">Anzeige „Registerkarte ausgewählt“</string>
-    <string name="tabNotSelectedIndicator">Anzeige „Registerkarte nicht ausgewählt“</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">%1$d Links von DuckDuckGo</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1025,7 +1020,6 @@
     <string name="browserModeToggleFireDescription">Zu Fire-Modus-Tabs wechseln</string>
     <string name="browserModeToggleRegularDescription">Zu regulären Tabs wechseln</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Fire-Tab</string>
     <string name="fireTabNewTabPageTitle">Fire-Tab</string>
     <string name="fireTabsEmptyStateTitle">Fire-Tabs</string>
     <string name="fireTabsFeatureNoHistory">Durchsuchen ohne Speichern des lokalen Verlaufs</string>

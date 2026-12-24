@@ -102,12 +102,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Zavihki</string>
     <string name="tabsMenuItem">Zavihki</string>
-    <string name="newTabMenuItem">Nov zavihek</string>
     <string name="openInNewTab">Odpri na novem zavihku</string>
     <string name="openInNewBackgroundTab">Odpri na zavihku v ozadju</string>
     <string name="openImageInNewTab">Odpri sliko na zavihku v ozadju</string>
-    <string name="faviconContentDescription">Favicon</string>
-    <string name="closeContentDescription">Zapri</string>
     <string name="closeAllTabsMenuItem">Zapri vse zavihke</string>
     <string name="closeTab">Zapri zavihek</string>
     <string name="tabClosed">Zavihek zaprt</string>
@@ -622,8 +619,6 @@
     <string name="selectAllTabsMenuItem">Izberi vse</string>
     <string name="deselectAllTabsMenuItem">Počisti izbiro vsega</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">Izbrano: %1$d</string>
-    <string name="tabSelectedIndicator">Indikator izbranega zavihka</string>
-    <string name="tabNotSelectedIndicator">Indikator neizbranega zavihka</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">Povezave iz iskalnika DuckDuckGo: %1$d</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1061,7 +1056,6 @@
     <string name="browserModeToggleFireDescription">Preklopi na zavihke v načinu Fire</string>
     <string name="browserModeToggleRegularDescription">Preklopi na običajne zavihke</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Zavihek Fire</string>
     <string name="fireTabNewTabPageTitle">Zavihek Fire</string>
     <string name="fireTabsEmptyStateTitle">Zavihki Fire</string>
     <string name="fireTabsFeatureNoHistory">Brskaj brez shranjevanja lokalne zgodovine</string>

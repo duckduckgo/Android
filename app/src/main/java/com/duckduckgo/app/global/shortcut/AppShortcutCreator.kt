@@ -52,6 +52,7 @@ import kotlinx.coroutines.launch
 import logcat.LogPriority.INFO
 import logcat.logcat
 import javax.inject.Inject
+import com.duckduckgo.browser.ui.R as BrowserUiR
 
 @BindingContainer
 @ContributesTo(AppScope::class)
@@ -125,7 +126,7 @@ class AppShortcutCreator @Inject constructor(
 
     private fun buildNewTabShortcut(context: Context): ShortcutInfo {
         return ShortcutInfoCompat.Builder(context, SHORTCUT_ID_NEW_TAB)
-            .setShortLabel(context.getString(R.string.newTabMenuItem))
+            .setShortLabel(context.getString(BrowserUiR.string.newTabMenuItem))
             .setIcon(IconCompat.createWithResource(context, R.drawable.ic_app_shortcut_new_tab_adaptive))
             .setIntent(
                 BrowserActivity.intent(context, launchSource = AppShortcutNewTab, newSearch = true)

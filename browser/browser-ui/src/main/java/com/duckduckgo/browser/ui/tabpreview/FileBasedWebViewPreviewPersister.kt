@@ -14,38 +14,26 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.app.browser.tabpreview
+package com.duckduckgo.browser.ui.tabpreview
 
 import android.content.Context
 import android.graphics.Bitmap
+import com.duckduckgo.app.browser.tabpreview.WebViewPreviewPersister
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.file.FileDeleter
+import com.duckduckgo.di.scopes.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.withContext
 import logcat.LogPriority.INFO
 import logcat.logcat
 import java.io.File
 import java.io.FileOutputStream
+import javax.inject.Inject
 
-interface WebViewPreviewPersister {
-
-    fun fullPathForFile(
-        tabId: String,
-        previewName: String,
-    ): String
-
-    suspend fun save(
-        bitmap: Bitmap,
-        tabId: String,
-    ): String
-
-    suspend fun deleteAll()
-    suspend fun deletePreviewsForTab(
-        tabId: String,
-        currentPreviewImage: String?,
-    )
-}
-
-class FileBasedWebViewPreviewPersister(
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class FileBasedWebViewPreviewPersister @Inject constructor(
     val context: Context,
     private val fileDeleter: FileDeleter,
     private val dispatchers: DispatcherProvider,
