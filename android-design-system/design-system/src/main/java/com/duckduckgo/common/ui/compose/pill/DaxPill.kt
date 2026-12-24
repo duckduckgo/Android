@@ -29,17 +29,18 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,13 +67,16 @@ fun DaxPill(
     text: String,
     modifier: Modifier = Modifier,
 ) {
+    val cornerRadiusPx = with(LocalDensity.current) { DaxPillDefaults.CornerRadius.roundToPx() }
     Box(
         modifier = modifier
             .heightIn(min = DaxPillDefaults.MinHeight)
-            .clip(RoundedCornerShape(DaxPillDefaults.CornerRadius))
-            .background(DaxPillDefaults.colors.background)
+            .background(
+                color = DaxPillDefaults.colors.background,
+                shape = RoundedCornerShape(size = cornerRadiusPx.toFloat()),
+            )
             .padding(horizontal = DaxPillDefaults.HorizontalPadding),
-        contentAlignment = Alignment.Center,
+        contentAlignment = FloorCenter,
     ) {
         Text(
             text = text.uppercase(),
@@ -84,6 +88,14 @@ fun DaxPill(
             overflow = TextOverflow.Clip,
         )
     }
+}
+
+/** Centres like the View system, which drops the half pixel of an odd free space, where `Alignment.Center` rounds it up. */
+private val FloorCenter = Alignment { size, space, _ ->
+    IntOffset(
+        x = (space.width - size.width) shr 1,
+        y = (space.height - size.height) shr 1,
+    )
 }
 
 /**
@@ -98,6 +110,8 @@ private fun Modifier.drawLikeSingleLineTextView(): Modifier = clipToBounds().dra
 
 internal object DaxPillDefaults {
     val MinHeight = 15.dp
+
+    /** The XML shape drawable reads its corner radius in whole pixels, so the pill rounds it the same way. */
     val CornerRadius = 2.dp
     val HorizontalPadding = 4.dp
     val FontSize = 10.sp
