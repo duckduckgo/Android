@@ -19,8 +19,7 @@ package com.duckduckgo.subscriptions.impl.failedpayment
 import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
-import com.duckduckgo.subscriptions.api.SubscriptionStatus.GRACE_PERIOD
-import com.duckduckgo.subscriptions.api.SubscriptionStatus.INACTIVE
+import com.duckduckgo.subscriptions.api.SubscriptionStatus
 import com.duckduckgo.subscriptions.impl.SubscriptionsFeature
 import com.duckduckgo.subscriptions.impl.SubscriptionsManager
 import com.duckduckgo.subscriptions.impl.billing.PlayBillingManager
@@ -77,20 +76,52 @@ class RealFailedPaymentMessageEligibility @Inject constructor(
             return Failure.NoPlaySubscription
         }
 
-        val isInAccountHold = playSubscriptions.any { subscription -> subscription.isSuspended }
-        if (isInAccountHold && !settings.includeAccountHold) return Failure.AccountHoldExcluded
+        val paymentState = paymentStateOf(playSubscriptions)
+        if (paymentState == PaymentState.ACCOUNT_HOLD && !settings.includeAccountHold) return Failure.AccountHoldExcluded
 
-        val storedStatus = subscriptionsManager.subscriptionStatus()
-        val isInGracePeriod = !isInAccountHold && storedStatus == GRACE_PERIOD
-        val hasPaymentProblem = isInAccountHold || isInGracePeriod
-        val isStoredStatusOutdated = !isInAccountHold && storedStatus == INACTIVE
         val today = currentTimeProvider.localDateTimeNow().toLocalDate()
-        when {
-            isInAccountHold -> saveFirstSeenDayIfMissing(today.minusDays(settings.gracePeriodDays.toLong()))
-            isInGracePeriod -> saveFirstSeenDayIfMissing(today)
-            !isStoredStatusOutdated -> store.clear()
-        }
+        updateFirstSeenDay(
+            paymentState = paymentState,
+            gracePeriodDays = settings.gracePeriodDays,
+            today = today,
+        )
+        return checkSchedule(
+            settings = settings,
+            paymentState = paymentState,
+            today = today,
+        )
+    }
 
+    private suspend fun paymentStateOf(playSubscriptions: List<PlaySubscription>): PaymentState {
+        val isInAccountHold = playSubscriptions.any { subscription -> subscription.isSuspended }
+        if (isInAccountHold) return PaymentState.ACCOUNT_HOLD
+
+        return when (subscriptionsManager.subscriptionStatus()) {
+            SubscriptionStatus.GRACE_PERIOD -> PaymentState.GRACE_PERIOD
+            SubscriptionStatus.INACTIVE -> PaymentState.STORED_STATUS_OUTDATED
+            else -> PaymentState.NO_PROBLEM
+        }
+    }
+
+    private fun updateFirstSeenDay(
+        paymentState: PaymentState,
+        gracePeriodDays: Int,
+        today: LocalDate,
+    ) {
+        when (paymentState) {
+            PaymentState.ACCOUNT_HOLD -> saveFirstSeenDayIfMissing(today.minusDays(gracePeriodDays.toLong()))
+            PaymentState.GRACE_PERIOD -> saveFirstSeenDayIfMissing(today)
+            PaymentState.STORED_STATUS_OUTDATED -> Unit
+            PaymentState.NO_PROBLEM -> store.clear()
+        }
+    }
+
+    private fun checkSchedule(
+        settings: FailedPaymentMessageSettings,
+        paymentState: PaymentState,
+        today: LocalDate,
+    ): FailedPaymentMessageEligibilityResult {
+        val hasPaymentProblem = paymentState == PaymentState.ACCOUNT_HOLD || paymentState == PaymentState.GRACE_PERIOD
         val eligible = Eligible(hasPaymentProblem = hasPaymentProblem)
         val firstSeenDay = store.firstSeenDay ?: return eligible
         val dayNumber = dayNumber(firstSeenDay = firstSeenDay, today = today)
@@ -125,5 +156,12 @@ class RealFailedPaymentMessageEligibility @Inject constructor(
         val lastRequestTimeMillis = store.lastRequestTimeMillis ?: return true
         val timeSinceLastRequest = (currentTimeProvider.currentTimeMillis() - lastRequestTimeMillis).milliseconds
         return timeSinceLastRequest >= minInterval
+    }
+
+    private enum class PaymentState {
+        ACCOUNT_HOLD,
+        GRACE_PERIOD,
+        STORED_STATUS_OUTDATED,
+        NO_PROBLEM,
     }
 }
