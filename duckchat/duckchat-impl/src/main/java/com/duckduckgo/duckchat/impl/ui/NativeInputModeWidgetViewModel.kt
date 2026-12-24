@@ -662,7 +662,7 @@ class NativeInputModeWidgetViewModel @Inject constructor(
     }
 
     fun openNewChat() {
-        duckChatInternal.openNewDuckChatSession(DuckChatEntryPoint.ADDRESS_BAR_EDITING_STATE)
+        duckChatInternal.openNewDuckChatSession(DuckChatEntryPoint.ADDRESS_BAR_SHORTCUT_CHIP)
     }
 
     fun setDuckAiMode(isDuckAiMode: Boolean) {

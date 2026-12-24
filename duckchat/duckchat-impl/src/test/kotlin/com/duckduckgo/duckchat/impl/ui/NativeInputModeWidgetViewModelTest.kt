@@ -439,6 +439,13 @@ class NativeInputModeWidgetViewModelTest {
     }
 
     @Test
+    fun whenNewChatOpenedThenEntryPointIsAddressBarShortcutChip() {
+        testee.openNewChat()
+
+        verify(duckChatInternal).openNewDuckChatSession(DuckChatEntryPoint.ADDRESS_BAR_SHORTCUT_CHIP)
+    }
+
+    @Test
     fun whenSetDuckAiModeTrueThenContextIsDuckAi() = runTest {
         testee.setDuckAiMode(true)
 
