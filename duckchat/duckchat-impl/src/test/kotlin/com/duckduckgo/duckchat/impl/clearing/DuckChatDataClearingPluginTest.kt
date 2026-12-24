@@ -22,13 +22,19 @@ import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.FireModeAvailability
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.CurrentTimeProvider
+import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.dataclearing.api.plugin.ClearableData
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
 import com.duckduckgo.duckchat.impl.sync.DuckChatSyncRepository
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
 import com.duckduckgo.sync.api.engine.SyncEngine
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExecutorCoroutineDispatcher
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -40,6 +46,8 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 
 @RunWith(AndroidJUnit4::class)
 class DuckChatDataClearingPluginTest {
@@ -55,6 +63,12 @@ class DuckChatDataClearingPluginTest {
     private val duckChat: DuckChat = mock()
     private val currentTimeProvider: CurrentTimeProvider = mock()
     private val duckChatFeatureRepository: DuckChatFeatureRepository = mock()
+    private val ioDispatcher: ExecutorCoroutineDispatcher =
+        Executors.newSingleThreadExecutor { Thread(it, IO_THREAD_NAME) }.asCoroutineDispatcher()
+    private val dispatchers = object : DispatcherProvider {
+        override fun main(): CoroutineDispatcher = coroutineTestRule.testDispatcher
+        override fun io(): CoroutineDispatcher = ioDispatcher
+    }
     private lateinit var plugin: DuckChatDataClearingPlugin
 
     @Before
@@ -70,7 +84,35 @@ class DuckChatDataClearingPluginTest {
             duckChat,
             currentTimeProvider,
             duckChatFeatureRepository,
+            dispatchers,
         )
+    }
+
+    @After
+    fun tearDown() {
+        ioDispatcher.close()
+    }
+
+    @Test
+    fun `AllForMode REGULAR triggers sync on the io dispatcher, not the caller thread`() = runTest {
+        whenever(duckChatDeleter.deleteAllChats()).thenReturn(true)
+        val syncThreads = recordSyncThreads()
+
+        plugin.onClearData(setOf(ClearableData.DuckChats.AllForMode(BrowserMode.REGULAR)))
+
+        assertEquals(listOf(IO_THREAD_NAME), syncThreads)
+    }
+
+    @Test
+    fun `SelectedForMode REGULAR triggers sync on the io dispatcher, not the caller thread`() = runTest {
+        val chatUrl = "https://duckduckgo.com/?ia=chat&chatID=abc-123"
+        whenever(duckChat.isDuckChatUrl(Uri.parse(chatUrl))).thenReturn(true)
+        whenever(duckChatDeleter.deleteChat("abc-123")).thenReturn(true)
+        val syncThreads = recordSyncThreads()
+
+        plugin.onClearData(setOf(ClearableData.DuckChats.SelectedForMode(setOf(chatUrl), BrowserMode.REGULAR)))
+
+        assertEquals(listOf(IO_THREAD_NAME), syncThreads)
     }
 
     // ── Regular mode via AllForMode(REGULAR) ──────────────────────────────────
@@ -323,5 +365,15 @@ class DuckChatDataClearingPluginTest {
 
         verify(duckChatDeleter).deleteChat("alpha")
         verify(duckChatDeleter, never()).deleteChat(eq(""))
+    }
+
+    private fun recordSyncThreads(): List<String> {
+        val threads = CopyOnWriteArrayList<String>()
+        whenever(syncEngine.triggerSync(any())).thenAnswer { threads.add(Thread.currentThread().name) }
+        return threads
+    }
+
+    private companion object {
+        const val IO_THREAD_NAME = "test-io"
     }
 }
