@@ -30,7 +30,7 @@ interface BillingClientAdapter {
 
     suspend fun getSubscriptions(productIds: List<String>): SubscriptionsResult
 
-    suspend fun queryPurchases(): QueryPurchasesResult
+    suspend fun queryPurchases(includeSuspended: Boolean = false): QueryPurchasesResult
 
     suspend fun launchBillingFlow(
         activity: Activity,
