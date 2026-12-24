@@ -63,14 +63,20 @@ fun DaxSettingsListItem(
         modifier = modifier,
         secondaryText = secondaryText?.let { AnnotatedString(it) },
         inlineContent = inlineContent,
+        primaryTextStyle = DaxListItemDefaults.settingsPrimaryTextStyle,
         primaryMaxLines = Int.MAX_VALUE,
-        leadingContent = leadingContent,
+        leadingContent = leadingContent ?: EmptyLeadingContent,
         trailingContent = trailingContent,
+        trailingGap = if (inlineContent == null) DaxListItemDefaults.SettingsTrailingGap else DaxListItemDefaults.SettingsPillTrailingGap,
         onClick = onClick,
         enabled = enabled,
         minHeight = if (secondaryText == null) DaxListItemDefaults.SettingsMinHeight else Dp.Unspecified,
+        verticalPadding = DaxListItemDefaults.SettingsVerticalPadding,
     )
 }
+
+/** The XML row keeps the gap after its leading icon when the icon is gone, so a row without one starts its label at the same place. */
+private val EmptyLeadingContent: @Composable DaxListItemLeadingScope.() -> Unit = {}
 
 @PreviewLightDark
 @Composable
