@@ -38,6 +38,7 @@ import com.duckduckgo.subscriptions.impl.wideevents.SubscriptionUndoCancellation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -999,6 +1000,53 @@ class RealPlayBillingManagerTest {
         assertTrue(billingClientAdapter.methodInvocations.none { it is ShowInAppMessages })
     }
 
+    @Test
+    fun `showInAppMessages returns Failure when Play rejects the call`() = runTest {
+        processLifecycleOwner.currentState = RESUMED
+        val failure = ShowInAppMessagesResult.Failure(billingError = NETWORK_ERROR)
+        billingClientAdapter.showInAppMessagesResult = failure
+
+        assertEquals(failure, subject.showInAppMessages(activity = activity, onResponse = {}))
+    }
+
+    @Test
+    fun `showInAppMessages passes the answer of Play to the caller`() = runTest {
+        processLifecycleOwner.currentState = RESUMED
+        val responses = mutableListOf<InAppMessageResponse>()
+        subject.showInAppMessages(activity = activity, onResponse = { response -> responses.add(response) })
+
+        billingClientAdapter.onInAppMessageResponse?.invoke(InAppMessageResponse.NoActionNeeded)
+
+        assertEquals(listOf(InAppMessageResponse.NoActionNeeded), responses)
+    }
+
+    @Test
+    fun `showInAppMessages does not ask Play when cancelled while connecting`() = runTest {
+        billingClientAdapter.connectDuration = 1.seconds
+        val job = launch { subject.showInAppMessages(activity = activity, onResponse = {}) }
+        runCurrent()
+
+        job.cancel()
+        advanceTimeBy(2.seconds)
+
+        billingClientAdapter.verifyConnectInvoked()
+        assertTrue(billingClientAdapter.methodInvocations.none { it is ShowInAppMessages })
+    }
+
+    @Test
+    fun `showInAppMessages still returns the result when cancelled while asking Play`() = runTest {
+        processLifecycleOwner.currentState = RESUMED
+        billingClientAdapter.showInAppMessagesDuration = 1.seconds
+        var result: ShowInAppMessagesResult? = null
+        val job = launch { result = subject.showInAppMessages(activity = activity, onResponse = {}) }
+        runCurrent()
+
+        job.cancel()
+        advanceTimeBy(2.seconds)
+
+        assertEquals(ShowInAppMessagesResult.Requested, result)
+    }
+
     private fun purchase(
         product: String = BASIC_SUBSCRIPTION,
         purchaseState: Int = Purchase.PurchaseState.PURCHASED,
@@ -1030,6 +1078,9 @@ class RealPlayBillingManagerTest {
 class FakeBillingClientAdapter : BillingClientAdapter {
 
     var connected = false
+    var showInAppMessagesResult: ShowInAppMessagesResult = ShowInAppMessagesResult.Requested
+    var showInAppMessagesDuration = Duration.ZERO
+    var onInAppMessageResponse: ((InAppMessageResponse) -> Unit)? = null
     val methodInvocations = mutableListOf<FakeMethodInvocation>()
 
     var subscriptions: List<ProductDetails> = listOf(
@@ -1141,7 +1192,9 @@ class FakeBillingClientAdapter : BillingClientAdapter {
         onResponse: (InAppMessageResponse) -> Unit,
     ): ShowInAppMessagesResult {
         methodInvocations.add(ShowInAppMessages(activity))
-        return ShowInAppMessagesResult.Requested
+        onInAppMessageResponse = onResponse
+        delay(showInAppMessagesDuration)
+        return showInAppMessagesResult
     }
 
     fun verifyConnectInvoked(times: Int = 1) {

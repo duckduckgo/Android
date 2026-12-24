@@ -25,6 +25,9 @@ import com.duckduckgo.subscriptions.impl.billing.ShowInAppMessagesResult
 import com.duckduckgo.subscriptions.impl.failedpayment.FailedPaymentMessageEligibilityResult.Eligible
 import com.duckduckgo.subscriptions.impl.failedpayment.FailedPaymentMessageEligibilityResult.Failure
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -110,16 +113,12 @@ class RealSubscriptionFailedPaymentMessageTest {
 
     @Test
     fun whenCancelledDuringPlayCallThenRequestStillRecorded() = runTest(coroutineRule.testDispatcher) {
-        val playCallFinished = CompletableDeferred<Unit>()
         whenever(playBillingManager.showInAppMessages(any(), any())).doSuspendableAnswer {
-            playCallFinished.await()
+            currentCoroutineContext().cancel()
             ShowInAppMessagesResult.Requested
         }
-        val job = launch { testee.showInAppMessages() }
 
-        job.cancel()
-        playCallFinished.complete(Unit)
-        job.join()
+        launch { testee.showInAppMessages() }.join()
 
         assertEquals(listOf(eligibility.result), eligibility.recordedRequests)
     }
@@ -183,6 +182,7 @@ class RealSubscriptionFailedPaymentMessageTest {
         }
 
         override suspend fun recordRequest(eligible: Eligible) {
+            currentCoroutineContext().ensureActive()
             recordedRequests.add(eligible)
         }
     }

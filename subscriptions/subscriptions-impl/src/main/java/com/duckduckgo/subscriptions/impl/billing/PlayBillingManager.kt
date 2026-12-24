@@ -56,6 +56,7 @@ import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -562,18 +563,18 @@ class RealPlayBillingManager @Inject constructor(
     override suspend fun showInAppMessages(
         activity: Activity,
         onResponse: (InAppMessageResponse) -> Unit,
-    ): ShowInAppMessagesResult = withContext(dispatcherProvider.io()) {
+    ): ShowInAppMessagesResult {
         val connectFailureCause = connectIfNeeded()
         if (connectFailureCause != null) {
             logcat { "Billing: showInAppMessages could not connect: $connectFailureCause" }
-            return@withContext ShowInAppMessagesResult.Failure(billingError = SERVICE_DISCONNECTED)
+            return ShowInAppMessagesResult.Failure(billingError = SERVICE_DISCONNECTED)
         }
 
-        val result = billingClient.showInAppMessages(activity = activity, onResponse = onResponse)
-        if (result is ShowInAppMessagesResult.Failure) {
-            logcat { "Billing: showInAppMessages failed: ${result.billingError}" }
+        val result = withContext(NonCancellable) {
+            billingClient.showInAppMessages(activity = activity, onResponse = onResponse)
         }
-        result
+        logcat { "Billing: showInAppMessages result: $result" }
+        return result
     }
 
     private suspend fun queryPlaySubscriptions(): PlaySubscriptionsResult {

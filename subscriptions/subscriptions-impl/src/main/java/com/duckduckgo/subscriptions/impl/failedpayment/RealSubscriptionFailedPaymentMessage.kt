@@ -56,20 +56,20 @@ class RealSubscriptionFailedPaymentMessage @Inject constructor(
         content.awaitAttachedToWindow()
     }
 
-    private suspend fun requestAndRecord(eligible: Eligible) = withContext(NonCancellable) {
+    private suspend fun requestAndRecord(eligible: Eligible) {
         val result = playBillingManager.showInAppMessages(activity = activity, onResponse = ::logResponse)
         if (result is ShowInAppMessagesResult.Requested) {
-            eligibility.recordRequest(eligible)
+            withContext(NonCancellable) { eligibility.recordRequest(eligible) }
         }
     }
+}
 
-    private fun logResponse(response: InAppMessageResponse) {
-        val responseKind = when (response) {
-            InAppMessageResponse.NoActionNeeded -> "no action needed"
-            is InAppMessageResponse.SubscriptionStatusUpdated -> "subscription status updated"
-        }
-        logcat { "Failed payment message: Google Play answered, $responseKind" }
+private fun logResponse(response: InAppMessageResponse) {
+    val responseKind = when (response) {
+        InAppMessageResponse.NoActionNeeded -> "no action needed"
+        is InAppMessageResponse.SubscriptionStatusUpdated -> "subscription status updated"
     }
+    logcat(tag = "SubscriptionFailedPaymentMessage") { "Failed payment message: Google Play answered, $responseKind" }
 }
 
 private suspend fun View.awaitAttachedToWindow() {
