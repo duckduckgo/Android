@@ -261,13 +261,13 @@ abstract class TabsDao {
     }
 
     @Query(
-        "select * from tabs where deletable is 0 and lastAccessTime is not null" +
+        "select * from tabs where deletable is 0 and viewed is 1 and lastAccessTime is not null" +
             " and url is not null and title is not null order by lastAccessTime desc limit 1",
     )
     abstract fun lastAccessedTab(): TabEntity?
 
     @Query(
-        "select * from tabs where deletable is 0 and lastAccessTime is not null" +
+        "select * from tabs where deletable is 0 and viewed is 1 and lastAccessTime is not null" +
             " and url is not null and title is not null order by lastAccessTime desc limit 1",
     )
     abstract fun flowLastAccessedTab(): Flow<TabEntity?>
@@ -276,6 +276,15 @@ abstract class TabsDao {
     abstract fun updateTabLastAccess(
         tabId: String,
         lastAccessTime: LocalDateTime,
+    )
+
+    @Query(
+        "update tabs set lastAccessTime = case when viewed is 1 then :viewedTime else :neverViewedTime end" +
+            " where lastAccessTime is null",
+    )
+    abstract fun fillInMissingLastAccess(
+        neverViewedTime: LocalDateTime,
+        viewedTime: LocalDateTime,
     )
 
     @Query("update tabs set url=:url, title=:title, viewed=:viewed where tabId=:tabId")
