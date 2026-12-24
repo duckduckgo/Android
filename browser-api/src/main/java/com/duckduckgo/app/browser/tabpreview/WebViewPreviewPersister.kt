@@ -18,19 +18,35 @@ package com.duckduckgo.app.browser.tabpreview
 
 import android.graphics.Bitmap
 
+/**
+ * Stores the page previews shown on tab cards.
+ */
 interface WebViewPreviewPersister {
 
+    /**
+     * Returns the absolute path of the preview called [previewName] in tab [tabId]. The file may not exist.
+     */
     fun fullPathForFile(
         tabId: String,
         previewName: String,
     ): String
 
+    /**
+     * Saves [bitmap] as a new preview of tab [tabId] and returns its file name. Earlier previews of the tab are kept.
+     */
     suspend fun save(
         bitmap: Bitmap,
         tabId: String,
     ): String
 
+    /**
+     * Deletes the previews of all tabs.
+     */
     suspend fun deleteAll()
+
+    /**
+     * Deletes the previews of tab [tabId], except the one called [currentPreviewImage]. Deletes all of them when it is null.
+     */
     suspend fun deletePreviewsForTab(
         tabId: String,
         currentPreviewImage: String?,
