@@ -53,6 +53,7 @@ import com.duckduckgo.duckchat.impl.R
 import com.duckduckgo.duckchat.impl.models.AIChatModel
 import com.duckduckgo.duckchat.impl.models.ModelState
 import com.duckduckgo.duckchat.impl.nativeinput.NativeInputHost
+import com.duckduckgo.duckchat.impl.ui.AttachmentViewModel
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.subscriptions.api.SubscriptionScreens.SubscriptionPurchase
 import com.duckduckgo.subscriptions.api.SubscriptionScreens.SubscriptionUpgrade
@@ -85,6 +86,9 @@ class ModelPickerView @JvmOverloads constructor(
 
     private val viewModel by lazy {
         ViewModelProvider(findViewTreeViewModelStoreOwner()!!, viewModelFactory)[ModelPickerViewModel::class.java]
+    }
+    private val attachmentViewModel by lazy {
+        ViewModelProvider(findViewTreeViewModelStoreOwner()!!, viewModelFactory)[AttachmentViewModel::class.java]
     }
     private val chip: Chip by lazy { findViewById(R.id.modelPickerChip) }
     private var stateJob: Job? = null
@@ -394,12 +398,13 @@ class ModelPickerView @JvmOverloads constructor(
     private fun LinearLayout.populateMenu(state: ModelState, popup: PopupWindow) {
         val selectedId = viewModel.selectedModelIdForMenu()
         val updatedPickers = viewModel.updatedPickersEnabled()
+        val attachments = attachmentViewModel.attachmentState.value
         viewModel.buildSections(state).forEachIndexed { index, section ->
             if (index > 0) addDivider()
             section.headerRes?.let { addSectionHeader(context.getString(it)) }
             for (model in section.models) {
                 if (updatedPickers) {
-                    addPickerRow(model, selected = model.id == selectedId, gated = section.gated, popup)
+                    addPickerRow(model, selected = model.id == selectedId, gated = section.gated, attachments.unsupportedBy(model), popup)
                 } else {
                     addModelItem(model, selected = model.id == selectedId, popup)
                 }
@@ -411,15 +416,17 @@ class ModelPickerView @JvmOverloads constructor(
         model: AIChatModel,
         selected: Boolean,
         gated: Boolean,
+        unsupported: UnsupportedAttachments?,
         popup: PopupWindow,
     ) {
         val item = pickerMenuItem(
             parent = this,
             title = model.displayName,
             leadingIconRes = viewModel.getIconResForModel(model),
-            subtitle = viewModel.subtitleResFor(model)?.let { context.getString(it) },
+            subtitle = (unsupported?.reasonRes ?: viewModel.subtitleResFor(model))?.let { context.getString(it) },
             selected = selected,
             showsFollowUpEllipsis = gated,
+            enabled = unsupported == null,
         ) {
             viewModel.onModelTapped(model, currentSurface())
             popup.dismiss()

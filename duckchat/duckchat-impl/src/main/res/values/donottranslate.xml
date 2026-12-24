@@ -122,4 +122,8 @@
     <string name="duckAiOnDeviceAiStatusDownloading">Downloading…</string>
     <string name="duckAiOnDeviceAiStatusFailed">Download failed, we\'ll try again</string>
     <string name="duckAiOnDeviceAiStatusDiskFull">Not enough storage. Free up space, then turn this off and on.</string>
+
+    <string name="duckAiModelPickerPdfNotSupported">PDF\'s not supported</string>
+    <string name="duckAiModelPickerImageNotSupported">Image not supported</string>
+    <string name="duckAiModelPickerAttachmentsNotSupported">Attachments not supported</string>
 </resources>
