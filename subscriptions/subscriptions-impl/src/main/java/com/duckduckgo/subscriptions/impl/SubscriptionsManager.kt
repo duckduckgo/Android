@@ -749,20 +749,24 @@ class RealSubscriptionsManager @Inject constructor(
 
     override suspend fun syncPurchase(purchaseToken: String) {
         coroutineScope.launch(dispatcherProvider.io()) {
-            if (!purchaseSyncMutex.tryLock()) {
-                logcat { "Subs: purchase sync skipped, another one is running" }
-                return@launch
-            }
-            try {
-                syncPurchaseOfSignedInAccount(purchaseToken)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logcat(ERROR) { "Subs: purchase sync failed: ${e.javaClass.simpleName}" }
-            } finally {
-                purchaseSyncMutex.unlock()
-            }
+            syncPurchaseUnlessRunning(purchaseToken)
         }.join()
+    }
+
+    private suspend fun syncPurchaseUnlessRunning(purchaseToken: String) {
+        if (!purchaseSyncMutex.tryLock()) {
+            logcat { "Subs: purchase sync skipped, another one is running" }
+            return
+        }
+        try {
+            syncPurchaseOfSignedInAccount(purchaseToken)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(ERROR) { "Subs: purchase sync failed: ${e.javaClass.simpleName}" }
+        } finally {
+            purchaseSyncMutex.unlock()
+        }
     }
 
     private suspend fun syncPurchaseOfSignedInAccount(purchaseToken: String) {

@@ -77,7 +77,9 @@ class RealFailedPaymentMessageEligibility @Inject constructor(
             return Failure.NoPlaySubscription
         }
 
-        val paymentState = paymentStateAfterSyncIfNeeded(playSubscriptions)
+        syncFixedPaymentIfNeeded(playSubscriptions)
+
+        val paymentState = paymentStateOf(playSubscriptions)
         if (paymentState == PaymentState.ACCOUNT_HOLD && !settings.includeAccountHold) return Failure.AccountHoldExcluded
 
         val today = currentTimeProvider.localDateTimeNow().toLocalDate()
@@ -93,19 +95,13 @@ class RealFailedPaymentMessageEligibility @Inject constructor(
         )
     }
 
-    private suspend fun paymentStateAfterSyncIfNeeded(playSubscriptions: List<PlaySubscription>): PaymentState {
-        val paymentState = paymentStateOf(playSubscriptions)
-        if (!shouldSyncPurchase(paymentState)) return paymentState
-
-        val purchaseToken = latestPurchaseTokenOrNull() ?: return paymentState
-        subscriptionsManager.syncPurchase(purchaseToken)
-        return paymentStateOf(playSubscriptions)
-    }
-
-    private fun shouldSyncPurchase(paymentState: PaymentState): Boolean {
-        val isStoredStatusOutdated = paymentState == PaymentState.STORED_STATUS_OUTDATED
+    private suspend fun syncFixedPaymentIfNeeded(playSubscriptions: List<PlaySubscription>) {
         val hadPaymentProblem = store.firstSeenDay != null
-        return isStoredStatusOutdated && hadPaymentProblem
+        val isStoredStatusOutdated = paymentStateOf(playSubscriptions) == PaymentState.STORED_STATUS_OUTDATED
+        if (!hadPaymentProblem || !isStoredStatusOutdated) return
+
+        val purchaseToken = latestPurchaseTokenOrNull() ?: return
+        subscriptionsManager.syncPurchase(purchaseToken)
     }
 
     private suspend fun latestPurchaseTokenOrNull(): String? {
