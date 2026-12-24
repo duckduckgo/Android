@@ -18,6 +18,7 @@ package com.duckduckgo.subscriptions.impl
 
 import android.app.Activity
 import android.content.Context
+import com.android.billingclient.api.Purchase
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.common.utils.DispatcherProvider
@@ -164,7 +165,7 @@ interface SubscriptionsManager {
      */
     suspend fun refreshAccessToken(force: Boolean = false): AccessToken
 
-    suspend fun syncPurchase(purchaseToken: String)
+    suspend fun syncPurchase(purchaseToken: String): PurchaseSyncResult
 
     /**
      * Gets the account details from internal storage
@@ -748,25 +749,27 @@ class RealSubscriptionsManager @Inject constructor(
         refreshAccessToken(force = true)
     }
 
-    override suspend fun syncPurchase(purchaseToken: String) {
+    override suspend fun syncPurchase(purchaseToken: String): PurchaseSyncResult {
+        var result = PurchaseSyncResult.FAILED
         coroutineScope.launch(dispatcherProvider.io()) {
-            syncPurchaseUnlessRunning(purchaseToken)
+            result = syncPurchaseUnlessRunning(purchaseToken)
         }.join()
+        return result
     }
 
-    private suspend fun syncPurchaseUnlessRunning(purchaseToken: String) {
+    private suspend fun syncPurchaseUnlessRunning(purchaseToken: String): PurchaseSyncResult {
         if (!purchaseSyncMutex.tryLock()) {
             logcat { "Subs: purchase sync skipped, another one is running" }
-            return
+            return PurchaseSyncResult.ALREADY_RUNNING
         }
-        try {
+        return try {
             syncPurchaseWithRetries(purchaseToken)
         } finally {
             purchaseSyncMutex.unlock()
         }
     }
 
-    private suspend fun syncPurchaseWithRetries(purchaseToken: String) {
+    private suspend fun syncPurchaseWithRetries(purchaseToken: String): PurchaseSyncResult {
         var result = PurchaseSyncResult.FAILED
         retry(
             retryPolicy = RetryPolicy(
@@ -780,15 +783,17 @@ class RealSubscriptionsManager @Inject constructor(
             result != PurchaseSyncResult.FAILED
         }
         logcat { "Subs: purchase sync finished, result: $result" }
+        return result
     }
 
     private suspend fun attemptSyncPurchase(purchaseToken: String): PurchaseSyncResult {
         return try {
-            val accountId = signedInAccountIdOrNull()
-            if (accountId == null || !isLatestPurchaseOfAccount(purchaseToken, accountId)) return PurchaseSyncResult.SKIPPED
+            val accountId = signedInAccountIdOrNull() ?: return PurchaseSyncResult.NOT_THIS_ACCOUNT
+            val purchase = latestPurchaseOrNull(purchaseToken) ?: return PurchaseSyncResult.PURCHASE_NOT_FOUND
+            if (purchase.accountIdentifiers?.obfuscatedAccountId != accountId) return PurchaseSyncResult.NOT_THIS_ACCOUNT
 
             val subscription = confirmPurchase(ConfirmationBody(packageName = context.packageName, purchaseToken = purchaseToken))
-            if (signedInAccountIdOrNull() != accountId) return PurchaseSyncResult.SKIPPED
+            if (signedInAccountIdOrNull() != accountId) return PurchaseSyncResult.NOT_THIS_ACCOUNT
 
             storeConfirmedSubscription(subscription)
             emitEntitlementsValues()
@@ -806,15 +811,10 @@ class RealSubscriptionsManager @Inject constructor(
         return if (isSignedIn()) authRepository.getAccount()?.externalId else null
     }
 
-    private suspend fun isLatestPurchaseOfAccount(purchaseToken: String, accountId: String): Boolean {
-        val latestPurchase = playBillingManager.getLatestPurchase().result as? LatestPurchaseResult.Present ?: return false
-
-        val isLatestPurchase = latestPurchase.purchase.purchaseToken == purchaseToken
-        val belongsToAccount = latestPurchase.purchase.accountIdentifiers?.obfuscatedAccountId == accountId
-        return isLatestPurchase && belongsToAccount
+    private suspend fun latestPurchaseOrNull(purchaseToken: String): Purchase? {
+        val result = playBillingManager.getLatestPurchase().result as? LatestPurchaseResult.Present
+        return result?.purchase?.takeIf { purchase -> purchase.purchaseToken == purchaseToken }
     }
-
-    private enum class PurchaseSyncResult { SYNCED, SKIPPED, FAILED }
 
     private suspend fun buildConfirmationBody(
         packageName: String,
