@@ -3,6 +3,7 @@ package com.duckduckgo.subscriptions.impl
 import android.annotation.SuppressLint
 import android.content.Context
 import app.cash.turbine.test
+import app.cash.turbine.turbineScope
 import com.android.billingclient.api.AccountIdentifiers
 import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.ProductDetails.PricingPhase
@@ -89,6 +90,8 @@ import com.duckduckgo.subscriptions.impl.wideevents.SubscriptionSwitchWideEvent
 import com.duckduckgo.subscriptions.impl.wideevents.SubscriptionUndoCancellationWideEvent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -130,6 +133,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 import retrofit2.HttpException
@@ -3680,6 +3684,193 @@ class RealSubscriptionsManagerTest {
     }
 
     @Test
+    fun whenSyncPurchaseThenConfirmedOnceWithPackageNameAndTokenOnly() = runTest {
+        nativeToggles = listOf(nativeExperiment(name = "nativeExperiment", cohort = "control"))
+        givenFixedPayment()
+        givenConfirmPurchaseSucceeds()
+        givenV2AccessTokenRefreshSucceeds(newAccessToken = "new access token")
+
+        subscriptionsManager.syncPurchase("owned_purchase_token")
+
+        verify(subscriptionsService).confirm(ConfirmationBody(packageName = "packageName", purchaseToken = "owned_purchase_token"))
+        assertSubscriptionSynced()
+    }
+
+    @Test
+    fun whenSyncPurchaseThenRunningCollectorsGetStatusAndEntitlementsOnlyAfterTokenRefresh() = runTest {
+        givenFixedPayment()
+        givenConfirmPurchaseSucceeds()
+        givenV2AccessTokenRefreshSucceeds()
+        val tokenRequested = CompletableDeferred<Unit>()
+        val tokenResponse = CompletableDeferred<TokenPair>()
+        whenever(authClient.getTokens(any())).doSuspendableAnswer {
+            tokenRequested.complete(Unit)
+            tokenResponse.await()
+        }
+
+        turbineScope {
+            val entitlements = subscriptionsManager.entitlements.testIn(backgroundScope)
+            val statuses = subscriptionsManager.subscriptionStatus.testIn(backgroundScope)
+            assertTrue(entitlements.awaitItem().isEmpty())
+            assertEquals(INACTIVE, statuses.awaitItem())
+
+            val sync = launch { subscriptionsManager.syncPurchase("owned_purchase_token") }
+            tokenRequested.await()
+            assertEquals(AUTO_RENEWABLE, authRepository.getStatus())
+            entitlements.expectNoEvents()
+            statuses.expectNoEvents()
+
+            tokenResponse.complete(TokenPair(accessToken = "new access token", refreshToken = "new refresh token"))
+            sync.join()
+            assertEquals(listOf(NetP), entitlements.awaitItem())
+            assertEquals(AUTO_RENEWABLE, statuses.awaitItem())
+        }
+    }
+
+    @Test
+    fun whenSyncPurchaseAndSignedOutThenNotConfirmed() = runTest {
+        givenFixedPayment()
+        givenUserIsNotSignedIn()
+
+        subscriptionsManager.syncPurchase("owned_purchase_token")
+
+        verify(subscriptionsService, never()).confirm(any())
+    }
+
+    @Test
+    fun whenSyncPurchaseAndPurchaseFromOtherAccountThenNotConfirmed() = runTest {
+        givenFixedPayment()
+        givenOwnedPurchase(externalId = "other")
+
+        subscriptionsManager.syncPurchase("owned_purchase_token")
+
+        verify(subscriptionsService, never()).confirm(any())
+    }
+
+    @Test
+    fun whenSyncPurchaseAndTokenIsNotTheLatestPurchaseThenNotConfirmed() = runTest {
+        givenFixedPayment()
+
+        subscriptionsManager.syncPurchase("other_purchase_token")
+
+        verify(subscriptionsService, never()).confirm(any())
+    }
+
+    @Test
+    fun whenSyncPurchaseAndConfirmFailsOnceThenRetriedAndSynced() = runTest {
+        givenFixedPayment()
+        givenV2AccessTokenRefreshSucceeds(newAccessToken = "new access token")
+        whenever(subscriptionsService.confirm(any())).thenThrow(RuntimeException()).thenReturn(activeConfirmation())
+
+        subscriptionsManager.syncPurchase("owned_purchase_token")
+
+        verify(subscriptionsService, times(2)).confirm(any())
+        assertSubscriptionSynced()
+    }
+
+    @Test
+    fun whenSyncPurchaseAndConfirmAlwaysFailsThenStopsAfterThreeAttemptsAndStatusKept() = runTest {
+        givenFixedPayment()
+        givenConfirmPurchaseFails()
+
+        subscriptionsManager.currentPurchaseState.test {
+            subscriptionsManager.syncPurchase("owned_purchase_token")
+            expectNoEvents()
+        }
+
+        verify(subscriptionsService, times(3)).confirm(any())
+        assertEquals(INACTIVE, authRepository.getStatus())
+        verifyNoInteractions(pixelSender)
+    }
+
+    @Test
+    fun whenSyncPurchaseAndTokenRefreshFailsOnceThenRetriedAndEntitlementsArrive() = runTest {
+        subscriptionsManager = managerWithSupervisedScope()
+        givenFixedPayment()
+        givenConfirmPurchaseSucceeds()
+        givenV2AccessTokenRefreshSucceeds()
+        val newTokens = TokenPair(accessToken = "new access token", refreshToken = "new refresh token")
+        whenever(authClient.getTokens(any())).thenThrow(RuntimeException()).thenReturn(newTokens)
+
+        subscriptionsManager.entitlements.test {
+            assertTrue(awaitItem().isEmpty())
+
+            subscriptionsManager.syncPurchase("owned_purchase_token")
+
+            assertEquals(listOf(NetP), awaitItem())
+        }
+        assertSubscriptionSynced()
+    }
+
+    @Test
+    fun whenSyncPurchaseSucceedsThenNothingReportedAsPurchase() = runTest {
+        givenFixedPayment()
+        givenConfirmPurchaseSucceedsWithFreeTrial()
+        givenV2AccessTokenRefreshSucceeds(newAccessToken = "new access token")
+
+        subscriptionsManager.syncPurchase("owned_purchase_token")
+
+        assertSubscriptionSynced()
+        verifyNoInteractions(pixelSender)
+        verifyNoInteractions(subscriptionPurchaseWideEvent)
+        verifyNoInteractions(subscriptionSwitchWideEvent)
+        verifyNoInteractions(subscriptionUndoCancellationWideEvent)
+        verifyNoInteractions(freeTrialConversionWideEvent)
+    }
+
+    @Test
+    fun whenSyncPurchaseCalledTwiceAtOnceThenConfirmedOnce() = runTest {
+        givenFixedPayment()
+        givenV2AccessTokenRefreshSucceeds(newAccessToken = "new access token")
+        val confirmation = CompletableDeferred<ConfirmationResponse>()
+        whenever(subscriptionsService.confirm(any())).doSuspendableAnswer { confirmation.await() }
+
+        val syncs = List(2) { launch { subscriptionsManager.syncPurchase("owned_purchase_token") } }
+        advanceUntilIdle()
+        confirmation.complete(activeConfirmation())
+        syncs.joinAll()
+
+        verify(subscriptionsService).confirm(any())
+        assertSubscriptionSynced()
+    }
+
+    @Test
+    fun whenCallerIsCancelledMidSyncThenSyncCompletes() = runTest {
+        givenFixedPayment()
+        givenV2AccessTokenRefreshSucceeds(newAccessToken = "new access token")
+        val confirmRequested = CompletableDeferred<Unit>()
+        val confirmation = CompletableDeferred<ConfirmationResponse>()
+        whenever(subscriptionsService.confirm(any())).doSuspendableAnswer {
+            confirmRequested.complete(Unit)
+            confirmation.await()
+        }
+
+        val sync = launch { subscriptionsManager.syncPurchase("owned_purchase_token") }
+        confirmRequested.await()
+        sync.cancel()
+        confirmation.complete(activeConfirmation())
+        sync.join()
+        advanceUntilIdle()
+
+        assertSubscriptionSynced()
+    }
+
+    @Test
+    fun whenPurchaseLookupThrowsThenSyncReturnsAndNextSyncStillRuns() = runTest {
+        givenFixedPayment()
+        givenConfirmPurchaseSucceeds()
+        givenV2AccessTokenRefreshSucceeds(newAccessToken = "new access token")
+        val lookup = playBillingManager.getLatestPurchase()
+        whenever(playBillingManager.getLatestPurchase()).thenThrow(RuntimeException()).thenReturn(lookup)
+
+        subscriptionsManager.syncPurchase("owned_purchase_token")
+        verify(subscriptionsService, never()).confirm(any())
+
+        subscriptionsManager.syncPurchase("owned_purchase_token")
+        assertSubscriptionSynced()
+    }
+
+    @Test
     fun whenBlackFridayOfferAvailableWithFeatureFlagEnabledThenReturnTrue() = runTest {
         givenBlackFridayFeatureFlagEnabled(true)
 
@@ -3905,6 +4096,63 @@ class RealSubscriptionsManagerTest {
             whenever(it.purchaseToken).thenReturn("owned_purchase_token")
         }
         givenLatestPurchase(result = LatestPurchaseResult.Present(purchase))
+    }
+
+    private suspend fun givenFixedPayment() {
+        givenUserIsSignedIn()
+        givenSubscriptionExists(status = INACTIVE)
+        authDataStore.entitlements = "[]"
+        givenOwnedPurchase()
+    }
+
+    private fun managerWithSupervisedScope() = RealSubscriptionsManager(
+        subscriptionsService = subscriptionsService,
+        authRepository = authRepository,
+        playBillingManager = playBillingManager,
+        context = context,
+        coroutineScope = CoroutineScope(SupervisorJob() + coroutineRule.testDispatcher),
+        dispatcherProvider = coroutineRule.testDispatcherProvider,
+        pixelSender = pixelSender,
+        subscriptionsFeature = lazy { subscriptionsFeature },
+        authClient = authClient,
+        authJwtValidator = authJwtValidator,
+        pkceGenerator = pkceGenerator,
+        timeProvider = timeProvider,
+        backgroundTokenRefresh = backgroundTokenRefresh,
+        crossProcessLock = crossProcessLock,
+        subscriptionPurchaseWideEvent = subscriptionPurchaseWideEvent,
+        tokenRefreshWideEvent = tokenRefreshWideEvent,
+        subscriptionSwitchWideEvent = subscriptionSwitchWideEvent,
+        subscriptionUndoCancellationWideEvent = subscriptionUndoCancellationWideEvent,
+        freeTrialConversionWideEvent = freeTrialConversionWideEvent,
+        subscriptionRestoreWideEvent = subscriptionRestoreWideEvent,
+        vpnReminderNotificationScheduler = vpnReminderNotificationScheduler,
+        featureTogglesInventory = featureTogglesInventory,
+        subscriptionOnboardingExperiments = subscriptionOnboardingExperiments,
+        backupTokenManager = backupTokenManager,
+    )
+
+    private fun activeConfirmation(): ConfirmationResponse {
+        val subscription = SubscriptionResponse(
+            productId = MONTHLY_PLAN_US,
+            billingPeriod = "Monthly",
+            platform = "google",
+            status = "Auto-Renewable",
+            startedAt = 1000000L,
+            expiresOrRenewsAt = 1000000L,
+            activeOffers = listOf(),
+        )
+        return ConfirmationResponse(
+            email = "test@duck.com",
+            entitlements = listOf(),
+            subscription = subscription,
+        )
+    }
+
+    private suspend fun assertSubscriptionSynced() {
+        assertEquals(AUTO_RENEWABLE, authRepository.getStatus())
+        assertEquals("new access token", authRepository.getAccessTokenV2()?.jwt)
+        assertEquals(setOf(Entitlement(name = "subscriber", product = NetP.value)), subscriptionsManager.getCurrentEntitlements())
     }
 
     private suspend fun givenNoActiveSubscription() {

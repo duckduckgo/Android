@@ -18,7 +18,9 @@ package com.duckduckgo.subscriptions.impl.failedpayment
 
 import android.view.View
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.subscriptions.impl.SubscriptionsManager
 import com.duckduckgo.subscriptions.impl.billing.BillingError.SERVICE_DISCONNECTED
+import com.duckduckgo.subscriptions.impl.billing.InAppMessageResponse
 import com.duckduckgo.subscriptions.impl.billing.PlayBillingManager
 import com.duckduckgo.subscriptions.impl.billing.ShowInAppMessagesResult
 import com.duckduckgo.subscriptions.impl.failedpayment.FailedPaymentMessageEligibilityResult.Eligible
@@ -51,11 +53,16 @@ class RealSubscriptionFailedPaymentMessageTest {
     private val contentView: View = mock()
     private val eligibility = FakeEligibility()
     private val playBillingManager: PlayBillingManager = mock()
+    private val subscriptionsManager: SubscriptionsManager = mock()
 
     private val testee = RealSubscriptionFailedPaymentMessage(
         activity = mock { on { findViewById<View>(android.R.id.content) } doReturn contentView },
         eligibility = eligibility,
         playBillingManager = playBillingManager,
+        responseHandler = InAppMessageResponseHandler(
+            appCoroutineScope = coroutineRule.testScope,
+            subscriptionsManager = subscriptionsManager,
+        ),
         dispatcherProvider = coroutineRule.testDispatcherProvider,
     )
 
@@ -83,6 +90,15 @@ class RealSubscriptionFailedPaymentMessageTest {
 
         verifyPlayCalledOnce()
         assertEquals(listOf(Eligible(hasPaymentProblem = true)), eligibility.recordedRequests)
+    }
+
+    @Test
+    fun whenPlayAnswersThatStatusUpdatedThenThatPurchaseSynced() = runTest {
+        testee.showInAppMessages()
+
+        playResponseCallback().invoke(InAppMessageResponse.SubscriptionStatusUpdated(purchaseToken = "purchase token"))
+
+        verify(subscriptionsManager).syncPurchase("purchase token")
     }
 
     @Test
@@ -158,6 +174,12 @@ class RealSubscriptionFailedPaymentMessageTest {
         val listener = argumentCaptor<View.OnAttachStateChangeListener>()
         verify(contentView).addOnAttachStateChangeListener(listener.capture())
         return listener.firstValue
+    }
+
+    private suspend fun playResponseCallback(): (InAppMessageResponse) -> Unit {
+        val onResponse = argumentCaptor<(InAppMessageResponse) -> Unit>()
+        verify(playBillingManager).showInAppMessages(any(), onResponse.capture())
+        return onResponse.firstValue
     }
 
     private suspend fun verifyPlayCalledOnce() {

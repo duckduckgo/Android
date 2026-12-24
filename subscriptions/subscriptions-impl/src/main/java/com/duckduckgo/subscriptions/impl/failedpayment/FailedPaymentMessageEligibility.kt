@@ -22,6 +22,7 @@ import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.subscriptions.api.SubscriptionStatus
 import com.duckduckgo.subscriptions.impl.SubscriptionsFeature
 import com.duckduckgo.subscriptions.impl.SubscriptionsManager
+import com.duckduckgo.subscriptions.impl.billing.LatestPurchaseResult
 import com.duckduckgo.subscriptions.impl.billing.PlayBillingManager
 import com.duckduckgo.subscriptions.impl.billing.PlaySubscription
 import com.duckduckgo.subscriptions.impl.billing.PlaySubscriptionsResult
@@ -76,7 +77,7 @@ class RealFailedPaymentMessageEligibility @Inject constructor(
             return Failure.NoPlaySubscription
         }
 
-        val paymentState = paymentStateOf(playSubscriptions)
+        val paymentState = paymentStateAfterSyncIfNeeded(playSubscriptions)
         if (paymentState == PaymentState.ACCOUNT_HOLD && !settings.includeAccountHold) return Failure.AccountHoldExcluded
 
         val today = currentTimeProvider.localDateTimeNow().toLocalDate()
@@ -90,6 +91,26 @@ class RealFailedPaymentMessageEligibility @Inject constructor(
             paymentState = paymentState,
             today = today,
         )
+    }
+
+    private suspend fun paymentStateAfterSyncIfNeeded(playSubscriptions: List<PlaySubscription>): PaymentState {
+        val paymentState = paymentStateOf(playSubscriptions)
+        if (!shouldSyncPurchase(paymentState)) return paymentState
+
+        val purchaseToken = latestPurchaseTokenOrNull() ?: return paymentState
+        subscriptionsManager.syncPurchase(purchaseToken)
+        return paymentStateOf(playSubscriptions)
+    }
+
+    private fun shouldSyncPurchase(paymentState: PaymentState): Boolean {
+        val isStoredStatusOutdated = paymentState == PaymentState.STORED_STATUS_OUTDATED
+        val hadPaymentProblem = store.firstSeenDay != null
+        return isStoredStatusOutdated && hadPaymentProblem
+    }
+
+    private suspend fun latestPurchaseTokenOrNull(): String? {
+        val result = playBillingManager.getLatestPurchase().result as? LatestPurchaseResult.Present
+        return result?.purchase?.purchaseToken
     }
 
     private suspend fun paymentStateOf(playSubscriptions: List<PlaySubscription>): PaymentState {

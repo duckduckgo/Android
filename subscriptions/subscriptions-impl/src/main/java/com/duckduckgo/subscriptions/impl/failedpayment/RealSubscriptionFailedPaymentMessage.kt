@@ -21,7 +21,6 @@ import androidx.appcompat.app.AppCompatActivity
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.subscriptions.api.SubscriptionFailedPaymentMessage
-import com.duckduckgo.subscriptions.impl.billing.InAppMessageResponse
 import com.duckduckgo.subscriptions.impl.billing.PlayBillingManager
 import com.duckduckgo.subscriptions.impl.billing.ShowInAppMessagesResult
 import com.duckduckgo.subscriptions.impl.failedpayment.FailedPaymentMessageEligibilityResult.Eligible
@@ -38,6 +37,7 @@ class RealSubscriptionFailedPaymentMessage @Inject constructor(
     private val activity: AppCompatActivity,
     private val eligibility: FailedPaymentMessageEligibility,
     private val playBillingManager: PlayBillingManager,
+    private val responseHandler: InAppMessageResponseHandler,
     private val dispatcherProvider: DispatcherProvider,
 ) : SubscriptionFailedPaymentMessage {
 
@@ -57,19 +57,11 @@ class RealSubscriptionFailedPaymentMessage @Inject constructor(
     }
 
     private suspend fun requestAndRecord(eligible: Eligible) {
-        val result = playBillingManager.showInAppMessages(activity = activity, onResponse = ::logResponse)
+        val result = playBillingManager.showInAppMessages(activity = activity, onResponse = responseHandler::onResponse)
         if (result is ShowInAppMessagesResult.Requested) {
             withContext(NonCancellable) { eligibility.recordRequest(eligible) }
         }
     }
-}
-
-private fun logResponse(response: InAppMessageResponse) {
-    val responseKind = when (response) {
-        InAppMessageResponse.NoActionNeeded -> "no action needed"
-        is InAppMessageResponse.SubscriptionStatusUpdated -> "subscription status updated"
-    }
-    logcat(tag = "SubscriptionFailedPaymentMessage") { "Failed payment message: Google Play answered, $responseKind" }
 }
 
 private suspend fun View.awaitAttachedToWindow() {

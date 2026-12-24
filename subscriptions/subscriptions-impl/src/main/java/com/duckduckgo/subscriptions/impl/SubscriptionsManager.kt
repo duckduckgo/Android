@@ -164,6 +164,8 @@ interface SubscriptionsManager {
      */
     suspend fun refreshAccessToken(force: Boolean = false): AccessToken
 
+    suspend fun syncPurchase(purchaseToken: String)
+
     /**
      * Gets the account details from internal storage
      */
@@ -349,6 +351,8 @@ class RealSubscriptionsManager @Inject constructor(
     private var purchaseStateJob: Job? = null
 
     private val tokenRefreshMutex = Mutex()
+
+    private val purchaseSyncMutex = Mutex()
 
     private var removeExpiredSubscriptionOnCancelledPurchase: Boolean = false
 
@@ -665,42 +669,7 @@ class RealSubscriptionsManager @Inject constructor(
         confirmationBody: ConfirmationBody,
     ): Boolean {
         return try {
-            val confirmationResponse = subscriptionsService.confirm(
-                confirmationBody = confirmationBody,
-            )
-
-            val pendingPlans = try {
-                confirmationResponse.subscription.pendingPlans.map {
-                    PendingPlan(
-                        productId = it.productId,
-                        billingPeriod = it.billingPeriod,
-                        effectiveAt = it.effectiveAt,
-                        status = it.status,
-                        tier = SubscriptionTier.fromTierString(it.tier),
-                    )
-                }
-            } catch (e: Exception) {
-                logcat(ERROR) { "Failed to parse pending plans: ${e.asLog()}" }
-                emptyList()
-            }
-
-            val subscription = Subscription(
-                productId = confirmationResponse.subscription.productId,
-                billingPeriod = confirmationResponse.subscription.billingPeriod,
-                startedAt = confirmationResponse.subscription.startedAt,
-                expiresOrRenewsAt = confirmationResponse.subscription.expiresOrRenewsAt,
-                status = confirmationResponse.subscription.status.toStatus(),
-                platform = confirmationResponse.subscription.platform,
-                activeOffers = confirmationResponse.subscription.activeOffers.map { it.type.toActiveOfferType() },
-                pendingPlans = pendingPlans,
-                planCountry = confirmationResponse.subscription.planCountry,
-            )
-
-            authRepository.setSubscription(subscription)
-
-            // existing access token has to be invalidated after the purchase, because it doesn't have up-to-date entitlements
-            authRepository.setAccessTokenV2(null)
-            refreshAccessToken(force = true)
+            val subscription = confirmAndStoreSubscription(confirmationBody)
 
             if (subscription.isActive()) {
                 val isFreeTrial = subscription.activeOffers.contains(ActiveOfferType.TRIAL)
@@ -733,6 +702,111 @@ class RealSubscriptionsManager @Inject constructor(
             true
         } catch (e: Exception) {
             logcat { "Subs: failed to confirm purchase $e" }
+            false
+        }
+    }
+
+    private suspend fun confirmAndStoreSubscription(confirmationBody: ConfirmationBody): Subscription {
+        val confirmationResponse = subscriptionsService.confirm(
+            confirmationBody = confirmationBody,
+        )
+
+        val pendingPlans = try {
+            confirmationResponse.subscription.pendingPlans.map {
+                PendingPlan(
+                    productId = it.productId,
+                    billingPeriod = it.billingPeriod,
+                    effectiveAt = it.effectiveAt,
+                    status = it.status,
+                    tier = SubscriptionTier.fromTierString(it.tier),
+                )
+            }
+        } catch (e: Exception) {
+            logcat(ERROR) { "Failed to parse pending plans: ${e.asLog()}" }
+            emptyList()
+        }
+
+        val subscription = Subscription(
+            productId = confirmationResponse.subscription.productId,
+            billingPeriod = confirmationResponse.subscription.billingPeriod,
+            startedAt = confirmationResponse.subscription.startedAt,
+            expiresOrRenewsAt = confirmationResponse.subscription.expiresOrRenewsAt,
+            status = confirmationResponse.subscription.status.toStatus(),
+            platform = confirmationResponse.subscription.platform,
+            activeOffers = confirmationResponse.subscription.activeOffers.map { it.type.toActiveOfferType() },
+            pendingPlans = pendingPlans,
+            planCountry = confirmationResponse.subscription.planCountry,
+        )
+
+        authRepository.setSubscription(subscription)
+
+        // existing access token has to be invalidated after the purchase, because it doesn't have up-to-date entitlements
+        authRepository.setAccessTokenV2(null)
+        refreshAccessToken(force = true)
+
+        return subscription
+    }
+
+    override suspend fun syncPurchase(purchaseToken: String) {
+        coroutineScope.launch(dispatcherProvider.io()) {
+            if (!purchaseSyncMutex.tryLock()) {
+                logcat { "Subs: purchase sync skipped, another one is running" }
+                return@launch
+            }
+            try {
+                syncPurchaseOfSignedInAccount(purchaseToken)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(ERROR) { "Subs: purchase sync failed: ${e.javaClass.simpleName}" }
+            } finally {
+                purchaseSyncMutex.unlock()
+            }
+        }.join()
+    }
+
+    private suspend fun syncPurchaseOfSignedInAccount(purchaseToken: String) {
+        if (!isLatestPurchaseOfSignedInAccount(purchaseToken)) {
+            logcat { "Subs: purchase sync skipped, not the latest purchase of the signed-in account" }
+            return
+        }
+
+        val confirmationBody = ConfirmationBody(packageName = context.packageName, purchaseToken = purchaseToken)
+        var isSynced = false
+        retry(
+            retryPolicy = RetryPolicy(
+                retryCount = 2,
+                initialDelay = 500.milliseconds,
+                maxDelay = 1500.milliseconds,
+                delayIncrementFactor = 2.0,
+            ),
+        ) {
+            isSynced = attemptSyncPurchase(confirmationBody)
+            isSynced
+        }
+        logcat { "Subs: purchase sync finished, success: $isSynced" }
+    }
+
+    private suspend fun isLatestPurchaseOfSignedInAccount(purchaseToken: String): Boolean {
+        if (!isSignedIn()) return false
+        val account = authRepository.getAccount() ?: return false
+        val latestPurchase = playBillingManager.getLatestPurchase().result as? LatestPurchaseResult.Present ?: return false
+
+        val isLatestPurchase = latestPurchase.purchase.purchaseToken == purchaseToken
+        val belongsToSignedInAccount = latestPurchase.purchase.accountIdentifiers?.obfuscatedAccountId == account.externalId
+        return isLatestPurchase && belongsToSignedInAccount
+    }
+
+    private suspend fun attemptSyncPurchase(confirmationBody: ConfirmationBody): Boolean {
+        return try {
+            confirmAndStoreSubscription(confirmationBody)
+            emitEntitlementsValues()
+            _subscriptionStatus.emit(authRepository.getStatus())
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(ERROR) { "Subs: purchase sync attempt failed: ${e.javaClass.simpleName}" }
             false
         }
     }
