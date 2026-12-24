@@ -24,8 +24,8 @@ import org.mockito.kotlin.mock
 
 class RealTabRepositoryProviderTest {
 
-    private val regularRepo: TabRepository = mock()
-    private val fireRepo: TabRepository = mock()
+    private val regularRepo: TabDataRepository = mock()
+    private val fireRepo: TabDataRepository = mock()
     private val provider = RealTabRepositoryProvider(regularRepo, fireRepo)
 
     @Test

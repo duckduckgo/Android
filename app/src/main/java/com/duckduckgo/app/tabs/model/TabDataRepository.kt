@@ -354,6 +354,12 @@ class TabDataRepository(
         }
     }
 
+    fun moveTab(tabId: String, targetTabId: String, after: Boolean) {
+        databaseExecutor().scheduleDirect {
+            tabsDao.moveTab(tabId, targetTabId, after)
+        }
+    }
+
     override suspend fun updateTabLastAccess(tabId: String) {
         databaseExecutor().scheduleDirect {
             tabsDao.updateTabLastAccess(tabId, timeProvider.localDateTimeNow())

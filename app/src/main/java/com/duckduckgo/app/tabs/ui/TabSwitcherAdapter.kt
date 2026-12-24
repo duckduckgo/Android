@@ -34,7 +34,10 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.doOnLayout
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.AdapterListUpdateCallback
+import androidx.recyclerview.widget.AsyncDifferConfig
 import androidx.recyclerview.widget.AsyncListDiffer
+import androidx.recyclerview.widget.ListUpdateCallback
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.RecyclerView.Adapter
 import androidx.recyclerview.widget.RecyclerView.ViewHolder
@@ -86,7 +89,6 @@ import com.duckduckgo.common.ui.view.hide
 import com.duckduckgo.common.ui.view.show
 import com.duckduckgo.common.ui.view.toPx
 import com.duckduckgo.common.utils.DispatcherProvider
-import com.duckduckgo.common.utils.swap
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemCallbacks
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemKey
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemRenderer
@@ -118,7 +120,8 @@ class TabSwitcherAdapter(
 ) : Adapter<ViewHolder>() {
 
     @Volatile
-    private var isDragging: Boolean = false
+    private var drag: Drag? = null
+    private val isDragging: Boolean get() = drag != null
 
     @Volatile
     var isFullUrlEnabled: Boolean = true
@@ -126,7 +129,23 @@ class TabSwitcherAdapter(
     private var layoutType: LayoutType = GRID
     private var onAnimationTileCloseClickListener: (() -> Unit)? = null
 
-    private val differ = AsyncListDiffer(this, TabSwitcherItemDiffCallback(isDragging = { isDragging }))
+    private var pendingUpdate: Pair<List<TabSwitcherItem>, Runnable?>? = null
+
+    private val adapterUpdates = AdapterListUpdateCallback(this)
+    private val differ = AsyncListDiffer(
+        object : ListUpdateCallback by adapterUpdates {
+            // RecyclerView already displays the drag's items while the differ is cleared and reseeded.
+            override fun onInserted(position: Int, count: Int) {
+                if (!isDragging) adapterUpdates.onInserted(position, count)
+            }
+
+            override fun onRemoved(position: Int, count: Int) {
+                if (!isDragging) adapterUpdates.onRemoved(position, count)
+            }
+        },
+        AsyncDifferConfig.Builder(TabSwitcherItemDiffCallback(isDragging = { isDragging })).build(),
+    )
+    private val items: List<TabSwitcherItem> get() = drag?.items ?: differ.currentList
 
     var crossfadeFirstPreview: Boolean = true
 
@@ -139,7 +158,7 @@ class TabSwitcherAdapter(
     }
 
     override fun getItemId(position: Int): Long {
-        return differ.currentList[position].id.hashCode().toLong()
+        return items[position].id.hashCode().toLong()
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -186,7 +205,7 @@ class TabSwitcherAdapter(
     }
 
     override fun getItemViewType(position: Int): Int =
-        when (val item = differ.currentList[position]) {
+        when (val item = items[position]) {
             is DuckAiTab -> when {
                 layoutType == GRID && item.isRichDuckAiCard -> RICH_DUCK_AI_GRID
                 layoutType == GRID -> DUCK_AI_GRID
@@ -206,27 +225,27 @@ class TabSwitcherAdapter(
             is TabSwitcherItem.TrackersAnimationInfoPanel -> TRACKER_ANIMATION_TILE_INFO_PANEL
         }
 
-    override fun getItemCount(): Int = differ.currentList.size
+    override fun getItemCount(): Int = items.size
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         when (holder) {
             is TabSwitcherViewHolder.GridTabViewHolder -> {
-                bindGridTab(holder, differ.currentList[position] as Tab)
+                bindGridTab(holder, items[position] as Tab)
             }
             is TabSwitcherViewHolder.ListTabViewHolder -> {
-                bindListTab(holder, differ.currentList[position] as Tab)
+                bindListTab(holder, items[position] as Tab)
             }
             is TabSwitcherViewHolder.DuckAiTabGridViewHolder -> {
-                bindDuckAiGridTab(holder, differ.currentList[position] as Tab)
+                bindDuckAiGridTab(holder, items[position] as Tab)
             }
             is TabSwitcherViewHolder.DuckAiTabListViewHolder -> {
-                bindDuckAiListTab(holder, differ.currentList[position] as Tab)
+                bindDuckAiListTab(holder, items[position] as Tab)
             }
             is TabSwitcherViewHolder.RichDuckAiGridViewHolder -> {
-                bindRichDuckAiGridTab(holder, differ.currentList[position] as Tab)
+                bindRichDuckAiGridTab(holder, items[position] as Tab)
             }
             is TabSwitcherViewHolder.TrackerAnimationInfoPanelViewHolder -> {
-                val trackersAnimationInfoPanel = differ.currentList[position] as TabSwitcherItem.TrackersAnimationInfoPanel
+                val trackersAnimationInfoPanel = items[position] as TabSwitcherItem.TrackersAnimationInfoPanel
 
                 val stringRes = if (trackersAnimationInfoPanel.trackerCount == 1) {
                     R.string.trackerBlockedInTheLast7days
@@ -412,27 +431,27 @@ class TabSwitcherAdapter(
         when (holder.itemViewType) {
             GRID_TAB -> handlePayloadsForGridTab(
                 viewHolder = holder as TabSwitcherViewHolder.GridTabViewHolder,
-                tab = differ.currentList[position] as Tab,
+                tab = items[position] as Tab,
                 payloads = payloads,
             )
             LIST_TAB -> handlePayloadsForListTab(
                 viewHolder = holder as TabSwitcherViewHolder.ListTabViewHolder,
-                tab = differ.currentList[position] as Tab,
+                tab = items[position] as Tab,
                 payloads = payloads,
             )
             DUCK_AI_GRID, SELECTABLE_DUCK_AI_GRID -> handlePayloadsForDuckAiGridTab(
                 viewHolder = holder as TabSwitcherViewHolder.DuckAiTabGridViewHolder,
-                tab = differ.currentList[position] as Tab,
+                tab = items[position] as Tab,
                 payloads = payloads,
             )
             DUCK_AI_LIST, SELECTABLE_DUCK_AI_LIST -> handlePayloadsForDuckAiListTab(
                 viewHolder = holder as TabSwitcherViewHolder.DuckAiTabListViewHolder,
-                tab = differ.currentList[position] as Tab,
+                tab = items[position] as Tab,
                 payloads = payloads,
             )
             RICH_DUCK_AI_GRID, SELECTABLE_RICH_DUCK_AI_GRID -> bindRichDuckAiGridTab(
                 holder = holder as TabSwitcherViewHolder.RichDuckAiGridViewHolder,
-                tab = differ.currentList[position] as Tab,
+                tab = items[position] as Tab,
             )
             TRACKER_ANIMATION_TILE_INFO_PANEL -> {
                 for (payload in payloads) {
@@ -724,9 +743,15 @@ class TabSwitcherAdapter(
         }
     }
 
-    private fun updateAnimatedTileAlpha(alpha: Float) {
-        val animatedTilePosition = differ.currentList.indexOfFirst { it is TabSwitcherItem.TrackersAnimationInfoPanel }
+    private fun updateAnimatedTileAlpha() {
+        val recycler = recyclerView
+        if (recycler?.isComputingLayout == true) {
+            recycler.post { updateAnimatedTileAlpha() }
+            return
+        }
+        val animatedTilePosition = items.indexOfFirst { it is TabSwitcherItem.TrackersAnimationInfoPanel }
         if (animatedTilePosition != -1) {
+            val alpha = if (isDragging) ANIMATED_TILE_NO_REPLACE_ALPHA else ANIMATED_TILE_DEFAULT_ALPHA
             notifyItemChanged(
                 animatedTilePosition,
                 Bundle().apply {
@@ -737,27 +762,75 @@ class TabSwitcherAdapter(
     }
 
     fun updateData(updatedList: List<TabSwitcherItem>, onDataUpdated: Runnable? = null) {
-        differ.submitList(updatedList, onDataUpdated)
+        val update = updatedList to onDataUpdated
+        pendingUpdate = update
+        if (!isDragging) {
+            differ.submitList(updatedList) {
+                if (pendingUpdate === update) pendingUpdate = null
+                onDataUpdated?.run()
+            }
+        }
     }
 
-    fun getTabSwitcherItem(position: Int): TabSwitcherItem? = differ.currentList.getOrNull(position)
+    fun getTabSwitcherItem(position: Int): TabSwitcherItem? = items.getOrNull(position)
 
-    fun getAdapterPositionForTab(tabId: String?): Int = differ.currentList.indexOfFirst {
+    fun getAdapterPositionForTab(tabId: String?): Int = items.indexOfFirst {
         it is Tab && it.tabEntity.tabId == tabId
     }
 
     fun onDraggingStarted() {
-        isDragging = true
-        updateAnimatedTileAlpha(ANIMATED_TILE_NO_REPLACE_ALPHA)
+        if (isDragging) return
+        drag = Drag(items.toMutableList())
+        differ.submitList(null)
+        updateAnimatedTileAlpha()
     }
 
-    fun onDraggingFinished() {
-        isDragging = false
-        updateAnimatedTileAlpha(ANIMATED_TILE_DEFAULT_ALPHA)
+    fun onDraggingFinished(): TabMove? {
+        val drag = drag ?: return null
+        val move = drag.move?.takeUnless { drag.items.getOrNull(drag.originalPosition)?.id == it.tabId }
+
+        differ.submitList(drag.items)
+        this.drag = null
+        updateAnimatedTileAlpha()
+        pendingUpdate?.let { (items, onDataUpdated) ->
+            updateData(move?.applyTo(items) ?: items, onDataUpdated)
+        }
+        return move
     }
 
-    fun onTabMoved(from: Int, to: Int) {
-        updateData(differ.currentList.swap(from, to))
+    fun onTabMoved(from: Int, to: Int): Boolean {
+        val drag = drag ?: return false
+        if (from == to) return false
+        val tab = drag.items.getOrNull(from) as? Tab ?: return false
+        val target = drag.items.getOrNull(to) as? Tab ?: return false
+        if (drag.move == null) {
+            drag.originalPosition = from
+        } else if (drag.move?.tabId != tab.id) {
+            return false
+        }
+
+        drag.move = TabMove(tab.id, target.id, after = from < to)
+        drag.items.add(to, drag.items.removeAt(from))
+        notifyItemMoved(from, to)
+        return true
+    }
+
+    private class Drag(val items: MutableList<TabSwitcherItem>) {
+        var originalPosition: Int = RecyclerView.NO_POSITION
+        var move: TabMove? = null
+    }
+
+    data class TabMove(val tabId: String, val targetTabId: String, val after: Boolean)
+
+    private fun TabMove.applyTo(items: List<TabSwitcherItem>): List<TabSwitcherItem> {
+        val from = items.indexOfFirst { it is Tab && it.id == tabId }
+        if (from == -1) return items
+        val reordered = items.toMutableList()
+        val tab = reordered.removeAt(from)
+        val target = reordered.indexOfFirst { it is Tab && it.id == targetTabId }
+        if (target == -1) return items
+        reordered.add(if (after) target + 1 else target, tab)
+        return reordered
     }
 
     @SuppressLint("NotifyDataSetChanged")
