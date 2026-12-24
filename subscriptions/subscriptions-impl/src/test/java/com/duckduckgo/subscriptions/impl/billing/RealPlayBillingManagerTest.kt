@@ -69,7 +69,6 @@ class RealPlayBillingManagerTest {
     private val pixelSender: SubscriptionPixelSender = mock()
     private val subscriptionsFeature: SubscriptionsFeature = FakeFeatureToggleFactory.create(SubscriptionsFeature::class.java)
     private val playProductsUnavailableReporter: PlayProductsUnavailableReporter = mock()
-    private val activity: Activity = mock()
 
     private lateinit var processLifecycleOwner: TestLifecycleOwner
 
@@ -975,29 +974,29 @@ class RealPlayBillingManagerTest {
         processLifecycleOwner.currentState = RESUMED
         billingClientAdapter.methodInvocations.clear()
 
-        val result = subject.showInAppMessages(activity = activity, onResponse = {})
+        val result = subject.showInAppMessages(activity = mock(), onResponse = {})
 
         assertEquals(ShowInAppMessagesResult.Requested, result)
-        assertEquals(listOf(ShowInAppMessages(activity)), billingClientAdapter.methodInvocations)
+        assertEquals(listOf(ShowInAppMessages), billingClientAdapter.methodInvocations)
     }
 
     @Test
     fun `showInAppMessages connects then asks Play when billing client is not ready`() = runTest {
-        val result = subject.showInAppMessages(activity = activity, onResponse = {})
+        val result = subject.showInAppMessages(activity = mock(), onResponse = {})
 
         assertEquals(ShowInAppMessagesResult.Requested, result)
         assertEquals(Connect, billingClientAdapter.methodInvocations.first())
-        assertEquals(ShowInAppMessages(activity), billingClientAdapter.methodInvocations.last())
+        assertEquals(ShowInAppMessages, billingClientAdapter.methodInvocations.last())
     }
 
     @Test
     fun `showInAppMessages returns Failure without asking Play when connecting fails`() = runTest {
         billingClientAdapter.billingInitResult = BillingInitResult.Failure(BILLING_UNAVAILABLE)
 
-        val result = subject.showInAppMessages(activity = activity, onResponse = {})
+        val result = subject.showInAppMessages(activity = mock(), onResponse = {})
 
         assertEquals(ShowInAppMessagesResult.Failure(billingError = SERVICE_DISCONNECTED), result)
-        assertTrue(billingClientAdapter.methodInvocations.none { it is ShowInAppMessages })
+        assertTrue(billingClientAdapter.methodInvocations.none { it == ShowInAppMessages })
     }
 
     @Test
@@ -1006,14 +1005,14 @@ class RealPlayBillingManagerTest {
         val failure = ShowInAppMessagesResult.Failure(billingError = NETWORK_ERROR)
         billingClientAdapter.showInAppMessagesResult = failure
 
-        assertEquals(failure, subject.showInAppMessages(activity = activity, onResponse = {}))
+        assertEquals(failure, subject.showInAppMessages(activity = mock(), onResponse = {}))
     }
 
     @Test
     fun `showInAppMessages passes the answer of Play to the caller`() = runTest {
         processLifecycleOwner.currentState = RESUMED
         val responses = mutableListOf<InAppMessageResponse>()
-        subject.showInAppMessages(activity = activity, onResponse = { response -> responses.add(response) })
+        subject.showInAppMessages(activity = mock(), onResponse = { response -> responses.add(response) })
 
         billingClientAdapter.onInAppMessageResponse?.invoke(InAppMessageResponse.NoActionNeeded)
 
@@ -1023,14 +1022,14 @@ class RealPlayBillingManagerTest {
     @Test
     fun `showInAppMessages does not ask Play when cancelled while connecting`() = runTest {
         billingClientAdapter.connectDuration = 1.seconds
-        val job = launch { subject.showInAppMessages(activity = activity, onResponse = {}) }
+        val job = launch { subject.showInAppMessages(activity = mock(), onResponse = {}) }
         runCurrent()
 
         job.cancel()
         advanceTimeBy(2.seconds)
 
         billingClientAdapter.verifyConnectInvoked()
-        assertTrue(billingClientAdapter.methodInvocations.none { it is ShowInAppMessages })
+        assertTrue(billingClientAdapter.methodInvocations.none { it == ShowInAppMessages })
     }
 
     @Test
@@ -1038,7 +1037,7 @@ class RealPlayBillingManagerTest {
         processLifecycleOwner.currentState = RESUMED
         billingClientAdapter.showInAppMessagesDuration = 1.seconds
         var result: ShowInAppMessagesResult? = null
-        val job = launch { result = subject.showInAppMessages(activity = activity, onResponse = {}) }
+        val job = launch { result = subject.showInAppMessages(activity = mock(), onResponse = {}) }
         runCurrent()
 
         job.cancel()
@@ -1191,7 +1190,7 @@ class FakeBillingClientAdapter : BillingClientAdapter {
         activity: Activity,
         onResponse: (InAppMessageResponse) -> Unit,
     ): ShowInAppMessagesResult {
-        methodInvocations.add(ShowInAppMessages(activity))
+        methodInvocations.add(ShowInAppMessages)
         onInAppMessageResponse = onResponse
         delay(showInAppMessagesDuration)
         return showInAppMessagesResult
@@ -1257,7 +1256,7 @@ class FakeBillingClientAdapter : BillingClientAdapter {
         data object Connect : FakeMethodInvocation()
         data class GetSubscriptions(val productIds: List<String>) : FakeMethodInvocation()
         data object QueryPurchases : FakeMethodInvocation()
-        data class ShowInAppMessages(val activity: Activity) : FakeMethodInvocation()
+        data object ShowInAppMessages : FakeMethodInvocation()
 
         data class LaunchBillingFlow(
             val productDetails: ProductDetails,

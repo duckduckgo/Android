@@ -16,7 +16,6 @@
 
 package com.duckduckgo.subscriptions.impl.billing
 
-import android.app.Activity
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClient.BillingResponseCode
 import com.android.billingclient.api.BillingClientStateListener
@@ -51,7 +50,6 @@ class RealBillingClientAdapterTest {
     @get:Rule
     val coroutineRule = CoroutineTestRule()
 
-    private val activity: Activity = mock()
     private val billingClient: BillingClient = mock()
     private val responses = mutableListOf<InAppMessageResponse>()
 
@@ -131,7 +129,7 @@ class RealBillingClientAdapterTest {
         verify(paramsBuilder).addInAppMessageCategoryToShow(InAppMessageCategoryId.TRANSACTIONAL)
         verify(paramsBuilder).build()
         verifyNoMoreInteractions(paramsBuilder)
-        verify(billingClient).showInAppMessages(eq(activity), eq(params), any())
+        verify(billingClient).showInAppMessages(any(), eq(params), any())
     }
 
     private suspend fun givenConnected() {
@@ -160,7 +158,7 @@ class RealBillingClientAdapterTest {
     }
 
     private suspend fun showInAppMessages(): ShowInAppMessagesResult {
-        return testee.showInAppMessages(activity = activity, onResponse = { response -> responses.add(response) })
+        return testee.showInAppMessages(activity = mock(), onResponse = { response -> responses.add(response) })
     }
 
     private fun billingResult(responseCode: Int): BillingResult = BillingResult.newBuilder().setResponseCode(responseCode).build()

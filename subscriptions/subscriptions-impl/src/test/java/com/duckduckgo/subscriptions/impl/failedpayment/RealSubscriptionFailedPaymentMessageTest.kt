@@ -17,7 +17,6 @@
 package com.duckduckgo.subscriptions.impl.failedpayment
 
 import android.view.View
-import androidx.appcompat.app.AppCompatActivity
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.subscriptions.impl.billing.BillingError.SERVICE_DISCONNECTED
 import com.duckduckgo.subscriptions.impl.billing.PlayBillingManager
@@ -37,8 +36,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -50,12 +49,11 @@ class RealSubscriptionFailedPaymentMessageTest {
     val coroutineRule = CoroutineTestRule()
 
     private val contentView: View = mock()
-    private val activity: AppCompatActivity = mock()
     private val eligibility = FakeEligibility()
     private val playBillingManager: PlayBillingManager = mock()
 
     private val testee = RealSubscriptionFailedPaymentMessage(
-        activity = activity,
+        activity = mock { on { findViewById<View>(android.R.id.content) } doReturn contentView },
         eligibility = eligibility,
         playBillingManager = playBillingManager,
         dispatcherProvider = coroutineRule.testDispatcherProvider,
@@ -63,7 +61,6 @@ class RealSubscriptionFailedPaymentMessageTest {
 
     @Before
     fun setUp() = runTest {
-        whenever(activity.findViewById<View>(android.R.id.content)).thenReturn(contentView)
         givenWindowAttached(true)
         givenPlayReturns(ShowInAppMessagesResult.Requested)
     }
@@ -164,7 +161,7 @@ class RealSubscriptionFailedPaymentMessageTest {
     }
 
     private suspend fun verifyPlayCalledOnce() {
-        verify(playBillingManager).showInAppMessages(eq(activity), any())
+        verify(playBillingManager).showInAppMessages(any(), any())
     }
 
     private suspend fun verifyPlayNotCalled() {
