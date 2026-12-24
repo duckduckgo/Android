@@ -197,6 +197,38 @@ class TabDataRepositoryTest {
     }
 
     @Test
+    fun whenAddNewTabAfterExistingTabThenLastAccessTimeIsWhenItWasOpened() = runTest {
+        val db = createDatabase()
+        val dao = db.tabsDao()
+        dao.insertTab(TabEntity(tabId = "source", position = 0))
+        val testee = tabDataRepository(dao, timeProvider = FakeTimeProvider().apply { currentTime = Instant.parse("2026-03-04T10:00:00Z") })
+
+        testee.addNewTabAfterExistingTab("https://example.com/article", "source")
+
+        val backgroundTab = dao.tabs().single { it.sourceTabId == "source" }
+        assertFalse(backgroundTab.viewed)
+        assertEquals(LocalDateTime.of(2026, 3, 4, 10, 0), backgroundTab.lastAccessTime)
+        db.close()
+    }
+
+    @Test
+    fun whenBackgroundTabAccessedLaterThenLastAccessTimeIsUpdated() = runTest {
+        val db = createDatabase()
+        val dao = db.tabsDao()
+        dao.insertTab(TabEntity(tabId = "source", position = 0))
+        val clock = FakeTimeProvider().apply { currentTime = Instant.parse("2026-03-04T10:00:00Z") }
+        val testee = tabDataRepository(dao, timeProvider = clock)
+        testee.addNewTabAfterExistingTab("https://example.com/article", "source")
+        val backgroundTabId = dao.tabs().single { it.sourceTabId == "source" }.tabId
+
+        clock.currentTime = Instant.parse("2026-03-06T18:30:00Z")
+        testee.updateTabLastAccess(backgroundTabId)
+
+        assertEquals(LocalDateTime.of(2026, 3, 6, 18, 30), dao.tab(backgroundTabId)?.lastAccessTime)
+        db.close()
+    }
+
+    @Test
     fun whenAddNewTabAfterExistingTabWithUrlWithNoHostThenUsesUrlAsTitle() = runTest {
         val testee = tabDataRepository()
         val badUrl = "//bad/url"

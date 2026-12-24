@@ -305,6 +305,7 @@ class TabDataRepository(
                 viewed = false,
                 position = position + 1,
                 sourceTabId = tabId,
+                lastAccessTime = timeProvider.localDateTimeNow(),
             )
             tabsDao.insertTabAtPosition(tab)
         }
