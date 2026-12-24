@@ -17,6 +17,7 @@
 package com.duckduckgo.subscriptions.impl.failedpayment
 
 import android.annotation.SuppressLint
+import com.android.billingclient.api.Purchase
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.data.store.api.FakeSharedPreferencesProvider
@@ -29,6 +30,9 @@ import com.duckduckgo.subscriptions.api.SubscriptionStatus.INACTIVE
 import com.duckduckgo.subscriptions.api.SubscriptionStatus.UNKNOWN
 import com.duckduckgo.subscriptions.impl.SubscriptionsFeature
 import com.duckduckgo.subscriptions.impl.SubscriptionsManager
+import com.duckduckgo.subscriptions.impl.billing.BillingConnect
+import com.duckduckgo.subscriptions.impl.billing.LatestPurchaseLookup
+import com.duckduckgo.subscriptions.impl.billing.LatestPurchaseResult
 import com.duckduckgo.subscriptions.impl.billing.PlayBillingManager
 import com.duckduckgo.subscriptions.impl.billing.PlaySubscription
 import com.duckduckgo.subscriptions.impl.billing.PlaySubscriptionsResult
@@ -40,7 +44,12 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -59,6 +68,7 @@ class RealFailedPaymentMessageEligibilityTest {
     private val subscriptionsManager: SubscriptionsManager = mock()
     private val store = FailedPaymentMessageStore(FakeSharedPreferencesProvider())
     private val timeProvider = FakeTimeProvider()
+    private val latestPurchase: Purchase = mock { on { purchaseToken } doReturn "latest purchase token" }
 
     private val testee = RealFailedPaymentMessageEligibility(
         subscriptionsFeature = subscriptionsFeature,
@@ -75,6 +85,7 @@ class RealFailedPaymentMessageEligibilityTest {
         givenFeatureEnabled(true)
         givenIncludeAccountHold(true)
         givenActiveSubscription()
+        givenLatestPurchase(LatestPurchaseResult.Present(latestPurchase))
         givenStatus(AUTO_RENEWABLE)
     }
 
@@ -275,6 +286,80 @@ class RealFailedPaymentMessageEligibilityTest {
     }
 
     @Test
+    fun whenPaymentFixedAndStatusOutdatedThenLatestPurchaseSyncedAndValuesCleared() = runTest {
+        givenStoredValues()
+        givenStatus(INACTIVE)
+        givenSyncChangesStatusTo(AUTO_RENEWABLE)
+
+        assertEquals(Eligible(hasPaymentProblem = false), testee.checkEligibility())
+        verify(subscriptionsManager).syncPurchase("latest purchase token")
+        assertValuesCleared()
+    }
+
+    @Test
+    fun whenStatusOutdatedAndSyncDoesNotHelpThenValuesKept() = runTest {
+        givenStoredValues()
+        givenStatus(INACTIVE)
+        givenSyncChangesStatusTo(INACTIVE)
+
+        testee.checkEligibility()
+
+        verify(subscriptionsManager).syncPurchase("latest purchase token")
+        assertValuesKept()
+    }
+
+    @Test
+    fun whenStatusOutdatedAndTooSoonForMessageThenStillSynced() = runTest {
+        givenStoredValues()
+        givenStatus(INACTIVE)
+
+        assertEquals(Failure.TooSoon, testee.checkEligibility())
+        verify(subscriptionsManager).syncPurchase("latest purchase token")
+    }
+
+    @Test
+    fun whenStatusInactiveWithoutFirstSeenDayThenNotSynced() = runTest {
+        givenStatus(INACTIVE)
+
+        testee.checkEligibility()
+
+        verifyNotSynced()
+    }
+
+    @Test
+    fun whenStatusInactiveAndSuspendedThenNotSynced() = runTest {
+        givenStoredValues()
+        givenStatus(INACTIVE)
+        givenSuspendedSubscription()
+
+        testee.checkEligibility()
+
+        verifyNotSynced()
+    }
+
+    @Test
+    fun whenStatusNotInactiveThenNotSynced() = runTest {
+        givenStoredValues()
+        givenStatus(GRACE_PERIOD)
+
+        testee.checkEligibility()
+
+        verifyNotSynced()
+    }
+
+    @Test
+    fun whenStatusOutdatedAndNoLatestPurchaseThenNotSyncedAndValuesKept() = runTest {
+        givenStoredValues()
+        givenStatus(INACTIVE)
+        givenLatestPurchase(LatestPurchaseResult.Absent)
+
+        testee.checkEligibility()
+
+        verifyNotSynced()
+        assertValuesKept()
+    }
+
+    @Test
     fun whenRequestRecordedWithPaymentProblemThenTimeSavedAndNextCheckTooSoon() = runTest {
         givenStatus(GRACE_PERIOD)
 
@@ -317,6 +402,18 @@ class RealFailedPaymentMessageEligibilityTest {
         whenever(subscriptionsManager.subscriptionStatus()).thenReturn(status)
     }
 
+    private suspend fun givenLatestPurchase(result: LatestPurchaseResult) {
+        val lookup = LatestPurchaseLookup(
+            result = result,
+            billingConnect = BillingConnect.ALREADY_CONNECTED,
+        )
+        whenever(playBillingManager.getLatestPurchase()).thenReturn(lookup)
+    }
+
+    private suspend fun givenSyncChangesStatusTo(status: SubscriptionStatus) {
+        whenever(subscriptionsManager.syncPurchase(any())).doSuspendableAnswer { givenStatus(status) }
+    }
+
     private suspend fun givenGracePeriodWith(firstSeenDay: LocalDate, lastRequest: LocalDateTime?) {
         givenStatus(GRACE_PERIOD)
         store.firstSeenDay = firstSeenDay
@@ -326,6 +423,10 @@ class RealFailedPaymentMessageEligibilityTest {
     private fun givenStoredValues() {
         store.firstSeenDay = LocalDate.of(2026, 3, 9)
         store.lastRequestTimeMillis = LocalDateTime.of(2026, 3, 10, 11, 0).toMillis()
+    }
+
+    private suspend fun verifyNotSynced() {
+        verify(subscriptionsManager, never()).syncPurchase(any())
     }
 
     private fun assertValuesKept() {
