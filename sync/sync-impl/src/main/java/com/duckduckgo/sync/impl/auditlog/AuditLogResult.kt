@@ -17,6 +17,16 @@
 package com.duckduckgo.sync.impl.auditlog
 
 import com.duckduckgo.sync.impl.AuditLogPage
+import okhttp3.internal.http2.StreamResetException
+import java.io.EOFException
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketException
+import java.net.UnknownHostException
+import java.time.Duration
+import javax.net.ssl.SSLException
 
 sealed interface AuditLogResult {
     data class Success(val page: AuditLogPage) : AuditLogResult
@@ -30,8 +40,23 @@ sealed interface AuditLogResult {
     /** 401 or 403. A 401 for the current token has already signed the device out, as for every other sync call. */
     data class AuthError(val statusCode: Int) : AuditLogResult
 
-    /** Any other failure from the server, or a response we could not read. [statusCode] is null when there was no usable response. */
-    data class ServerError(val statusCode: Int?) : AuditLogResult
+    /** Any other status, or a successful status with no page in the body. */
+    data class ServerError(val statusCode: Int) : AuditLogResult
 
-    data object NetworkError : AuditLogResult
+    /** The request threw before a status was read. [elapsed] runs from the start of the request to the failure. */
+    data class RequestFailed(
+        val reason: AuditLogNoStatusReason,
+        val elapsed: Duration,
+    ) : AuditLogResult
+}
+
+fun Throwable.toNoStatusReason(): AuditLogNoStatusReason = when (this) {
+    // SocketTimeoutException is an InterruptedIOException, and OkHttp's call timeout throws a plain one.
+    is InterruptedIOException -> AuditLogNoStatusReason.TIMEOUT
+    is UnknownHostException -> AuditLogNoStatusReason.DNS
+    is ConnectException, is NoRouteToHostException -> AuditLogNoStatusReason.CONNECT
+    is SSLException -> AuditLogNoStatusReason.TLS
+    is SocketException, is EOFException, is StreamResetException -> AuditLogNoStatusReason.CONNECTION_LOST
+    is IOException -> AuditLogNoStatusReason.OTHER_IO
+    else -> AuditLogNoStatusReason.UNEXPECTED
 }

@@ -28,8 +28,14 @@ import javax.inject.Inject
 interface AuditLogPixels {
     fun fireDeviceActivityScreenShown()
 
-    /** [statusCode] is null when there was no HTTP response. */
-    fun fireFetchError(statusCode: Int?)
+    fun fireFetchError(statusCode: Int)
+
+    /** For a failed fetch with no HTTP status. [elapsed] is sent only as a bucket. */
+    fun fireFetchErrorWithoutStatus(
+        reason: AuditLogNoStatusReason,
+        elapsed: Duration,
+        origin: AuditLogFetchOrigin,
+    )
 
     fun fireUnknownVersion()
 
@@ -46,19 +52,50 @@ interface AuditLogPixels {
     fun fireNotificationPermission(canNotify: Boolean)
 }
 
-fun AuditLogPixels.fireFetchErrorIfFailed(result: AuditLogResult) {
-    val statusCode = when (result) {
-        is AuditLogResult.Success -> return
-        is AuditLogResult.RateLimited -> result.statusCode
-        is AuditLogResult.InvalidCursor -> HTTP_BAD_REQUEST
-        is AuditLogResult.AuthError -> result.statusCode
-        is AuditLogResult.ServerError -> result.statusCode
-        is AuditLogResult.NetworkError -> null
+fun AuditLogPixels.fireFetchErrorIfFailed(
+    result: AuditLogResult,
+    origin: AuditLogFetchOrigin,
+) {
+    when (result) {
+        is AuditLogResult.Success -> Unit
+        is AuditLogResult.RateLimited -> fireFetchError(result.statusCode)
+        is AuditLogResult.InvalidCursor -> fireFetchError(HTTP_BAD_REQUEST)
+        is AuditLogResult.AuthError -> fireFetchError(result.statusCode)
+        is AuditLogResult.ServerError -> fireFetchError(result.statusCode)
+        is AuditLogResult.RequestFailed -> fireFetchErrorWithoutStatus(result.reason, result.elapsed, origin)
     }
-    fireFetchError(statusCode)
+}
+
+fun AuditLogPixels.fireKeyFetchErrorIfFailed(
+    decodeResult: AuditLogDecodeResult,
+    origin: AuditLogFetchOrigin,
+) {
+    val failure = decodeResult.keyFetchFailure ?: return
+    if (failure.statusCode != null) {
+        fireFetchError(failure.statusCode)
+    } else {
+        fireFetchErrorWithoutStatus(AuditLogNoStatusReason.KEYS_FETCH, failure.elapsed, origin)
+    }
 }
 
 private const val HTTP_BAD_REQUEST = 400
+
+/** Who fetched the audit log. A [Check] can start with the app in the background; the [Screen] is always in front. */
+sealed interface AuditLogFetchOrigin {
+    data class Check(val startedInBackground: Boolean) : AuditLogFetchOrigin
+    data object Screen : AuditLogFetchOrigin
+}
+
+enum class AuditLogNoStatusReason(val pixelValue: String) {
+    TIMEOUT("timeout"),
+    DNS("dns"),
+    CONNECT("connect"),
+    TLS("tls"),
+    CONNECTION_LOST("connection_lost"),
+    OTHER_IO("other_io"),
+    UNEXPECTED("unexpected"),
+    KEYS_FETCH("keys_fetch"),
+}
 
 enum class AuditLogUndecryptableReason(val pixelValue: String) {
     KEY_NOT_FOUND("key_not_found"),
@@ -76,10 +113,31 @@ class RealAuditLogPixels @Inject constructor(
         pixel.fire(SyncPixelName.SYNC_DEVICE_ACTIVITY_SCREEN_SHOWN, type = PixelType.Count)
     }
 
-    override fun fireFetchError(statusCode: Int?) {
+    override fun fireFetchError(statusCode: Int) {
         pixel.fire(
             SyncPixelName.SYNC_AUDIT_LOG_FETCH_ERROR,
-            parameters = statusCode?.let { mapOf(STATUS_CODE to it.toString()) }.orEmpty(),
+            parameters = mapOf(STATUS_CODE to statusCode.toString()),
+            type = PixelType.Daily(),
+        )
+    }
+
+    override fun fireFetchErrorWithoutStatus(
+        reason: AuditLogNoStatusReason,
+        elapsed: Duration,
+        origin: AuditLogFetchOrigin,
+    ) {
+        val (source, background) = when (origin) {
+            is AuditLogFetchOrigin.Check -> "poll" to origin.startedInBackground
+            AuditLogFetchOrigin.Screen -> "screen" to false
+        }
+        pixel.fire(
+            SyncPixelName.SYNC_AUDIT_LOG_FETCH_ERROR,
+            parameters = mapOf(
+                REASON to reason.pixelValue,
+                DURATION to durationBucket(elapsed),
+                BACKGROUND to background.toString(),
+                SOURCE to source,
+            ),
             type = PixelType.Daily(),
         )
     }
@@ -131,8 +189,18 @@ class RealAuditLogPixels @Inject constructor(
         else -> "24h+"
     }
 
+    // A long duration points to an app that was frozen while the request was in flight.
+    private fun durationBucket(elapsed: Duration): String = when {
+        elapsed < Duration.ofSeconds(15) -> "<15s"
+        elapsed < Duration.ofMinutes(1) -> "15s-1m"
+        else -> "1m+"
+    }
+
     private companion object {
         const val STATUS_CODE = "status_code"
+        const val DURATION = "duration"
+        const val BACKGROUND = "background"
+        const val SOURCE = "source"
         const val REASON = "reason"
         const val DELAY_BUCKET = "delay_bucket"
         const val STATE = "state"

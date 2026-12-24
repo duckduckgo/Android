@@ -34,7 +34,9 @@ import com.duckduckgo.sync.api.engine.SyncableDataPersister.SyncConflictResoluti
 import com.duckduckgo.sync.api.engine.SyncableDataPersister.SyncConflictResolution.REMOTE_WINS
 import com.duckduckgo.sync.api.engine.SyncableDataPersister.SyncConflictResolution.TIMESTAMP
 import com.duckduckgo.sync.impl.API_CODE
+import com.duckduckgo.sync.impl.AccountErrorCodes.GENERIC_ERROR
 import com.duckduckgo.sync.impl.ConnectedDevicesRepository
+import com.duckduckgo.sync.impl.Result
 import com.duckduckgo.sync.impl.Result.Error
 import com.duckduckgo.sync.impl.Result.Success
 import com.duckduckgo.sync.impl.auditlog.AuditLogSyncHook
@@ -113,6 +115,7 @@ class RealSyncEngine @Inject constructor(
     private fun sendLocalData() {
         logcat { "Sync-Engine: initiating first sync" }
         syncStateRepository.store(SyncAttempt(state = IN_PROGRESS, meta = "Account Creation"))
+        val requests = SyncRequests()
         getChanges().forEach {
             if (it.isEmpty()) {
                 logcat { "Sync-Engine: ${it.type} local data empty, nothing to send" }
@@ -121,10 +124,10 @@ class RealSyncEngine @Inject constructor(
             }
 
             logcat { "Sync-Engine: sending ${it.type} local data $it" }
-            patchLocalChanges(it, REMOTE_WINS)
+            patchLocalChanges(it, REMOTE_WINS, requests)
         }
         syncStateRepository.updateSyncState(SUCCESS)
-        auditLogSyncHook.onSyncSucceeded()
+        startAuditLogCheck(requests)
         refreshConnectedDevices(ACCOUNT_CREATION)
     }
 
@@ -138,45 +141,61 @@ class RealSyncEngine @Inject constructor(
             syncPixels.fireDailySuccessRatePixel()
             syncPixels.fireDailyPixel()
 
+            val requests = SyncRequests()
+
             // Process deletions first (DeletableTypes)
-            processDeletions()
+            processDeletions(requests)
 
             // Then process changes (SyncableTypes)
             logcat(INFO) { "Sync-Engine: processing changes" }
             val changes = getChanges()
-            performFirstSync(changes.filter { it.isFirstSync() })
-            performRegularSync(changes.filter { !it.isFirstSync() })
+            performFirstSync(changes.filter { it.isFirstSync() }, requests)
+            performRegularSync(changes.filter { !it.isFirstSync() }, requests)
 
             logcat { "Sync-Engine: Sync finished" }
             syncStateRepository.updateSyncState(SUCCESS)
-            auditLogSyncHook.onSyncSucceeded()
+            startAuditLogCheck(requests)
             refreshConnectedDevices(trigger)
         }
     }
 
-    private fun performRegularSync(regularSyncChanges: List<SyncChangesRequest>) {
+    private fun startAuditLogCheck(requests: SyncRequests) {
+        if (requests.serverUnreachable) {
+            logcat(INFO) { "Sync-Engine: no sync request got a reply, skipping the audit log check" }
+        } else {
+            auditLogSyncHook.onSyncSucceeded()
+        }
+    }
+
+    private fun performRegularSync(
+        regularSyncChanges: List<SyncChangesRequest>,
+        requests: SyncRequests,
+    ) {
         regularSyncChanges
             .forEach { changes ->
                 if (changes.isEmpty()) {
                     if (changes.type.supports(SyncHttpMethod.GET)) {
                         logcat(INFO) { "Sync-Engine: no changes to sync for $changes, asking for remote changes" }
-                        getRemoteChanges(changes, TIMESTAMP)
+                        getRemoteChanges(changes, TIMESTAMP, requests)
                     }
                 } else if (changes.type.supports(SyncHttpMethod.PATCH)) {
                     logcat(INFO) { "Sync-Engine: $changes changes to update $changes" }
-                    patchLocalChanges(changes, TIMESTAMP)
+                    patchLocalChanges(changes, TIMESTAMP, requests)
                 }
             }
     }
 
-    private fun performFirstSync(firstSyncChanges: List<SyncChangesRequest>) {
+    private fun performFirstSync(
+        firstSyncChanges: List<SyncChangesRequest>,
+        requests: SyncRequests,
+    ) {
         val types = firstSyncChanges.map { it.type }
 
         firstSyncChanges
             .filter { it.type.supports(SyncHttpMethod.GET) }
             .forEach { changes ->
                 logcat(INFO) { "Sync-Engine: first sync for ${changes.type}, asking for remote changes" }
-                getRemoteChanges(changes, DEDUPLICATION)
+                getRemoteChanges(changes, DEDUPLICATION, requests)
             }
 
         // give a chance to send changes after dedup
@@ -185,7 +204,7 @@ class RealSyncEngine @Inject constructor(
                 logcat { "Sync-Engine: no changes to sync for $changes" }
             } else if (changes.type.supports(SyncHttpMethod.PATCH)) {
                 logcat { "Sync-Engine: $changes changes to update $changes" }
-                patchLocalChanges(changes, LOCAL_WINS)
+                patchLocalChanges(changes, LOCAL_WINS, requests)
             }
         }
     }
@@ -224,8 +243,9 @@ class RealSyncEngine @Inject constructor(
     private fun patchLocalChanges(
         changes: SyncChangesRequest,
         conflictResolution: SyncConflictResolution,
+        requests: SyncRequests,
     ) {
-        return when (val result = syncApiClient.patch(changes)) {
+        return when (val result = requests.record(syncApiClient.patch(changes))) {
             is Error -> {
                 val featureError = result.featureError() ?: return
                 persisterPlugins.getPlugins().forEach {
@@ -242,8 +262,9 @@ class RealSyncEngine @Inject constructor(
     private fun getRemoteChanges(
         changes: SyncChangesRequest,
         conflictResolution: SyncConflictResolution,
+        requests: SyncRequests,
     ) {
-        when (val result = syncApiClient.get(changes.type, changes.modifiedSince.value)) {
+        when (val result = requests.record(syncApiClient.get(changes.type, changes.modifiedSince.value))) {
             is Error -> {
             }
 
@@ -281,7 +302,7 @@ class RealSyncEngine @Inject constructor(
             }
         }
     }
-    private fun processDeletions() {
+    private fun processDeletions(requests: SyncRequests) {
         val deletions = getDeletionRequests()
         if (deletions.isEmpty()) {
             return
@@ -291,7 +312,7 @@ class RealSyncEngine @Inject constructor(
 
         deletions.forEach { (request, manager) ->
             logcat { "Sync-Engine: processing deletion for ${request.type}" }
-            when (val result = syncApiClient.delete(request)) {
+            when (val result = requests.record(syncApiClient.delete(request))) {
                 is Error -> {
                     val featureError = result.featureError() ?: return@forEach
                     manager.onDeleteError(SyncErrorResponse(request.type, featureError))
@@ -362,6 +383,21 @@ class RealSyncEngine @Inject constructor(
             API_CODE.VALIDATION_ERROR.code -> INVALID_REQUEST
             else -> null
         }
+    }
+
+    /** Counts the sync requests of one sync, to tell a sync that never reached the server from one that did. */
+    private class SyncRequests {
+        private var sent = 0
+        private var replied = 0
+
+        fun <T> record(result: Result<T>): Result<T> {
+            sent++
+            if (result !is Error || result.code != GENERIC_ERROR.code) replied++
+            return result
+        }
+
+        /** A sync that sent no request says nothing about the server, so it counts as reachable. */
+        val serverUnreachable: Boolean get() = sent > 0 && replied == 0
     }
 
     private data class PendingDeletion(

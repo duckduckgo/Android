@@ -16,6 +16,7 @@
 
 package com.duckduckgo.sync.impl.auditlog
 
+import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.sync.impl.AccountInfoKeyUnavailableReason
@@ -37,6 +38,7 @@ import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.withContext
 import logcat.LogPriority.VERBOSE
 import logcat.logcat
+import java.time.Duration
 import java.time.Instant
 import javax.inject.Inject
 
@@ -52,6 +54,16 @@ interface AuditLogEntryDecoder {
 data class AuditLogDecodeResult(
     val entries: List<DecodedAuditLogEntry>,
     val keyUnavailableReason: AccountInfoKeyUnavailableReason? = null,
+    val keyFetchFailure: AuditLogKeyFetchFailure? = null,
+)
+
+/**
+ * The keys request failed or was rate limited.
+ * [statusCode] is null when the request got no status. [elapsed] runs from the start of the key fetch to its result.
+ */
+data class AuditLogKeyFetchFailure(
+    val statusCode: Int?,
+    val elapsed: Duration,
 )
 
 sealed interface DecodedAuditLogEntry {
@@ -91,6 +103,7 @@ class RealAuditLogEntryDecoder @Inject constructor(
     private val syncJweCrypto: SyncJweCrypto,
     private val auditLogPixels: AuditLogPixels,
     private val dispatchers: DispatcherProvider,
+    private val currentTimeProvider: CurrentTimeProvider,
 ) : AuditLogEntryDecoder {
 
     override suspend fun decode(entries: List<AuditLogEntry>): AuditLogDecodeResult = withContext(dispatchers.io()) {
@@ -98,7 +111,13 @@ class RealAuditLogEntryDecoder @Inject constructor(
     }
 
     private fun decodeBlocking(entries: List<AuditLogEntry>): AuditLogDecodeResult {
-        val keyResult = lazy { accountInfoPrivateKeyProvider.privateKey() }
+        var keyElapsed = Duration.ZERO
+        val keyResult = lazy {
+            val startedAt = currentTimeProvider.elapsedRealtime()
+            accountInfoPrivateKeyProvider.privateKey().also {
+                keyElapsed = Duration.ofMillis(currentTimeProvider.elapsedRealtime() - startedAt)
+            }
+        }
         val decoded = entries.map { entry ->
             if (entry.version != SUPPORTED_VERSION) {
                 Skipped(entry.id, UNKNOWN_VERSION)
@@ -115,7 +134,10 @@ class RealAuditLogEntryDecoder @Inject constructor(
         }
         val keyUnavailable = keyResult.takeIf { it.isInitialized() }?.value as? AccountInfoPrivateKeyResult.Unavailable
         firePixels(decoded, keyUnavailable)
-        return AuditLogDecodeResult(entries = decoded, keyUnavailableReason = keyUnavailable?.reason)
+        val keyFetchFailure = keyUnavailable
+            ?.takeIf { it.reason in KEY_FETCH_FAILURES }
+            ?.let { AuditLogKeyFetchFailure(it.statusCode, keyElapsed) }
+        return AuditLogDecodeResult(entries = decoded, keyUnavailableReason = keyUnavailable?.reason, keyFetchFailure = keyFetchFailure)
     }
 
     /** Once per call, so a page with many bad entries fires each pixel once. */
@@ -124,10 +146,10 @@ class RealAuditLogEntryDecoder @Inject constructor(
         if (UNKNOWN_VERSION in skipReasons) auditLogPixels.fireUnknownVersion()
         if (PAYLOAD_DECRYPT_ERROR in skipReasons) auditLogPixels.fireUndecryptable(AuditLogUndecryptableReason.PAYLOAD_DECRYPT_ERROR)
         when (keyUnavailable?.reason) {
-            null -> Unit
+            null,
             AccountInfoKeyUnavailableReason.KEYS_FETCH_FAILED,
             AccountInfoKeyUnavailableReason.RATE_LIMITED,
-            -> auditLogPixels.fireFetchError(keyUnavailable.statusCode)
+            -> Unit
             AccountInfoKeyUnavailableReason.NO_KEY_ON_SERVER,
             AccountInfoKeyUnavailableReason.NO_WRAP_FOR_OUR_CREDENTIAL,
             AccountInfoKeyUnavailableReason.UNWRAP_FAILED,
@@ -162,6 +184,8 @@ class RealAuditLogEntryDecoder @Inject constructor(
 
     private companion object {
         const val SUPPORTED_VERSION = "1"
+
+        val KEY_FETCH_FAILURES = setOf(AccountInfoKeyUnavailableReason.KEYS_FETCH_FAILED, AccountInfoKeyUnavailableReason.RATE_LIMITED)
 
         // Not KotlinJsonAdapterFactory: it ignores the @field:Json names on DeviceV2, so every device field would parse as null.
         val payloadAdapter: JsonAdapter<AuditLogPayload> by lazy { Moshi.Builder().build().adapter(AuditLogPayload::class.java) }
