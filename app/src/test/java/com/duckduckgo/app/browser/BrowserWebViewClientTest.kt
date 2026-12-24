@@ -25,6 +25,8 @@ import android.webkit.CookieManager
 import android.webkit.HttpAuthHandler
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
+import android.webkit.WebBackForwardList
+import android.webkit.WebHistoryItem
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -105,6 +107,7 @@ import com.duckduckgo.user.agent.api.ClientBrandHintProvider
 import junit.framework.TestCase.assertEquals
 import junit.framework.TestCase.assertFalse
 import junit.framework.TestCase.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -121,11 +124,13 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doNothing
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
@@ -314,6 +319,37 @@ class BrowserWebViewClientTest {
             testee.onPageStarted(webView, EXAMPLE_URL, null)
             verify(listener).pageStarted(any(), eq(listOf(mockToggle)))
         }
+
+    @Test
+    fun whenPageGetsItsTitleWhileExperimentsAreLoadingThenPageStartedReportsThatTitle() = runTest {
+        val experiments = CompletableDeferred<List<Toggle>>()
+        mockContentScopeExperiments.stub { onBlocking { getActiveExperiments() } doSuspendableAnswer { experiments.await() } }
+        val untitled = historyWithTitle("")
+        val titled = historyWithTitle("Example")
+        val mockWebView = pageLoadMockWebView()
+        whenever(mockWebView.safeCopyBackForwardList()).thenReturn(untitled)
+
+        testee.onPageStarted(mockWebView, EXAMPLE_URL, null)
+        whenever(mockWebView.safeCopyBackForwardList()).thenReturn(titled)
+        experiments.complete(emptyList())
+        coroutinesTestRule.testScope.testScheduler.advanceUntilIdle()
+
+        val state = argumentCaptor<WebViewNavigationState>()
+        verify(listener).pageStarted(state.capture(), any())
+        assertEquals("Example", state.firstValue.title)
+    }
+
+    private fun historyWithTitle(pageTitle: String): WebBackForwardList {
+        val item: WebHistoryItem = mock()
+        whenever(item.title).thenReturn(pageTitle)
+        whenever(item.url).thenReturn(EXAMPLE_URL)
+        whenever(item.originalUrl).thenReturn(EXAMPLE_URL)
+        val history: WebBackForwardList = mock()
+        whenever(history.currentItem).thenReturn(item)
+        whenever(history.size).thenReturn(1)
+        whenever(history.getItemAtIndex(any())).thenReturn(item)
+        return history
+    }
 
     @Test
     fun whenOnPageStartedCalledWithSameUrlAsPreviousThenListenerNotifiedOfRefresh() {
