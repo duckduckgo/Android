@@ -127,9 +127,19 @@ class NativeInputLayoutCoordinator(
         return offset
     }
 
+    private var isChatSuggestionsShown: Boolean = false
+
+    fun setChatSuggestionsShown(shown: Boolean) {
+        if (isChatSuggestionsShown == shown) return
+        isChatSuggestionsShown = shown
+        reapplyAutocompleteOffset?.invoke()
+    }
+
     fun configureAutocompleteLayout(widgetView: View, isBottom: Boolean) {
         val autoCompleteList = rootView.findViewById<View?>(R.id.autoCompleteSuggestionsList) ?: return
         val focusedView = rootView.findViewById<View?>(R.id.focusedView)
+        val returnHatch = rootView.findViewById<View?>(R.id.newTabReturnHatchView)
+        val baseTopMargin = (autoCompleteList.layoutParams as? MarginLayoutParams)?.topMargin ?: 0
 
         // In duck.ai mode the legacy AppBar stays visible; float overlays over it so AppBar
         // behavior/elevation doesn't push or cover them. Restored when the widget is removed.
@@ -163,7 +173,35 @@ class NativeInputLayoutCoordinator(
             }
         }
 
+        // The margin the list's current top was laid out with. The requested margin can be ahead of it until the next layout,
+        // and subtracting that one from a stale top makes the clearance flip between values on every frame.
+        var laidOutExtra = 0
+        val laidOutExtraTracker = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            laidOutExtra = ((autoCompleteList.layoutParams as? MarginLayoutParams)?.topMargin ?: baseTopMargin) - baseTopMargin
+        }
+        autoCompleteList.addOnLayoutChangeListener(laidOutExtraTracker)
+
+        fun applyTopMargin(extra: Int) {
+            val params = autoCompleteList.layoutParams as? MarginLayoutParams ?: return
+            if (params.topMargin != baseTopMargin + extra) {
+                params.topMargin = baseTopMargin + extra
+                autoCompleteList.layoutParams = params
+            }
+        }
+
+        // The list is opaque, so padding can't reveal the return hatch beneath it; the recent chats list starts below it instead,
+        // with a gap matching the card's top margin so its shadow isn't cut off.
+        fun hatchClearance(): Int {
+            val hatch = returnHatch?.takeIf { isChatSuggestionsShown && it.isShown && it.height > 0 } ?: return 0
+            val listParent = autoCompleteList.parent as? View ?: return 0
+            val hatchGap = rootView.resources.getDimensionPixelSize(com.duckduckgo.mobile.android.R.dimen.keyline_4)
+            val hatchLocation = IntArray(2).also { hatch.getLocationInWindow(it) }
+            val parentLocation = IntArray(2).also { listParent.getLocationInWindow(it) }
+            return maxOf(0, hatchLocation[1] + hatch.height + hatchGap - parentLocation[1] - (autoCompleteList.top - laidOutExtra))
+        }
+
         fun applyForWidgetPosition() {
+            applyTopMargin(hatchClearance())
             // Top mode uses the widget's on-screen bottom (layout bottom + translationY): the nav bar hide
             // rides the widget up via translationY (a render transform, not a layout change), so .bottom
             // alone would offset for the old nav-bar-shown position and leave a gap the size of the nav bar.
@@ -178,15 +216,26 @@ class NativeInputLayoutCoordinator(
         val layoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             applyForWidgetPosition()
         }
+        // The NTP reflow (content padding, LayoutTransition margins and translations on its scroll view) moves the hatch
+        // without a layout change on any view we listen to, so the clearance is checked before every frame instead.
+        val hatchTracker = ViewTreeObserver.OnPreDrawListener {
+            applyTopMargin(hatchClearance())
+            true
+        }
         fun addListeners() {
             widgetView.addOnLayoutChangeListener(layoutListener)
             autoCompleteList.addOnLayoutChangeListener(layoutListener)
             focusedView?.addOnLayoutChangeListener(layoutListener)
+            autoCompleteList.viewTreeObserver.apply {
+                removeOnPreDrawListener(hatchTracker)
+                addOnPreDrawListener(hatchTracker)
+            }
         }
         fun removeListeners() {
             widgetView.removeOnLayoutChangeListener(layoutListener)
             autoCompleteList.removeOnLayoutChangeListener(layoutListener)
             focusedView?.removeOnLayoutChangeListener(layoutListener)
+            autoCompleteList.viewTreeObserver.takeIf { it.isAlive }?.removeOnPreDrawListener(hatchTracker)
         }
         addListeners()
         val attachListener = object : View.OnAttachStateChangeListener {
@@ -208,6 +257,8 @@ class NativeInputLayoutCoordinator(
         clearAutocompleteLayoutResources = {
             removeListeners()
             applyPadding(deltaTop = 0, deltaBottom = 0)
+            applyTopMargin(0)
+            autoCompleteList.removeOnLayoutChangeListener(laidOutExtraTracker)
             reapplyAutocompleteOffset = null
             restoreFloats.forEach { it() }
             widgetView.removeOnAttachStateChangeListener(attachListener)

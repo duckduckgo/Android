@@ -487,6 +487,7 @@ class RealNativeInputManager @Inject constructor(
 
         rootView.findViewById<View?>(R.id.autoCompleteSuggestionsList)?.gone()
         rootView.findViewById<View?>(R.id.focusedView)?.gone()
+        layoutCoordinator.setChatSuggestionsShown(false)
 
         // Reveal the browser behind the closing widget so the exit animation plays over the
         // live page instead of the NTP background that showNtp swapped in.
@@ -1025,6 +1026,7 @@ class RealNativeInputManager @Inject constructor(
                     animator.cancelAnimation()
                     rootView.findViewById<View?>(R.id.autoCompleteSuggestionsList)?.gone()
                     rootView.findViewById<View?>(R.id.focusedView)?.gone()
+                    layoutCoordinator.setChatSuggestionsShown(false)
                     isExiting = true
                     omnibarController.restore()
                     omnibarController.show()
@@ -1840,8 +1842,10 @@ class RealNativeInputManager @Inject constructor(
                 }
                 autoCompleteList.show()
                 focusedView?.gone()
+                layoutCoordinator.setChatSuggestionsShown(true)
             },
             onClearSuggestions = { hideList ->
+                layoutCoordinator.setChatSuggestionsShown(false)
                 adapter?.let { adapter ->
                     if (autoCompleteList.adapter != adapter) {
                         autoCompleteList.adapter = adapter
