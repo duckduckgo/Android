@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.takeOrElse
 import com.duckduckgo.common.ui.compose.DaxStatusIndicator
 import com.duckduckgo.common.ui.compose.Status
@@ -48,6 +49,7 @@ import com.duckduckgo.common.ui.compose.listitem.DaxListItemDefaults.HorizontalP
 import com.duckduckgo.common.ui.compose.pill.DaxPill
 import com.duckduckgo.common.ui.compose.switch.DaxSwitch
 import com.duckduckgo.common.ui.compose.text.DaxText
+import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTextStyle
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
 import androidx.compose.material3.Icon as M3Icon
 
@@ -66,15 +68,18 @@ import androidx.compose.material3.Icon as M3Icon
  * @param modifier Modifier applied to the list item row.
  * @param secondaryText Secondary caption shown beneath the primary label; `null` = one-line layout.
  * @param inlineContent Optional slot rendered inline after the primary text — use [DaxListItemInlineScope] members.
+ * @param primaryTextStyle Primary label typography.
  * @param primaryTextColor Primary label colour; must be a [DuckDuckGoTheme] colour (lint-enforced).
  * @param secondaryTextColor Secondary caption colour; must be a [DuckDuckGoTheme] colour (lint-enforced).
  * @param primaryMaxLines Maximum lines for the primary label.
  * @param secondaryMaxLines Maximum lines for the secondary caption.
  * @param leadingContent Optional leading slot — use [DaxListItemLeadingScope] members.
  * @param trailingContent Optional trailing slot — use [DaxListItemTrailingScope] members.
+ * @param trailingGap Gap between the text and [trailingContent].
  * @param onClick Optional click handler; when non-null the row becomes clickable.
  * @param onLongClick Optional long-click handler; when non-null the row becomes long-clickable.
  * @param minHeight Overrides the row's minimum height, which otherwise follows the text and leading content.
+ * @param verticalPadding Padding above and below the row's content, inside the minimum height.
  * @param enabled Whether the row is enabled and interactive. Disabled rows are dimmed, and the
  * leading and trailing scopes pass the state on to their members so slot content is disabled rather
  * than only dimmed.
@@ -85,16 +90,19 @@ internal fun DaxListItem(
     modifier: Modifier = Modifier,
     secondaryText: AnnotatedString? = null,
     inlineContent: (@Composable DaxListItemInlineScope.() -> Unit)? = null,
+    primaryTextStyle: DuckDuckGoTextStyle = DuckDuckGoTheme.typography.body1,
     primaryTextColor: Color = DaxListItemDefaults.colors.primaryText,
     secondaryTextColor: Color = DaxListItemDefaults.colors.secondaryText,
     primaryMaxLines: Int = 1,
     secondaryMaxLines: Int = Int.MAX_VALUE,
     leadingContent: (@Composable DaxListItemLeadingScope.() -> Unit)? = null,
     trailingContent: (@Composable DaxListItemTrailingScope.() -> Unit)? = null,
+    trailingGap: Dp = DaxListItemDefaults.TrailingGap,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     minHeight: Dp = Dp.Unspecified,
+    verticalPadding: Dp = 0.dp,
 ) {
     val rowMinHeight = minHeight.takeOrElse {
         when {
@@ -119,13 +127,15 @@ internal fun DaxListItem(
     DaxListItemLayout(
         minHeight = rowMinHeight,
         modifier = modifier.then(interaction),
+        verticalPadding = verticalPadding,
         leadingContent = leadingContent?.let { slot -> { leadingScope.slot() } },
         trailingContent = trailingContent?.let { slot -> { trailingScope.slot() } },
+        trailingGap = trailingGap,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.alpha(contentAlpha)) {
             DaxText(
                 text = primaryText,
-                style = DuckDuckGoTheme.typography.body1,
+                style = primaryTextStyle,
                 color = primaryTextColor,
                 maxLines = primaryMaxLines,
                 modifier = Modifier.weight(1f, fill = false),

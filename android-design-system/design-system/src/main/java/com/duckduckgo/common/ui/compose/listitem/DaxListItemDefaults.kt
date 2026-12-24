@@ -20,15 +20,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTextStyle
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
+import com.duckduckgo.common.ui.compose.theme.asTextStyle
+import kotlin.math.roundToInt
 
 internal object DaxListItemDefaults {
     val OneLineMinHeight: Dp = 48.dp
     val OneLineWithIconMinHeight: Dp = 56.dp
     val TwoLineMinHeight: Dp = 64.dp
     val SettingsMinHeight: Dp = 48.dp
+    val SettingsVerticalPadding: Dp = 8.dp
+    val SettingsTrailingGap: Dp = 0.dp
+    val SettingsPillTrailingGap: Dp = 4.dp
 
     val HorizontalPadding: Dp = 16.dp
     val LeadingGap: Dp = 16.dp
@@ -47,6 +57,29 @@ internal object DaxListItemDefaults {
     val TrailingIconTouchTarget: Dp = 48.dp
 
     const val DisabledAlpha: Float = 0.4f
+
+    /**
+     * The XML settings row label is a TextView with font padding and balanced line breaks, so a single line is as tall as the font plus its
+     * padding. It rounds its text size to whole pixels and takes its line height from the platform's sp table, where Compose keeps the line
+     * height in proportion to the font size when the font scale is non-linear. The line height is given in em of the rounded font size so
+     * wrapped lines land on the same pixels as the XML ones.
+     */
+    val settingsPrimaryTextStyle: DuckDuckGoTextStyle
+        @Composable
+        get() {
+            val body1 = DuckDuckGoTheme.typography.body1.asTextStyle
+            val density = LocalDensity.current
+            val fontSizePx = with(density) { body1.fontSize.toPx().roundToInt() }
+            val lineHeightPx = with(density) { body1.lineHeight.toPx().roundToInt() }
+            return DuckDuckGoTextStyle(
+                body1.copy(
+                    fontSize = with(density) { fontSizePx.toSp() },
+                    lineHeight = (lineHeightPx.toFloat() / fontSizePx).em,
+                    lineBreak = LineBreak.Simple.copy(strategy = LineBreak.Strategy.Balanced),
+                    platformStyle = PlatformTextStyle(includeFontPadding = true),
+                ),
+            )
+        }
 
     val colors: DaxListItemColors
         @Composable
