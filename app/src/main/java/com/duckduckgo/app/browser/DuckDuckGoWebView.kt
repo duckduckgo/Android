@@ -675,7 +675,7 @@ class DuckDuckGoWebView :
  * Does nothing before Android 11, where the system bar and IME insets can't be told apart.
  */
 internal fun WindowInsetsCompat.withoutSystemBarInsets(): WindowInsetsCompat {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return this
+    if (Build.VERSION.SDK_INT < 30) return this
 
     val types = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
     if (getInsets(types) == Insets.NONE) return this
