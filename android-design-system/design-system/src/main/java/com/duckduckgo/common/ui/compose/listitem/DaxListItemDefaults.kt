@@ -57,12 +57,13 @@ internal object DaxListItemDefaults {
     val TrailingIconTouchTarget: Dp = 48.dp
 
     const val DisabledAlpha: Float = 0.4f
+    private const val HALF_PIXEL = 0.5f
 
     /**
      * The XML settings row label is a TextView with font padding and balanced line breaks, so a single line is as tall as the font plus its
-     * padding. It rounds its text size to whole pixels and takes its line height from the platform's sp table, where Compose keeps the line
-     * height in proportion to the font size when the font scale is non-linear. The line height is given in em of the rounded font size so
-     * wrapped lines land on the same pixels as the XML ones.
+     * padding. It rounds its text size to whole pixels and takes its line height, in whole pixels, from the platform's sp table, where
+     * Compose keeps the line height in proportion to the font size when the font scale is non-linear. The line height is given in em of the
+     * rounded font size, half a pixel short, because Compose rounds a line height up to whole pixels and float error would otherwise add one.
      */
     val settingsPrimaryTextStyle: DuckDuckGoTextStyle
         @Composable
@@ -74,7 +75,7 @@ internal object DaxListItemDefaults {
             return DuckDuckGoTextStyle(
                 body1.copy(
                     fontSize = with(density) { fontSizePx.toSp() },
-                    lineHeight = (lineHeightPx.toFloat() / fontSizePx).em,
+                    lineHeight = ((lineHeightPx - HALF_PIXEL) / fontSizePx).em,
                     lineBreak = LineBreak.Simple.copy(strategy = LineBreak.Strategy.Balanced),
                     platformStyle = PlatformTextStyle(includeFontPadding = true),
                 ),
