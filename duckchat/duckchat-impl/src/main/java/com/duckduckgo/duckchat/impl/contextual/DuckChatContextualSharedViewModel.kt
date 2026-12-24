@@ -19,13 +19,23 @@ package com.duckduckgo.duckchat.impl.contextual
 import androidx.lifecycle.ViewModel
 import com.duckduckgo.duckchat.api.DuckAiPdfMetadata
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import logcat.logcat
 
 class DuckChatContextualSharedViewModel() : ViewModel() {
 
     private val _command = MutableSharedFlow<Command>(extraBufferCapacity = 10)
     val commands = _command.asSharedFlow()
+
+    private val _mainPageLoading = MutableStateFlow(false)
+    val mainPageLoading: StateFlow<Boolean> = _mainPageLoading.asStateFlow()
+
+    fun onMainBrowserLoadingChanged(isLoading: Boolean) {
+        _mainPageLoading.value = isLoading
+    }
 
     fun onPdfPageContextReceived(tabId: String, metadata: DuckAiPdfMetadata) {
         if (metadata.availability == DuckAiPdfMetadata.Availability.STALE) return

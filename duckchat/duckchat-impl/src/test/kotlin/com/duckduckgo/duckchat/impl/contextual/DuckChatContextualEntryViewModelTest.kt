@@ -138,6 +138,46 @@ class DuckChatContextualEntryViewModelTest {
     }
 
     @Test
+    fun whenAskedAboutSlowPageThenNoErrorWhileLoadingAndLateAttachOnArrival() {
+        val loading = MutableStateFlow(true)
+        viewModel.start("tab-1", askedAboutPage = true, mainPageLoading = loading)
+
+        coroutineRule.testScope.testScheduler.advanceTimeBy(8_000)
+        assertNull(errorStore.shownMessage("tab-1"))
+        verify(duckChatPixels).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_TIMEOUT)
+        loading.value = false
+        viewModel.onPageContextReceived(validContext)
+
+        assertEquals(validContext, viewModel.viewState.value.attachedContext?.serialized)
+        assertNull(errorStore.shownMessage("tab-1"))
+        verify(duckChatPixels).reportContextualPageContextLateAttached()
+    }
+
+    @Test
+    fun whenPageAttachedThenEntryAttachPixelFiresOncePerAttachment() {
+        viewModel.start("tab-1", askedAboutPage = true)
+
+        viewModel.onPageContextReceived(validContext)
+        viewModel.onPageContextReceived(validContext)
+        verify(duckChatPixels, times(1)).reportContextualEntryPageContextAttached()
+        viewModel.onContextRemoved()
+        viewModel.onAttachContextRequested()
+
+        verify(duckChatPixels, times(2)).reportContextualEntryPageContextAttached()
+        verify(duckChatPixels, never()).reportContextualPageContextLateAttached()
+    }
+
+    @Test
+    fun whenPageAutoAttachesForNewChatThenNoEntryAttachPixel() {
+        viewModel.start("tab-1")
+
+        viewModel.onPageContextReceived(validContext)
+
+        assertEquals(validContext, viewModel.viewState.value.attachedContext?.serialized)
+        verify(duckChatPixels, never()).reportContextualEntryPageContextAttached()
+    }
+
+    @Test
     fun whenOpenedForNewChatAndNoPageArrivesThenNoError() {
         viewModel.start("tab-1")
 

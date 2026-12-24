@@ -50,7 +50,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,6 +60,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
@@ -723,6 +724,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         pageRequested = false
         pageRequestTimeout?.cancel()
         pageRequestTimeout = null
+        attachErrors.onRequestAbandoned(_viewState.value.tabId)
         conversationGeneration.incrementAndGet()
         pageContextGeneration.incrementAndGet()
         if (hidingSheetForNewChat) {
@@ -764,7 +766,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
                 attachErrors.showFor(tabId, pdfPageContextResolver.getMetadata(tabId)?.availability)
                 return@launch
             }
-            attachErrors.clear(tabId)
+            attachErrors.onPageAttached(tabId)
             duckChatPixels.reportContextualPageContextManuallyAttachedNative()
             attachCurrentPageContext()
             if (PdfPageContextResolver.isPdf(currentPageContext)) {
@@ -835,7 +837,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         return title != null && content != null
     }
 
-    fun onAskAboutPageClicked() {
+    fun onAskAboutPageClicked(mainPageLoading: Flow<Boolean> = flowOf(false)) {
         if (isContextValid(currentPageContext)) {
             attachRequestedPage()
             return
@@ -844,9 +846,8 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         pageRequestTimeout?.cancel()
         pageRequestTimeout = viewModelScope.launch {
             commandChannel.trySend(Command.RequestPageContext)
-            delay(PageContextAttachErrors.REQUEST_TIMEOUT)
             // The request stays open, so a page that loads late still attaches and clears this error.
-            attachErrors.showTimedOut(_viewState.value.tabId)
+            attachErrors.awaitRequestedPage(_viewState.value.tabId, mainPageLoading)
         }
     }
 
@@ -917,7 +918,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
                 )
             }
             if (newlyAutoAttached) {
-                attachErrors.clear(tabId)
+                attachErrors.onPageAttached(tabId)
                 duckChatPixels.reportContextualPageContextAutoAttached()
             }
             if (allowsAutomaticContextAttachment || duckChatInternal.areMultipleContentAttachmentsEnabled() ||

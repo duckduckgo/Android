@@ -2345,7 +2345,10 @@ class BrowserTabFragment :
         viewModel.loadingViewState.observe(
             viewLifecycleOwner,
             Observer {
-                it?.let { renderer.renderLoadingIndicator(it) }
+                it?.let {
+                    renderer.renderLoadingIndicator(it)
+                    sharedContextualViewModel.onMainBrowserLoadingChanged(it.isLoading)
+                }
             },
         )
 
