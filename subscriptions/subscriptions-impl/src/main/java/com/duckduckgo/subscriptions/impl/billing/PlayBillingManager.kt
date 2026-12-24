@@ -130,6 +130,11 @@ interface PlayBillingManager {
     suspend fun getLatestPurchase(): LatestPurchaseLookup
 
     suspend fun getPlaySubscriptions(): PlaySubscriptionsResult
+
+    suspend fun showInAppMessages(
+        activity: Activity,
+        onResponse: (InAppMessageResponse) -> Unit,
+    ): ShowInAppMessagesResult
 }
 
 @SingleIn(AppScope::class)
@@ -546,14 +551,29 @@ class RealPlayBillingManager @Inject constructor(
     }
 
     override suspend fun getPlaySubscriptions(): PlaySubscriptionsResult = withContext(dispatcherProvider.io()) {
-        if (!billingClient.ready) {
-            val connectFailureCause = connectWithTimeout()
-            if (connectFailureCause != null) {
-                logcat { "Billing: getPlaySubscriptions could not connect: $connectFailureCause" }
-                return@withContext PlaySubscriptionsResult.Unavailable
-            }
+        val connectFailureCause = connectIfNeeded()
+        if (connectFailureCause != null) {
+            logcat { "Billing: getPlaySubscriptions could not connect: $connectFailureCause" }
+            return@withContext PlaySubscriptionsResult.Unavailable
         }
         queryPlaySubscriptions()
+    }
+
+    override suspend fun showInAppMessages(
+        activity: Activity,
+        onResponse: (InAppMessageResponse) -> Unit,
+    ): ShowInAppMessagesResult = withContext(dispatcherProvider.io()) {
+        val connectFailureCause = connectIfNeeded()
+        if (connectFailureCause != null) {
+            logcat { "Billing: showInAppMessages could not connect: $connectFailureCause" }
+            return@withContext ShowInAppMessagesResult.Failure(billingError = SERVICE_DISCONNECTED)
+        }
+
+        val result = billingClient.showInAppMessages(activity = activity, onResponse = onResponse)
+        if (result is ShowInAppMessagesResult.Failure) {
+            logcat { "Billing: showInAppMessages failed: ${result.billingError}" }
+        }
+        result
     }
 
     private suspend fun queryPlaySubscriptions(): PlaySubscriptionsResult {
@@ -593,6 +613,10 @@ class RealPlayBillingManager @Inject constructor(
                 LatestPurchaseResult.Unknown(cause = "query_purchases_failed:${result.billingError?.name ?: "unknown"}")
             }
         }
+    }
+
+    private suspend fun connectIfNeeded(): String? {
+        return if (billingClient.ready) null else connectWithTimeout()
     }
 
     private suspend fun connectWithTimeout(): String? {

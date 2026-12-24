@@ -20,12 +20,14 @@ import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.YEARLY_PLAN_US
 import com.duckduckgo.subscriptions.impl.SubscriptionsFeature
 import com.duckduckgo.subscriptions.impl.billing.BillingError.BILLING_UNAVAILABLE
 import com.duckduckgo.subscriptions.impl.billing.BillingError.NETWORK_ERROR
+import com.duckduckgo.subscriptions.impl.billing.BillingError.SERVICE_DISCONNECTED
 import com.duckduckgo.subscriptions.impl.billing.BillingError.SERVICE_UNAVAILABLE
 import com.duckduckgo.subscriptions.impl.billing.FakeBillingClientAdapter.FakeMethodInvocation.Connect
 import com.duckduckgo.subscriptions.impl.billing.FakeBillingClientAdapter.FakeMethodInvocation.GetSubscriptions
 import com.duckduckgo.subscriptions.impl.billing.FakeBillingClientAdapter.FakeMethodInvocation.LaunchBillingFlow
 import com.duckduckgo.subscriptions.impl.billing.FakeBillingClientAdapter.FakeMethodInvocation.LaunchSubscriptionUpdate
 import com.duckduckgo.subscriptions.impl.billing.FakeBillingClientAdapter.FakeMethodInvocation.QueryPurchases
+import com.duckduckgo.subscriptions.impl.billing.FakeBillingClientAdapter.FakeMethodInvocation.ShowInAppMessages
 import com.duckduckgo.subscriptions.impl.billing.PurchaseState.InProgress
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelSender
 import com.duckduckgo.subscriptions.impl.wideevents.BillingFlowInitFailureContext
@@ -66,6 +68,7 @@ class RealPlayBillingManagerTest {
     private val pixelSender: SubscriptionPixelSender = mock()
     private val subscriptionsFeature: SubscriptionsFeature = FakeFeatureToggleFactory.create(SubscriptionsFeature::class.java)
     private val playProductsUnavailableReporter: PlayProductsUnavailableReporter = mock()
+    private val activity: Activity = mock()
 
     private lateinit var processLifecycleOwner: TestLifecycleOwner
 
@@ -966,6 +969,36 @@ class RealPlayBillingManagerTest {
         assertEquals(PlaySubscriptionsResult.Unavailable, result)
     }
 
+    @Test
+    fun `showInAppMessages asks Play without connecting again when billing client is ready`() = runTest {
+        processLifecycleOwner.currentState = RESUMED
+        billingClientAdapter.methodInvocations.clear()
+
+        val result = subject.showInAppMessages(activity = activity, onResponse = {})
+
+        assertEquals(ShowInAppMessagesResult.Requested, result)
+        assertEquals(listOf(ShowInAppMessages(activity)), billingClientAdapter.methodInvocations)
+    }
+
+    @Test
+    fun `showInAppMessages connects then asks Play when billing client is not ready`() = runTest {
+        val result = subject.showInAppMessages(activity = activity, onResponse = {})
+
+        assertEquals(ShowInAppMessagesResult.Requested, result)
+        assertEquals(Connect, billingClientAdapter.methodInvocations.first())
+        assertEquals(ShowInAppMessages(activity), billingClientAdapter.methodInvocations.last())
+    }
+
+    @Test
+    fun `showInAppMessages returns Failure without asking Play when connecting fails`() = runTest {
+        billingClientAdapter.billingInitResult = BillingInitResult.Failure(BILLING_UNAVAILABLE)
+
+        val result = subject.showInAppMessages(activity = activity, onResponse = {})
+
+        assertEquals(ShowInAppMessagesResult.Failure(billingError = SERVICE_DISCONNECTED), result)
+        assertTrue(billingClientAdapter.methodInvocations.none { it is ShowInAppMessages })
+    }
+
     private fun purchase(
         product: String = BASIC_SUBSCRIPTION,
         purchaseState: Int = Purchase.PurchaseState.PURCHASED,
@@ -1103,6 +1136,14 @@ class FakeBillingClientAdapter : BillingClientAdapter {
         return launchBillingFlowResult
     }
 
+    override suspend fun showInAppMessages(
+        activity: Activity,
+        onResponse: (InAppMessageResponse) -> Unit,
+    ): ShowInAppMessagesResult {
+        methodInvocations.add(ShowInAppMessages(activity))
+        return ShowInAppMessagesResult.Requested
+    }
+
     fun verifyConnectInvoked(times: Int = 1) {
         val invocations = methodInvocations.filterIsInstance<Connect>()
         assertEquals(times, invocations.count())
@@ -1163,6 +1204,7 @@ class FakeBillingClientAdapter : BillingClientAdapter {
         data object Connect : FakeMethodInvocation()
         data class GetSubscriptions(val productIds: List<String>) : FakeMethodInvocation()
         data object QueryPurchases : FakeMethodInvocation()
+        data class ShowInAppMessages(val activity: Activity) : FakeMethodInvocation()
 
         data class LaunchBillingFlow(
             val productDetails: ProductDetails,
