@@ -102,6 +102,8 @@ import com.duckduckgo.app.tabs.ui.transition.planFor
 import com.duckduckgo.browser.api.ui.BrowserScreens.TabSwitcherScreenNoParams
 import com.duckduckgo.browser.api.ui.BrowserScreens.TabSwitcherScreenWithParams
 import com.duckduckgo.browser.ui.GridViewColumnCalculator
+import com.duckduckgo.browser.ui.tabs.card.TabCardType
+import com.duckduckgo.browser.ui.tabs.card.TabCardViewHolder
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
@@ -1378,9 +1380,8 @@ class TabSwitcherActivity :
 
     private fun activeCardPreviewRect(tabId: String): Rect? {
         val position = tabsAdapter.getAdapterPositionForTab(tabId).takeIf { it != RecyclerView.NO_POSITION } ?: return null
-        val holder = tabsRecycler.findViewHolderForAdapterPosition(position) as? TabSwitcherAdapter.TabSwitcherViewHolder.GridTabViewHolder
-            ?: return null
-        val preview = holder.tabPreview
+        val holder = tabsRecycler.findViewHolderForAdapterPosition(position) as? TabCardViewHolder
+        val preview = holder?.takeIf { it.type == TabCardType.GRID }?.tabPreview ?: return null
         val location = IntArray(2).also { preview.getLocationInWindow(it) }
         return Rect(location[0], location[1], location[0] + preview.width, location[1] + preview.height)
     }

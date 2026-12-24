@@ -25,12 +25,10 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
-import androidx.recyclerview.widget.RecyclerView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.duckduckgo.app.browser.favicon.FaviconManager
 import com.duckduckgo.app.browser.tabpreview.WebViewPreviewPersister
-import com.duckduckgo.app.browser.tabs.adapter.TabSwitcherItemDiffCallback.Companion.DIFF_KEY_TITLE
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType.GRID
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType.LIST
@@ -45,6 +43,9 @@ import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Compa
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.DuckAiTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.NormalTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.SelectableTab
+import com.duckduckgo.browser.ui.tabs.card.TabCardDiffKeys.DIFF_KEY_TITLE
+import com.duckduckgo.browser.ui.tabs.card.TabCardType
+import com.duckduckgo.browser.ui.tabs.card.TabCardViewHolder
 import com.duckduckgo.browser.ui.urldisplay.AddressDisplayFormatter
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DispatcherProvider
@@ -270,9 +271,10 @@ class TabSwitcherAdapterTest {
     private fun listHolderWithStaleTitle(
         context: Context,
         staleTitle: String,
-    ): TabSwitcherAdapter.TabSwitcherViewHolder.ListTabViewHolder {
+    ): TabCardViewHolder {
         val titleView = TextView(context).apply { text = staleTitle }
-        val holder = TabSwitcherAdapter.TabSwitcherViewHolder.ListTabViewHolder(
+        return TabCardViewHolder(
+            type = TabCardType.LIST,
             rootView = FrameLayout(context),
             favicon = ImageView(context),
             title = titleView,
@@ -281,13 +283,6 @@ class TabSwitcherAdapterTest {
             selectionIndicator = ImageView(context),
             url = TextView(context),
         )
-        // RecyclerView normally sets mItemViewType when binding. Hand-constructed holders default
-        // to INVALID_TYPE, which would make the adapter's `when (holder.itemViewType)` dispatch
-        // miss LIST_TAB and silently drop the payload. Force it here.
-        val field = RecyclerView.ViewHolder::class.java.getDeclaredField("mItemViewType")
-        field.isAccessible = true
-        field.setInt(holder, LIST_TAB)
-        return holder
     }
 
     @Test
@@ -298,7 +293,7 @@ class TabSwitcherAdapterTest {
             adapter.showPreviewFromMemory("1") { width, height -> preview.also { requested = width to height } }
         }
 
-        assertSame(preview, (holder.tabPreview.drawable as BitmapDrawable).bitmap)
+        assertSame(preview, (holder.tabPreview!!.drawable as BitmapDrawable).bitmap)
         assertEquals(480 to 445, requested)
         verify(webViewPreviewPersister, never()).fullPathForFile(any(), any())
     }
@@ -314,7 +309,7 @@ class TabSwitcherAdapterTest {
         adapter.releasePreviewSource()
         adapter.onBindViewHolder(holder, 0)
 
-        assertSame(preview, (holder.tabPreview.drawable as BitmapDrawable).bitmap)
+        assertSame(preview, (holder.tabPreview!!.drawable as BitmapDrawable).bitmap)
         assertEquals(1, sourceCalls)
         verify(webViewPreviewPersister, never()).fullPathForFile(any(), any())
     }
@@ -325,7 +320,7 @@ class TabSwitcherAdapterTest {
         val holder = boundGridCard { adapter.showPreviewFromMemory("1") { _, _ -> preview } }
 
         adapter.releasePreviewSource()
-        holder.tabPreview.layout(0, 0, 300, 445)
+        holder.tabPreview!!.layout(0, 0, 300, 445)
         adapter.onBindViewHolder(holder, 0)
         adapter.onBindViewHolder(holder, 0)
 
@@ -335,17 +330,17 @@ class TabSwitcherAdapterTest {
     @Test
     fun whenPreviewHiddenThenReboundCardStaysHidden() {
         val holder = boundGridCard { adapter.setPreviewHidden("1", hidden = true) }
-        assertEquals(0f, holder.tabPreview.alpha)
+        assertEquals(0f, holder.tabPreview!!.alpha)
 
         adapter.onBindViewHolder(holder, 0)
-        assertEquals(0f, holder.tabPreview.alpha)
+        assertEquals(0f, holder.tabPreview!!.alpha)
 
         adapter.setPreviewHidden("1", hidden = false)
         adapter.onBindViewHolder(holder, 0)
-        assertEquals(1f, holder.tabPreview.alpha)
+        assertEquals(1f, holder.tabPreview!!.alpha)
     }
 
-    private fun boundGridCard(before: () -> Unit): TabSwitcherAdapter.TabSwitcherViewHolder.GridTabViewHolder {
+    private fun boundGridCard(before: () -> Unit): TabCardViewHolder {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         whenever(lifecycleOwner.lifecycle).thenReturn(LifecycleRegistry(lifecycleOwner))
         whenever(dispatchers.io()).thenReturn(coroutineRule.testDispatcher)
@@ -356,7 +351,8 @@ class TabSwitcherAdapterTest {
         before()
         val card = FrameLayout(context)
         val close = ImageView(context).also { card.addView(it) }
-        val holder = TabSwitcherAdapter.TabSwitcherViewHolder.GridTabViewHolder(
+        val holder = TabCardViewHolder(
+            type = TabCardType.GRID,
             rootView = card,
             favicon = ImageView(context),
             title = TextView(context),
