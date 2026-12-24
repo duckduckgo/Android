@@ -733,6 +733,9 @@ class BrowserTabFragment :
     lateinit var androidBrowserConfigFeature: AndroidBrowserConfigFeature
 
     @Inject
+    lateinit var stripWebViewSystemBarInsetsFeature: StripWebViewSystemBarInsetsFeature
+
+    @Inject
     lateinit var passkeyInitializer: WebViewPasskeyInitializer
 
     @Inject
@@ -4578,6 +4581,10 @@ class BrowserTabFragment :
             lifecycleScope.launch {
                 val stripImeInsets = withContext(dispatchers.io()) { androidBrowserConfigFeature.stripWebViewImeInsets().isEnabled() }
                 it.setStripImeInsetsEnabled(stripImeInsets)
+                val stripSystemBarInsets = withContext(dispatchers.io()) {
+                    stripWebViewSystemBarInsetsFeature.self().isEnabled()
+                }
+                it.setStripSystemBarInsetsEnabled(stripSystemBarInsets)
             }
 
             it.setDownloadListener { url, _, contentDisposition, mimeType, _ ->
