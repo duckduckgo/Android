@@ -3757,6 +3757,47 @@ class RealSubscriptionsManagerTest {
     }
 
     @Test
+    fun whenSignedOutWhileConfirmingThenSyncStoresNothing() = runTest {
+        givenFixedPayment()
+        whenever(subscriptionsService.confirm(any())).thenAnswer {
+            runBlocking { subscriptionsManager.signOut(invalidateTokens = false) }
+            activeConfirmation()
+        }
+
+        subscriptionsManager.syncPurchase("owned_purchase_token")
+
+        verify(subscriptionsService).confirm(any())
+        assertNull(authRepository.getSubscription())
+    }
+
+    @Test
+    fun whenAccountChangesWhileConfirmingThenSyncStoresNothing() = runTest {
+        givenFixedPayment()
+        whenever(subscriptionsService.confirm(any())).thenAnswer {
+            authDataStore.externalId = "other"
+            activeConfirmation()
+        }
+
+        subscriptionsManager.syncPurchase("owned_purchase_token")
+
+        verify(subscriptionsService).confirm(any())
+        assertEquals(INACTIVE, authRepository.getStatus())
+    }
+
+    @Test
+    fun whenLatestPurchaseChangesBetweenAttemptsThenSyncStops() = runTest {
+        givenFixedPayment()
+        whenever(subscriptionsService.confirm(any())).thenAnswer {
+            runBlocking { givenOwnedPurchase(externalId = "other") }
+            throw RuntimeException()
+        }
+
+        subscriptionsManager.syncPurchase("owned_purchase_token")
+
+        verify(subscriptionsService).confirm(any())
+    }
+
+    @Test
     fun whenSyncPurchaseAndConfirmFailsOnceThenRetriedAndSynced() = runTest {
         givenFixedPayment()
         givenV2AccessTokenRefreshSucceeds(newAccessToken = "new access token")
@@ -3856,12 +3897,14 @@ class RealSubscriptionsManagerTest {
     }
 
     @Test
-    fun whenPurchaseLookupThrowsThenSyncReturnsAndNextSyncStillRuns() = runTest {
+    fun whenPurchaseLookupAlwaysThrowsThenSyncReturnsAndNextSyncStillRuns() = runTest {
         givenFixedPayment()
         givenConfirmPurchaseSucceeds()
         givenV2AccessTokenRefreshSucceeds(newAccessToken = "new access token")
         val lookup = playBillingManager.getLatestPurchase()
-        whenever(playBillingManager.getLatestPurchase()).thenThrow(RuntimeException()).thenReturn(lookup)
+        whenever(playBillingManager.getLatestPurchase())
+            .thenThrow(RuntimeException(), RuntimeException(), RuntimeException())
+            .thenReturn(lookup)
 
         subscriptionsManager.syncPurchase("owned_purchase_token")
         verify(subscriptionsService, never()).confirm(any())

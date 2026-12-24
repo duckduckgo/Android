@@ -669,7 +669,8 @@ class RealSubscriptionsManager @Inject constructor(
         confirmationBody: ConfirmationBody,
     ): Boolean {
         return try {
-            val subscription = confirmAndStoreSubscription(confirmationBody)
+            val subscription = confirmPurchase(confirmationBody)
+            storeConfirmedSubscription(subscription)
 
             if (subscription.isActive()) {
                 val isFreeTrial = subscription.activeOffers.contains(ActiveOfferType.TRIAL)
@@ -706,7 +707,7 @@ class RealSubscriptionsManager @Inject constructor(
         }
     }
 
-    private suspend fun confirmAndStoreSubscription(confirmationBody: ConfirmationBody): Subscription {
+    private suspend fun confirmPurchase(confirmationBody: ConfirmationBody): Subscription {
         val confirmationResponse = subscriptionsService.confirm(
             confirmationBody = confirmationBody,
         )
@@ -726,7 +727,7 @@ class RealSubscriptionsManager @Inject constructor(
             emptyList()
         }
 
-        val subscription = Subscription(
+        return Subscription(
             productId = confirmationResponse.subscription.productId,
             billingPeriod = confirmationResponse.subscription.billingPeriod,
             startedAt = confirmationResponse.subscription.startedAt,
@@ -737,14 +738,14 @@ class RealSubscriptionsManager @Inject constructor(
             pendingPlans = pendingPlans,
             planCountry = confirmationResponse.subscription.planCountry,
         )
+    }
 
+    private suspend fun storeConfirmedSubscription(subscription: Subscription) {
         authRepository.setSubscription(subscription)
 
         // existing access token has to be invalidated after the purchase, because it doesn't have up-to-date entitlements
         authRepository.setAccessTokenV2(null)
         refreshAccessToken(force = true)
-
-        return subscription
     }
 
     override suspend fun syncPurchase(purchaseToken: String) {
@@ -759,24 +760,14 @@ class RealSubscriptionsManager @Inject constructor(
             return
         }
         try {
-            syncPurchaseOfSignedInAccount(purchaseToken)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logcat(ERROR) { "Subs: purchase sync failed: ${e.javaClass.simpleName}" }
+            syncPurchaseWithRetries(purchaseToken)
         } finally {
             purchaseSyncMutex.unlock()
         }
     }
 
-    private suspend fun syncPurchaseOfSignedInAccount(purchaseToken: String) {
-        if (!isLatestPurchaseOfSignedInAccount(purchaseToken)) {
-            logcat { "Subs: purchase sync skipped, not the latest purchase of the signed-in account" }
-            return
-        }
-
-        val confirmationBody = ConfirmationBody(packageName = context.packageName, purchaseToken = purchaseToken)
-        var isSynced = false
+    private suspend fun syncPurchaseWithRetries(purchaseToken: String) {
+        var result = PurchaseSyncResult.FAILED
         retry(
             retryPolicy = RetryPolicy(
                 retryCount = 2,
@@ -785,35 +776,45 @@ class RealSubscriptionsManager @Inject constructor(
                 delayIncrementFactor = 2.0,
             ),
         ) {
-            isSynced = attemptSyncPurchase(confirmationBody)
-            isSynced
+            result = attemptSyncPurchase(purchaseToken)
+            result != PurchaseSyncResult.FAILED
         }
-        logcat { "Subs: purchase sync finished, success: $isSynced" }
+        logcat { "Subs: purchase sync finished, result: $result" }
     }
 
-    private suspend fun isLatestPurchaseOfSignedInAccount(purchaseToken: String): Boolean {
-        if (!isSignedIn()) return false
-        val account = authRepository.getAccount() ?: return false
-        val latestPurchase = playBillingManager.getLatestPurchase().result as? LatestPurchaseResult.Present ?: return false
-
-        val isLatestPurchase = latestPurchase.purchase.purchaseToken == purchaseToken
-        val belongsToSignedInAccount = latestPurchase.purchase.accountIdentifiers?.obfuscatedAccountId == account.externalId
-        return isLatestPurchase && belongsToSignedInAccount
-    }
-
-    private suspend fun attemptSyncPurchase(confirmationBody: ConfirmationBody): Boolean {
+    private suspend fun attemptSyncPurchase(purchaseToken: String): PurchaseSyncResult {
         return try {
-            confirmAndStoreSubscription(confirmationBody)
+            val accountId = signedInAccountIdOrNull()
+            if (accountId == null || !isLatestPurchaseOfAccount(purchaseToken, accountId)) return PurchaseSyncResult.SKIPPED
+
+            val subscription = confirmPurchase(ConfirmationBody(packageName = context.packageName, purchaseToken = purchaseToken))
+            if (signedInAccountIdOrNull() != accountId) return PurchaseSyncResult.SKIPPED
+
+            storeConfirmedSubscription(subscription)
             emitEntitlementsValues()
             _subscriptionStatus.emit(authRepository.getStatus())
-            true
+            PurchaseSyncResult.SYNCED
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             logcat(ERROR) { "Subs: purchase sync attempt failed: ${e.javaClass.simpleName}" }
-            false
+            PurchaseSyncResult.FAILED
         }
     }
+
+    private suspend fun signedInAccountIdOrNull(): String? {
+        return if (isSignedIn()) authRepository.getAccount()?.externalId else null
+    }
+
+    private suspend fun isLatestPurchaseOfAccount(purchaseToken: String, accountId: String): Boolean {
+        val latestPurchase = playBillingManager.getLatestPurchase().result as? LatestPurchaseResult.Present ?: return false
+
+        val isLatestPurchase = latestPurchase.purchase.purchaseToken == purchaseToken
+        val belongsToAccount = latestPurchase.purchase.accountIdentifiers?.obfuscatedAccountId == accountId
+        return isLatestPurchase && belongsToAccount
+    }
+
+    private enum class PurchaseSyncResult { SYNCED, SKIPPED, FAILED }
 
     private suspend fun buildConfirmationBody(
         packageName: String,
