@@ -756,6 +756,9 @@ class BrowserTabFragment :
     @Inject
     lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
 
+    @Inject
+    lateinit var bottomOmnibarKeyboardAnimationFeature: BottomOmnibarKeyboardAnimationFeature
+
     /**
      * We use this to monitor whether the user was seeing the in-context Email Protection signup prompt
      * This is needed because the activity stack will be cleared if an external link is opened in our browser
@@ -1345,7 +1348,11 @@ class BrowserTabFragment :
 
         disableViewStateSaving()
 
-        edgeToEdgeHandler.applyNavigationBarInsetsAsMargin(binding.rootView)
+        edgeToEdgeHandler.applyNavigationBarInsetsAsMargin(
+            binding.rootView,
+            animateIme = !tabDisplayedInCustomTabScreen && omnibarType == OmnibarType.SINGLE_BOTTOM &&
+                bottomOmnibarKeyboardAnimationFeature.self().isEnabled(),
+        )
         val hasBottomBar = !tabDisplayedInCustomTabScreen &&
             (omnibar.omnibarType == OmnibarType.SPLIT || omnibar.omnibarType == OmnibarType.SINGLE_BOTTOM)
         if (hasBottomBar) {
