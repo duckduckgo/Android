@@ -1,7 +1,7 @@
 {
   "name": "PropertyRecord",
   "url": "propertyrecord.com",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "userAgent": {
     "macOS": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Safari/605.1.15",
     "iOS": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1"
@@ -146,72 +146,6 @@
           "id": "848b3be4-8d48-440e-8ce0-b640281d8872"
         },
         {
-          "actionType": "getCaptchaInfo",
-          "id": "2393aa3b-3997-48d6-89fa-715acfe5f6e2",
-          "captchaType": "recaptcha2",
-          "selector": ".g-recaptcha",
-          "parent": {
-            "profileMatch": {
-              "selector": "//ul[@id='people-search-results']/li",
-              "profile": {
-                "name": {
-                  "selector": ".//div[contains(@class,'grid')]/div[contains(@class,'flex-col')][1]/div[contains(concat(' ', normalize-space(@class), ' '), ' !text-black-900 ') and contains(concat(' ', normalize-space(@class), ' '), ' text-lg ')]"
-                },
-                "addressCityState": {
-                  "selector": ".//div[contains(@class,'grid')]/div[contains(@class,'flex-col')][1]/div[contains(@class,'!leading-tight')]"
-                },
-                "age": {
-                  "selector": ".//div[contains(@class,'grid')]/div[contains(@class,'flex-col')][1]/div[contains(.,'Years Old') or contains(.,'Deceased')]"
-                },
-                "addressCityStateList": {
-                  "selector": ".//div[contains(@class,'text-xs') and normalize-space(.)='Locations Include']/following-sibling::div",
-                  "findElements": true
-                },
-                "relativesList": {
-                  "selector": ".//div[contains(@class,'text-xs') and normalize-space(.)='Possible Relatives']/following-sibling::div",
-                  "findElements": true
-                },
-                "profileUrl": {
-                  "identifierType": "hash"
-                }
-              }
-            }
-          }
-        },
-        {
-          "actionType": "solveCaptcha",
-          "id": "3fbe6cca-2c24-4d45-a8e0-05a523e6726d",
-          "captchaType": "recaptcha2",
-          "selector": ".g-recaptcha",
-          "parent": {
-            "profileMatch": {
-              "selector": "//ul[@id='people-search-results']/li",
-              "profile": {
-                "name": {
-                  "selector": ".//div[contains(@class,'grid')]/div[contains(@class,'flex-col')][1]/div[contains(concat(' ', normalize-space(@class), ' '), ' !text-black-900 ') and contains(concat(' ', normalize-space(@class), ' '), ' text-lg ')]"
-                },
-                "addressCityState": {
-                  "selector": ".//div[contains(@class,'grid')]/div[contains(@class,'flex-col')][1]/div[contains(@class,'!leading-tight')]"
-                },
-                "age": {
-                  "selector": ".//div[contains(@class,'grid')]/div[contains(@class,'flex-col')][1]/div[contains(.,'Years Old') or contains(.,'Deceased')]"
-                },
-                "addressCityStateList": {
-                  "selector": ".//div[contains(@class,'text-xs') and normalize-space(.)='Locations Include']/following-sibling::div",
-                  "findElements": true
-                },
-                "relativesList": {
-                  "selector": ".//div[contains(@class,'text-xs') and normalize-space(.)='Possible Relatives']/following-sibling::div",
-                  "findElements": true
-                },
-                "profileUrl": {
-                  "identifierType": "hash"
-                }
-              }
-            }
-          }
-        },
-        {
           "actionType": "click",
           "elements": [
             {
@@ -247,6 +181,43 @@
             }
           ],
           "id": "f47133ae-dc60-42ea-a1c7-be42d843ec6e"
+        },
+        {
+          "actionType": "expectation",
+          "_comment": "Remove My Info opens a confirmation page with a reCAPTCHA v2 widget. Wait for its api2 iframe, which renders after the heading, so getCaptchaInfo can detect the provider.",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//h3[normalize-space(.)='Confirm Record to Remove']"
+            },
+            {
+              "type": "element",
+              "selector": ".g-recaptcha iframe[src^='https://www.google.com/recaptcha/api2']"
+            }
+          ],
+          "id": "fd481d0f-0077-49d3-8556-7269e0dccd21"
+        },
+        {
+          "actionType": "getCaptchaInfo",
+          "id": "2393aa3b-3997-48d6-89fa-715acfe5f6e2",
+          "captchaType": "recaptcha2",
+          "selector": ".g-recaptcha"
+        },
+        {
+          "actionType": "solveCaptcha",
+          "id": "3fbe6cca-2c24-4d45-a8e0-05a523e6726d",
+          "captchaType": "recaptcha2",
+          "selector": ".g-recaptcha"
+        },
+        {
+          "actionType": "click",
+          "elements": [
+            {
+              "type": "button",
+              "selector": "#opt-out-address"
+            }
+          ],
+          "id": "8a2acfe6-b98f-4fd1-91ce-14499b895407"
         },
         {
           "actionType": "expectation",

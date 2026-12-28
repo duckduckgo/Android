@@ -1,7 +1,7 @@
 {
   "name": "Kids Live Safe",
   "url": "kidslivesafe.com",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "addedDatetime": 1791417600000,
   "optOutUrl": "https://www.kidslivesafe.com/help-center/privacy-requests",
   "steps": [
@@ -356,6 +356,12 @@
           "actionType": "navigate",
           "url": "https://www.kidslivesafe.com/help-center/privacy-requests",
           "id": "f39eda42-500c-4cfa-bcba-fc80ab6d7c72"
+        },
+        {
+          "actionType": "executeScript",
+          "_comment": "Opt-outs are off on iOS on purpose for the SpyFly email opt-out experiment. Remove this action to turn them back on, see https://app.asana.com/0/0/1220221116868014",
+          "script": "const ua = navigator.userAgent; const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); if (isIOS) { throw new Error('kidslivesafe opt-out paused on iOS for the email opt-out experiment'); }",
+          "id": "7c1e2f4a-9b3d-4e5f-8a6b-1c2d3e4f5a6b"
         },
         {
           "actionType": "expectation",
