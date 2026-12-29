@@ -165,6 +165,7 @@ class ChatHistoryViewModel @Inject constructor(
         viewModelScope.launch {
             val emptyChatTabId = if (browserMode == BrowserMode.REGULAR) findEmptyChatTabId() else null
             if (emptyChatTabId != null) {
+                duckChat.reportDuckChatEntry(DuckChatEntryPoint.CHAT_HISTORY_NEW_CHAT, opensNewTab = false, hasPrompt = false)
                 navigationChannel.trySend(NavigationEvent.OpenExistingTab(emptyChatTabId))
             } else {
                 duckChat.openDuckChat(DuckChatEntryPoint.CHAT_HISTORY_NEW_CHAT)
