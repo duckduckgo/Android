@@ -58,7 +58,7 @@ fun DaxHorizontalDivider(
 ) {
     HorizontalDivider(
         modifier = modifier,
-        thickness = thickness,
+        thickness = thickness.toWholePixels(),
         color = color,
     )
 }

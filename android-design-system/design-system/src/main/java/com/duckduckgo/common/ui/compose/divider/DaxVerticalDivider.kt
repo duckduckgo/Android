@@ -60,7 +60,7 @@ fun DaxVerticalDivider(
 ) {
     VerticalDivider(
         modifier = modifier,
-        thickness = thickness,
+        thickness = thickness.toWholePixels(),
         color = color,
     )
 }
