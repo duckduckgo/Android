@@ -13,14 +13,12 @@ import android.widget.FrameLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
-import androidx.lifecycle.LiveData
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.browser.omnibar.Omnibar
 import com.duckduckgo.app.browser.omnibar.QueryUrlPredictor
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.tabs.DuckChatLaunch
-import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
@@ -117,7 +115,7 @@ class RealNativeInputManagerHideDuringLayoutTest {
             tabId = "tab",
             layoutInflater = layoutInflater,
             lifecycleOwner = lifecycleOwner,
-            tabs = mock<LiveData<List<TabEntity>>>(),
+            tabCount = MutableStateFlow(0),
             currentTabUrl = emptyFlow(),
             callbacks = NativeInputCallbacks(
                 onSearchTextChanged = {},

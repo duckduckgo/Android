@@ -28,6 +28,7 @@ import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Count
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browser.ui.R
+import com.duckduckgo.browser.ui.tabs.withoutInactive
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.codegen.annotations.ContributesViewModel
@@ -37,6 +38,7 @@ import com.duckduckgo.di.scopes.ViewScope
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.DuckChatInputModeState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
+import com.duckduckgo.inactivetabs.api.InactiveTabs
 import com.duckduckgo.newtabpage.api.EscapeHatchTarget
 import com.duckduckgo.newtabpage.api.EscapeHatchTargetResolver
 import com.duckduckgo.newtabpage.api.NtpAfterIdleManager
@@ -72,6 +74,7 @@ class NewTabReturnHatchViewModel @Inject constructor(
     private val appBrandDesignUpdateToggles: AppBrandDesignUpdateToggles,
     private val escapeHatchTargetResolver: EscapeHatchTargetResolver,
     private val pixel: Pixel,
+    private val inactiveTabs: InactiveTabs,
 ) : ViewModel(), DefaultLifecycleObserver {
 
     sealed interface AfterInactivityDestinationSummary {
@@ -150,7 +153,7 @@ class NewTabReturnHatchViewModel @Inject constructor(
     val viewState = snapshot.flatMapLatest { (target, isSettled) ->
         if (target == null) {
             combine(
-                currentTabRepository.flowTabs,
+                currentTabRepository.flowTabs.withoutInactive(inactiveTabs),
                 shouldShowTabsButton,
                 afterInactivitySettingsDataProvider.settings,
             ) { tabs, showTabs, afterInactivitySettings ->
@@ -168,7 +171,7 @@ class NewTabReturnHatchViewModel @Inject constructor(
             combine(
                 pendingClose,
                 tabRepositoryProvider.forMode(target.mode).flowTabs,
-                currentTabRepository.flowTabs,
+                currentTabRepository.flowTabs.withoutInactive(inactiveTabs),
                 shouldShowTabsButton,
                 afterInactivitySettingsDataProvider.settings,
             ) { closed, targetTabs, activityTabs, showTabs, afterInactivitySettings ->

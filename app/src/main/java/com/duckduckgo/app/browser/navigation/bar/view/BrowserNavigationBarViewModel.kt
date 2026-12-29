@@ -38,10 +38,12 @@ import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelParameter.BROWSER_MODE
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelParameter.FIRE_BUTTON_STATE
 import com.duckduckgo.app.tabs.model.TabRepository
+import com.duckduckgo.browser.ui.tabs.withoutInactive
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.ViewScope
+import com.duckduckgo.inactivetabs.api.InactiveTabs
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +63,7 @@ class BrowserNavigationBarViewModel @Inject constructor(
     tabRepository: TabRepository,
     dispatcherProvider: DispatcherProvider,
     private val browserMode: BrowserMode,
+    inactiveTabs: InactiveTabs,
 ) : ViewModel(), DefaultLifecycleObserver {
     private val _commands = Channel<Command>(capacity = Channel.CONFLATED)
     val commands: Flow<Command> = _commands.receiveAsFlow()
@@ -73,7 +76,7 @@ class BrowserNavigationBarViewModel @Inject constructor(
 
     val viewState = combine(
         _viewState.asStateFlow(),
-        tabRepository.flowTabs,
+        tabRepository.flowTabs.withoutInactive(inactiveTabs),
     ) { state, tabs ->
         state.copy(
             tabsCount = tabs.size,

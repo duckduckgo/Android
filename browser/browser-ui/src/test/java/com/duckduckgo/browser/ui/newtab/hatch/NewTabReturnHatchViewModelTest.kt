@@ -27,6 +27,7 @@ import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browser.ui.R
+import com.duckduckgo.browser.ui.tabs.FakeInactiveTabs
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.common.test.CoroutineTestRule
@@ -95,6 +96,8 @@ class NewTabReturnHatchViewModelTest {
         ioDispatcher = coroutinesTestRule.testDispatcher,
     )
 
+    private val inactiveTabs = FakeInactiveTabs()
+
     private lateinit var testee: NewTabReturnHatchViewModel
 
     @Before
@@ -120,6 +123,7 @@ class NewTabReturnHatchViewModelTest {
             appBrandDesignUpdateToggles = fakeAppBrandDesignUpdateToggles,
             escapeHatchTargetResolver = mockResolver,
             pixel = mockPixel,
+            inactiveTabs = inactiveTabs,
         )
     }
 
@@ -546,6 +550,21 @@ class NewTabReturnHatchViewModelTest {
 
             tabsFlow.value = listOf(tab, TabEntity(tabId = "tab2", url = "https://other.com", title = "Other"))
             assertEquals(2, expectMostRecentItem().tabs)
+        }
+    }
+
+    @Test
+    fun whenSomeTabsAreInactiveThenTabsCountLeavesThemOut() = runTest {
+        val tab = TabEntity(tabId = "tab1", url = "https://example.com", title = "Example")
+
+        testee.viewState.test {
+            returnFromIdleWith(tab)
+            tabsFlow.value = listOf(tab, TabEntity(tabId = "tab2", url = "https://other.com", title = "Other"))
+            assertEquals(2, expectMostRecentItem().tabs)
+
+            inactiveTabs.givenInactive("tab2")
+
+            assertEquals(1, expectMostRecentItem().tabs)
         }
     }
 

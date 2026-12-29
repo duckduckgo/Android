@@ -21,6 +21,8 @@ import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.browsermode.api.FireModeAvailability
+import com.duckduckgo.inactivetabs.api.InactiveTabsPolicy
+import com.duckduckgo.newtabpage.api.EscapeHatchTarget
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -43,14 +45,19 @@ class RealEscapeHatchTargetResolverTest {
             if (mode == BrowserMode.FIRE) fireRepo else regularRepo
     }
 
-    private val testee = RealEscapeHatchTargetResolver(BrowserMode.REGULAR, provider, fireModeAvailability)
+    private var inactiveCutoff: LocalDateTime? = null
+    private val inactiveTabsPolicy = object : InactiveTabsPolicy {
+        override suspend fun inactiveCutoff(): LocalDateTime? = this@RealEscapeHatchTargetResolverTest.inactiveCutoff
+    }
+
+    private val testee = RealEscapeHatchTargetResolver(BrowserMode.REGULAR, provider, fireModeAvailability, inactiveTabsPolicy)
 
     private fun tab(id: String, accessed: LocalDateTime?) =
         TabEntity(tabId = id, url = "https://$id.com", title = id, lastAccessTime = accessed)
 
     @Test
     fun whenFireModeThenReturnsNull() = runTest {
-        val fireTestee = RealEscapeHatchTargetResolver(BrowserMode.FIRE, provider, fireModeAvailability)
+        val fireTestee = RealEscapeHatchTargetResolver(BrowserMode.FIRE, provider, fireModeAvailability, inactiveTabsPolicy)
 
         assertNull(fireTestee.resolve())
     }
@@ -127,5 +134,32 @@ class RealEscapeHatchTargetResolverTest {
         whenever(fireRepo.getLastAccessedTab()).thenReturn(tab("fire", LocalDateTime.of(2026, 6, 1, 10, 0)))
 
         assertNull(testee.resolve())
+    }
+
+    @Test
+    fun whenLastRegularTabIsInactiveThenOlderFireTabIsReturned() = runTest {
+        inactiveCutoff = LocalDateTime.of(2026, 6, 1, 12, 0)
+        whenever(regularRepo.getLastAccessedTab()).thenReturn(tab("reg", LocalDateTime.of(2026, 6, 1, 11, 59)))
+        whenever(fireRepo.getLastAccessedTab()).thenReturn(tab("fire", LocalDateTime.of(2026, 6, 1, 10, 0)))
+
+        assertEquals(EscapeHatchTarget("fire", BrowserMode.FIRE), testee.resolve())
+    }
+
+    @Test
+    fun whenOnlyAnInactiveRegularTabThenReturnsNull() = runTest {
+        inactiveCutoff = LocalDateTime.of(2026, 6, 1, 12, 0)
+        whenever(regularRepo.getLastAccessedTab()).thenReturn(tab("reg", LocalDateTime.of(2026, 6, 1, 11, 59)))
+        whenever(fireRepo.getLastAccessedTab()).thenReturn(null)
+
+        assertNull(testee.resolve())
+    }
+
+    @Test
+    fun whenLastRegularTabWasUsedAtTheCutoffThenItIsReturned() = runTest {
+        inactiveCutoff = LocalDateTime.of(2026, 6, 1, 12, 0)
+        whenever(regularRepo.getLastAccessedTab()).thenReturn(tab("reg", LocalDateTime.of(2026, 6, 1, 12, 0)))
+        whenever(fireRepo.getLastAccessedTab()).thenReturn(null)
+
+        assertEquals(EscapeHatchTarget("reg", BrowserMode.REGULAR), testee.resolve())
     }
 }

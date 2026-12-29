@@ -267,6 +267,7 @@ import com.duckduckgo.app.statistics.pixels.Pixel.PixelValues.DAX_INITIAL_CTA
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelValues.DAX_SERP_CTA
 import com.duckduckgo.app.surrogates.SurrogateResponse
 import com.duckduckgo.app.systemsearch.DeviceAppLookup
+import com.duckduckgo.app.tabs.FakeInactiveTabs
 import com.duckduckgo.app.tabs.model.AggregateTabProvider
 import com.duckduckgo.app.tabs.model.DuckAiTabSessionRepository
 import com.duckduckgo.app.tabs.model.TabAtomicOperations
@@ -631,6 +632,9 @@ class BrowserTabViewModelTest {
 
     private lateinit var db: AppDatabase
 
+    private val tabsFlow = MutableStateFlow<List<TabEntity>>(emptyList())
+    private val inactiveTabs = FakeInactiveTabs()
+
     private lateinit var testee: BrowserTabViewModel
 
     private var browserMode: BrowserMode = BrowserMode.REGULAR
@@ -899,7 +903,7 @@ class BrowserTabViewModelTest {
 
             whenever(mockDuckPlayer.observeUserPreferences()).thenReturn(flowOf(UserPreferences(false, Disabled)))
             whenever(mockDismissedCtaDao.dismissedCtas()).thenReturn(dismissedCtaDaoChannel.consumeAsFlow())
-            whenever(mockTabRepository.flowTabs).thenReturn(flowOf(emptyList()))
+            whenever(mockTabRepository.flowTabs).thenReturn(tabsFlow)
             whenever(mockTabRepository.getTabs()).thenReturn(emptyList())
             whenever(mockTabRepository.flowSelectedTab).thenReturn(flowSelectedTab)
             whenever(mockTabRepository.liveTabs).thenReturn(tabsLiveData)
@@ -1187,6 +1191,7 @@ class BrowserTabViewModelTest {
                 duckAiAskActions = mockDuckAiAskActions,
                 warningPageCallbackGuardFeature = fakeWarningPageCallbackGuardFeature,
                 pageLoadFeature = fakePageLoadFeature,
+                inactiveTabs = inactiveTabs,
             )
 
         if (loadData) {
@@ -4332,6 +4337,16 @@ class BrowserTabViewModelTest {
         stubAutoCompleteSourcesForQuery()
 
         testee.onOmnibarTextRendered("query")
+    }
+
+    @Test
+    fun whenSomeTabsAreInactiveThenActiveTabCountLeavesThemOut() = runTest {
+        tabsFlow.value = listOf(TabEntity(tabId = "active"), TabEntity(tabId = "inactive"))
+        assertEquals(2, testee.activeTabCount.value)
+
+        inactiveTabs.givenInactive("inactive")
+
+        assertEquals(1, testee.activeTabCount.value)
     }
 
     @Test

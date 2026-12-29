@@ -32,6 +32,7 @@ import com.duckduckgo.app.browser.defaultbrowsing.prompts.AdditionalDefaultBrows
 import com.duckduckgo.app.browser.tabs.transition.NewTabOrigin.BELOW_CENTER
 import com.duckduckgo.app.browser.tabs.transition.NewTabOrigin.RIGHT_OF_CENTER
 import com.duckduckgo.app.global.rating.AppEnjoymentPromptEmitter
+import com.duckduckgo.app.tabs.FakeInactiveTabs
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
@@ -261,6 +262,7 @@ class NewTabTransitionSelectionFlowTest {
             mock(),
             mock(),
             mock(),
+            FakeInactiveTabs(),
         )
     }
 

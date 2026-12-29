@@ -1529,7 +1529,7 @@ class BrowserTabFragment :
             tabId = tabId,
             layoutInflater = layoutInflater,
             lifecycleOwner = viewLifecycleOwner,
-            tabs = viewModel.tabs,
+            tabCount = viewModel.activeTabCount,
             currentTabUrl = viewModel.siteLiveData.asFlow().map { it?.url },
             query = query,
             onSearchResultsPage = viewModel.isOnSearchResultsPage(),

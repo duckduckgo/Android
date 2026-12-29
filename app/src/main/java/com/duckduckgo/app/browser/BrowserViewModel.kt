@@ -63,6 +63,7 @@ import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.app.tabs.model.isAboutBlank
 import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutExperimentMetrics
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
+import com.duckduckgo.browser.ui.tabs.withoutInactive
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.BrowserModeStateHolder
 import com.duckduckgo.browsermode.api.FireModeAvailability
@@ -77,6 +78,7 @@ import com.duckduckgo.duckchat.api.DuckAiSessionExitTrigger
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.feature.toggles.api.Toggle.DefaultFeatureValue
+import com.duckduckgo.inactivetabs.api.InactiveTabs
 import com.duckduckgo.newtabpage.api.NtpAfterIdleManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -128,6 +130,7 @@ class BrowserViewModel @Inject constructor(
     private val duckAiSessionCallback: DuckAiSessionCallback,
     private val duckChat: DuckChat,
     private val youTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics,
+    inactiveTabs: InactiveTabs,
 ) : ViewModel(), CoroutineScope {
 
     // Mode-switch orchestrator: observes the mode it also writes via switchTo().
@@ -213,7 +216,10 @@ class BrowserViewModel @Inject constructor(
 
     val selectedTabFlow: Flow<String> = if (isSelectedTabDebounceRemoved) distinctSelectedTabFlow else lastAccessedTabFlow
 
-    val tabsFlow: Flow<List<TabModel>> = tabRepository.flowTabs
+    // While the undo message shows after closing every active tab, only inactive tabs are left, and the pager needs a page.
+    val tabsFlow: Flow<List<TabModel>> = combine(tabRepository.flowTabs, inactiveTabs.state) { tabs, state ->
+        tabs.withoutInactive(state).ifEmpty { tabs }
+    }
         .map { tabs -> tabs.map { tab -> TabModel(tab.tabId, tab.url, tab.skipHome, tab.sourceTabId) } }
         .distinctUntilChanged()
 

@@ -60,6 +60,7 @@ import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.ViewState.Mode.Normal
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.ViewState.Mode.Selection
 import com.duckduckgo.app.trackerdetection.WebTrackersBlockedHistory
 import com.duckduckgo.browser.ui.tabs.TabTitleResolver
+import com.duckduckgo.browser.ui.tabs.withoutInactive
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.browsermode.api.BrowserModeStateHolder
@@ -77,6 +78,7 @@ import com.duckduckgo.duckchat.api.DuckAiSessionExitTrigger
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.DuckChatEntryPoint
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName
+import com.duckduckgo.inactivetabs.api.InactiveTabs
 import com.duckduckgo.remote.messaging.api.RemoteMessageModel
 import com.duckduckgo.savedsites.api.SavedSitesRepository
 import com.duckduckgo.savedsites.api.models.SavedSite.Bookmark
@@ -128,6 +130,7 @@ class TabSwitcherViewModel @Inject constructor(
     private val remoteMessageModel: RemoteMessageModel,
     private val tabManagerFeatureFlags: TabManagerFeatureFlags,
     private val newTabTransitionConfigProvider: NewTabTransitionConfigProvider,
+    private val inactiveTabs: InactiveTabs,
 ) : ViewModel() {
 
     private val fireModeAvailable = fireModeAvailability.isAvailable()
@@ -167,6 +170,7 @@ class TabSwitcherViewModel @Inject constructor(
     private var isTabLongPressMenuEnabled = false
     private var isTabHeld = false
     private var isLongPressPixelPending = false
+    private var dragPositions: TabPositions? = null
 
     init {
         viewModelScope.launch {
@@ -201,16 +205,22 @@ class TabSwitcherViewModel @Inject constructor(
     private val tabSwitcherItemsFlow: Flow<TabItems> = tabRepositoryFlow.flatMapLatest { repo ->
         combine(
             repo.flowTabs.debounce(100.milliseconds),
+            inactiveTabs.state,
             repo.flowSelectedTab,
             // Only the mode shapes the items; other view state changes would otherwise rebuild the whole list.
             _viewState.map { it.mode }.distinctUntilChanged(),
             tabSwitcherDataStore.isTrackersAnimationInfoTileHidden(),
             currentMode,
             repo.tabSwitcherData.map { it.layoutType }.distinctUntilChanged(),
-        ) { tabEntities, activeTab, mode, isAnimationTileDismissed, browserMode, layoutType ->
-            getTabItems(tabEntities, activeTab, isAnimationTileDismissed, mode, browserMode, layoutType)
+        ) { allTabs, inactiveTabsState, activeTab, mode, isAnimationTileDismissed, browserMode, layoutType ->
+            val tabEntities = allTabs.withoutInactive(inactiveTabsState)
+            val tabIds = tabEntities.mapTo(mutableSetOf()) { it.tabId }
+            TabItems.Loaded(
+                items = getTabItems(tabEntities, activeTab, isAnimationTileDismissed, mode, browserMode, layoutType),
+                tabPositions = allTabs.indices.filter { allTabs[it].tabId in tabIds },
+            )
         }
-            .map<List<TabSwitcherItem>, TabItems> { TabItems.Loaded(it) }
+            .map<TabItems.Loaded, TabItems> { it }
             .onStart { emit(TabItems.NotInitialized) }
     }
 
@@ -222,7 +232,7 @@ class TabSwitcherViewModel @Inject constructor(
         tabRepositoryFlow.flatMapLatest { it.tabSwitcherData },
         duckAiFeatureState.showOmnibarShortcutOnNtpAndOnFocus,
         currentMode,
-        tabRepositoryProvider.forMode(BrowserMode.REGULAR).flowTabs.map { it.size },
+        tabRepositoryProvider.forMode(BrowserMode.REGULAR).flowTabs.withoutInactive(inactiveTabs).map { it.size },
     ) { viewState, tabItems, tabSwitcherData, showDuckAiButton, browserMode, regularTabCount ->
         viewState.copy(
             tabItems = tabItems,
@@ -721,12 +731,19 @@ class TabSwitcherViewModel @Inject constructor(
         // Capture the repo for the current mode and run on appCoroutineScope
         // so the DB write isn't canceled when the user immediately taps a tab to leave
         val repo = tabRepository
+        val (from, to) = positionsForDrag().move(fromIndex, toIndex) ?: (fromIndex to toIndex)
         appCoroutineScope.launch(dispatcherProvider.io()) {
-            repo.updateTabPosition(fromIndex, toIndex)
+            repo.updateTabPosition(from, to)
         }
     }
 
+    private fun positionsForDrag(): TabPositions {
+        val latest = (viewState.value.tabItems as? TabItems.Loaded)?.tabPositions.orEmpty()
+        return dragPositions?.takeIf { it.size == latest.size } ?: TabPositions(latest).also { dragPositions = it }
+    }
+
     fun onTabDraggingStarted() {
+        dragPositions = null
         isTabHeld = true
         isLongPressPixelPending = false
         if (!isTabLongPressMenuEnabled) {
@@ -943,7 +960,12 @@ class TabSwitcherViewModel @Inject constructor(
 
     sealed class TabItems {
         data object NotInitialized : TabItems()
-        data class Loaded(val items: List<TabSwitcherItem>) : TabItems()
+
+        /** @property tabPositions where each tab in [items] sits in the full tab list. */
+        data class Loaded(
+            val items: List<TabSwitcherItem>,
+            val tabPositions: List<Int> = emptyList(),
+        ) : TabItems()
 
         val itemsOrEmpty: List<TabSwitcherItem>
             get() = (this as? Loaded)?.items.orEmpty()
