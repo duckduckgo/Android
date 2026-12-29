@@ -17,7 +17,7 @@
 package com.duckduckgo.inactivetabs.impl
 
 import com.duckduckgo.app.di.AppCoroutineScope
-import com.duckduckgo.app.tabs.model.TabRepository
+import com.duckduckgo.app.tabs.db.TabsDao
 import com.duckduckgo.browsermode.api.RegularMode
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
@@ -31,36 +31,42 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.shareIn
-import java.time.LocalDateTime
 import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 class RealInactiveTabs @Inject constructor(
-    @RegularMode private val tabRepository: TabRepository,
-    feature: InactiveTabsFeature,
+    @RegularMode private val tabsDao: TabsDao,
+    private val feature: InactiveTabsFeature,
     private val settingsStore: InactiveTabsSettingsStore,
     private val clock: InactiveTabsClock,
     dispatchers: DispatcherProvider,
     @AppCoroutineScope appCoroutineScope: CoroutineScope,
 ) : InactiveTabs {
 
-    override val state: Flow<InactiveTabsState> = feature.self().enabled()
+    private val sharedState: Flow<InactiveTabsState> = feature.self().enabled()
         .distinctUntilChanged()
         .flatMapLatest { isEnabled -> if (isEnabled) stateForThreshold() else flowOf(InactiveTabsState.Unavailable) }
         .distinctUntilChanged()
         .flowOn(dispatchers.io())
         .shareIn(appCoroutineScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
         .onSubscription { clock.refresh() }
+
+    // Every tab list and count waits for the first state. With the feature off it is known right away, so they don't wait for IO.
+    override val state: Flow<InactiveTabsState> = flow {
+        if (!feature.self().isEnabled()) emit(InactiveTabsState.Unavailable)
+        emitAll(sharedState)
+    }.distinctUntilChanged()
 
     override val shouldShowFirstTimeTip: Flow<Boolean> = combine(
         state,
@@ -78,18 +84,10 @@ class RealInactiveTabs @Inject constructor(
         }
     }
 
-    // The two repository flows query on their own, so a new selection can arrive with a list from before the outgoing tab was
-    // marked as used. They only say when to look; what counts is read again, in an order that never pairs the two that way.
+    // One query reads the tabs and the selection together, so a tab that was just selected can't look unselected and unused.
     private fun inactiveTabIds(threshold: InactiveTabsThreshold): Flow<Set<String>> =
-        combine(tabRepository.flowTabs, tabRepository.flowSelectedTab, clock.now) { _, _, now -> now }
-            .conflate()
-            .map { now -> readInactiveTabIds(threshold.cutoff(now)) }
-
-    private suspend fun readInactiveTabIds(cutoff: LocalDateTime?): Set<String> {
-        if (cutoff == null) return emptySet()
-        val selectedTabId = tabRepository.getSelectedTab()?.tabId
-        return tabRepository.getTabs()
-            .filter { it.tabId != selectedTabId && it.lastAccessTime?.isBefore(cutoff) == true }
-            .mapTo(mutableSetOf()) { it.tabId }
-    }
+        combine(tabsDao.flowUnselectedTabs(), clock.now) { tabs, now ->
+            val cutoff = threshold.cutoff(now) ?: return@combine emptySet()
+            tabs.filter { it.lastAccessTime?.isBefore(cutoff) == true }.mapTo(mutableSetOf()) { it.tabId }
+        }
 }

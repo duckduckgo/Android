@@ -16,22 +16,39 @@
 
 package com.duckduckgo.inactivetabs.impl
 
-import com.duckduckgo.app.tabs.model.TabEntity
-import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.common.utils.CurrentTimeProvider
+import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.FakeToggleStore
 import com.duckduckgo.feature.toggles.api.internal.CachedToggleStore
 import com.duckduckgo.inactivetabs.impl.store.InactiveTabsSettingsStore
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.flow.MutableStateFlow
-import org.mockito.kotlin.mock
 import java.time.LocalDateTime
+import kotlin.coroutines.CoroutineContext
 
 internal class FakeTimeProvider(var now: LocalDateTime) : CurrentTimeProvider {
     override fun elapsedRealtime(): Long = throw UnsupportedOperationException()
     override fun currentTimeMillis(): Long = throw UnsupportedOperationException()
     override fun localDateTimeNow(): LocalDateTime = now
+}
+
+/** Its IO work only runs when [runIo] is called, as if every IO worker were busy until then. */
+internal class BusyIoDispatcherProvider : DispatcherProvider {
+    private val waiting = ArrayDeque<Runnable>()
+
+    private val ioDispatcher = object : CoroutineDispatcher() {
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            waiting.addLast(block)
+        }
+    }
+
+    override fun io(): CoroutineDispatcher = ioDispatcher
+
+    fun runIo() {
+        while (waiting.isNotEmpty()) waiting.removeFirst().run()
+    }
 }
 
 internal class FakeInactiveTabsSettingsStore : InactiveTabsSettingsStore {
@@ -45,28 +62,6 @@ internal class FakeInactiveTabsSettingsStore : InactiveTabsSettingsStore {
     override suspend fun setFirstTimeTipShown() {
         isFirstTimeTipShown.value = true
     }
-}
-
-/** Keeps what is stored apart from what the flows last emitted, because Room's flows re-query on their own, after the write. */
-internal class FakeTabRepository(
-    var storedTabs: List<TabEntity> = emptyList(),
-    var storedSelectedTabId: String? = null,
-) : TabRepository by mock() {
-    override val flowTabs = MutableStateFlow(storedTabs)
-    override val flowSelectedTab = MutableStateFlow(storedSelectedTab())
-
-    override suspend fun getTabs(): List<TabEntity> = storedTabs
-    override suspend fun getSelectedTab(): TabEntity? = storedSelectedTab()
-
-    fun emitTabs() {
-        flowTabs.value = storedTabs
-    }
-
-    fun emitSelectedTab() {
-        flowSelectedTab.value = storedSelectedTab()
-    }
-
-    private fun storedSelectedTab() = storedTabs.find { it.tabId == storedSelectedTabId }
 }
 
 internal fun inactiveTabsFeature(ioDispatcher: CoroutineDispatcher): InactiveTabsFeature = FakeFeatureToggleFactory.create(

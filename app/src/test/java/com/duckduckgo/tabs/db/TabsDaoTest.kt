@@ -665,6 +665,31 @@ class TabsDaoTest {
     }
 
     @Test
+    fun whenSelectionChangesThenTheNewlySelectedTabIsLeftOutAndTheOldOneIsBack() = runTest {
+        testee.insertTab(TabEntity("first", position = 0))
+        testee.insertTab(TabEntity("second", position = 1))
+        testee.insertTab(TabEntity("closing", position = 2, deletable = true))
+        testee.insertTabSelection(TabSelectionEntity(tabId = "first"))
+        assertEquals(listOf("second"), testee.flowUnselectedTabs().first().map { it.tabId })
+
+        testee.insertTabSelection(TabSelectionEntity(tabId = "second"))
+
+        assertEquals(listOf("first"), testee.flowUnselectedTabs().first().map { it.tabId })
+    }
+
+    @Test
+    fun whenNoTabIsSelectedThenAllTabsAreUnselected() = runTest {
+        testee.insertTab(TabEntity("first"))
+        assertEquals(listOf("first"), testee.flowUnselectedTabs().first().map { it.tabId })
+
+        testee.insertTabSelection(TabSelectionEntity(tabId = "first"))
+        testee.insertTab(TabEntity("second"))
+        testee.deleteTab(TabEntity("first"))
+
+        assertEquals(listOf("second"), testee.flowUnselectedTabs().first().map { it.tabId })
+    }
+
+    @Test
     fun allTabIdsIncludeUndoableTabsAndReflectImplicitDeletions() = runBlocking {
         val first = TabEntity("first", deletable = true)
         val second = TabEntity("second")

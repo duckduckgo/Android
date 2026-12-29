@@ -17,10 +17,14 @@
 package com.duckduckgo.inactivetabs.impl
 
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.feature.toggles.api.Toggle.State
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -35,7 +39,7 @@ class RealInactiveTabsPolicyTest {
     private val settingsStore = FakeInactiveTabsSettingsStore()
     private val feature = inactiveTabsFeature(coroutineRule.testDispatcher)
 
-    private val testee = RealInactiveTabsPolicy(feature, settingsStore, timeProvider, coroutineRule.testDispatcherProvider)
+    private val testee = RealInactiveTabsPolicy(feature, settingsStore, timeProvider, coroutineRule.testDispatcherProvider, coroutineRule.testScope)
 
     @Before
     fun setUp() {
@@ -75,4 +79,36 @@ class RealInactiveTabsPolicyTest {
 
         assertNull(testee.inactiveCutoff())
     }
+
+    @Test
+    fun whenFeatureIsDisabledAndIoIsBusyThenCutoffDoesNotWait() = runTest {
+        feature.self().setRawStoredState(State(enable = false))
+        val dispatchers = BusyIoDispatcherProvider()
+        val testee = testee(dispatchers)
+
+        val cutoff = async(start = CoroutineStart.UNDISPATCHED) { testee.inactiveCutoff() }
+
+        assertTrue(cutoff.isCompleted.also { dispatchers.runIo() })
+    }
+
+    @Test
+    fun whenThresholdWasReadBeforeAndIoIsBusyThenCutoffDoesNotWait() = runTest {
+        val dispatchers = BusyIoDispatcherProvider()
+        val testee = testee(dispatchers)
+        val firstCutoff = async(start = CoroutineStart.UNDISPATCHED) { testee.inactiveCutoff() }
+        dispatchers.runIo()
+        firstCutoff.await()
+
+        val cutoff = async(start = CoroutineStart.UNDISPATCHED) { testee.inactiveCutoff() }
+
+        assertTrue(cutoff.isCompleted.also { dispatchers.runIo() })
+    }
+
+    private fun testee(dispatchers: DispatcherProvider) = RealInactiveTabsPolicy(
+        feature,
+        settingsStore,
+        timeProvider,
+        dispatchers,
+        coroutineRule.testScope,
+    )
 }
