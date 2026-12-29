@@ -16,9 +16,7 @@
 
 package com.duckduckgo.malicioussiteprotection.impl.domain
 
-import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.duckduckgo.app.browser.Domain
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.malicioussiteprotection.api.MaliciousSiteProtection
 import com.duckduckgo.malicioussiteprotection.api.MaliciousSiteProtection.Feed.PHISHING
@@ -35,6 +33,7 @@ import com.duckduckgo.malicioussiteprotection.impl.models.FilterSet
 import com.duckduckgo.malicioussiteprotection.impl.models.Match
 import com.duckduckgo.malicioussiteprotection.impl.models.MatchesResult.Result
 import com.duckduckgo.malicioussiteprotection.impl.remoteconfig.MaliciousSiteProtectionRCRepository
+import com.duckduckgo.url.test.FakeDaxUrlFactory
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -43,7 +42,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.mock
-import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
 import java.security.MessageDigest
 
@@ -58,7 +56,7 @@ class RealMaliciousSiteProtectionTest {
     private val messageDigest: MessageDigest = MessageDigest.getInstance("SHA-256")
     private val mockMaliciousSiteProtectionRCFeature: MaliciousSiteProtectionRCFeature = mock()
     private val mockMaliciousSiteProtectionRCRepository: MaliciousSiteProtectionRCRepository = mock()
-    private val urlCanonicalization: UrlCanonicalization = mock()
+    private val daxUrlFactory = FakeDaxUrlFactory()
 
     @Before
     fun setup() {
@@ -69,16 +67,15 @@ class RealMaliciousSiteProtectionTest {
             mockMaliciousSiteProtectionRCRepository,
             messageDigest,
             mockMaliciousSiteProtectionRCFeature,
-            urlCanonicalization,
+            daxUrlFactory,
         )
         whenever(mockMaliciousSiteProtectionRCFeature.isFeatureEnabled()).thenReturn(true)
-        whenever(urlCanonicalization.canonicalizeUrl(any())).thenAnswer { it.arguments[0] }
     }
 
     @Test
     fun isMalicious_returnsSafe_whenUrlIsNotMalicious() = runTest {
-        val url = Uri.parse("https://example.com")
-        val hostname = url.host!!
+        val url = daxUrlFactory.parseUrl("https://example.com")
+        val hostname = "example.com"
         val hash = messageDigest.digest(hostname.toByteArray()).joinToString("") { "%02x".format(it) }
         val hashPrefix = hash.substring(0, 8)
 
@@ -91,8 +88,8 @@ class RealMaliciousSiteProtectionTest {
 
     @Test
     fun isMalicious_returnsMalicious_whenUrlIsMalicious() = runTest {
-        val url = Uri.parse("https://malicious.com")
-        val hostname = url.host!!
+        val url = daxUrlFactory.parseUrl("https://malicious.com")
+        val hostname = "malicious.com"
         val hash = messageDigest.digest(hostname.toByteArray()).joinToString("") { "%02x".format(it) }
         val hashPrefix = hash.substring(0, 8)
         val filter = Filter(hash, ".*malicious.*")
@@ -107,8 +104,8 @@ class RealMaliciousSiteProtectionTest {
 
     @Test
     fun isMalicious_returnsIgnored_whenUrlIsScamButScamProtectionDisabled() = runTest {
-        val url = Uri.parse("https://malicious.com")
-        val hostname = url.host!!
+        val url = daxUrlFactory.parseUrl("https://malicious.com")
+        val hostname = "malicious.com"
         val hash = messageDigest.digest(hostname.toByteArray()).joinToString("") { "%02x".format(it) }
         val hashPrefix = hash.substring(0, 8)
         val filter = Filter(hash, ".*malicious.*")
@@ -124,8 +121,8 @@ class RealMaliciousSiteProtectionTest {
 
     @Test
     fun isMalicious_returnsIgnored_whenUrlIsMaliciousButRCFeatureDisabled() = runTest {
-        val url = Uri.parse("https://malicious.com")
-        val hostname = url.host!!
+        val url = daxUrlFactory.parseUrl("https://malicious.com")
+        val hostname = "malicious.com"
         val hash = messageDigest.digest(hostname.toByteArray()).joinToString("") { "%02x".format(it) }
         val hashPrefix = hash.substring(0, 8)
         val filter = Filter(hash, ".*malicious.*")
@@ -141,15 +138,15 @@ class RealMaliciousSiteProtectionTest {
 
     @Test
     fun isMalicious_returnsSafe_whenUrlIsMaliciousButDomainMatchesException() = runTest {
-        val url = Uri.parse("https://malicious.com")
-        val hostname = url.host!!
+        val url = daxUrlFactory.parseUrl("https://malicious.com")
+        val hostname = "malicious.com"
         val hash = messageDigest.digest(hostname.toByteArray()).joinToString("") { "%02x".format(it) }
         val hashPrefix = hash.substring(0, 8)
         val filter = Filter(hash, ".*malicious.*")
 
         whenever(mockMaliciousSiteRepository.getFeedForHashPrefix(hashPrefix)).thenReturn(PHISHING)
         whenever(mockMaliciousSiteRepository.getFilters(hash)).thenReturn(FilterSet(filter, PHISHING))
-        whenever(mockMaliciousSiteProtectionRCRepository.isExempted(Domain(hostname))).thenReturn(true)
+        whenever(mockMaliciousSiteProtectionRCRepository.isExempted(daxUrlFactory.parseHost(hostname)!!)).thenReturn(true)
 
         val result = realMaliciousSiteProtection.isMalicious(url) {}
 
@@ -158,8 +155,8 @@ class RealMaliciousSiteProtectionTest {
 
     @Test
     fun isMalicious_returnsWaitForConfirmation_whenUrlDoesNotMatchFilter() = runTest {
-        val url = Uri.parse("https://safe.com")
-        val hostname = url.host!!
+        val url = daxUrlFactory.parseUrl("https://safe.com")
+        val hostname = "safe.com"
         val hash = messageDigest.digest(hostname.toByteArray()).joinToString("") { "%02x".format(it) }
         val hashPrefix = hash.substring(0, 8)
         val filter = Filter(hash, ".*unsafe.*")
@@ -174,8 +171,8 @@ class RealMaliciousSiteProtectionTest {
 
     @Test
     fun isMalicious_invokesOnSiteBlockedAsync_whenUrlIsMaliciousAndNeedsToGoToNetwork() = runTest {
-        val url = Uri.parse("https://malicious.com")
-        val hostname = url.host!!
+        val url = daxUrlFactory.parseUrl("https://malicious.com")
+        val hostname = "malicious.com"
         val hash = messageDigest.digest(hostname.toByteArray()).joinToString("") { "%02x".format(it) }
         val hashPrefix = hash.substring(0, 8)
         val filter = Filter(hash, ".*whatever.*")
@@ -184,7 +181,7 @@ class RealMaliciousSiteProtectionTest {
         whenever(mockMaliciousSiteRepository.getFeedForHashPrefix(hashPrefix)).thenReturn(PHISHING)
         whenever(mockMaliciousSiteRepository.getFilters(hash)).thenReturn(FilterSet(filter, PHISHING))
         whenever(mockMaliciousSiteRepository.matches(hashPrefix.substring(0, 4)))
-            .thenReturn(Result(listOf(Match(hostname, url.toString(), ".*malicious.*", hash, PHISHING))))
+            .thenReturn(Result(listOf(Match(hostname, "https://malicious.com", ".*malicious.*", hash, PHISHING))))
 
         realMaliciousSiteProtection.isMalicious(url) {
             onSiteBlockedAsyncCalled = true
@@ -195,8 +192,8 @@ class RealMaliciousSiteProtectionTest {
 
     @Test
     fun isMalicious_InvokesOnSiteBlockedAsyncWithIgnored_whenUrlIsScamAndNeedsToGoToNetworkButScamProtectionIsDisabled() = runTest {
-        val url = Uri.parse("https://malicious.com")
-        val hostname = url.host!!
+        val url = daxUrlFactory.parseUrl("https://malicious.com")
+        val hostname = "malicious.com"
         val hash = messageDigest.digest(hostname.toByteArray()).joinToString("") { "%02x".format(it) }
         val hashPrefix = hash.substring(0, 8)
         val filter = Filter(hash, ".*whatever.*")
@@ -207,7 +204,7 @@ class RealMaliciousSiteProtectionTest {
         whenever(mockMaliciousSiteRepository.getFeedForHashPrefix(hashPrefix)).thenReturn(PHISHING)
         whenever(mockMaliciousSiteRepository.getFilters(hash)).thenReturn(FilterSet(filter, PHISHING))
         whenever(mockMaliciousSiteRepository.matches(hashPrefix.substring(0, 4)))
-            .thenReturn(Result(listOf(Match(hostname, url.toString(), ".*malicious.*", hash, SCAM))))
+            .thenReturn(Result(listOf(Match(hostname, "https://malicious.com", ".*malicious.*", hash, SCAM))))
 
         realMaliciousSiteProtection.isMalicious(url) { status: MaliciousStatus ->
             onSiteBlockedAsyncCalled = true

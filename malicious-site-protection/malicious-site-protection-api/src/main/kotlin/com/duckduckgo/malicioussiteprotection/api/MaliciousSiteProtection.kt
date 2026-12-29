@@ -16,11 +16,16 @@
 
 package com.duckduckgo.malicioussiteprotection.api
 
-import android.net.Uri
+import com.duckduckgo.url.DaxUrl
 
 interface MaliciousSiteProtection {
 
-    suspend fun isMalicious(url: Uri, confirmationCallback: (maliciousStatus: MaliciousStatus) -> Unit): IsMaliciousResult
+    /**
+     * Checks [url] against the malicious site threat feeds.
+     * Returns [IsMaliciousResult.ConfirmedResult] when the local data decides it, or [IsMaliciousResult.WaitForConfirmation]
+     * when it needs a remote match, in which case [confirmationCallback] later receives the status.
+     */
+    suspend fun isMalicious(url: DaxUrl, confirmationCallback: (maliciousStatus: MaliciousStatus) -> Unit): IsMaliciousResult
 
     fun isFeatureEnabled(): Boolean
 

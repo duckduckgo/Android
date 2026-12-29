@@ -16,7 +16,6 @@
 
 package com.duckduckgo.malicioussiteprotection.impl
 
-import androidx.core.net.toUri
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import com.duckduckgo.app.statistics.pixels.Pixel
@@ -34,9 +33,8 @@ import com.duckduckgo.malicioussiteprotection.impl.data.network.MaliciousSiteDat
 import com.duckduckgo.malicioussiteprotection.impl.data.network.MaliciousSiteService
 import com.duckduckgo.malicioussiteprotection.impl.data.network.RevisionResponse
 import com.duckduckgo.malicioussiteprotection.impl.domain.RealMaliciousSiteProtection
-import com.duckduckgo.malicioussiteprotection.impl.domain.RealUrlCanonicalization
-import com.duckduckgo.malicioussiteprotection.impl.domain.UrlCanonicalization
 import com.duckduckgo.malicioussiteprotection.impl.remoteconfig.MaliciousSiteProtectionRCRepository
+import com.duckduckgo.url.test.FakeDaxUrlFactory
 import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
@@ -91,9 +89,7 @@ class MaliciousSiteProtectionReferenceTest(private val testCase: TestCase) {
     private val moshi = Moshi.Builder().build()
     private val mockMaliciousSiteProtectionRCRepository: MaliciousSiteProtectionRCRepository = mock()
     private val mockMaliciousSiteProtectionRCFeature: MaliciousSiteProtectionRCFeature = mock()
-    private val urlCanonicalization: UrlCanonicalization = RealUrlCanonicalization(
-        mockMaliciousSiteProtectionRCFeature,
-    )
+    private val daxUrlFactory = FakeDaxUrlFactory()
     private val messageDigest: MessageDigest = MessageDigest.getInstance("SHA-256")
     private val repository = RealMaliciousSiteRepository(
         maliciousSiteDao,
@@ -149,7 +145,6 @@ class MaliciousSiteProtectionReferenceTest(private val testCase: TestCase) {
             ),
         )
         whenever(mockMaliciousSiteProtectionRCFeature.isFeatureEnabled()).thenReturn(true)
-        whenever(mockMaliciousSiteProtectionRCFeature.stripWWWPrefix()).thenReturn(true)
         repository.loadFilters(*enumValues<Feed>())
         repository.loadHashPrefixes(*enumValues<Feed>())
 
@@ -160,14 +155,14 @@ class MaliciousSiteProtectionReferenceTest(private val testCase: TestCase) {
             mockMaliciousSiteProtectionRCRepository,
             messageDigest,
             mockMaliciousSiteProtectionRCFeature,
-            urlCanonicalization,
+            daxUrlFactory,
         )
     }
 
     @Test
     fun whenReferenceTestRunsItReturnsTheExpectedResult() = runTest {
         testCase.exceptPlatforms
-        val maliciousResult = testee.isMalicious(testCase.siteURL.toUri()) { it: MaliciousStatus ->
+        val maliciousResult = testee.isMalicious(daxUrlFactory.parseUrl(testCase.siteURL)) { it: MaliciousStatus ->
             if (it is MaliciousStatus.Malicious) {
                 assertEquals(testCase.expectBlock, true)
             } else {
