@@ -44,6 +44,7 @@ import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewCompat.WebMessageListener
+import androidx.webkit.WebViewFeature
 import com.duckduckgo.app.browser.navigation.safeCopyBackForwardList
 import com.duckduckgo.app.browser.uilock.BrowserUiLockFeature
 import com.duckduckgo.browsermode.api.BrowserMode
@@ -604,6 +605,17 @@ class DuckDuckGoWebView :
             logcat(ERROR) { "Error removing WebMessageListener: $jsObjectName: ${exception.asLog()}" }
         }
 
+    @SuppressLint("AddDocumentStartJavaScriptUsage")
+    internal fun configureWebView124History() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+        // Register on the fresh view before session restore or popup transport starts loading it.
+        runCatching {
+            WebViewCompat.addDocumentStartJavaScript(this, WEBVIEW_124_HISTORY_USER_AGENT_SCRIPT, setOf("*"))
+        }.onFailure { error ->
+            logcat(ERROR) { "Could not configure WebView 124 history: ${error.asLog()}" }
+        }
+    }
+
     @SuppressLint("RequiresFeature", "AddDocumentStartJavaScriptUsage")
     suspend fun safeAddDocumentStartJavaScript(
         script: String,
@@ -649,3 +661,26 @@ class DuckDuckGoWebView :
         }
     }
 }
+
+// WebView 124 can restore a live page with a stale User-Agent. Opening a BroadcastChannel on a persisted
+// pagehide makes the page ineligible for that version's back-forward cache.
+private const val WEBVIEW_124_HISTORY_USER_AGENT_SCRIPT = """
+    (() => {
+        const protocol = window.location.protocol;
+        if (window !== window.top || (protocol !== 'http:' && protocol !== 'https:')) return;
+
+        const Channel = window.BroadcastChannel;
+        if (typeof Channel !== 'function') return;
+
+        let channel;
+        window.addEventListener('pagehide', event => {
+            if (event.isTrusted && event.persisted === true) {
+                try {
+                    channel ??= new Channel('');
+                } catch {
+                    // Some documents cannot open a BroadcastChannel.
+                }
+            }
+        }, true);
+    })();
+"""

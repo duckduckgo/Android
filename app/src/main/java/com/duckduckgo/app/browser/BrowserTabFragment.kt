@@ -4546,6 +4546,9 @@ class BrowserTabFragment :
                 }
             }
 
+            if (webViewVersionProvider.getMajorVersion() == "124") {
+                it.configureWebView124History()
+            }
             pageTranslation.attach(tabId, it)
 
             it.webViewClient = webViewClient
