@@ -890,6 +890,7 @@ class BrowserTabViewModelTest {
                     DefaultDispatcherProvider(),
                     mockPixel,
                     mockDeviceAppLookup,
+                    inactiveTabs,
                     coroutineRule.testScope,
                     AutoComplete.Config(),
                     isOmnibar = true,

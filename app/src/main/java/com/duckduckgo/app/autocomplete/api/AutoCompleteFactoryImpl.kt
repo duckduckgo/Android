@@ -29,6 +29,7 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.history.api.NavigationHistory
+import com.duckduckgo.inactivetabs.api.InactiveTabs
 import com.duckduckgo.savedsites.api.SavedSitesRepository
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.CoroutineScope
@@ -47,6 +48,7 @@ class AutoCompleteFactoryImpl @Inject constructor(
     private val dispatchers: DispatcherProvider,
     private val pixel: Pixel,
     private val deviceAppLookup: DeviceAppLookup,
+    private val inactiveTabs: InactiveTabs,
     @AppCoroutineScope private val coroutineScope: CoroutineScope,
 ) : AutoCompleteFactory {
 
@@ -69,6 +71,7 @@ class AutoCompleteFactoryImpl @Inject constructor(
             dispatchers = dispatchers,
             pixel = pixel,
             deviceAppLookup = deviceAppLookup,
+            inactiveTabs = inactiveTabs,
             coroutineScope = coroutineScope,
             config = config,
             isOmnibar = isOmnibar,
