@@ -4,28 +4,28 @@
     "m_aichat_settings_menu_opened": {
         "description": "Duck.ai Browser Menu opened",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_settings_menu_aichat_settings_tapped": {
         "description": "Duck.ai settings opened from the Duck.ai Browser Menu",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_tab_switcher_opened": {
         "description": "Tab Switcher opened from Duck.ai",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_fire_button_tapped": {
         "description": "Fire Button opened from Duck.ai",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
@@ -68,70 +68,70 @@
     "m_aichat_contextual_sheet_opened_count": {
         "description": "User opened the Contextual sheet via the Duck.ai button in the Omnibar.",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_sheet_opened_daily": {
         "description": "(Daily Pixel) User opened the Contextual sheet via the Duck.ai button in the Omnibar.",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_sheet_dismissed_count": {
         "description": "User dismissed the Contextual sheet. Dragging or closing directly",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_sheet_dismissed_daily": {
         "description": "(Daily Pixel) User dismissed the Contextual sheet. Dragging or closing directly",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_session_restored_count": {
         "description": "A previously saved chat has been restored after opening the Contextual sheet",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_session_restored_daily": {
         "description": "(Daily Pixel) A previously saved chat has been restored after opening the Contextual sheet",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_expand_button_tapped_count": {
         "description": "User moved the contextual chat to fullscreen",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_expand_button_tapped_daily": {
         "description": "(Daily Pixel) User moved the contextual chat to fullscreen",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_new_chat_button_tapped_count": {
         "description": "User started a new chat inside the contextual sheet",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_new_chat_button_tapped_daily": {
         "description": "(Daily Pixel) User started a new chat inside the contextual sheet",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
@@ -152,140 +152,140 @@
     "m_aichat_contextual_quick_action_summarize_selected_count": {
         "description": "User used the summarize prompt presented in the Contextual sheet",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_quick_action_summarize_selected_daily": {
         "description": "(Daily Pixel) User used the summarize prompt presented in the Contextual sheet",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_page_context_invalid_empty": {
         "description": "User attempted to attach page context but the context string was empty",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["daily_count_short", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_page_context_invalid_no_title": {
         "description": "User attempted to attach page context but the extracted title was missing or blank",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["daily_count_short", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_page_context_invalid_no_content": {
         "description": "User attempted to attach page context but the extracted content body was missing or blank",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["daily_count_short", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_page_context_auto_attached_count": {
         "description": "The page context has been automatically attached to the Contextual sheet",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_page_context_auto_attached_daily": {
         "description": "(Daily Pixel) The page context has been automatically attached to the Contextual sheet",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_page_context_manually_attached_native_count": {
         "description": "The page context has been manually attached to the Contextual sheet in the Native side",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_page_context_manually_attached_native_daily": {
         "description": "(Daily Pixel) The page context has been manually attached to the Contextual sheet in the Native side",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_page_context_manually_attached_frontend_count": {
         "description": "The page context has been manually attached to the Contextual sheet in the Frontend side",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_page_context_manually_attached_frontend_daily": {
         "description": "(Daily Pixel) The page context has been manually attached to the Contextual sheet in the Frontend side",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_page_context_removed_native_count": {
         "description": "The page context has been manually removed from to the Contextual sheet in the native side",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_page_context_removed_native_daily": {
         "description": "(Daily Pixel) The page context has been manually removed from to the Contextual sheet in the native side",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_page_context_removed_frontend_count": {
         "description": "The page context has been manually removed from to the Contextual sheet in the Frontend side",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_page_context_removed_frontend_daily": {
         "description": "(Daily Pixel) The page context has been manually removed from to the Contextual sheet in the Frontend side",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_prompt_submitted_with_context_native_count": {
         "description": "The user has submitted a prompt to Contextual Duck.ai with the page context attached",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "duckAiPromptPageType", "duckAiEntrySource"]
     },
     "m_aichat_contextual_prompt_submitted_with_context_native_daily": {
         "description": "(Daily Pixel) The user has submitted a prompt to Contextual Duck.ai with the page context attached",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "duckAiPromptPageType", "duckAiEntrySource"]
     },
     "m_aichat_contextual_prompt_submitted_without_context_native_count": {
         "description": "The user has submitted a prompt to Contextual Duck.ai without the page context attached",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "duckAiPromptPageType", "duckAiEntrySource"]
     },
     "m_aichat_contextual_prompt_submitted_without_context_native_daily": {
         "description": "(Daily Pixel) The user has submitted a prompt to Contextual Duck.ai without the page context attached",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "duckAiPromptPageType", "duckAiEntrySource"]
     },
     "m_aichat_contextual_page_context_collection_empty": {
         "description": "The page context collected via content scripts is not valid / is empty",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
@@ -313,35 +313,35 @@
     "m_aichat_settings_auto_context_enabled_count": {
         "description": "The user has enabled automatic page context collection in Duck.ai Settings",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_settings_auto_context_enabled_daily": {
         "description": "(Daily Pixel) The user has enabled automatic page context collection in Duck.ai Settings",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_settings_auto_context_disabled_count": {
         "description": "The user has disabled automatic page context collection in Duck.ai Settings",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_settings_auto_context_disabled_daily": {
         "description": "(Daily Pixel) The user has disabled automatic page context collection in Duck.ai Settings",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_settings_auto_context": {
         "description": "(Daily Pixel) Indicates if the user has automatic context collection enabled or not",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["startup"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -521,7 +521,7 @@
     "m_aichat_duck_ai_direct_navigation_count": {
         "description": "User navigated directly to the Duck.ai URL by typing it in the omnibar",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -540,7 +540,7 @@
     "m_aichat_duck_ai_direct_navigation_daily": {
         "description": "(Daily Pixel) User navigated directly to the Duck.ai URL by typing it in the omnibar",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -576,7 +576,7 @@
     "m_aichat_experimental_omnibar_shown": {
         "description": "(Daily Pixel) Native input field shown to the user",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction", "new_tab"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -590,7 +590,7 @@
     "m_aichat_experimental_omnibar_shown_count": {
         "description": "Native input field shown to the user",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction", "new_tab"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -604,7 +604,7 @@
     "m_aichat_experimental_omnibar_query_submitted_count": {
         "description": "User submitted a search query from the native input field",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -630,28 +630,28 @@
     "m_aichat_experimental_omnibar_query_submitted_daily": {
         "description": "(Daily Pixel) User submitted a search query from the native input field",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_experimental_omnibar_session_both_modes_count": {
         "description": "User used both Search and Duck.ai in the same session in the native input field",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_experimental_omnibar_session_both_modes_daily": {
         "description": "(Daily Pixel) User used both Search and Duck.ai in the same session in the native input field",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_experimental_omnibar_session_summary": {
         "description": "Summary of native input field usage for a session, emitted when the app is backgrounded",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -662,49 +662,49 @@
     "m_aichat_experimental_omnibar_first_settings_viewed": {
         "description": "Discovery funnel: user viewed the Duck.ai settings",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_experimental_omnibar_first_enabled": {
         "description": "Discovery funnel: native input field first enabled",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_experimental_omnibar_first_interaction": {
         "description": "Discovery funnel: user first interacted with the native input field",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_experimental_omnibar_first_search_submission": {
         "description": "Discovery funnel: user's first search submission from the native input field",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_experimental_omnibar_first_prompt_submission": {
         "description": "Discovery funnel: user's first Duck.ai prompt submission from the native input field",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_experimental_omnibar_full_conversion_user": {
         "description": "Discovery funnel: user completed full conversion (interaction + search + prompt) in the native input field",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_experimental_omnibar_text_area_focused": {
         "description": "Native input field text area focused",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction", "new_tab"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -714,7 +714,7 @@
     "m_aichat_experimental_omnibar_clear_button_pressed": {
         "description": "User pressed the clear button in the native input field",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -724,7 +724,7 @@
     "m_aichat_experimental_omnibar_back_button_pressed": {
         "description": "User pressed the back button in the native input field",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -734,7 +734,7 @@
     "m_aichat_experimental_omnibar_keyboard_go_pressed": {
         "description": "User pressed the keyboard Go key in the native input field",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -744,7 +744,7 @@
     "m_aichat_experimental_omnibar_floating_submit_pressed": {
         "description": "User pressed the floating submit button in the native input field",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -754,14 +754,14 @@
     "m_aichat_experimental_omnibar_floating_return_pressed": {
         "description": "User pressed the new-line/return button in the native input field",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_experimental_omnibar_daily_retention": {
         "description": "(Daily Pixel) Fired for users with the native input field active, used to measure retention",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["startup"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -1126,84 +1126,84 @@
     "m_aichat_unified_input_image_generation_selected_count": {
         "description": "User selected the image generation tool in the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_unified_input_image_generation_selected_daily": {
         "description": "(Daily Pixel) User selected the image generation tool in the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_unified_input_image_generation_deselected_count": {
         "description": "User deselected the image generation tool in the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_unified_input_image_generation_deselected_daily": {
         "description": "(Daily Pixel) User deselected the image generation tool in the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_unified_input_image_generation_submitted_count": {
         "description": "User submitted a prompt with the image generation tool selected in the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_unified_input_image_generation_submitted_daily": {
         "description": "(Daily Pixel) User submitted a prompt with the image generation tool selected in the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_unified_input_web_search_selected_count": {
         "description": "User selected the web search tool in the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_unified_input_web_search_selected_daily": {
         "description": "(Daily Pixel) User selected the web search tool in the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_unified_input_web_search_deselected_count": {
         "description": "User deselected the web search tool in the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_unified_input_web_search_deselected_daily": {
         "description": "(Daily Pixel) User deselected the web search tool in the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_unified_input_web_search_submitted_count": {
         "description": "User submitted a prompt with the web search tool selected in the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_unified_input_web_search_submitted_daily": {
         "description": "(Daily Pixel) User submitted a prompt with the web search tool selected in the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
@@ -1247,21 +1247,21 @@
     "m_aichat_unified_input_image_removed_count": {
         "description": "User removed an attached image from the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_unified_input_image_removed_daily": {
         "description": "(Daily Pixel) User removed an attached image from the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_unified_input_file_attached_count": {
         "description": "User attached a file in the Unified Input",
         "owners": ["malmstein", "karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -1277,7 +1277,7 @@
     "m_aichat_unified_input_file_attached_daily": {
         "description": "(Daily Pixel) User attached a file in the Unified Input",
         "owners": ["malmstein", "karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -1293,14 +1293,14 @@
     "m_aichat_unified_input_file_removed_count": {
         "description": "User removed an attached file from the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_unified_input_file_removed_daily": {
         "description": "(Daily Pixel) User removed an attached file from the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
@@ -1335,14 +1335,14 @@
     "m_aichat_unified_input_voice_tapped_count": {
         "description": "User tapped the voice chat button in the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_unified_input_voice_tapped_daily": {
         "description": "(Daily Pixel) User tapped the voice chat button in the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
@@ -1363,7 +1363,7 @@
     "m_aichat_unified_input_image_attached_count": {
         "description": "User attached an image in the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -1379,7 +1379,7 @@
     "m_aichat_unified_input_image_attached_daily": {
         "description": "(Daily Pixel) User attached an image in the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -1395,7 +1395,7 @@
     "m_aichat_unified_input_chat_header_upgrade_tapped": {
         "description": "User tapped the Upgrade pill in the Duck.ai omnibar header (shown only while the subscription is inactive)",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -1431,7 +1431,7 @@
     "m_aichat_unified_input_image_validation_failed_count": {
         "description": "An image the user attempted to attach in the Unified Input failed validation",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -1447,7 +1447,7 @@
     "m_aichat_unified_input_image_validation_failed_daily": {
         "description": "(Daily Pixel) An image the user attempted to attach in the Unified Input failed validation",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -1463,7 +1463,7 @@
     "m_aichat_unified_input_file_validation_failed_count": {
         "description": "A file the user attempted to attach in the Unified Input failed validation",
         "owners": ["malmstein", "karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -1485,7 +1485,7 @@
     "m_aichat_unified_input_file_validation_failed_daily": {
         "description": "(Daily Pixel) A file the user attempted to attach in the Unified Input failed validation",
         "owners": ["malmstein", "karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -1534,7 +1534,7 @@
     "m_aichat_unified_input_prompt_submitted_count": {
         "description": "User submitted a prompt from the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -1572,7 +1572,7 @@
     "m_aichat_unified_input_prompt_submitted_daily": {
         "description": "(Daily Pixel) User submitted a prompt from the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -1610,63 +1610,63 @@
     "m_aichat_unified_input_sent_prompt_in_chat_count": {
         "description": "User submitted a prompt from the Unified Input while in a Duck.ai chat context. Fires alongside m_aichat_unified_input_prompt_submitted_count.",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface", "browserMode"]
     },
     "m_aichat_unified_input_sent_prompt_in_chat_daily": {
         "description": "(Daily Pixel) User submitted a prompt from the Unified Input while in a Duck.ai chat context. Fires alongside m_aichat_unified_input_prompt_submitted_daily.",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface", "browserMode"]
     },
     "m_aichat_unified_input_stop_generation_tapped": {
         "description": "User tapped the stop generation button in the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_edit_prompt_opened": {
         "description": "User opened the fullscreen Edit Message screen for a sent prompt",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_edit_prompt_cancelled": {
         "description": "User left the Edit Message screen without submitting (toolbar close, system or predictive back)",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_edit_prompt_submitted": {
         "description": "User submitted the edited prompt from the Edit Message screen, replacing the original message",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_edit_prompt_image_removed": {
         "description": "User removed an attached image while on the Edit Message screen",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_edit_prompt_file_removed": {
         "description": "User removed an attached file while on the Edit Message screen",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_unified_input_model_selected": {
         "description": "User selected a model in the Unified Input model picker",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -1677,7 +1677,7 @@
     "m_aichat_unified_input_reasoning_effort_selected": {
         "description": "User selected a reasoning effort level in the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -1693,7 +1693,7 @@
     "m_aichat_unified_input_subscription_upsell_triggered": {
         "description": "A subscription upsell was triggered from the Unified Input",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -1801,7 +1801,7 @@
     "m_aichat_unified_input_picker_upsell_shown": {
         "description": "Subscription-funnel impression: a Unified Input picker was shown with a gated section, so the user saw the upsell. The matching click is m_aichat_unified_input_subscription_upsell_triggered.",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["impression"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -1840,7 +1840,7 @@
     "m_aichat_model_label_unknown_daily": {
         "description": "Debug: the models endpoint returned an editorial label this app version does not recognise, so the model sorts as recommended but renders no subline. Signals that new label copy needs adding.",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -2210,7 +2210,7 @@
     "aichat_contextual_address_bar_menu_all_chats_selected": {
         "description": "Fired when the user selects All Chats in the address bar Duck.ai menu",
         "owners": ["malmstein"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion", "duckAiAddressBarMenuPageType"]
     },
