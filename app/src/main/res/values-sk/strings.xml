@@ -102,12 +102,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Karty</string>
     <string name="tabsMenuItem">Karty</string>
-    <string name="newTabMenuItem">Nová karta</string>
     <string name="openInNewTab">Otvoriť v novej karte</string>
     <string name="openInNewBackgroundTab">Otvoriť v karte na pozadí</string>
     <string name="openImageInNewTab">Otvoriť obrázok v karte na pozadí</string>
-    <string name="faviconContentDescription">Favicon</string>
-    <string name="closeContentDescription">Zatvoriť</string>
     <string name="closeAllTabsMenuItem">Zatvoriť všetky karty</string>
     <string name="closeTab">Zavrieť kartu</string>
     <string name="tabClosed">Karta bola zatvorená</string>
@@ -622,8 +619,6 @@
     <string name="selectAllTabsMenuItem">Vybrať všetko</string>
     <string name="deselectAllTabsMenuItem">Zrušiť výber všetkých</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">%1$d vybraných</string>
-    <string name="tabSelectedIndicator">Indikátor vybranej karty</string>
-    <string name="tabNotSelectedIndicator">Indikátor nevybranej karty</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">%1$d odkazov z DuckDuckGo</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1061,7 +1056,6 @@
     <string name="browserModeToggleFireDescription">Prejdi na karty v režime Fire</string>
     <string name="browserModeToggleRegularDescription">Prepnúť na bežné karty</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Karta Fire</string>
     <string name="fireTabNewTabPageTitle">Karta Fire</string>
     <string name="fireTabsEmptyStateTitle">Karty Fire</string>
     <string name="fireTabsFeatureNoHistory">Prehliadaj bez lokálneho ukladania histórie</string>

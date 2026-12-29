@@ -101,12 +101,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Cilnes</string>
     <string name="tabsMenuItem">Cilnes</string>
-    <string name="newTabMenuItem">Jauna cilne</string>
     <string name="openInNewTab">Atvērt jaunā cilnē</string>
     <string name="openInNewBackgroundTab">Atvērt fona cilnē</string>
     <string name="openImageInNewTab">Atvērt attēlu fona cilnē</string>
-    <string name="faviconContentDescription">Izlases ikona</string>
-    <string name="closeContentDescription">Aizvērt</string>
     <string name="closeAllTabsMenuItem">Aizvērt visas cilnes</string>
     <string name="closeTab">Aizvērt cilni</string>
     <string name="tabClosed">Cilne ir aizvērta</string>
@@ -619,8 +616,6 @@
     <string name="selectAllTabsMenuItem">Atlasīt visus</string>
     <string name="deselectAllTabsMenuItem">Noņemt atlasi visiem</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">%1$d atlasīts</string>
-    <string name="tabSelectedIndicator">Atlasītās cilnes indikators</string>
-    <string name="tabNotSelectedIndicator">Nav atlasīts cilnes indikators</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">%1$d saites no DuckDuckGo</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1043,7 +1038,6 @@
     <string name="browserModeToggleFireDescription">Pārslēdzies uz Fire režīma cilnēm</string>
     <string name="browserModeToggleRegularDescription">Pārslēgties uz parastajām cilnēm</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Fire cilne</string>
     <string name="fireTabNewTabPageTitle">Fire cilne</string>
     <string name="fireTabsEmptyStateTitle">Fire cilnes</string>
     <string name="fireTabsFeatureNoHistory">Pārlūkot, nesaglabājot vietējo vēsturi</string>

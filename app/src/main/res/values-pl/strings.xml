@@ -102,12 +102,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Karty</string>
     <string name="tabsMenuItem">Karty</string>
-    <string name="newTabMenuItem">Nowa karta</string>
     <string name="openInNewTab">Otwórz w nowej karcie</string>
     <string name="openInNewBackgroundTab">Otwórz w karcie w tle</string>
     <string name="openImageInNewTab">Otwórz obraz w karcie w tle</string>
-    <string name="faviconContentDescription">Favicon</string>
-    <string name="closeContentDescription">Zamknij</string>
     <string name="closeAllTabsMenuItem">Zamknij wszystkie karty</string>
     <string name="closeTab">Zamknij kartę</string>
     <string name="tabClosed">Karta zamknięta</string>
@@ -622,8 +619,6 @@
     <string name="selectAllTabsMenuItem">Wybierz wszystko</string>
     <string name="deselectAllTabsMenuItem">Usuń wszystkie zaznaczenia</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">Wybrano %1$d</string>
-    <string name="tabSelectedIndicator">Wskaźnik wybranej karty</string>
-    <string name="tabNotSelectedIndicator">Wskaźnik niewybranej karty</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">Linki z DuckDuckGo: %1$d</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1061,7 +1056,6 @@
     <string name="browserModeToggleFireDescription">Przełącz się na karty w trybie Fire</string>
     <string name="browserModeToggleRegularDescription">Przełącz na zwykłe karty</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Karta Fire</string>
     <string name="fireTabNewTabPageTitle">Karta Fire</string>
     <string name="fireTabsEmptyStateTitle">Karty Fire</string>
     <string name="fireTabsFeatureNoHistory">Przeglądaj bez zapisywania historii lokalnej</string>

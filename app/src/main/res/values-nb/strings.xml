@@ -100,12 +100,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Faner</string>
     <string name="tabsMenuItem">Faner</string>
-    <string name="newTabMenuItem">Ny fane</string>
     <string name="openInNewTab">Åpne i ny fane</string>
     <string name="openInNewBackgroundTab">Åpne i bakgrunnsfane</string>
     <string name="openImageInNewTab">Åpne bilde i bakgrunnsfane</string>
-    <string name="faviconContentDescription">Favorittikon</string>
-    <string name="closeContentDescription">Lukk</string>
     <string name="closeAllTabsMenuItem">Lukk alle faner</string>
     <string name="closeTab">Lukk fane</string>
     <string name="tabClosed">Fane lukket</string>
@@ -616,8 +613,6 @@
     <string name="selectAllTabsMenuItem">Velg alle</string>
     <string name="deselectAllTabsMenuItem">Fjern alle valg</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">%1$d valgt</string>
-    <string name="tabSelectedIndicator">Indikator for valgt fane</string>
-    <string name="tabNotSelectedIndicator">Indikator for ikke-valgt fane</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">%1$d lenker fra DuckDuckGo</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1025,7 +1020,6 @@
     <string name="browserModeToggleFireDescription">Bytt til Fire-modus-faner</string>
     <string name="browserModeToggleRegularDescription">Bytt til vanlige faner</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Fire-fane</string>
     <string name="fireTabNewTabPageTitle">Fire-fane</string>
     <string name="fireTabsEmptyStateTitle">Fire-faner</string>
     <string name="fireTabsFeatureNoHistory">Surf uten å lagre lokal historikk</string>

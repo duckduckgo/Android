@@ -100,12 +100,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Sekmeler</string>
     <string name="tabsMenuItem">Sekmeler</string>
-    <string name="newTabMenuItem">Yeni Sekme</string>
     <string name="openInNewTab">Yeni Sekmede Aç</string>
     <string name="openInNewBackgroundTab">Arka Plan Sekmesinde Aç</string>
     <string name="openImageInNewTab">Görüntüyü Arka Plan Sekmesinde Aç</string>
-    <string name="faviconContentDescription">Favicon</string>
-    <string name="closeContentDescription">Kapat</string>
     <string name="closeAllTabsMenuItem">Tüm Sekmeleri Kapat</string>
     <string name="closeTab">Sekmeyi Kapat</string>
     <string name="tabClosed">Sekme kapatıldı</string>
@@ -616,8 +613,6 @@
     <string name="selectAllTabsMenuItem">Tümünü Seç</string>
     <string name="deselectAllTabsMenuItem">Tümünün Seçimini Kaldır</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">%1$d Seçildi</string>
-    <string name="tabSelectedIndicator">Seçili sekme göstergesi</string>
-    <string name="tabNotSelectedIndicator">Seçili olmayan sekme göstergesi</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">DuckDuckGo\'dan %1$d bağlantı</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1025,7 +1020,6 @@
     <string name="browserModeToggleFireDescription">Fire modu sekmelerine geçin</string>
     <string name="browserModeToggleRegularDescription">Normal sekmelere geç</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Fire Sekmesi</string>
     <string name="fireTabNewTabPageTitle">Fire Sekmesi</string>
     <string name="fireTabsEmptyStateTitle">Fire Sekmeleri</string>
     <string name="fireTabsFeatureNoHistory">Yerel geçmişi kaydetmeden göz atın</string>

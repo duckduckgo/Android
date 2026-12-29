@@ -53,9 +53,7 @@ import com.duckduckgo.app.browser.suggestredirect.DnsLookupPreApi29Impl
 import com.duckduckgo.app.browser.suggestredirect.HostnameResolver
 import com.duckduckgo.app.browser.suggestredirect.HostnameResolverImpl
 import com.duckduckgo.app.browser.tabpreview.FileBasedWebViewPreviewGenerator
-import com.duckduckgo.app.browser.tabpreview.FileBasedWebViewPreviewPersister
 import com.duckduckgo.app.browser.tabpreview.WebViewPreviewGenerator
-import com.duckduckgo.app.browser.tabpreview.WebViewPreviewPersister
 import com.duckduckgo.app.browser.urlextraction.DOMUrlExtractor
 import com.duckduckgo.app.browser.urlextraction.JsUrlExtractor
 import com.duckduckgo.app.browser.webview.MaliciousSiteBlockerWebViewIntegration
@@ -71,7 +69,6 @@ import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.store.StatisticsDataStore
 import com.duckduckgo.app.surrogates.ResourceSurrogates
-import com.duckduckgo.app.tabs.ui.GridViewColumnCalculator
 import com.duckduckgo.app.trackerdetection.CloakedCnameDetector
 import com.duckduckgo.app.trackerdetection.WebTrackersBlockedHistory
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
@@ -222,22 +219,6 @@ class BrowserModule {
 
     @Provides
     fun databaseCleanerHelper(): DatabaseCleaner = DatabaseCleanerHelper()
-
-    @SingleIn(AppScope::class)
-    @Provides
-    fun gridViewColumnCalculator(context: Context): GridViewColumnCalculator {
-        return GridViewColumnCalculator(context)
-    }
-
-    @SingleIn(AppScope::class)
-    @Provides
-    fun webViewPreviewPersister(
-        context: Context,
-        fileDeleter: FileDeleter,
-        dispatchers: DispatcherProvider,
-    ): WebViewPreviewPersister {
-        return FileBasedWebViewPreviewPersister(context, fileDeleter, dispatchers)
-    }
 
     @SingleIn(AppScope::class)
     @Provides

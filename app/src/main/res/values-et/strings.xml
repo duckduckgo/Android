@@ -100,12 +100,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Vahelehed</string>
     <string name="tabsMenuItem">Vahelehed</string>
-    <string name="newTabMenuItem">Uus vaheleht</string>
     <string name="openInNewTab">Ava uuel vahelehel</string>
     <string name="openInNewBackgroundTab">Ava taustal oleval vahelehel</string>
     <string name="openImageInNewTab">Ava pilt taustal oleval vahelehel</string>
-    <string name="faviconContentDescription">Favicon</string>
-    <string name="closeContentDescription">Sulge</string>
     <string name="closeAllTabsMenuItem">Sule kõik vahelehed</string>
     <string name="closeTab">Sulge vaheleht</string>
     <string name="tabClosed">Vaheleht on suletud</string>
@@ -616,8 +613,6 @@
     <string name="selectAllTabsMenuItem">Vali kõik</string>
     <string name="deselectAllTabsMenuItem">Tühista kogu valik</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">%1$d valitud</string>
-    <string name="tabSelectedIndicator">Valitud vahekaardi indikaator</string>
-    <string name="tabNotSelectedIndicator">Indikaator, et vahekaart pole valitud</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">%1$d linki DuckDuckGo\'st</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1025,7 +1020,6 @@
     <string name="browserModeToggleFireDescription">Lülitu Fire-režiimi vahekaartidele</string>
     <string name="browserModeToggleRegularDescription">Lülitu tavalistele vahekaartidele</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Fire vahekaart</string>
     <string name="fireTabNewTabPageTitle">Fire vahekaart</string>
     <string name="fireTabsEmptyStateTitle">Fire vahekaardid</string>
     <string name="fireTabsFeatureNoHistory">Sirvi kohalikku ajalugu salvestamata</string>

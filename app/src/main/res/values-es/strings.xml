@@ -100,12 +100,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Pestañas</string>
     <string name="tabsMenuItem">Pestañas</string>
-    <string name="newTabMenuItem">Nueva pestaña</string>
     <string name="openInNewTab">Abrir en una nueva pestaña</string>
     <string name="openInNewBackgroundTab">Abrir en una pestaña en segundo plano</string>
     <string name="openImageInNewTab">Abrir imagen en una pestaña en segundo plano</string>
-    <string name="faviconContentDescription">Favicono</string>
-    <string name="closeContentDescription">Cerrar</string>
     <string name="closeAllTabsMenuItem">Cerrar todas las pestañas</string>
     <string name="closeTab">Cerrar pestaña</string>
     <string name="tabClosed">Pestaña cerrada</string>
@@ -616,8 +613,6 @@
     <string name="selectAllTabsMenuItem">Seleccionar todo</string>
     <string name="deselectAllTabsMenuItem">Cancelar selección de todo</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">%1$d seleccionadas</string>
-    <string name="tabSelectedIndicator">Indicador de pestaña seleccionada</string>
-    <string name="tabNotSelectedIndicator">Indicador de pestaña no seleccionada</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">%1$d enlaces desde DuckDuckGo</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1025,7 +1020,6 @@
     <string name="browserModeToggleFireDescription">Cambia a las pestañas del modo Fire</string>
     <string name="browserModeToggleRegularDescription">Cambiar a pestañas normales</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Fire tab</string>
     <string name="fireTabNewTabPageTitle">Fire tab</string>
     <string name="fireTabsEmptyStateTitle">Fire tabs</string>
     <string name="fireTabsFeatureNoHistory">Navegar sin guardar el historial local</string>

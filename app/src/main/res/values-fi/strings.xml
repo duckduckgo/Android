@@ -100,12 +100,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Välilehdet</string>
     <string name="tabsMenuItem">Välilehdet</string>
-    <string name="newTabMenuItem">Uusi välilehti</string>
     <string name="openInNewTab">Avaa uudella välilehdellä</string>
     <string name="openInNewBackgroundTab">Avaa taustavälilehdellä</string>
     <string name="openImageInNewTab">Avaa kuva taustavälilehdellä</string>
-    <string name="faviconContentDescription">Suosikkikuvake</string>
-    <string name="closeContentDescription">Sulje</string>
     <string name="closeAllTabsMenuItem">Sulje kaikki välilehdet</string>
     <string name="closeTab">Sulje välilehti</string>
     <string name="tabClosed">Välilehti suljettu</string>
@@ -616,8 +613,6 @@
     <string name="selectAllTabsMenuItem">Valitse kaikki</string>
     <string name="deselectAllTabsMenuItem">Poista kaikkien valinta</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">%1$d valittu</string>
-    <string name="tabSelectedIndicator">Välilehti valittu ‑ilmaisin</string>
-    <string name="tabNotSelectedIndicator">Välilehteä ei valittu ‑ilmaisin</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">%1$d linkkiä DuckDuckGolta</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1025,7 +1020,6 @@
     <string name="browserModeToggleFireDescription">Vaihda Fire-tilan välilehtiin</string>
     <string name="browserModeToggleRegularDescription">Vaihda tavallisiin välilehtiin</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Fire-välilehti</string>
     <string name="fireTabNewTabPageTitle">Fire-välilehti</string>
     <string name="fireTabsEmptyStateTitle">Fire-välilehdet</string>
     <string name="fireTabsFeatureNoHistory">Selaa tallentamatta paikallista historiaa</string>

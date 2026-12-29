@@ -16,8 +16,9 @@
 
 @file:Suppress("RemoveExplicitTypeArguments", "SameParameterValue")
 
-package com.duckduckgo.app.browser.tabpreview
+package com.duckduckgo.browser.ui.tabpreview
 
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.file.FileDeleter
@@ -28,6 +29,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
@@ -35,6 +37,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.io.File
 
+@RunWith(AndroidJUnit4::class)
 class FileBasedWebViewPreviewPersisterTest {
 
     @get:Rule

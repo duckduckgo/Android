@@ -102,12 +102,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Kortelės</string>
     <string name="tabsMenuItem">Kortelės</string>
-    <string name="newTabMenuItem">Nauja kortelė</string>
     <string name="openInNewTab">Atverti naujoje kortelėje</string>
     <string name="openInNewBackgroundTab">Atverti fono kortelėje</string>
     <string name="openImageInNewTab">Atverti paveikslėlį fono kortelėje</string>
-    <string name="faviconContentDescription">Parankinio piktograma</string>
-    <string name="closeContentDescription">Uždaryti</string>
     <string name="closeAllTabsMenuItem">Uždaryti visas korteles</string>
     <string name="closeTab">Uždaryti kortelę</string>
     <string name="tabClosed">Skirtukas uždarytas</string>
@@ -622,8 +619,6 @@
     <string name="selectAllTabsMenuItem">Pasirinkti viską</string>
     <string name="deselectAllTabsMenuItem">Atžymėti visus</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">%1$d pasirinkta</string>
-    <string name="tabSelectedIndicator">Pasirinkto skirtuko indikatorius</string>
-    <string name="tabNotSelectedIndicator">Nepasirinkto skirtuko indikatorius</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">%1$d nuorodų iš „DuckDuckGo“</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1061,7 +1056,6 @@
     <string name="browserModeToggleFireDescription">Perjungti į „Fire“ režimo skirtukus</string>
     <string name="browserModeToggleRegularDescription">Perjungti į įprastus skirtukus</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">„Fire“ skirtukas</string>
     <string name="fireTabNewTabPageTitle">„Fire“ skirtukas</string>
     <string name="fireTabsEmptyStateTitle">„Fire“ skirtukai</string>
     <string name="fireTabsFeatureNoHistory">Naršyti ir nesaugoti vietinės istorijos</string>

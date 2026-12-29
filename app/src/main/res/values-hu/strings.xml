@@ -100,12 +100,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Lapok</string>
     <string name="tabsMenuItem">Lapok</string>
-    <string name="newTabMenuItem">Új lap</string>
     <string name="openInNewTab">Megnyitás új lapon</string>
     <string name="openInNewBackgroundTab">Megnyitás háttérben lévő lapon</string>
     <string name="openImageInNewTab">Kép megnyitása háttérben lévő lapon</string>
-    <string name="faviconContentDescription">Kedvenc ikon</string>
-    <string name="closeContentDescription">Bezárás</string>
     <string name="closeAllTabsMenuItem">Összes lap bezárása</string>
     <string name="closeTab">Lap bezárása</string>
     <string name="tabClosed">Lap bezárva</string>
@@ -616,8 +613,6 @@
     <string name="selectAllTabsMenuItem">Összes kijelölése</string>
     <string name="deselectAllTabsMenuItem">Összes kijelölés törlése</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">%1$d kiválasztva</string>
-    <string name="tabSelectedIndicator">Kiválasztott lap jelzése</string>
-    <string name="tabNotSelectedIndicator">Ki nem választott lap jelzése</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">%1$d link a DuckDuckGótól</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1025,7 +1020,6 @@
     <string name="browserModeToggleFireDescription">Váltás Fire-lapokra</string>
     <string name="browserModeToggleRegularDescription">Váltás normál lapokra</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Fire-lap</string>
     <string name="fireTabNewTabPageTitle">Fire-lap</string>
     <string name="fireTabsEmptyStateTitle">Fire-lapok</string>
     <string name="fireTabsFeatureNoHistory">Böngéssz helyi előzmények mentése nélkül</string>

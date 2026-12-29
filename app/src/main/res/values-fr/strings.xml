@@ -100,12 +100,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Onglets</string>
     <string name="tabsMenuItem">Onglets</string>
-    <string name="newTabMenuItem">Nouvel onglet</string>
     <string name="openInNewTab">Ouvrir dans un nouvel onglet</string>
     <string name="openInNewBackgroundTab">Ouvrir en arrière-plan</string>
     <string name="openImageInNewTab">Ouvrir l\'image en arrière-plan</string>
-    <string name="faviconContentDescription">Favicon</string>
-    <string name="closeContentDescription">Fermer</string>
     <string name="closeAllTabsMenuItem">Fermer tous les onglets</string>
     <string name="closeTab">Fermer l\'onglet</string>
     <string name="tabClosed">Onglet fermé</string>
@@ -616,8 +613,6 @@
     <string name="selectAllTabsMenuItem">Tout sélectionner</string>
     <string name="deselectAllTabsMenuItem">Tout désélectionner</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">%1$d sélectionné(s)</string>
-    <string name="tabSelectedIndicator">Indicateur d\'onglet sélectionné</string>
-    <string name="tabNotSelectedIndicator">Indicateur d\'onglet non sélectionné</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">%1$d liens de DuckDuckGo</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1025,7 +1020,6 @@
     <string name="browserModeToggleFireDescription">Passer aux onglets en mode Fire</string>
     <string name="browserModeToggleRegularDescription">Passer aux onglets classiques</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Onglet Fire</string>
     <string name="fireTabNewTabPageTitle">Onglet Fire</string>
     <string name="fireTabsEmptyStateTitle">Onglets Fire</string>
     <string name="fireTabsFeatureNoHistory">Parcourir sans enregistrer l\'historique local</string>

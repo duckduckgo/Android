@@ -22,6 +22,11 @@ import com.duckduckgo.app.tabs.ui.TabSwitcherItem
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.SelectableTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.TrackersAnimationInfoPanel.Companion.ANIMATED_TILE_DEFAULT_ALPHA
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.TrackersAnimationInfoPanel.Companion.ANIMATED_TILE_NO_REPLACE_ALPHA
+import com.duckduckgo.browser.ui.tabs.card.TabCardDiffKeys.DIFF_KEY_PREVIEW
+import com.duckduckgo.browser.ui.tabs.card.TabCardDiffKeys.DIFF_KEY_SELECTION
+import com.duckduckgo.browser.ui.tabs.card.TabCardDiffKeys.DIFF_KEY_TITLE
+import com.duckduckgo.browser.ui.tabs.card.TabCardDiffKeys.DIFF_KEY_URL
+import com.duckduckgo.browser.ui.tabs.card.TabCardDiffKeys.DIFF_KEY_VIEWED
 
 class TabSwitcherItemDiffCallback(
     private val isDragging: () -> Boolean,
@@ -105,11 +110,6 @@ class TabSwitcherItemDiffCallback(
     }
 
     companion object {
-        const val DIFF_KEY_TITLE = "title"
-        const val DIFF_KEY_URL = "url"
-        const val DIFF_KEY_PREVIEW = "previewImage"
-        const val DIFF_KEY_VIEWED = "viewed"
         const val DIFF_ALPHA = "alpha"
-        const val DIFF_KEY_SELECTION = "selection"
     }
 }

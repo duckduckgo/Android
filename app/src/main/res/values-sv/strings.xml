@@ -100,12 +100,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Flikar</string>
     <string name="tabsMenuItem">Flikar</string>
-    <string name="newTabMenuItem">Ny flik</string>
     <string name="openInNewTab">Öppna i ny flik</string>
     <string name="openInNewBackgroundTab">Öppna i bakgrundsflik</string>
     <string name="openImageInNewTab">Öppna bild i bakgrundsflik</string>
-    <string name="faviconContentDescription">Favicon</string>
-    <string name="closeContentDescription">Stäng</string>
     <string name="closeAllTabsMenuItem">Stäng alla flikar</string>
     <string name="closeTab">Stäng flik</string>
     <string name="tabClosed">Fliken är stängd</string>
@@ -616,8 +613,6 @@
     <string name="selectAllTabsMenuItem">Välj alla</string>
     <string name="deselectAllTabsMenuItem">Avmarkera alla</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">%1$d vald</string>
-    <string name="tabSelectedIndicator">Indikator för vald flik</string>
-    <string name="tabNotSelectedIndicator">Indikator för flik som inte är vald</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">%1$d länkar från DuckDuckGo</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1025,7 +1020,6 @@
     <string name="browserModeToggleFireDescription">Växla till Fire-flikar</string>
     <string name="browserModeToggleRegularDescription">Byt till vanliga flikar</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Fire-flik</string>
     <string name="fireTabNewTabPageTitle">Fire-flik</string>
     <string name="fireTabsEmptyStateTitle">Fire-flikar</string>
     <string name="fireTabsFeatureNoHistory">Surfa utan att spara lokal historik</string>

@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.app.tabs.ui
+package com.duckduckgo.browser.ui.tabs
 
 import android.content.Context
 import androidx.core.net.toUri
-import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.isAboutBlank
 import com.duckduckgo.app.tabs.model.isBlank
+import com.duckduckgo.browser.ui.R
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.utils.AppUrl
 import com.duckduckgo.di.scopes.AppScope

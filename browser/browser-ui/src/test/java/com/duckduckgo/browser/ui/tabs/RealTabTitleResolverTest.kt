@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.app.tabs.ui
+package com.duckduckgo.browser.ui.tabs
 
 import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.tabs.model.TabEntity
+import com.duckduckgo.browser.ui.R
 import com.duckduckgo.browsermode.api.BrowserMode
 import org.junit.Assert.assertEquals
 import org.junit.Test

@@ -100,12 +100,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Separadores</string>
     <string name="tabsMenuItem">Separadores</string>
-    <string name="newTabMenuItem">Novo separador</string>
     <string name="openInNewTab">Abrir em novo separador</string>
     <string name="openInNewBackgroundTab">Abrir em separador em segundo plano</string>
     <string name="openImageInNewTab">Abrir imagem em separador em segundo plano</string>
-    <string name="faviconContentDescription">Ícone de favorito</string>
-    <string name="closeContentDescription">Fechar</string>
     <string name="closeAllTabsMenuItem">Fechar todos os separadores</string>
     <string name="closeTab">Fechar separador</string>
     <string name="tabClosed">Separador fechado</string>
@@ -616,8 +613,6 @@
     <string name="selectAllTabsMenuItem">Selecionar tudo</string>
     <string name="deselectAllTabsMenuItem">Desmarcar tudo</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">%1$d selecionados</string>
-    <string name="tabSelectedIndicator">Indicador de separador selecionado</string>
-    <string name="tabNotSelectedIndicator">Indicador de separador não selecionado</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">%1$d links do DuckDuckGo</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1025,7 +1020,6 @@
     <string name="browserModeToggleFireDescription">Mudar para separadores do modo Fire</string>
     <string name="browserModeToggleRegularDescription">Mudar para separadores normais</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Separador Fire</string>
     <string name="fireTabNewTabPageTitle">Separador Fire</string>
     <string name="fireTabsEmptyStateTitle">Separadores Fire</string>
     <string name="fireTabsFeatureNoHistory">Navegar sem guardar o histórico local</string>

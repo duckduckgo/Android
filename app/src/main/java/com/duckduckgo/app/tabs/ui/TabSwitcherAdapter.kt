@@ -17,18 +17,11 @@
 package com.duckduckgo.app.tabs.ui
 
 import android.annotation.SuppressLint
-import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Rect
 import android.os.Bundle
-import android.util.TypedValue
 import android.view.LayoutInflater
-import android.view.TouchDelegate
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.TextView
-import androidx.annotation.AttrRes
 import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.doOnLayout
@@ -39,27 +32,12 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.RecyclerView.Adapter
 import androidx.recyclerview.widget.RecyclerView.ViewHolder
 import com.bumptech.glide.Glide
-import com.bumptech.glide.RequestManager
-import com.bumptech.glide.load.Transformation
-import com.bumptech.glide.load.engine.Resource
-import com.bumptech.glide.load.resource.bitmap.RoundedCorners
-import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
-import com.duckduckgo.app.browser.AddressDisplayFormatter
 import com.duckduckgo.app.browser.R
-import com.duckduckgo.app.browser.databinding.ItemDuckAiTabGridBinding
-import com.duckduckgo.app.browser.databinding.ItemTabGridBinding
-import com.duckduckgo.app.browser.databinding.ItemTabListBinding
 import com.duckduckgo.app.browser.databinding.ItemTabSwitcherAnimationInfoPanelBinding
 import com.duckduckgo.app.browser.favicon.FaviconManager
 import com.duckduckgo.app.browser.tabpreview.WebViewPreviewPersister
 import com.duckduckgo.app.browser.tabs.adapter.TabSwitcherItemDiffCallback
 import com.duckduckgo.app.browser.tabs.adapter.TabSwitcherItemDiffCallback.Companion.DIFF_ALPHA
-import com.duckduckgo.app.browser.tabs.adapter.TabSwitcherItemDiffCallback.Companion.DIFF_KEY_PREVIEW
-import com.duckduckgo.app.browser.tabs.adapter.TabSwitcherItemDiffCallback.Companion.DIFF_KEY_SELECTION
-import com.duckduckgo.app.browser.tabs.adapter.TabSwitcherItemDiffCallback.Companion.DIFF_KEY_TITLE
-import com.duckduckgo.app.browser.tabs.adapter.TabSwitcherItemDiffCallback.Companion.DIFF_KEY_URL
-import com.duckduckgo.app.browser.tabs.adapter.TabSwitcherItemDiffCallback.Companion.DIFF_KEY_VIEWED
-import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType.GRID
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType.LIST
@@ -73,18 +51,18 @@ import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Compa
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.SELECTABLE_DUCK_AI_LIST
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.SELECTABLE_RICH_DUCK_AI_GRID
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.TRACKER_ANIMATION_TILE_INFO_PANEL
-import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.TabViewHolder
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.DuckAiTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.SelectableTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.TrackersAnimationInfoPanel.Companion.ANIMATED_TILE_DEFAULT_ALPHA
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.TrackersAnimationInfoPanel.Companion.ANIMATED_TILE_NO_REPLACE_ALPHA
+import com.duckduckgo.browser.ui.tabs.card.TabCard
+import com.duckduckgo.browser.ui.tabs.card.TabCardBinder
+import com.duckduckgo.browser.ui.tabs.card.TabCardType
+import com.duckduckgo.browser.ui.tabs.card.TabCardViewHolder
+import com.duckduckgo.browser.ui.urldisplay.AddressDisplayFormatter
 import com.duckduckgo.common.ui.isRebrandAreaEnabled
 import com.duckduckgo.common.ui.view.alignToFirstLine
-import com.duckduckgo.common.ui.view.gone
-import com.duckduckgo.common.ui.view.hide
-import com.duckduckgo.common.ui.view.show
-import com.duckduckgo.common.ui.view.toPx
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.swap
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemCallbacks
@@ -94,41 +72,39 @@ import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemState
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemState.Selection
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemState.Selection.Selectable
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemView
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import logcat.LogPriority.ERROR
-import logcat.LogPriority.VERBOSE
-import logcat.logcat
-import java.io.File
-import java.security.MessageDigest
-import com.duckduckgo.browser.ui.R as BrowserUiR
-import com.duckduckgo.mobile.android.R as AndroidR
 import com.duckduckgo.mobile.android.R as CommonR
 
 class TabSwitcherAdapter(
     private val itemClickListener: TabSwitcherListener,
     private val webViewPreviewPersister: WebViewPreviewPersister,
     private val lifecycleOwner: LifecycleOwner,
-    private val faviconManager: FaviconManager,
-    private val dispatchers: DispatcherProvider,
+    faviconManager: FaviconManager,
+    dispatchers: DispatcherProvider,
     private val trackerCountAnimator: TrackerCountAnimator,
-    private val addressDisplayFormatter: AddressDisplayFormatter,
+    addressDisplayFormatter: AddressDisplayFormatter,
     private val duckAiTabGridItemRenderer: DuckAiTabGridItemRenderer,
 ) : Adapter<ViewHolder>() {
 
     @Volatile
     private var isDragging: Boolean = false
 
-    @Volatile
-    var isFullUrlEnabled: Boolean = true
+    private val tabCardBinder = TabCardBinder(
+        lifecycleOwner = lifecycleOwner,
+        webViewPreviewPersister = webViewPreviewPersister,
+        faviconManager = faviconManager,
+        dispatchers = dispatchers,
+        addressDisplayFormatter = addressDisplayFormatter,
+        drawPreview = ::drawPreviewFromMemory,
+    )
+
+    var isFullUrlEnabled: Boolean by tabCardBinder::isFullUrlEnabled
+
+    var crossfadeFirstPreview: Boolean by tabCardBinder::crossfadeFirstPreview
 
     private var layoutType: LayoutType = GRID
     private var onAnimationTileCloseClickListener: (() -> Unit)? = null
 
     private val differ = AsyncListDiffer(this, TabSwitcherItemDiffCallback(isDragging = { isDragging }))
-
-    var crossfadeFirstPreview: Boolean = true
 
     private var recyclerView: RecyclerView? = null
     private var previewInMemory: InMemoryPreview? = null
@@ -145,26 +121,10 @@ class TabSwitcherAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
         return when (viewType) {
-            GRID_TAB -> {
-                val binding = ItemTabGridBinding.inflate(inflater, parent, false)
-                addExtraCloseButtonTouchArea(binding.close)
-                TabSwitcherViewHolder.GridTabViewHolder(binding)
-            }
-            LIST_TAB -> {
-                val binding = ItemTabListBinding.inflate(inflater, parent, false)
-                addExtraCloseButtonTouchArea(binding.close)
-                TabSwitcherViewHolder.ListTabViewHolder(binding)
-            }
-            DUCK_AI_GRID, SELECTABLE_DUCK_AI_GRID -> {
-                val binding = ItemDuckAiTabGridBinding.inflate(inflater, parent, false)
-                addExtraCloseButtonTouchArea(binding.close)
-                TabSwitcherViewHolder.DuckAiTabGridViewHolder(binding)
-            }
-            DUCK_AI_LIST, SELECTABLE_DUCK_AI_LIST -> {
-                val binding = ItemTabListBinding.inflate(inflater, parent, false)
-                addExtraCloseButtonTouchArea(binding.close)
-                TabSwitcherViewHolder.DuckAiTabListViewHolder(binding)
-            }
+            GRID_TAB -> TabCardViewHolder.create(parent, TabCardType.GRID)
+            LIST_TAB -> TabCardViewHolder.create(parent, TabCardType.LIST)
+            DUCK_AI_GRID, SELECTABLE_DUCK_AI_GRID -> TabCardViewHolder.create(parent, TabCardType.DUCK_AI_GRID)
+            DUCK_AI_LIST, SELECTABLE_DUCK_AI_LIST -> TabCardViewHolder.create(parent, TabCardType.DUCK_AI_LIST)
             RICH_DUCK_AI_GRID, SELECTABLE_RICH_DUCK_AI_GRID -> {
                 TabSwitcherViewHolder.RichDuckAiGridViewHolder(duckAiTabGridItemRenderer.create(parent.context, lifecycleOwner.lifecycleScope))
             }
@@ -210,17 +170,8 @@ class TabSwitcherAdapter(
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         when (holder) {
-            is TabSwitcherViewHolder.GridTabViewHolder -> {
-                bindGridTab(holder, differ.currentList[position] as Tab)
-            }
-            is TabSwitcherViewHolder.ListTabViewHolder -> {
-                bindListTab(holder, differ.currentList[position] as Tab)
-            }
-            is TabSwitcherViewHolder.DuckAiTabGridViewHolder -> {
-                bindDuckAiGridTab(holder, differ.currentList[position] as Tab)
-            }
-            is TabSwitcherViewHolder.DuckAiTabListViewHolder -> {
-                bindDuckAiListTab(holder, differ.currentList[position] as Tab)
+            is TabCardViewHolder -> {
+                bindTabCard(holder, differ.currentList[position] as Tab)
             }
             is TabSwitcherViewHolder.RichDuckAiGridViewHolder -> {
                 bindRichDuckAiGridTab(holder, differ.currentList[position] as Tab)
@@ -261,71 +212,34 @@ class TabSwitcherAdapter(
         }
     }
 
-    private fun bindListTab(holder: TabSwitcherViewHolder.ListTabViewHolder, tab: Tab) {
-        holder.cancelLoadJobs()
-        val context = holder.rootView.context
-        val glide = Glide.with(context)
-        holder.title.text = tab.title
-        holder.url.text = formatUrl(tab.tabEntity.url)
-        holder.url.visibility = if (tab.tabEntity.url.isNullOrEmpty()) View.GONE else View.VISIBLE
-        updateUnreadIndicator(holder, tab.tabEntity)
-        loadFavicon(tab.tabEntity, glide, holder.favicon, holder)
-        loadSelectionState(holder, tab)
-        attachTabClickListeners(
-            tabViewHolder = holder,
-            bindingAdapterPosition = { holder.bindingAdapterPosition },
-            tabId = tab.id,
+    private fun bindTabCard(holder: TabCardViewHolder, tab: Tab) {
+        tabCardBinder.bind(
+            holder = holder,
+            card = tab.toCard(holder.type),
+            onClick = {
+                if (!isDragging) {
+                    itemClickListener.onTabSelected(tab.id)
+                }
+            },
+            onClose = createCloseClickListener(
+                bindingAdapterPosition = { holder.bindingAdapterPosition },
+                tabSwitcherListener = itemClickListener,
+            ),
         )
+        if (holder.type == TabCardType.GRID) {
+            holder.tabPreview?.alpha = if (tab.id == hiddenPreviewTabId) 0f else 1f
+        }
     }
 
-    private fun bindGridTab(holder: TabSwitcherViewHolder.GridTabViewHolder, tab: Tab) {
-        holder.cancelLoadJobs()
-        val context = holder.rootView.context
-        val glide = Glide.with(context)
-        holder.title.text = tab.title
-        updateUnreadIndicator(holder, tab.tabEntity)
-        loadFavicon(tab.tabEntity, glide, holder.favicon, holder)
-        loadTabPreviewImage(tab.tabEntity, glide, holder.tabPreview, holder)
-        holder.tabPreview.alpha = if (tab.id == hiddenPreviewTabId) 0f else 1f
-        loadSelectionState(holder, tab)
-        attachTabClickListeners(
-            tabViewHolder = holder,
-            bindingAdapterPosition = { holder.bindingAdapterPosition },
-            tabId = tab.id,
-        )
-    }
-
-    private fun bindDuckAiGridTab(holder: TabSwitcherViewHolder.DuckAiTabGridViewHolder, tab: Tab) {
-        holder.cancelLoadJobs()
-        val context = holder.rootView.context
-        val glide = Glide.with(context)
-        holder.title.text = tab.title
-        holder.favicon.setImageResource(CommonR.drawable.ic_duck_ai_color_24)
-        updateUnreadIndicator(holder, tab.tabEntity)
-        loadTabPreviewImage(tab.tabEntity, glide, holder.tabPreview, holder)
-        loadSelectionState(holder, tab)
-        attachTabClickListeners(
-            tabViewHolder = holder,
-            bindingAdapterPosition = { holder.bindingAdapterPosition },
-            tabId = tab.id,
-        )
-    }
-
-    private fun bindDuckAiListTab(holder: TabSwitcherViewHolder.DuckAiTabListViewHolder, tab: Tab) {
-        holder.cancelLoadJobs()
-        val context = holder.rootView.context
-        holder.title.text = context.getString(BrowserUiR.string.duck_ai_tab_label)
-        holder.url.text = tab.tabEntity.title ?: ""
-        holder.url.visibility = View.VISIBLE
-        holder.favicon.setImageResource(CommonR.drawable.ic_duck_ai_color_24)
-        updateUnreadIndicator(holder, tab.tabEntity)
-        loadSelectionState(holder, tab)
-        attachTabClickListeners(
-            tabViewHolder = holder,
-            bindingAdapterPosition = { holder.bindingAdapterPosition },
-            tabId = tab.id,
-        )
-    }
+    private fun Tab.toCard(type: TabCardType) = TabCard(
+        tabId = id,
+        title = if (type == TabCardType.DUCK_AI_LIST) tabEntity.title.orEmpty() else title,
+        url = tabEntity.url,
+        previewFile = tabEntity.tabPreviewFile,
+        viewed = tabEntity.viewed,
+        isAboutBlank = tabEntity.isAboutBlank,
+        selection = if (this is SelectableTab) TabCard.Selection.Selectable(isSelected) else TabCard.Selection.None,
+    )
 
     private fun bindRichDuckAiGridTab(holder: TabSwitcherViewHolder.RichDuckAiGridViewHolder, tab: Tab) {
         holder.item.bind(
@@ -353,88 +267,19 @@ class TabSwitcherAdapter(
         )
     }
 
-    private fun attachTabClickListeners(tabViewHolder: TabViewHolder, bindingAdapterPosition: () -> Int, tabId: String) {
-        tabViewHolder.rootView.setOnClickListener {
-            if (!isDragging) {
-                itemClickListener.onTabSelected(tabId)
-            }
-        }
-        tabViewHolder.selectionIndicator.setOnClickListener {
-            if (!isDragging) {
-                itemClickListener.onTabSelected(tabId)
-            }
-        }
-        tabViewHolder.close.setOnClickListener(
-            createCloseClickListener(
-                bindingAdapterPosition = bindingAdapterPosition,
-                tabSwitcherListener = itemClickListener,
-            ),
-        )
-    }
-
-    private fun loadSelectionState(holder: TabViewHolder, tab: Tab) {
-        when (tab) {
-            is SelectableTab -> {
-                if (tab.isSelected) {
-                    holder.selectionIndicator.setImageResource(CommonR.drawable.ic_check_circle_accent_24)
-                    holder.selectionIndicator.contentDescription = holder.rootView.resources.getString(R.string.tabSelectedIndicator)
-                } else {
-                    holder.selectionIndicator.setImageResource(CommonR.drawable.ic_shape_circle_24)
-                    holder.selectionIndicator.contentDescription = holder.rootView.resources.getString(R.string.tabNotSelectedIndicator)
-                }
-                holder.selectionIndicator.show()
-                holder.close.isClickable = false
-                holder.close.gone()
-            }
-            else -> {
-                holder.selectionIndicator.hide()
-                holder.close.isClickable = true
-                holder.close.show()
-            }
-        }
-    }
-
-    private fun formatUrl(url: String?): String {
-        if (url.isNullOrEmpty()) return ""
-        return if (isFullUrlEnabled) url else addressDisplayFormatter.getShortUrl(url)
-    }
-
-    private fun updateUnreadIndicator(holder: TabViewHolder, tab: TabEntity) {
-        holder.tabUnread.visibility = if (tab.viewed) View.INVISIBLE else View.VISIBLE
-    }
-
     override fun onBindViewHolder(holder: ViewHolder, position: Int, payloads: MutableList<Any>) {
         if (payloads.isEmpty()) {
             onBindViewHolder(holder, position)
             return
         }
 
-        when (holder.itemViewType) {
-            GRID_TAB -> handlePayloadsForGridTab(
-                viewHolder = holder as TabSwitcherViewHolder.GridTabViewHolder,
-                tab = differ.currentList[position] as Tab,
-                payloads = payloads,
-            )
-            LIST_TAB -> handlePayloadsForListTab(
-                viewHolder = holder as TabSwitcherViewHolder.ListTabViewHolder,
-                tab = differ.currentList[position] as Tab,
-                payloads = payloads,
-            )
-            DUCK_AI_GRID, SELECTABLE_DUCK_AI_GRID -> handlePayloadsForDuckAiGridTab(
-                viewHolder = holder as TabSwitcherViewHolder.DuckAiTabGridViewHolder,
-                tab = differ.currentList[position] as Tab,
-                payloads = payloads,
-            )
-            DUCK_AI_LIST, SELECTABLE_DUCK_AI_LIST -> handlePayloadsForDuckAiListTab(
-                viewHolder = holder as TabSwitcherViewHolder.DuckAiTabListViewHolder,
-                tab = differ.currentList[position] as Tab,
-                payloads = payloads,
-            )
-            RICH_DUCK_AI_GRID, SELECTABLE_RICH_DUCK_AI_GRID -> bindRichDuckAiGridTab(
-                holder = holder as TabSwitcherViewHolder.RichDuckAiGridViewHolder,
-                tab = differ.currentList[position] as Tab,
-            )
-            TRACKER_ANIMATION_TILE_INFO_PANEL -> {
+        when (holder) {
+            is TabCardViewHolder -> {
+                val card = (differ.currentList[position] as Tab).toCard(holder.type)
+                payloads.forEach { tabCardBinder.update(holder, card, it as Bundle) }
+            }
+            is TabSwitcherViewHolder.RichDuckAiGridViewHolder -> bindRichDuckAiGridTab(holder, differ.currentList[position] as Tab)
+            is TabSwitcherViewHolder.TrackerAnimationInfoPanelViewHolder -> {
                 for (payload in payloads) {
                     val bundle = payload as Bundle
                     holder.itemView.alpha = bundle.getFloat(DIFF_ALPHA, ANIMATED_TILE_DEFAULT_ALPHA)
@@ -443,213 +288,20 @@ class TabSwitcherAdapter(
         }
     }
 
-    private fun handlePayloadsForGridTab(
-        viewHolder: TabSwitcherViewHolder.GridTabViewHolder,
-        tab: Tab,
-        payloads: MutableList<Any>,
-    ) {
-        for (payload in payloads) {
-            val bundle = payload as Bundle
-            for (key in bundle.keySet()) {
-                logcat(VERBOSE) { "$key changed - Need an update for ${tab.tabEntity}" }
+    private fun drawPreviewFromMemory(holder: TabCardViewHolder, card: TabCard): Boolean {
+        val tabPreview = holder.tabPreview ?: return false
+        val inMemory = previewInMemory?.takeIf { it.tabId == card.tabId && holder.type == TabCardType.GRID } ?: return false
+        Glide.with(tabPreview.context).clear(tabPreview)
+        tabPreview.doOnLayout { view ->
+            if (previewInMemory !== inMemory) return@doOnLayout
+            val fitted = inMemory.fittedTo(view.width, view.height)
+            if (fitted == null) {
+                dropPreviewFromMemory(inMemory.tabId)
+                return@doOnLayout
             }
-
-            if (bundle.containsKey(DIFF_KEY_PREVIEW)) {
-                loadTabPreviewImage(tab.tabEntity, Glide.with(viewHolder.rootView), viewHolder.tabPreview, viewHolder)
-            }
-
-            if (bundle.containsKey(DIFF_KEY_URL)) {
-                loadFavicon(tab.tabEntity, Glide.with(viewHolder.rootView), viewHolder.favicon, viewHolder)
-            }
-
-            if (bundle.containsKey(DIFF_KEY_TITLE)) {
-                viewHolder.title.text = tab.title
-            }
-
-            if (bundle.containsKey(DIFF_KEY_SELECTION)) {
-                loadSelectionState(viewHolder, tab)
-            }
-
-            if (bundle.containsKey(DIFF_KEY_VIEWED)) {
-                updateUnreadIndicator(viewHolder, tab.tabEntity)
-            }
+            tabPreview.setImageDrawable(fitted.toDrawable(tabPreview.resources))
         }
-    }
-
-    private fun handlePayloadsForListTab(
-        viewHolder: TabSwitcherViewHolder.ListTabViewHolder,
-        tab: Tab,
-        payloads: MutableList<Any>,
-    ) {
-        for (payload in payloads) {
-            val bundle = payload as Bundle
-            for (key in bundle.keySet()) {
-                logcat(VERBOSE) { "$key changed - Need an update for ${tab.tabEntity}" }
-            }
-
-            if (bundle.containsKey(DIFF_KEY_URL)) {
-                val url = tab.tabEntity.url
-                viewHolder.url.text = formatUrl(url)
-                viewHolder.url.visibility = if (url.isNullOrEmpty()) View.GONE else View.VISIBLE
-                loadFavicon(tab.tabEntity, Glide.with(viewHolder.rootView), viewHolder.favicon, viewHolder)
-            }
-
-            if (bundle.containsKey(DIFF_KEY_TITLE)) {
-                viewHolder.title.text = tab.title
-            }
-
-            if (bundle.containsKey(DIFF_KEY_SELECTION)) {
-                loadSelectionState(viewHolder, tab)
-            }
-
-            if (bundle.containsKey(DIFF_KEY_VIEWED)) {
-                updateUnreadIndicator(viewHolder, tab.tabEntity)
-            }
-        }
-    }
-
-    private fun handlePayloadsForDuckAiGridTab(
-        viewHolder: TabSwitcherViewHolder.DuckAiTabGridViewHolder,
-        tab: Tab,
-        payloads: MutableList<Any>,
-    ) {
-        for (payload in payloads) {
-            val bundle = payload as Bundle
-            for (key in bundle.keySet()) {
-                logcat(VERBOSE) { "$key changed - Need an update for ${tab.tabEntity}" }
-            }
-            if (bundle.containsKey(DIFF_KEY_PREVIEW)) {
-                loadTabPreviewImage(tab.tabEntity, Glide.with(viewHolder.rootView), viewHolder.tabPreview, viewHolder)
-            }
-            if (bundle.containsKey(DIFF_KEY_TITLE)) {
-                viewHolder.title.text = tab.title
-            }
-            if (bundle.containsKey(DIFF_KEY_SELECTION)) {
-                loadSelectionState(viewHolder, tab)
-            }
-            if (bundle.containsKey(DIFF_KEY_VIEWED)) {
-                updateUnreadIndicator(viewHolder, tab.tabEntity)
-            }
-        }
-    }
-
-    private fun handlePayloadsForDuckAiListTab(
-        viewHolder: TabSwitcherViewHolder.DuckAiTabListViewHolder,
-        tab: Tab,
-        payloads: MutableList<Any>,
-    ) {
-        for (payload in payloads) {
-            val bundle = payload as Bundle
-            for (key in bundle.keySet()) {
-                logcat(VERBOSE) { "$key changed - Need an update for ${tab.tabEntity}" }
-            }
-            if (bundle.containsKey(DIFF_KEY_TITLE)) {
-                viewHolder.url.text = tab.tabEntity.title.orEmpty()
-            }
-            if (bundle.containsKey(DIFF_KEY_SELECTION)) {
-                loadSelectionState(viewHolder, tab)
-            }
-            if (bundle.containsKey(DIFF_KEY_VIEWED)) {
-                updateUnreadIndicator(viewHolder, tab.tabEntity)
-            }
-        }
-    }
-
-    private fun loadFavicon(
-        tab: TabEntity,
-        glide: RequestManager,
-        view: ImageView,
-        holder: TabSwitcherViewHolder,
-    ) {
-        if (tab.isAboutBlank) {
-            glide.clear(view)
-            glide.load(AndroidR.drawable.ic_globe_24).into(view)
-            return
-        }
-        val url = tab.url
-        if (url.isNullOrBlank()) {
-            glide.clear(view)
-            glide.load(AndroidR.drawable.ic_dax_icon).into(view)
-        } else {
-            holder.trackJob(
-                lifecycleOwner.lifecycleScope.launch {
-                    faviconManager.loadToViewFromLocalWithPlaceholder(tab.tabId, url, view)
-                },
-            )
-        }
-    }
-
-    private fun loadTabPreviewImage(
-        tab: TabEntity,
-        glide: RequestManager,
-        tabPreview: ImageView,
-        holder: TabSwitcherViewHolder,
-    ) {
-        fun fitAndClipBottom() = object : Transformation<Bitmap> {
-            override fun transform(
-                context: Context,
-                resource: Resource<Bitmap>,
-                outWidth: Int,
-                outHeight: Int,
-            ): Resource<Bitmap> {
-                resource.get().height = context.resources.getDimension(CommonR.dimen.gridItemPreviewHeight).toInt()
-                return resource
-            }
-
-            override fun updateDiskCacheKey(messageDigest: MessageDigest) {
-            }
-        }
-
-        val previewFile = tab.tabPreviewFile
-        val inMemory = previewInMemory?.takeIf { it.tabId == tab.tabId && holder is TabSwitcherViewHolder.GridTabViewHolder }
-        if (inMemory != null) {
-            glide.clear(tabPreview)
-            tabPreview.doOnLayout { view ->
-                if (previewInMemory !== inMemory) return@doOnLayout
-                val fitted = inMemory.fittedTo(view.width, view.height)
-                if (fitted == null) {
-                    dropPreviewFromMemory(inMemory.tabId)
-                    return@doOnLayout
-                }
-                tabPreview.setImageDrawable(fitted.toDrawable(tabPreview.resources))
-            }
-        } else if (tab.url.isNullOrBlank() && !tab.isAboutBlank) {
-            val placeholder = tabPreview.resolveThemedDrawableAttr(CommonR.attr.daxDrawableTabPlaceholderPreview)
-            glide.load(placeholder)
-                .into(tabPreview)
-        } else if (previewFile != null) {
-            holder.trackJob(
-                lifecycleOwner.lifecycleScope.launch {
-                    val cachedWebViewPreview = withContext(dispatchers.io()) {
-                        File(webViewPreviewPersister.fullPathForFile(tab.tabId, previewFile)).takeIf { it.exists() }
-                    }
-
-                    if (cachedWebViewPreview == null) {
-                        glide.clear(tabPreview)
-                        return@launch
-                    }
-
-                    val transition = if (!crossfadeFirstPreview && tabPreview.drawable == null) {
-                        DrawableTransitionOptions()
-                    } else {
-                        DrawableTransitionOptions.withCrossFade()
-                    }
-                    try {
-                        glide.load(cachedWebViewPreview)
-                            .transition(transition).transform(
-                                fitAndClipBottom(),
-                                RoundedCorners(tabPreview.context.resources.getDimensionPixelSize(CommonR.dimen.smallShapeCornerRadius)),
-                            )
-                            .into(tabPreview)
-                    } catch (e: Exception) {
-                        logcat(ERROR) { "Error loading tab preview for ${tab.tabId}: ${e.message}" }
-                        glide.load(AndroidR.drawable.ic_dax_icon_72).into(tabPreview)
-                    }
-                },
-            )
-        } else {
-            glide.clear(tabPreview)
-        }
+        return true
     }
 
     fun showPreviewFromMemory(
@@ -676,8 +328,8 @@ class TabSwitcherAdapter(
         hidden: Boolean,
     ) {
         hiddenPreviewTabId = if (hidden) tabId else hiddenPreviewTabId.takeIf { it != tabId }
-        val holder = recyclerView?.findViewHolderForItemId(tabId.hashCode().toLong()) as? TabSwitcherViewHolder.GridTabViewHolder
-        holder?.tabPreview?.alpha = if (hidden) 0f else 1f
+        val holder = recyclerView?.findViewHolderForItemId(tabId.hashCode().toLong()) as? TabCardViewHolder
+        holder?.takeIf { it.type == TabCardType.GRID }?.tabPreview?.alpha = if (hidden) 0f else 1f
     }
 
     override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
@@ -702,25 +354,8 @@ class TabSwitcherAdapter(
     }
 
     override fun onViewRecycled(holder: ViewHolder) {
-        if (holder is TabSwitcherViewHolder) {
-            holder.cancelLoadJobs()
-        }
-
-        val glide = Glide.with(holder.itemView.context.applicationContext)
-        when (holder) {
-            is TabSwitcherViewHolder.GridTabViewHolder -> {
-                glide.clear(holder.tabPreview)
-                glide.clear(holder.favicon)
-            }
-            is TabSwitcherViewHolder.ListTabViewHolder -> {
-                glide.clear(holder.favicon)
-            }
-            is TabSwitcherViewHolder.DuckAiTabGridViewHolder -> {
-                glide.clear(holder.tabPreview)
-            }
-            is TabSwitcherViewHolder.DuckAiTabListViewHolder -> {
-                // favicon is a static drawable; no need to clear
-            }
+        if (holder is TabCardViewHolder) {
+            tabCardBinder.recycle(holder)
         }
     }
 
@@ -770,25 +405,7 @@ class TabSwitcherAdapter(
         onAnimationTileCloseClickListener = onClick
     }
 
-    private fun View.resolveThemedDrawableAttr(@AttrRes attr: Int): Int {
-        val typedValue = TypedValue()
-        context.theme.resolveAttribute(attr, typedValue, true)
-        return typedValue.resourceId
-    }
-
     sealed class TabSwitcherViewHolder(rootView: View) : ViewHolder(rootView) {
-
-        private val loadJobs = mutableListOf<Job>()
-
-        fun trackJob(job: Job) {
-            loadJobs.removeAll { it.isCompleted }
-            loadJobs.add(job)
-        }
-
-        fun cancelLoadJobs() {
-            loadJobs.forEach { it.cancel() }
-            loadJobs.clear()
-        }
 
         companion object {
             const val GRID_TAB = 0
@@ -800,101 +417,6 @@ class TabSwitcherAdapter(
             const val SELECTABLE_DUCK_AI_LIST = 6
             const val RICH_DUCK_AI_GRID = 7
             const val SELECTABLE_RICH_DUCK_AI_GRID = 8
-
-            const val EXTRA_CLOSE_BUTTON_TOUCH_AREA = 6 // dp
-        }
-
-        interface TabViewHolder {
-            val rootView: View
-            val favicon: ImageView
-            val title: TextView
-            val close: ImageView
-            val tabUnread: ImageView
-            val selectionIndicator: ImageView
-        }
-
-        data class GridTabViewHolder(
-            override val rootView: View,
-            override val favicon: ImageView,
-            override val title: TextView,
-            override val close: ImageView,
-            override val tabUnread: ImageView,
-            override val selectionIndicator: ImageView,
-            val tabPreview: ImageView,
-        ) : TabSwitcherViewHolder(rootView), TabViewHolder {
-
-            constructor(binding: ItemTabGridBinding) : this(
-                rootView = binding.root,
-                favicon = binding.favicon,
-                title = binding.title,
-                close = binding.close,
-                tabUnread = binding.tabUnread,
-                selectionIndicator = binding.selectionIndicator,
-                tabPreview = binding.tabPreview,
-            )
-        }
-
-        data class ListTabViewHolder(
-            override val rootView: View,
-            override val favicon: ImageView,
-            override val title: TextView,
-            override val close: ImageView,
-            override val tabUnread: ImageView,
-            override val selectionIndicator: ImageView,
-            val url: TextView,
-        ) : TabSwitcherViewHolder(rootView), TabViewHolder {
-
-            constructor(binding: ItemTabListBinding) : this(
-                rootView = binding.root,
-                favicon = binding.favicon,
-                title = binding.title,
-                close = binding.close,
-                tabUnread = binding.tabUnread,
-                selectionIndicator = binding.selectionIndicator,
-                url = binding.url,
-            )
-        }
-
-        data class DuckAiTabGridViewHolder(
-            override val rootView: View,
-            override val favicon: ImageView,
-            override val title: TextView,
-            override val close: ImageView,
-            override val tabUnread: ImageView,
-            override val selectionIndicator: ImageView,
-            val tabPreview: ImageView,
-        ) : TabSwitcherViewHolder(rootView), TabViewHolder {
-
-            constructor(binding: ItemDuckAiTabGridBinding) : this(
-                rootView = binding.root,
-                favicon = binding.favicon,
-                title = binding.title,
-                close = binding.close,
-                tabUnread = binding.tabUnread,
-                selectionIndicator = binding.selectionIndicator,
-                tabPreview = binding.tabPreview,
-            )
-        }
-
-        data class DuckAiTabListViewHolder(
-            override val rootView: View,
-            override val favicon: ImageView,
-            override val title: TextView,
-            override val close: ImageView,
-            override val tabUnread: ImageView,
-            override val selectionIndicator: ImageView,
-            val url: TextView,
-        ) : TabSwitcherViewHolder(rootView), TabViewHolder {
-
-            constructor(binding: ItemTabListBinding) : this(
-                rootView = binding.root,
-                favicon = binding.favicon,
-                title = binding.title,
-                close = binding.close,
-                tabUnread = binding.tabUnread,
-                selectionIndicator = binding.selectionIndicator,
-                url = binding.url,
-            )
         }
 
         data class TrackerAnimationInfoPanelViewHolder(
@@ -904,19 +426,5 @@ class TabSwitcherAdapter(
         class RichDuckAiGridViewHolder(
             val item: DuckAiTabGridItemView,
         ) : TabSwitcherViewHolder(item.view)
-    }
-}
-
-private fun addExtraCloseButtonTouchArea(closeButton: ImageView) {
-    val parent = closeButton.parent as View
-    parent.post {
-        val extraSpace = TabSwitcherAdapter.TabSwitcherViewHolder.Companion.EXTRA_CLOSE_BUTTON_TOUCH_AREA.toPx()
-        val touchableArea = Rect()
-        closeButton.getHitRect(touchableArea)
-        touchableArea.top -= extraSpace
-        touchableArea.bottom += extraSpace
-        touchableArea.left -= extraSpace
-        touchableArea.right += extraSpace
-        parent.touchDelegate = TouchDelegate(touchableArea, closeButton)
     }
 }

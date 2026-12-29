@@ -102,12 +102,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">Kartice</string>
     <string name="tabsMenuItem">Kartice</string>
-    <string name="newTabMenuItem">Nova kartica</string>
     <string name="openInNewTab">Otvori u novoj kartici</string>
     <string name="openInNewBackgroundTab">Otvori u pozadinskoj kartici</string>
     <string name="openImageInNewTab">Otvori sliku u pozadinskoj kartici</string>
-    <string name="faviconContentDescription">Pohranjena ikona</string>
-    <string name="closeContentDescription">Zatvori</string>
     <string name="closeAllTabsMenuItem">Zatvori sve kartice</string>
     <string name="closeTab">Zatvori karticu</string>
     <string name="tabClosed">Kartica je zatvorena</string>
@@ -622,8 +619,6 @@
     <string name="selectAllTabsMenuItem">Odaberi sve</string>
     <string name="deselectAllTabsMenuItem">Poništi odabir svega</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">Odabrano: %1$d</string>
-    <string name="tabSelectedIndicator">Indikator odabrane kartice</string>
-    <string name="tabNotSelectedIndicator">Indikator neodabrane kartice</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">%1$d poveznice s DuckDuckGoa</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1061,7 +1056,6 @@
     <string name="browserModeToggleFireDescription">Prebaci se na kartice u načinu rada Fire</string>
     <string name="browserModeToggleRegularDescription">Prebaci se na obične kartice</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Fire kartica</string>
     <string name="fireTabNewTabPageTitle">Fire kartica</string>
     <string name="fireTabsEmptyStateTitle">Fire kartice</string>
     <string name="fireTabsFeatureNoHistory">Pregledavanje bez spremanja lokalne povijesti</string>

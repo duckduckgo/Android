@@ -101,12 +101,9 @@
     <string name="homeTab" translatable="false">DuckDuckGo</string>
     <string name="tabActivityTitle">File</string>
     <string name="tabsMenuItem">File</string>
-    <string name="newTabMenuItem">Filă nouă</string>
     <string name="openInNewTab">Deschide într-o filă nouă</string>
     <string name="openInNewBackgroundTab">Deschide în fila de fundal</string>
     <string name="openImageInNewTab">Deschide imaginea în fila de fundal</string>
-    <string name="faviconContentDescription">Favicon</string>
-    <string name="closeContentDescription">Închidere</string>
     <string name="closeAllTabsMenuItem">Închide toate filele</string>
     <string name="closeTab">Închidere filă</string>
     <string name="tabClosed">Filă închisă</string>
@@ -619,8 +616,6 @@
     <string name="selectAllTabsMenuItem">Selectează tot</string>
     <string name="deselectAllTabsMenuItem">Deselectează tot</string>
     <string name="tabSelectionTitle" tools:ignore="MissingInstruction">%1$d selectate</string>
-    <string name="tabSelectedIndicator">Indicator de filă selectată</string>
-    <string name="tabNotSelectedIndicator">Indicator de filă neselectată</string>
 
     <string name="shareMultipleLinksTitle" tools:ignore="MissingInstruction">%1$d linkuri de la DuckDuckGo</string>
     <plurals name="shareLinksMenuItem" tools:ignore="ImpliedQuantity,MissingInstruction">
@@ -1043,7 +1038,6 @@
     <string name="browserModeToggleFireDescription">Comută la filele modului Fire</string>
     <string name="browserModeToggleRegularDescription">Comută la filele obișnuite</string>
     <string name="browserModeToggleTabCountInfinite">∞</string>
-    <string name="fireTabMenuItem">Filă Fire</string>
     <string name="fireTabNewTabPageTitle">Filă Fire</string>
     <string name="fireTabsEmptyStateTitle">File Fire</string>
     <string name="fireTabsFeatureNoHistory">Navighează fără a salva istoricul local</string>
