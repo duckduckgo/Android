@@ -97,11 +97,12 @@ class InitMessageHandlerPlugin @Inject constructor(
                     )
 
                     val settings = settingsCache.getSettings() ?: return@launch
-                    val config = buildConfig(settings.disabledCMPs, settings.heuristicPopupSearchTimeout, webView)
+                    val config = buildConfig(settings.disabledCMPs, webView)
+                    val defaults = settingsCache.getRemoteDefaults()
                     val initResp = if (autoconsentFeature.ruleFiltering().isEnabled()) {
-                        InitResp(config = config, rules = filterCompactRules(settings.compactRuleList, url))
+                        InitResp(config = config, defaults = defaults, rules = filterCompactRules(settings.compactRuleList, url))
                     } else {
-                        InitResp(config = config, rules = AutoconsentRuleset(settings.compactRuleList))
+                        InitResp(config = config, defaults = defaults, rules = AutoconsentRuleset(settings.compactRuleList))
                     }
 
                     val response = ReplyHandler.constructReply(getMessage(initResp))
@@ -129,29 +130,17 @@ class InitMessageHandlerPlugin @Inject constructor(
 
     private fun buildConfig(
         disabledCmps: List<String>,
-        heuristicPopupSearchTimeout: Any?,
         webView: WebView,
     ): Config {
         return Config(
             enabled = true,
             autoAction = getAutoAction(webView),
             disabledCmps = disabledCmps,
-            enablePrehide = true,
-            detectRetries = 20,
             isMainWorld = true,
-            enableCosmeticRules = true,
-            enableHeuristicDetection = true,
             heuristicMode = heuristicModeProvider.getHeuristicMode(),
             enableHeuristicHitTest = autoconsentFeature.heuristicHitTest().isEnabled(),
             enablePopupMutationObserver = autoconsentFeature.popupMutationObserver().isEnabled(),
-            heuristicPopupSearchTimeout = toHeuristicPopupSearchTimeout(heuristicPopupSearchTimeout),
         )
-    }
-
-    private fun toHeuristicPopupSearchTimeout(value: Any?): Int {
-        val timeout = value as? Double ?: return DEFAULT_HEURISTIC_POPUP_SEARCH_TIMEOUT_MS
-        val isPositiveInt = timeout > 0 && timeout <= Int.MAX_VALUE && timeout % 1.0 == 0.0
-        return if (isPositiveInt) timeout.toInt() else DEFAULT_HEURISTIC_POPUP_SEARCH_TIMEOUT_MS
     }
 
     private fun parseMessage(jsonString: String): InitMessage? {
@@ -250,15 +239,10 @@ class InitMessageHandlerPlugin @Inject constructor(
         val enabled: Boolean,
         val autoAction: String?,
         val disabledCmps: List<String>,
-        val enablePrehide: Boolean,
-        val detectRetries: Int,
         val isMainWorld: Boolean,
-        val enableCosmeticRules: Boolean,
-        val enableHeuristicDetection: Boolean,
         val heuristicMode: String,
         val enableHeuristicHitTest: Boolean,
         val enablePopupMutationObserver: Boolean,
-        val heuristicPopupSearchTimeout: Int,
     )
 
     data class AutoconsentRuleset(val compact: Any?)
@@ -266,11 +250,12 @@ class InitMessageHandlerPlugin @Inject constructor(
     data class InitResp(
         val type: String = "initResp",
         val config: Config,
+        // Autoconsent uses these for the keys that are not set in config
+        val defaults: Map<String, Any?>?,
         val rules: AutoconsentRuleset,
     )
 
     companion object {
         const val MAX_SUPPORTED_RULES_VERSION = 1
-        const val DEFAULT_HEURISTIC_POPUP_SEARCH_TIMEOUT_MS = 100
     }
 }

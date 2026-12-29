@@ -198,12 +198,9 @@ class InitMessageHandlerPluginTest {
 
         val initResp = jsonToInitResp(shadowOf(webView).lastEvaluatedJavascript)
         assertEquals("optOut", initResp!!.config.autoAction)
-        assertTrue(initResp.config.enablePrehide)
         assertTrue(initResp.config.enabled)
-        assertTrue(initResp.config.enableHeuristicDetection)
         assertEquals("tier2", initResp.config.heuristicMode)
         assertNotNull(initResp.rules.compact)
-        assertEquals(20, initResp.config.detectRetries)
         assertEquals("initResp", initResp.type)
     }
 
@@ -217,12 +214,9 @@ class InitMessageHandlerPluginTest {
 
         val initResp = jsonToInitResp(shadowOf(webView).lastEvaluatedJavascript)
         assertEquals("optOut", initResp!!.config.autoAction)
-        assertTrue(initResp.config.enablePrehide)
         assertTrue(initResp.config.enabled)
-        assertTrue(initResp.config.enableHeuristicDetection)
         assertEquals("tier1", initResp.config.heuristicMode)
         assertNotNull(initResp.rules.compact)
-        assertEquals(20, initResp.config.detectRetries)
         assertEquals("initResp", initResp.type)
     }
 
@@ -240,11 +234,8 @@ class InitMessageHandlerPluginTest {
         val result = shadow.lastEvaluatedJavascript
         val initResp = jsonToInitResp(result)
         assertEquals("optOut", initResp!!.config.autoAction)
-        assertTrue(initResp.config.enablePrehide)
         assertTrue(initResp.config.enabled)
-        assertTrue(initResp.config.enableHeuristicDetection)
         assertNotNull(initResp.rules.compact)
-        assertEquals(20, initResp.config.detectRetries)
         assertEquals("initResp", initResp.type)
     }
 
@@ -403,36 +394,52 @@ class InitMessageHandlerPluginTest {
     }
 
     @Test
-    fun whenHeuristicPopupSearchTimeoutIsSetThenConfigUsesIt() {
+    fun whenSettingsHaveExtraKeysThenResponsePassesThemAsDefaultsWithoutRules() {
         settingsRepository.userSetting = true
-        settingsCache.updateSettings(settingsWithTimeoutField("\"heuristicPopupSearchTimeout\": 250,"))
+        settingsCache.updateSettings(
+            """
+            {"disabledCMPs": ["cmp-a"], "heuristicPopupSearchTimeout": 250, "someFutureKey": true, "nested": {"a": ["x", false]},
+             "compactRuleList": {"v": 1, "s": [], "r": []}}
+            """.trimIndent(),
+        )
 
         initHandlerPlugin.process(initHandlerPlugin.supportedTypes.first(), message(), webView, mockCallback)
 
-        assertEquals(250, jsonToInitResp(shadowOf(webView).lastEvaluatedJavascript)!!.config.heuristicPopupSearchTimeout)
+        val js = shadowOf(webView).lastEvaluatedJavascript
+        val defaults = jsonToInitResp(js)!!.defaults!!
+        assertEquals(250.0, defaults["heuristicPopupSearchTimeout"])
+        assertEquals(true, defaults["someFutureKey"])
+        assertEquals(listOf("cmp-a"), defaults["disabledCMPs"])
+        assertEquals(mapOf("a" to listOf("x", false)), defaults["nested"])
+        assertFalse(defaults.containsKey("compactRuleList"))
+        assertFalse(js.contains("compactRuleList"))
     }
 
     @Test
-    fun whenHeuristicPopupSearchTimeoutIsMissingOrInvalidThenConfigUsesDefault() {
-        settingsRepository.userSetting = true
-        listOf(
-            "",
-            "\"heuristicPopupSearchTimeout\": null,",
-            "\"heuristicPopupSearchTimeout\": 0,",
-            "\"heuristicPopupSearchTimeout\": -5,",
-            "\"heuristicPopupSearchTimeout\": 12.5,",
-            "\"heuristicPopupSearchTimeout\": \"250\",",
-        ).forEach { timeoutField ->
-            settingsCache.updateSettings(settingsWithTimeoutField(timeoutField))
+    fun whenSettingsHaveOnlyRulesThenRemoteDefaultsIsEmpty() {
+        settingsCache.updateSettings("{\"compactRuleList\": {\"v\": 1, \"s\": [], \"r\": []}}")
 
-            initHandlerPlugin.process(initHandlerPlugin.supportedTypes.first(), message(), webView, mockCallback)
+        assertEquals(emptyMap<String, Any?>(), settingsCache.getRemoteDefaults())
+    }
 
-            assertEquals(
-                timeoutField,
-                InitMessageHandlerPlugin.DEFAULT_HEURISTIC_POPUP_SEARCH_TIMEOUT_MS,
-                jsonToInitResp(shadowOf(webView).lastEvaluatedJavascript)!!.config.heuristicPopupSearchTimeout,
-            )
+    @Test
+    fun whenDisabledCmpsAreMissingOrInvalidThenTheyAreEmptyAndRulesAreKept() {
+        listOf("", "\"disabledCMPs\": null,", "\"disabledCMPs\": \"cmp-a\",").forEach { field ->
+            settingsCache.updateSettings("{$field \"compactRuleList\": {\"v\": 1, \"s\": [\"a\"], \"r\": []}}")
+
+            val settings = settingsCache.getSettings()!!
+            assertEquals(field, emptyList<String>(), settings.disabledCMPs)
+            assertEquals(field, listOf("a"), settings.compactRuleList.s)
         }
+    }
+
+    @Test
+    fun whenSettingsAreUpdatedThenRemoteDefaultsFollowThem() {
+        settingsCache.updateSettings(settingsWithField("\"someFutureKey\": \"a\","))
+        assertEquals("a", settingsCache.getRemoteDefaults()!!["someFutureKey"])
+
+        settingsCache.updateSettings(settingsWithField(""))
+        assertFalse(settingsCache.getRemoteDefaults()!!.containsKey("someFutureKey"))
     }
 
     @Test
@@ -649,8 +656,8 @@ class InitMessageHandlerPluginTest {
         """.trimIndent()
     }
 
-    private fun settingsWithTimeoutField(timeoutField: String): String {
-        return "{\"disabledCMPs\": [], $timeoutField \"compactRuleList\": {\"v\": 1, \"s\": [], \"r\": []}}"
+    private fun settingsWithField(field: String): String {
+        return "{\"disabledCMPs\": [], $field \"compactRuleList\": {\"v\": 1, \"s\": [], \"r\": []}}"
     }
 
     private fun jsonToInitResp(json: String): InitResp? {
