@@ -120,6 +120,7 @@ import java.time.Instant
 import java.time.Period
 import java.time.format.DateTimeParseException
 import java.util.Currency
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
@@ -354,6 +355,10 @@ class RealSubscriptionsManager @Inject constructor(
     private val tokenRefreshMutex = Mutex()
 
     private val purchaseSyncMutex = Mutex()
+
+    private val storeSubscriptionMutex = Mutex()
+
+    private val activeSyncCount = AtomicInteger(0)
 
     private var removeExpiredSubscriptionOnCancelledPurchase: Boolean = false
 
@@ -743,7 +748,29 @@ class RealSubscriptionsManager @Inject constructor(
 
     private suspend fun storeConfirmedSubscription(subscription: Subscription) {
         authRepository.setSubscription(subscription)
+        replaceAccessToken()
+    }
 
+    private suspend fun storeSyncedSubscription(subscription: Subscription) {
+        storeSubscriptionMutex.withLock {
+            authRepository.setSubscription(subscription)
+            if (subscription.isActive()) activeSyncCount.incrementAndGet()
+        }
+        replaceAccessToken()
+    }
+
+    private suspend fun storeRefreshedSubscriptionUnlessSynced(
+        subscription: Subscription,
+        activeSyncCountAtStart: Int,
+    ): Boolean {
+        return storeSubscriptionMutex.withLock {
+            val syncedDuringRefresh = activeSyncCount.get() != activeSyncCountAtStart
+            if (!syncedDuringRefresh) authRepository.setSubscription(subscription)
+            !syncedDuringRefresh
+        }
+    }
+
+    private suspend fun replaceAccessToken() {
         // existing access token has to be invalidated after the purchase, because it doesn't have up-to-date entitlements
         authRepository.setAccessTokenV2(null)
         refreshAccessToken(force = true)
@@ -795,7 +822,7 @@ class RealSubscriptionsManager @Inject constructor(
             val subscription = confirmPurchase(ConfirmationBody(packageName = context.packageName, purchaseToken = purchaseToken))
             if (signedInAccountIdOrNull() != accountId) return PurchaseSyncResult.NOT_THIS_ACCOUNT
 
-            storeConfirmedSubscription(subscription)
+            storeSyncedSubscription(subscription)
             emitEntitlementsValues()
             _subscriptionStatus.emit(authRepository.getStatus())
             PurchaseSyncResult.SYNCED
@@ -1119,6 +1146,7 @@ class RealSubscriptionsManager @Inject constructor(
     }
 
     override suspend fun refreshSubscriptionData() {
+        val activeSyncCountAtStart = activeSyncCount.get()
         val subscription = subscriptionsService.subscription()
 
         val oldSubscription =
@@ -1144,8 +1172,8 @@ class RealSubscriptionsManager @Inject constructor(
             emptyList()
         }
 
-        authRepository.setSubscription(
-            Subscription(
+        val isStored = storeRefreshedSubscriptionUnlessSynced(
+            subscription = Subscription(
                 productId = subscription.productId,
                 billingPeriod = subscription.billingPeriod,
                 startedAt = subscription.startedAt,
@@ -1156,7 +1184,12 @@ class RealSubscriptionsManager @Inject constructor(
                 pendingPlans = pendingPlans,
                 planCountry = subscription.planCountry,
             ),
+            activeSyncCountAtStart = activeSyncCountAtStart,
         )
+        if (!isStored) {
+            logcat { "Subs: refresh discarded, a purchase sync finished first" }
+            return
+        }
 
         val newStatus = subscription.status.toStatus()
         val isSubscriptionActive = newStatus.isActive()
