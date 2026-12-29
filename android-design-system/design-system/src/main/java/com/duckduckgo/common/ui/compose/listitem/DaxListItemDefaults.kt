@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import com.duckduckgo.common.ui.compose.text.wholePixelFontSize
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTextStyle
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
 import com.duckduckgo.common.ui.compose.theme.asTextStyle
@@ -74,7 +75,7 @@ internal object DaxListItemDefaults {
             val lineHeightPx = with(density) { body1.lineHeight.toPx().roundToInt() }
             return DuckDuckGoTextStyle(
                 body1.copy(
-                    fontSize = with(density) { fontSizePx.toSp() },
+                    fontSize = with(density) { wholePixelFontSize(body1.fontSize) },
                     lineHeight = ((lineHeightPx - HALF_PIXEL) / fontSizePx).em,
                     lineBreak = LineBreak.Simple.copy(strategy = LineBreak.Strategy.Balanced),
                     platformStyle = PlatformTextStyle(includeFontPadding = true),

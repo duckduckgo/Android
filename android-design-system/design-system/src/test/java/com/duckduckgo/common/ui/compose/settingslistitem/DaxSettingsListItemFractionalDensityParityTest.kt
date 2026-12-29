@@ -60,4 +60,14 @@ class DaxSettingsListItemFractionalDensityParityTest(isDark: Boolean) : ComposeX
         pill = "Beta",
         fontScale = 2.0f,
     )
+
+    @Test
+    @Config(qualifiers = "+440dpi")
+    fun density440FontScale15() = checker.check(
+        case = "density440_edge_font15",
+        status = Status.On,
+        text = "A settings item with a label long enough to wrap onto more lines",
+        leadingIcon = R.drawable.ic_globe_24,
+        fontScale = 1.5f,
+    )
 }
