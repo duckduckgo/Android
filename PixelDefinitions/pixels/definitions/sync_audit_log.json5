@@ -16,7 +16,30 @@
             {
                 "key": "status_code",
                 "type": "integer",
-                "description": "HTTP status code of the failed request: the audit log request, or the keys request when the account_info key could not be fetched. For example 418 when rate limited, or 400 for a rejected cursor. Omitted when no HTTP response was received, for example with no network connection"
+                "description": "HTTP status code of the failed request: the audit log request, or the keys request when the account_info key could not be fetched. For example 418 when rate limited, or 400 for a rejected cursor. Omitted when no HTTP response was received, for example with no network connection. When it is omitted, reason, duration, background and source are sent instead"
+            },
+            {
+                "key": "reason",
+                "type": "string",
+                "description": "Only when status_code is omitted. Why the request got no status: timeout, dns (host not found), connect (could not connect), tls (secure connection failed), connection_lost (connection closed or reset during the request), other_io (other network error), unexpected (a non-network error, such as a response that could not be read), keys_fetch (the account_info keys request got no status)",
+                "enum": ["timeout", "dns", "connect", "tls", "connection_lost", "other_io", "unexpected", "keys_fetch"]
+            },
+            {
+                "key": "duration",
+                "type": "string",
+                "description": "Only when status_code is omitted. Time from the start of the failed request to the failure, as a bucket. A long time points to an app that was frozen while the request was in flight",
+                "enum": ["<15s", "15s-1m", "1m+"]
+            },
+            {
+                "key": "background",
+                "type": "boolean",
+                "description": "Only when status_code is omitted. True when the check for new logins started with the app in the background. Always false for the Device Activity screen"
+            },
+            {
+                "key": "source",
+                "type": "string",
+                "description": "Only when status_code is omitted. poll: the check for new logins after a sync. screen: loading the Device Activity screen",
+                "enum": ["poll", "screen"]
             }
         ]
     },

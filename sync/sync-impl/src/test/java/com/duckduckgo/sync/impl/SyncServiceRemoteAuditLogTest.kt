@@ -16,32 +16,49 @@
 
 package com.duckduckgo.sync.impl
 
+import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.sync.impl.SyncService.Companion.SYNC_PROD_ENVIRONMENT_URL
+import com.duckduckgo.sync.impl.auditlog.AuditLogNoStatusReason
 import com.duckduckgo.sync.impl.auditlog.AuditLogResult
 import com.duckduckgo.sync.store.SyncStore
+import com.squareup.moshi.JsonDataException
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okhttp3.internal.http2.ErrorCode
+import okhttp3.internal.http2.StreamResetException
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import retrofit2.Call
 import retrofit2.Response
+import java.io.EOFException
 import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.time.Duration
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLHandshakeException
 
 class SyncServiceRemoteAuditLogTest {
 
     private val syncService: SyncService = mock()
     private val syncStore: SyncStore = mock()
     private val call: Call<AuditLogResponse> = mock()
-    private val syncRemote = SyncServiceRemote(syncService, syncStore, mock())
+    private val currentTimeProvider: CurrentTimeProvider = mock()
+    private val syncRemote = SyncServiceRemote(syncService, syncStore, mock(), currentTimeProvider)
 
     @Before
     fun setup() {
@@ -189,21 +206,40 @@ class SyncServiceRemoteAuditLogTest {
     }
 
     @Test
-    fun whenRequestThrowsIOExceptionThenReturnNetworkError() {
-        whenever(call.execute()).thenThrow(IOException("no network"))
+    fun whenRequestThrowsThenReasonMatchesTheException() {
+        val expected = listOf(
+            SocketTimeoutException("Read timed out") to AuditLogNoStatusReason.TIMEOUT,
+            InterruptedIOException("timeout") to AuditLogNoStatusReason.TIMEOUT,
+            UnknownHostException("Unable to resolve host") to AuditLogNoStatusReason.DNS,
+            ConnectException("Failed to connect") to AuditLogNoStatusReason.CONNECT,
+            NoRouteToHostException("No route to host") to AuditLogNoStatusReason.CONNECT,
+            SSLHandshakeException("Trust anchor not found") to AuditLogNoStatusReason.TLS,
+            SSLException("Connection closed by peer") to AuditLogNoStatusReason.TLS,
+            SocketException("Connection reset") to AuditLogNoStatusReason.CONNECTION_LOST,
+            EOFException("unexpected end of stream") to AuditLogNoStatusReason.CONNECTION_LOST,
+            StreamResetException(ErrorCode.PROTOCOL_ERROR) to AuditLogNoStatusReason.CONNECTION_LOST,
+            IOException("other") to AuditLogNoStatusReason.OTHER_IO,
+            IllegalStateException("bad body") to AuditLogNoStatusReason.UNEXPECTED,
+            JsonDataException("unexpected entry shape") to AuditLogNoStatusReason.UNEXPECTED,
+        )
 
-        val result = syncRemote.getAuditLogAfter(TOKEN, cursor = "after-cursor")
+        expected.forEach { (exception, reason) ->
+            doThrow(exception).whenever(call).execute()
 
-        assertEquals(AuditLogResult.NetworkError, result)
+            val result = syncRemote.getAuditLogAfter(TOKEN, cursor = "after-cursor")
+
+            assertEquals("for ${exception.javaClass.simpleName}", reason, (result as AuditLogResult.RequestFailed).reason)
+        }
     }
 
     @Test
-    fun whenRequestThrowsOtherExceptionThenReturnServerErrorWithoutStatus() {
-        whenever(call.execute()).thenThrow(IllegalStateException("bad body"))
+    fun whenRequestThrowsThenElapsedRunsFromRequestStartToFailure() {
+        whenever(currentTimeProvider.elapsedRealtime()).thenReturn(1_000L, 76_000L)
+        whenever(call.execute()).thenThrow(SocketTimeoutException("timeout"))
 
         val result = syncRemote.getAuditLogAfter(TOKEN, cursor = "after-cursor")
 
-        assertEquals(AuditLogResult.ServerError(statusCode = null), result)
+        assertEquals(AuditLogResult.RequestFailed(AuditLogNoStatusReason.TIMEOUT, Duration.ofSeconds(75)), result)
     }
 
     private fun errorResponse(

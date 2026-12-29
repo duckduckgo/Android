@@ -16,8 +16,10 @@
 
 package com.duckduckgo.sync.impl
 
+import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.sync.impl.auditlog.AuditLogResult
+import com.duckduckgo.sync.impl.auditlog.toNoStatusReason
 import com.duckduckgo.sync.store.SyncStore
 import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.Moshi
@@ -29,7 +31,7 @@ import logcat.logcat
 import org.json.JSONObject
 import retrofit2.HttpException
 import retrofit2.Response
-import java.io.IOException
+import java.time.Duration
 import javax.inject.Inject
 
 interface SyncApi {
@@ -244,6 +246,7 @@ class SyncServiceRemote @Inject constructor(
     private val syncService: SyncService,
     private val syncStore: SyncStore,
     private val setKeysIfAbsentCall: SetKeysIfAbsentCall,
+    private val currentTimeProvider: CurrentTimeProvider,
 ) : SyncApi {
     override fun createAccount(
         userID: String,
@@ -343,11 +346,13 @@ class SyncServiceRemote @Inject constructor(
         before: String?,
         limit: Int?,
     ): AuditLogResult {
+        val startedAt = currentTimeProvider.elapsedRealtime()
         val response = runCatching {
             syncService.getAuditLog(token.asBearerToken(), after = after, before = before, limit = limit).execute()
         }.getOrElse { throwable ->
             logcat(INFO) { "Sync-AuditLog: request failed ${throwable.javaClass.simpleName}" }
-            return if (throwable is IOException) AuditLogResult.NetworkError else AuditLogResult.ServerError(statusCode = null)
+            val elapsed = Duration.ofMillis(currentTimeProvider.elapsedRealtime() - startedAt)
+            return AuditLogResult.RequestFailed(throwable.toNoStatusReason(), elapsed)
         }
 
         if (response.isSuccessful) {

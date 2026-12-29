@@ -226,6 +226,81 @@ internal class SyncEngineTest {
     }
 
     @Test
+    fun whenNoSyncRequestGetsAReplyThenAuditLogCheckDoesNotStart() {
+        givenNoLocalChanges()
+        givenGetNoReply()
+
+        syncEngine.triggerSync(APP_OPEN)
+
+        verify(syncStateRepository).updateSyncState(SUCCESS)
+        verify(auditLogSyncHook, never()).onSyncSucceeded()
+    }
+
+    @Test
+    fun whenServerRepliesNotModifiedThenAuditLogCheckStarts() {
+        givenNoLocalChanges()
+        whenever(syncApiClient.get(any(), any())).thenReturn(Result.Error(API_CODE.NOT_MODIFIED.code, "not modified"))
+
+        syncEngine.triggerSync(APP_OPEN)
+
+        verify(auditLogSyncHook).onSyncSucceeded()
+    }
+
+    @Test
+    fun whenServerRepliesWithAnErrorStatusThenAuditLogCheckStarts() {
+        givenNoLocalChanges()
+        givenGetError()
+
+        syncEngine.triggerSync(APP_OPEN)
+
+        verify(auditLogSyncHook).onSyncSucceeded()
+    }
+
+    @Test
+    fun whenOnlyOneSyncRequestGetsAReplyThenAuditLogCheckStarts() {
+        givenFirstSyncWithChangesAfterDedup()
+        givenGetSuccess()
+        givenPatchNoReply()
+
+        syncEngine.triggerSync(APP_OPEN)
+
+        verify(syncApiClient).patch(any())
+        verify(auditLogSyncHook).onSyncSucceeded()
+    }
+
+    @Test
+    fun whenOnlyADeletionGetsAReplyThenAuditLogCheckStarts() {
+        givenNoLocalChanges()
+        givenGetNoReply()
+        givenDeletionError(givenDeletions(DUCK_AI_CHATS, "2024-01-01T00:00:00.000Z"), API_CODE.COUNT_LIMIT.code)
+
+        syncEngine.triggerSync(APP_OPEN)
+
+        verify(auditLogSyncHook).onSyncSucceeded()
+    }
+
+    @Test
+    fun whenAccountCreationRequestGetsNoReplyThenAuditLogCheckDoesNotStart() {
+        givenLocalChanges()
+        givenPatchNoReply()
+
+        syncEngine.triggerSync(ACCOUNT_CREATION)
+
+        verify(syncStateRepository).updateSyncState(SUCCESS)
+        verify(auditLogSyncHook, never()).onSyncSucceeded()
+    }
+
+    @Test
+    fun whenAccountCreationSendsNoRequestThenAuditLogCheckStarts() {
+        givenNoLocalChanges()
+
+        syncEngine.triggerSync(ACCOUNT_CREATION)
+
+        verify(syncApiClient, never()).patch(any())
+        verify(auditLogSyncHook).onSyncSucceeded()
+    }
+
+    @Test
     fun whenFeatureReadTriggeredAndSyncIsDisabledNoSyncOperationIsTriggered() {
         whenever(syncStore.isSignedIn()).thenReturn(false)
         syncEngine.triggerSync(FEATURE_READ)
@@ -965,6 +1040,14 @@ internal class SyncEngineTest {
                 SyncChangesResponse.empty(BOOKMARKS),
             ),
         )
+    }
+
+    private fun givenGetNoReply() {
+        whenever(syncApiClient.get(any(), any())).thenReturn(Result.Error(reason = "timeout"))
+    }
+
+    private fun givenPatchNoReply() {
+        whenever(syncApiClient.patch(any())).thenReturn(Result.Error(reason = "timeout"))
     }
 
     private fun givenPatchError() {

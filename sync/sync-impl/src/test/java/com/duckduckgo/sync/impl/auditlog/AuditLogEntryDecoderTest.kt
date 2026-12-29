@@ -17,6 +17,7 @@
 package com.duckduckgo.sync.impl.auditlog
 
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.sync.impl.AccountInfoKeyUnavailableReason
 import com.duckduckgo.sync.impl.AccountInfoPrivateKeyProvider
 import com.duckduckgo.sync.impl.AccountInfoPrivateKeyResult
@@ -31,6 +32,7 @@ import com.duckduckgo.sync.impl.auditlog.DecodedAuditLogEntry.Skipped
 import com.duckduckgo.sync.impl.crypto.SyncJweCrypto
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
@@ -40,6 +42,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import java.time.Duration
 import java.time.Instant
 
 class AuditLogEntryDecoderTest {
@@ -50,7 +53,14 @@ class AuditLogEntryDecoderTest {
     private val privateKeyProvider: AccountInfoPrivateKeyProvider = mock()
     private val syncJweCrypto: SyncJweCrypto = mock()
     private val auditLogPixels: AuditLogPixels = mock()
-    private val decoder = RealAuditLogEntryDecoder(privateKeyProvider, syncJweCrypto, auditLogPixels, coroutineTestRule.testDispatcherProvider)
+    private val currentTimeProvider: CurrentTimeProvider = mock()
+    private val decoder = RealAuditLogEntryDecoder(
+        privateKeyProvider,
+        syncJweCrypto,
+        auditLogPixels,
+        coroutineTestRule.testDispatcherProvider,
+        currentTimeProvider,
+    )
 
     @Test
     fun whenLoginPayloadThenDecoded() = runTest {
@@ -241,34 +251,45 @@ class AuditLogEntryDecoderTest {
     }
 
     @Test
-    fun whenKeysFetchFailsThenFetchErrorPixelFiredWithKeysStatusCode() = runTest {
+    fun whenKeysFetchFailsThenResultHasKeysStatusCodeAndNoPixelIsFired() = runTest {
         whenever(privateKeyProvider.privateKey())
             .thenReturn(AccountInfoPrivateKeyResult.Unavailable(AccountInfoKeyUnavailableReason.KEYS_FETCH_FAILED, statusCode = 503))
 
-        decoder.decode(listOf(entry("e1"), entry("e2")))
+        val result = decoder.decode(listOf(entry("e1"), entry("e2")))
 
-        verify(auditLogPixels, times(1)).fireFetchError(503)
-        verify(auditLogPixels, never()).fireUndecryptable(any())
+        assertEquals(503, result.keyFetchFailure?.statusCode)
+        verifyNoInteractions(auditLogPixels)
     }
 
     @Test
-    fun whenKeysFetchIsRateLimitedThenFetchErrorPixelFiredWithKeysStatusCode() = runTest {
+    fun whenKeysFetchIsRateLimitedThenResultHasKeysStatusCode() = runTest {
         whenever(privateKeyProvider.privateKey())
             .thenReturn(AccountInfoPrivateKeyResult.Unavailable(AccountInfoKeyUnavailableReason.RATE_LIMITED, statusCode = 429))
 
-        decoder.decode(listOf(entry("e1")))
+        val result = decoder.decode(listOf(entry("e1")))
 
-        verify(auditLogPixels).fireFetchError(429)
+        assertEquals(429, result.keyFetchFailure?.statusCode)
     }
 
     @Test
-    fun whenKeysFetchGetsNoResponseThenFetchErrorPixelFiredWithoutStatusCode() = runTest {
+    fun whenKeysFetchGetsNoStatusThenResultHasElapsedTimeOfTheKeyFetch() = runTest {
+        whenever(currentTimeProvider.elapsedRealtime()).thenReturn(5_000L, 25_000L)
         whenever(privateKeyProvider.privateKey())
             .thenReturn(AccountInfoPrivateKeyResult.Unavailable(AccountInfoKeyUnavailableReason.KEYS_FETCH_FAILED))
 
-        decoder.decode(listOf(entry("e1")))
+        val result = decoder.decode(listOf(entry("e1")))
 
-        verify(auditLogPixels).fireFetchError(null)
+        assertEquals(AuditLogKeyFetchFailure(statusCode = null, elapsed = Duration.ofSeconds(20)), result.keyFetchFailure)
+    }
+
+    @Test
+    fun whenKeyIsMissingOnServerThenNoKeyFetchFailure() = runTest {
+        whenever(privateKeyProvider.privateKey())
+            .thenReturn(AccountInfoPrivateKeyResult.Unavailable(AccountInfoKeyUnavailableReason.NO_KEY_ON_SERVER))
+
+        val result = decoder.decode(listOf(entry("e1")))
+
+        assertNull(result.keyFetchFailure)
     }
 
     @Test
