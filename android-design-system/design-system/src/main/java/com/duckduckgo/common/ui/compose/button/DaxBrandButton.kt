@@ -64,8 +64,8 @@ import com.duckduckgo.mobile.android.R
  * @param enabled Whether the button is enabled for interaction.
  * @param typography The label typeface.
  * @param leadingIconPainter Optional icon [Painter] displayed before the button text.
- *   When non-null, renders a 16dp ([DaxButtonSize.Small]) or 24dp ([DaxButtonSize.Large])
- *   icon tinted with the button's content color.
+ *   When non-null, renders the icon at the painter's intrinsic size, whatever the button size,
+ *   tinted with the button's content color.
  *   Pass `null` (default) for a text-only button.
  */
 @Composable
@@ -94,6 +94,7 @@ fun DaxBrandButton(
             leadingIconPainter = leadingIconPainter,
             modifier = modifier,
             enabled = enabled,
+            includeFontPadding = false,
         )
     }
 }
@@ -148,8 +149,8 @@ private object DaxBrandButtonDefaults {
     fun dimensions(size: DaxButtonSize): DaxButtonDimensions {
         val standard = DaxButtonDimensions.standard(size)
         return when (size) {
-            DaxButtonSize.Small -> standard.copy(hasFlexibleHeight = true, minHeight = 40.dp, verticalPadding = 6.dp)
-            DaxButtonSize.Large -> standard.copy(hasFlexibleHeight = true, minHeight = 56.dp, verticalPadding = 12.dp)
+            DaxButtonSize.Small -> standard.copy(minHeight = 40.dp, touchInset = 4.dp, verticalPadding = 6.dp)
+            DaxButtonSize.Large -> standard.copy(minHeight = 56.dp, verticalPadding = 12.dp)
         }
     }
 
