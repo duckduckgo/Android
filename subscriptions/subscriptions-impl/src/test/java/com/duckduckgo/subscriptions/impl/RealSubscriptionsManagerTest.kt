@@ -3897,6 +3897,73 @@ class RealSubscriptionsManagerTest {
     }
 
     @Test
+    fun whenRefreshAnswerArrivesAfterActiveSyncThenOldStatusIsDiscarded() = runTest {
+        givenFixedPayment()
+        givenConfirmPurchaseSucceeds()
+        givenV2AccessTokenRefreshSucceeds(newAccessToken = "new access token")
+        val refreshAnswer = givenRefreshAnswerIsDelayed()
+
+        subscriptionsManager.subscriptionStatus.test {
+            assertEquals(INACTIVE, awaitItem())
+            val refresh = launch { subscriptionsManager.refreshSubscriptionData() }
+            advanceUntilIdle()
+            assertEquals(PurchaseSyncResult.SYNCED, subscriptionsManager.syncPurchase("owned_purchase_token"))
+            assertEquals(AUTO_RENEWABLE, awaitItem())
+
+            refreshAnswer.complete(subscriptionResponse(status = "Inactive"))
+            refresh.join()
+
+            expectNoEvents()
+        }
+        assertSubscriptionSynced()
+        verifyNoInteractions(subscriptionPurchaseWideEvent, freeTrialConversionWideEvent)
+    }
+
+    @Test
+    fun whenRefreshStartsAfterActiveSyncThenItsStatusIsStored() = runTest {
+        givenFixedPayment()
+        givenConfirmPurchaseSucceeds()
+        givenV2AccessTokenRefreshSucceeds()
+        subscriptionsManager.syncPurchase("owned_purchase_token")
+        givenSubscriptionSucceedsWithoutEntitlements(status = "Inactive")
+
+        subscriptionsManager.refreshSubscriptionData()
+
+        assertEquals(INACTIVE, authRepository.getStatus())
+    }
+
+    @Test
+    fun whenRefreshAnswerArrivesAfterInactiveSyncThenItsStatusIsStored() = runTest {
+        givenFixedPayment()
+        givenConfirmPurchaseReturnsNotActive()
+        givenV2AccessTokenRefreshSucceeds()
+        val refreshAnswer = givenRefreshAnswerIsDelayed()
+
+        val refresh = launch { subscriptionsManager.refreshSubscriptionData() }
+        advanceUntilIdle()
+        assertEquals(PurchaseSyncResult.SYNCED, subscriptionsManager.syncPurchase("owned_purchase_token"))
+        refreshAnswer.complete(subscriptionResponse(status = "Auto-Renewable"))
+        refresh.join()
+
+        assertEquals(AUTO_RENEWABLE, authRepository.getStatus())
+    }
+
+    @Test
+    fun whenSyncFailsDuringRefreshThenRefreshStatusIsStored() = runTest {
+        givenFixedPayment()
+        givenConfirmPurchaseFails()
+        val refreshAnswer = givenRefreshAnswerIsDelayed()
+
+        val refresh = launch { subscriptionsManager.refreshSubscriptionData() }
+        advanceUntilIdle()
+        assertEquals(PurchaseSyncResult.FAILED, subscriptionsManager.syncPurchase("owned_purchase_token"))
+        refreshAnswer.complete(subscriptionResponse(status = "Auto-Renewable"))
+        refresh.join()
+
+        assertEquals(AUTO_RENEWABLE, authRepository.getStatus())
+    }
+
+    @Test
     fun whenPaymentRecoveredThenSyncedWithoutPurchaseStatePixelsOrWideEvents() = runTest {
         givenFixedPayment()
         givenConfirmPurchaseSucceeds()
@@ -4214,20 +4281,27 @@ class RealSubscriptionsManagerTest {
         backupTokenManager = backupTokenManager,
     )
 
+    private suspend fun givenRefreshAnswerIsDelayed(): CompletableDeferred<SubscriptionResponse> {
+        val answer = CompletableDeferred<SubscriptionResponse>()
+        whenever(subscriptionsService.subscription()).doSuspendableAnswer { answer.await() }
+        return answer
+    }
+
+    private fun subscriptionResponse(status: String) = SubscriptionResponse(
+        productId = MONTHLY_PLAN_US,
+        billingPeriod = "Monthly",
+        platform = "google",
+        status = status,
+        startedAt = 1000000L,
+        expiresOrRenewsAt = 1000000L,
+        activeOffers = listOf(),
+    )
+
     private fun activeConfirmation(): ConfirmationResponse {
-        val subscription = SubscriptionResponse(
-            productId = MONTHLY_PLAN_US,
-            billingPeriod = "Monthly",
-            platform = "google",
-            status = "Auto-Renewable",
-            startedAt = 1000000L,
-            expiresOrRenewsAt = 1000000L,
-            activeOffers = listOf(),
-        )
         return ConfirmationResponse(
             email = "test@duck.com",
             entitlements = listOf(),
-            subscription = subscription,
+            subscription = subscriptionResponse(status = "Auto-Renewable"),
         )
     }
 
