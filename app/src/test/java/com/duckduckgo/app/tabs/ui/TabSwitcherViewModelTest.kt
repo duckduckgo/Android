@@ -50,6 +50,7 @@ import com.duckduckgo.app.tabs.model.TabSwitcherData.UserState.EXISTING
 import com.duckduckgo.app.tabs.model.TabSwitcherData.UserState.NEW
 import com.duckduckgo.app.tabs.store.TabSwitcherDataStore
 import com.duckduckgo.app.tabs.store.TabSwitcherPrefsDataStore
+import com.duckduckgo.app.tabs.ui.TabSwitcherItem.InactiveTabsBanner
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.DuckAiTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.NormalTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.SelectableTab
@@ -86,6 +87,7 @@ import com.duckduckgo.duckchat.api.DuckChatEntryPoint
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
+import com.duckduckgo.inactivetabs.api.InactiveTabsState
 import com.duckduckgo.remote.messaging.api.Action
 import com.duckduckgo.remote.messaging.api.Content
 import com.duckduckgo.remote.messaging.api.RemoteMessage
@@ -3336,6 +3338,76 @@ class TabSwitcherViewModelTest {
         advanceUntilIdle()
 
         verify(mockCommandObserver).onChanged(Command.CloseAndShowUndoMessage(listOf("1")))
+    }
+
+    @Test
+    fun whenThereAreInactiveTabsThenBannerIsBetweenTrackersPanelAndTabs() = runTest {
+        inactiveTabs.givenInactive("2")
+        collectViewState()
+
+        val items = testee.tabSwitcherItems
+        assertTrue(items[0] is TrackersAnimationInfoPanel)
+        assertEquals(InactiveTabsBanner(count = 1, days = 21), items[1])
+        assertEquals(listOf("1", "3"), items.drop(2).map { it.id })
+    }
+
+    @Test
+    fun whenTrackersPanelIsHiddenThenInactiveTabsBannerStillShows() = runTest {
+        whenever(mockTabSwitcherPrefsDataStore.isTrackersAnimationInfoTileHidden()).thenReturn(flowOf(true))
+        inactiveTabs.givenInactive("2")
+        initializeViewModel()
+        collectViewState()
+
+        assertEquals(InactiveTabsBanner(count = 1, days = 21), testee.tabSwitcherItems.first())
+    }
+
+    @Test
+    fun whenNoTabsAreInactiveThenBannerIsNotShown() = runTest {
+        collectViewState()
+
+        listOf(InactiveTabsState.Unavailable, InactiveTabsState.NeverMove, InactiveTabsState.MoveAfter(21, emptySet())).forEach { state ->
+            inactiveTabs.state.value = state
+            advanceUntilIdle()
+
+            assertEquals(listOf("1", "2", "3"), testee.tabs.map { it.id })
+            assertFalse("$state", testee.tabSwitcherItems.any { it is InactiveTabsBanner })
+        }
+    }
+
+    @Test
+    fun whenSelectingTabsThenInactiveTabsBannerIsNotShown() = runTest {
+        inactiveTabs.givenInactive("2")
+        collectViewState()
+
+        testee.onSelectionModeRequested()
+        advanceUntilIdle()
+
+        assertFalse(testee.tabSwitcherItems.any { it is InactiveTabsBanner })
+    }
+
+    @Test
+    fun whenInFireModeThenInactiveTabsBannerIsNotShown() = runTest {
+        whenever(mockTabRepositoryProvider.forMode(BrowserMode.FIRE)).thenReturn(mockFireTabRepository)
+        whenever(mockFireTabRepository.flowTabs).thenReturn(flowOf(listOf(TabEntity("fire", position = 0))))
+        whenever(mockFireTabRepository.flowSelectedTab).thenReturn(flowOf(null))
+        whenever(mockFireTabRepository.tabSwitcherData).thenReturn(flowOf(tabSwitcherData))
+        inactiveTabs.givenInactive("2")
+        currentModeFlow.value = BrowserMode.FIRE
+        initializeViewModel()
+        collectViewState()
+
+        assertEquals(listOf("fire"), testee.tabSwitcherItems.map { it.id })
+    }
+
+    @Test
+    fun whenNumberOfInactiveTabsChangesThenBannerFollows() = runTest {
+        inactiveTabs.givenInactive("2")
+        collectViewState()
+
+        inactiveTabs.givenInactive("2", "3")
+        advanceUntilIdle()
+
+        assertEquals(2, testee.tabSwitcherItems.filterIsInstance<InactiveTabsBanner>().single().count)
     }
 
     @Test

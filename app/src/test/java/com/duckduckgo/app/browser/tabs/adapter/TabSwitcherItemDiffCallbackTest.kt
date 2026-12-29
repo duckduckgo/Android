@@ -18,6 +18,7 @@ package com.duckduckgo.app.browser.tabs.adapter
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.app.tabs.model.TabEntity
+import com.duckduckgo.app.tabs.ui.TabSwitcherItem.InactiveTabsBanner
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.DuckAiTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.NormalTab
 import com.duckduckgo.browser.ui.tabs.card.TabCardDiffKeys.DIFF_KEY_TITLE
@@ -84,6 +85,21 @@ class TabSwitcherItemDiffCallbackTest {
     @Test
     fun `when rich duck ai card turns off then no payload so the view type can change`() {
         assertNull(callback.getChangePayload(duckAiTab(isRichDuckAiCard = true), duckAiTab(isRichDuckAiCard = false)))
+    }
+
+    @Test
+    fun `when inactive tabs banner is unchanged then contents are the same`() {
+        assertTrue(callback.areContentsTheSame(InactiveTabsBanner(count = 2, days = 21), InactiveTabsBanner(count = 2, days = 21)))
+    }
+
+    @Test
+    fun `when inactive tabs banner count changes then the same item is fully rebound`() {
+        val old = InactiveTabsBanner(count = 2, days = 21)
+        val new = InactiveTabsBanner(count = 3, days = 21)
+
+        assertTrue(callback.areItemsTheSame(old, new))
+        assertFalse(callback.areContentsTheSame(old, new))
+        assertNull(callback.getChangePayload(old, new))
     }
 
     private fun duckAiTab(isRichDuckAiCard: Boolean) = DuckAiTab(

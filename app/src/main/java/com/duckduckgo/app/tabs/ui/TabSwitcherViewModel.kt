@@ -43,6 +43,7 @@ import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType.GRID
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType.LIST
 import com.duckduckgo.app.tabs.store.TabSwitcherDataStore
+import com.duckduckgo.app.tabs.ui.TabSwitcherItem.InactiveTabsBanner
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.DuckAiTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.NormalTab
@@ -79,6 +80,7 @@ import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.DuckChatEntryPoint
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName
 import com.duckduckgo.inactivetabs.api.InactiveTabs
+import com.duckduckgo.inactivetabs.api.InactiveTabsState
 import com.duckduckgo.remote.messaging.api.RemoteMessageModel
 import com.duckduckgo.savedsites.api.SavedSitesRepository
 import com.duckduckgo.savedsites.api.models.SavedSite.Bookmark
@@ -216,7 +218,7 @@ class TabSwitcherViewModel @Inject constructor(
             val tabEntities = allTabs.withoutInactive(inactiveTabsState)
             val tabIds = tabEntities.mapTo(mutableSetOf()) { it.tabId }
             TabItems.Loaded(
-                items = getTabItems(tabEntities, activeTab, isAnimationTileDismissed, mode, browserMode, layoutType),
+                items = getTabItems(tabEntities, activeTab, isAnimationTileDismissed, mode, browserMode, layoutType, inactiveTabsState),
                 tabPositions = allTabs.indices.filter { allTabs[it].tabId in tabIds },
             )
         }
@@ -900,6 +902,7 @@ class TabSwitcherViewModel @Inject constructor(
         mode: Mode,
         browserMode: BrowserMode,
         layoutType: LayoutType,
+        inactiveTabsState: InactiveTabsState,
     ): List<TabSwitcherItem> {
         val duckAiTabIds = tabEntities.filter { it.isDuckAi() }.map { it.tabId }.toSet()
         // Each rich card resolves its own content, so building the list never waits on chat storage.
@@ -929,13 +932,20 @@ class TabSwitcherViewModel @Inject constructor(
             }
         }
 
-        return if (!isTrackersAnimationInfoPanelHidden && browserMode != BrowserMode.FIRE) {
-            val trackerCountForLast7Days = webTrackersBlockedHistory.trackerCountForLast7Days()
-            listOf(TrackersAnimationInfoPanel(trackerCountForLast7Days)) + tabs
+        if (browserMode == BrowserMode.FIRE) return tabs
+
+        val trackersPanel = if (isTrackersAnimationInfoPanelHidden) {
+            null
         } else {
-            tabs
+            TrackersAnimationInfoPanel(webTrackersBlockedHistory.trackerCountForLast7Days())
         }
+        return listOfNotNull(trackersPanel, inactiveTabsState.toBanner()) + tabs
     }
+
+    private fun InactiveTabsState.toBanner(): InactiveTabsBanner? =
+        (this as? InactiveTabsState.MoveAfter)
+            ?.takeIf { it.inactiveTabIds.isNotEmpty() }
+            ?.let { InactiveTabsBanner(count = it.inactiveTabIds.size, days = it.days) }
 
     private fun TabEntity.isDuckAi(): Boolean {
         val uri = url?.toUri() ?: return false

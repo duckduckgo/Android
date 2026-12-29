@@ -34,6 +34,7 @@ import androidx.recyclerview.widget.RecyclerView.ViewHolder
 import com.bumptech.glide.Glide
 import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.browser.databinding.ItemTabSwitcherAnimationInfoPanelBinding
+import com.duckduckgo.app.browser.databinding.ItemTabSwitcherInactiveTabsBannerBinding
 import com.duckduckgo.app.browser.favicon.FaviconManager
 import com.duckduckgo.app.browser.tabpreview.WebViewPreviewPersister
 import com.duckduckgo.app.browser.tabs.adapter.TabSwitcherItemDiffCallback
@@ -45,6 +46,7 @@ import com.duckduckgo.app.tabs.model.isAboutBlank
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.DUCK_AI_GRID
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.DUCK_AI_LIST
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.GRID_TAB
+import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.INACTIVE_TABS_BANNER
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.LIST_TAB
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.RICH_DUCK_AI_GRID
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.SELECTABLE_DUCK_AI_GRID
@@ -141,6 +143,9 @@ class TabSwitcherAdapter(
                 }
                 TabSwitcherViewHolder.TrackerAnimationInfoPanelViewHolder(binding)
             }
+            INACTIVE_TABS_BANNER -> {
+                TabSwitcherViewHolder.InactiveTabsBannerViewHolder(ItemTabSwitcherInactiveTabsBannerBinding.inflate(inflater, parent, false))
+            }
             else -> throw IllegalArgumentException("Unknown viewType: $viewType")
         }
     }
@@ -164,6 +169,7 @@ class TabSwitcherAdapter(
                 LIST -> LIST_TAB
             }
             is TabSwitcherItem.TrackersAnimationInfoPanel -> TRACKER_ANIMATION_TILE_INFO_PANEL
+            is TabSwitcherItem.InactiveTabsBanner -> INACTIVE_TABS_BANNER
         }
 
     override fun getItemCount(): Int = differ.currentList.size
@@ -194,6 +200,9 @@ class TabSwitcherAdapter(
                 holder.binding.root.setOnClickListener {
                     onAnimationTileCloseClickListener?.invoke()
                 }
+            }
+            is TabSwitcherViewHolder.InactiveTabsBannerViewHolder -> {
+                holder.bind(differ.currentList[position] as TabSwitcherItem.InactiveTabsBanner)
             }
             else -> throw IllegalArgumentException("Unknown ViewHolder type: $holder")
         }
@@ -279,7 +288,7 @@ class TabSwitcherAdapter(
                 payloads.forEach { tabCardBinder.update(holder, card, it as Bundle) }
             }
             is TabSwitcherViewHolder.RichDuckAiGridViewHolder -> bindRichDuckAiGridTab(holder, differ.currentList[position] as Tab)
-            is TabSwitcherViewHolder.TrackerAnimationInfoPanelViewHolder -> {
+            is TabSwitcherViewHolder.TrackerAnimationInfoPanelViewHolder, is TabSwitcherViewHolder.InactiveTabsBannerViewHolder -> {
                 for (payload in payloads) {
                     val bundle = payload as Bundle
                     holder.itemView.alpha = bundle.getFloat(DIFF_ALPHA, ANIMATED_TILE_DEFAULT_ALPHA)
@@ -359,15 +368,11 @@ class TabSwitcherAdapter(
         }
     }
 
-    private fun updateAnimatedTileAlpha(alpha: Float) {
-        val animatedTilePosition = differ.currentList.indexOfFirst { it is TabSwitcherItem.TrackersAnimationInfoPanel }
-        if (animatedTilePosition != -1) {
-            notifyItemChanged(
-                animatedTilePosition,
-                Bundle().apply {
-                    putFloat(DIFF_ALPHA, alpha)
-                },
-            )
+    private fun updateHeaderAlpha(alpha: Float) {
+        differ.currentList.forEachIndexed { position, item ->
+            if (item !is Tab) {
+                notifyItemChanged(position, Bundle().apply { putFloat(DIFF_ALPHA, alpha) })
+            }
         }
     }
 
@@ -383,12 +388,12 @@ class TabSwitcherAdapter(
 
     fun onDraggingStarted() {
         isDragging = true
-        updateAnimatedTileAlpha(ANIMATED_TILE_NO_REPLACE_ALPHA)
+        updateHeaderAlpha(ANIMATED_TILE_NO_REPLACE_ALPHA)
     }
 
     fun onDraggingFinished() {
         isDragging = false
-        updateAnimatedTileAlpha(ANIMATED_TILE_DEFAULT_ALPHA)
+        updateHeaderAlpha(ANIMATED_TILE_DEFAULT_ALPHA)
     }
 
     fun onTabMoved(from: Int, to: Int) {
@@ -417,11 +422,22 @@ class TabSwitcherAdapter(
             const val SELECTABLE_DUCK_AI_LIST = 6
             const val RICH_DUCK_AI_GRID = 7
             const val SELECTABLE_RICH_DUCK_AI_GRID = 8
+            const val INACTIVE_TABS_BANNER = 9
         }
 
         data class TrackerAnimationInfoPanelViewHolder(
             val binding: ItemTabSwitcherAnimationInfoPanelBinding,
         ) : TabSwitcherViewHolder(binding.root)
+
+        class InactiveTabsBannerViewHolder(
+            private val binding: ItemTabSwitcherInactiveTabsBannerBinding,
+        ) : TabSwitcherViewHolder(binding.root) {
+            fun bind(banner: TabSwitcherItem.InactiveTabsBanner) {
+                val resources = binding.root.resources
+                binding.inactiveTabsTitle.text = resources.getQuantityString(R.plurals.inactiveTabsBannerTitle, banner.count, banner.count)
+                binding.inactiveTabsSubtitle.text = resources.getString(R.string.inactiveTabsBannerSubtitle, banner.days)
+            }
+        }
 
         class RichDuckAiGridViewHolder(
             val item: DuckAiTabGridItemView,

@@ -35,11 +35,14 @@ import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType.LIST
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.DUCK_AI_GRID
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.DUCK_AI_LIST
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.GRID_TAB
+import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.INACTIVE_TABS_BANNER
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.LIST_TAB
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.RICH_DUCK_AI_GRID
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.SELECTABLE_DUCK_AI_GRID
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.SELECTABLE_DUCK_AI_LIST
 import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Companion.SELECTABLE_RICH_DUCK_AI_GRID
+import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.InactiveTabsBannerViewHolder
+import com.duckduckgo.app.tabs.ui.TabSwitcherItem.InactiveTabsBanner
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.DuckAiTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.NormalTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.SelectableTab
@@ -54,6 +57,7 @@ import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemRenderer
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemState
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Rule
@@ -338,6 +342,33 @@ class TabSwitcherAdapterTest {
         adapter.setPreviewHidden("1", hidden = false)
         adapter.onBindViewHolder(holder, 0)
         assertEquals(1f, holder.tabPreview!!.alpha)
+    }
+
+    @Test
+    fun whenInactiveTabsBannerThenItHasItsOwnViewTypeInBothLayouts() {
+        adapter.updateData(listOf(InactiveTabsBanner(count = 2, days = 21)))
+
+        adapter.onLayoutTypeChanged(GRID)
+        assertEquals(INACTIVE_TABS_BANNER, adapter.getItemViewType(0))
+        adapter.onLayoutTypeChanged(LIST)
+        assertEquals(INACTIVE_TABS_BANNER, adapter.getItemViewType(0))
+    }
+
+    @Test
+    fun whenInactiveTabsBannerTouchedThenItCanNotBeDraggedOrSwiped() {
+        val touchHelper = TabTouchHelper(
+            numberGridColumns = 2,
+            touchSlop = 0,
+            onTabSwiped = {},
+            onTabMoved = { _, _ -> },
+            onTabDraggingStarted = {},
+            onTabLongPressed = { false },
+            onTabDragged = {},
+            onTabDraggingFinished = {},
+        )
+
+        assertEquals(0, touchHelper.getMovementFlags(mock(), mock<InactiveTabsBannerViewHolder>()))
+        assertNotEquals(0, touchHelper.getMovementFlags(mock(), mock<TabCardViewHolder>()))
     }
 
     private fun boundGridCard(before: () -> Unit): TabCardViewHolder {
