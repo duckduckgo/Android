@@ -47,12 +47,6 @@ abstract class TabsDao {
     @Query("select * from tabs where deletable is 0 order by position")
     abstract fun liveTabs(): LiveData<List<TabEntity>>
 
-    @Query(
-        "select * from tabs where deletable is 0" +
-            " and not exists (select 1 from tab_selection where tab_selection.tabId = tabs.tabId) order by position",
-    )
-    abstract fun flowUnselectedTabs(): Flow<List<TabEntity>>
-
     @Query("select * from tabs where deletable is 1 order by position")
     abstract fun flowDeletableTabs(): Flow<List<TabEntity>>
 

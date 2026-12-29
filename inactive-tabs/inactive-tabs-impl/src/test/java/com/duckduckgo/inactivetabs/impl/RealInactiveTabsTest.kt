@@ -17,8 +17,8 @@
 package com.duckduckgo.inactivetabs.impl
 
 import app.cash.turbine.test
-import com.duckduckgo.app.tabs.db.TabsDao
 import com.duckduckgo.app.tabs.model.TabEntity
+import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.feature.toggles.api.Toggle.State
@@ -26,8 +26,6 @@ import com.duckduckgo.inactivetabs.api.InactiveTabsState
 import com.duckduckgo.inactivetabs.api.InactiveTabsState.MoveAfter
 import com.duckduckgo.inactivetabs.api.InactiveTabsState.NeverMove
 import com.duckduckgo.inactivetabs.api.InactiveTabsState.Unavailable
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -36,7 +34,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verifyNoInteractions
 import java.time.LocalDateTime
@@ -73,20 +70,27 @@ class RealInactiveTabsTest {
     }
 
     @Test
+    fun whenSelectedTabIsOldThenOnlyTheOtherOldTabsAreInactive() = runTest {
+        val repository = FakeTabRepository(listOf(tab("a", OLD), tab("b", OLD), tab("c", now)), storedSelectedTabId = "a")
+
+        assertEquals(moveAfter21Days("b"), testee(repository).state.first())
+    }
+
+    @Test
     fun whenFeatureIsDisabledThenStateIsUnavailableAndTabsAreNotRead() = runTest {
         setFeatureEnabled(false)
-        val tabsDao: TabsDao = mock()
+        val repository: TabRepository = mock()
 
-        assertEquals(Unavailable, testee(tabsDao).state.first())
+        assertEquals(Unavailable, testee(repository).state.first())
 
-        verifyNoInteractions(tabsDao)
+        verifyNoInteractions(repository)
     }
 
     @Test
     fun whenFeatureIsDisabledAndIoIsBusyThenStateDoesNotWait() = runTest {
         setFeatureEnabled(false)
 
-        testee(tabsDao(), BusyIoDispatcherProvider()).state.test {
+        testee(FakeTabRepository(), BusyIoDispatcherProvider()).state.test {
             assertEquals(Unavailable, awaitItem())
         }
     }
@@ -94,16 +98,16 @@ class RealInactiveTabsTest {
     @Test
     fun whenThresholdIsNeverThenStateIsNeverMoveAndTabsAreNotRead() = runTest {
         settingsStore.setThreshold(InactiveTabsThreshold.NEVER)
-        val tabsDao: TabsDao = mock()
+        val repository: TabRepository = mock()
 
-        assertEquals(NeverMove, testee(tabsDao).state.first())
+        assertEquals(NeverMove, testee(repository).state.first())
 
-        verifyNoInteractions(tabsDao)
+        verifyNoInteractions(repository)
     }
 
     @Test
     fun whenThresholdChangesThenItAppliesImmediately() = runTest {
-        testee(tabsDao(tab("a", now.minusDays(10)))).state.test {
+        testee(FakeTabRepository(listOf(tab("a", now.minusDays(10))))).state.test {
             assertEquals(moveAfter21Days(), awaitItem())
 
             settingsStore.setThreshold(InactiveTabsThreshold.SEVEN_DAYS)
@@ -116,7 +120,7 @@ class RealInactiveTabsTest {
 
     @Test
     fun whenFeatureIsTurnedOffAndOnThenItAppliesImmediately() = runTest {
-        testee(tabsDao(tab("a", OLD))).state.test {
+        testee(FakeTabRepository(listOf(tab("a", OLD)))).state.test {
             assertEquals(moveAfter21Days("a"), awaitItem())
 
             setFeatureEnabled(false)
@@ -129,7 +133,7 @@ class RealInactiveTabsTest {
 
     @Test
     fun whenAppComesToTheForegroundLaterThenTabBecomesInactive() = runTest {
-        testee(tabsDao(tab("a", now.minusDays(20)))).state.test {
+        testee(FakeTabRepository(listOf(tab("a", now.minusDays(20))))).state.test {
             assertEquals(moveAfter21Days(), awaitItem())
 
             timeProvider.now = now.plusDays(2)
@@ -142,7 +146,7 @@ class RealInactiveTabsTest {
 
     @Test
     fun whenAnotherSubscriberArrivesLaterThenTheTimeIsReadAgain() = runTest {
-        val testee = testee(tabsDao(tab("a", now.minusDays(20))))
+        val testee = testee(FakeTabRepository(listOf(tab("a", now.minusDays(20)))))
         testee.state.test {
             assertEquals(moveAfter21Days(), awaitItem())
             timeProvider.now = now.plusDays(2)
@@ -157,18 +161,54 @@ class RealInactiveTabsTest {
 
     @Test
     fun whenAllSubscribersLeftThenTheNextOneDoesNotGetTheOldState() = runTest {
-        val tabs = MutableStateFlow(listOf(tab("a", OLD)))
-        val testee = testee(tabsDao(tabs))
+        val repository = FakeTabRepository(listOf(tab("a", OLD)))
+        val testee = testee(repository)
         assertEquals(moveAfter21Days("a"), testee.state.first())
 
-        tabs.value = listOf(tab("a", now))
+        repository.storedTabs = listOf(tab("a", now))
+        repository.emitTabs()
 
         assertEquals(moveAfter21Days(), testee.state.first())
     }
 
     @Test
+    fun whenSelectionIsEmittedBeforeTheRefreshedListThenTheTabJustLeftIsNeverInactive() = runTest {
+        val repository = FakeTabRepository(listOf(tab("left", OLD), tab("next", now)), storedSelectedTabId = "left")
+        testee(repository).state.test {
+            assertEquals(moveAfter21Days(), awaitItem())
+
+            repository.storedTabs = listOf(tab("left", now), tab("next", now))
+            repository.storedSelectedTabId = "next"
+            repository.emitSelectedTab()
+            expectNoEvents()
+
+            repository.emitTabs()
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun whenAnOldTabIsSelectedJustBeforeTheTabsAreReadThenItIsNotInactive() = runTest {
+        val repository = FakeTabRepository(listOf(tab("left", OLD), tab("next", OLD)), storedSelectedTabId = "left")
+        repository.beforeTabsAreRead = {
+            repository.storedTabs = listOf(tab("left", now), tab("next", OLD))
+            repository.storedSelectedTabId = "next"
+        }
+
+        assertEquals(moveAfter21Days(), testee(repository).state.first())
+    }
+
+    @Test
+    fun whenAnOldTabIsSelectedJustAfterTheTabsAreReadThenNeitherTabIsInactive() = runTest {
+        val repository = FakeTabRepository(listOf(tab("left", OLD), tab("next", OLD)), storedSelectedTabId = "left")
+        repository.afterTabsAreRead = { repository.storedSelectedTabId = "next" }
+
+        assertEquals(moveAfter21Days(), testee(repository).state.first())
+    }
+
+    @Test
     fun whenThereAreInactiveTabsAndTheTipWasNotShownThenItShouldShowUntilShown() = runTest {
-        val testee = testee(tabsDao(tab("a", OLD)))
+        val testee = testee(FakeTabRepository(listOf(tab("a", OLD))))
         testee.shouldShowFirstTimeTip.test {
             assertTrue(awaitItem())
 
@@ -181,21 +221,17 @@ class RealInactiveTabsTest {
 
     @Test
     fun whenThereAreNoInactiveTabsThenTipShouldNotShow() = runTest {
-        assertFalse(testee(tabsDao(tab("a", now))).shouldShowFirstTimeTip.first())
+        assertFalse(testee(FakeTabRepository(listOf(tab("a", now)))).shouldShowFirstTimeTip.first())
     }
 
     @Test
     fun whenFeatureIsDisabledThenTipShouldNotShow() = runTest {
         setFeatureEnabled(false)
 
-        assertFalse(testee(tabsDao(tab("a", OLD))).shouldShowFirstTimeTip.first())
+        assertFalse(testee(FakeTabRepository(listOf(tab("a", OLD)))).shouldShowFirstTimeTip.first())
     }
 
-    private suspend fun stateOf(vararg tabs: TabEntity): InactiveTabsState = testee(tabsDao(*tabs)).state.first()
-
-    private fun tabsDao(vararg unselectedTabs: TabEntity): TabsDao = tabsDao(MutableStateFlow(unselectedTabs.toList()))
-
-    private fun tabsDao(unselectedTabs: Flow<List<TabEntity>>): TabsDao = mock { on { flowUnselectedTabs() } doReturn unselectedTabs }
+    private suspend fun stateOf(vararg tabs: TabEntity): InactiveTabsState = testee(FakeTabRepository(tabs.toList())).state.first()
 
     private fun moveAfter21Days(vararg inactiveTabIds: String) = MoveAfter(days = 21, inactiveTabIds = inactiveTabIds.toSet())
 
@@ -203,8 +239,8 @@ class RealInactiveTabsTest {
 
     private fun setFeatureEnabled(isEnabled: Boolean) = feature.self().setRawStoredState(State(enable = isEnabled))
 
-    private fun testee(tabsDao: TabsDao, dispatchers: DispatcherProvider = coroutineRule.testDispatcherProvider) = RealInactiveTabs(
-        tabsDao = tabsDao,
+    private fun testee(repository: TabRepository, dispatchers: DispatcherProvider = coroutineRule.testDispatcherProvider) = RealInactiveTabs(
+        tabRepository = repository,
         feature = feature,
         settingsStore = settingsStore,
         clock = clock,

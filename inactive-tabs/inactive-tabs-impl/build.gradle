@@ -27,7 +27,6 @@ android {
 }
 
 dependencies {
-    implementation project(':app-database')
     implementation project(':browser-api')
     implementation project(':browser-mode-api')
     implementation project(':codegen-annotations')

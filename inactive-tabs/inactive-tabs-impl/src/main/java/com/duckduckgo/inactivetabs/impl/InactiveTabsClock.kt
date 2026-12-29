@@ -32,7 +32,7 @@ import javax.inject.Inject
 /**
  * The time tabs are compared against. It moves only when the app comes to the foreground or on [refresh].
  *
- * Kept apart from [RealInactiveTabs] because lifecycle observers are created at app start, which would open the tabs database too.
+ * Kept apart from [RealInactiveTabs] because lifecycle observers are created at app start, which would create the tab repository too.
  */
 @SingleIn(AppScope::class)
 @ContributesIntoSet(AppScope::class, binding = binding<MainProcessLifecycleObserver>())

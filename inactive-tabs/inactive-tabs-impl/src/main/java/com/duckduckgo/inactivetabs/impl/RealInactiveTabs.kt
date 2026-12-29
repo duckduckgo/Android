@@ -17,7 +17,7 @@
 package com.duckduckgo.inactivetabs.impl
 
 import com.duckduckgo.app.di.AppCoroutineScope
-import com.duckduckgo.app.tabs.db.TabsDao
+import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browsermode.api.RegularMode
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
@@ -31,6 +31,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
@@ -40,13 +41,14 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.shareIn
+import java.time.LocalDateTime
 import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 class RealInactiveTabs @Inject constructor(
-    @RegularMode private val tabsDao: TabsDao,
+    @RegularMode private val tabRepository: TabRepository,
     private val feature: InactiveTabsFeature,
     private val settingsStore: InactiveTabsSettingsStore,
     private val clock: InactiveTabsClock,
@@ -84,10 +86,20 @@ class RealInactiveTabs @Inject constructor(
         }
     }
 
-    // One query reads the tabs and the selection together, so a tab that was just selected can't look unselected and unused.
+    // The two repository flows query on their own, so they can briefly disagree. They only say when to look, and what counts is read again.
     private fun inactiveTabIds(threshold: InactiveTabsThreshold): Flow<Set<String>> =
-        combine(tabsDao.flowUnselectedTabs(), clock.now) { tabs, now ->
-            val cutoff = threshold.cutoff(now) ?: return@combine emptySet()
-            tabs.filter { it.lastAccessTime?.isBefore(cutoff) == true }.mapTo(mutableSetOf()) { it.tabId }
-        }
+        combine(tabRepository.flowTabs, tabRepository.flowSelectedTab, clock.now) { _, _, now -> now }
+            .conflate()
+            .map { now -> readInactiveTabIds(threshold.cutoff(now)) }
+
+    private suspend fun readInactiveTabIds(cutoff: LocalDateTime?): Set<String> {
+        if (cutoff == null) return emptySet()
+        // The selection can move while the tabs are read, so a tab selected before or after the read doesn't count as inactive.
+        val selectedBefore = tabRepository.getSelectedTab()?.tabId
+        val tabs = tabRepository.getTabs()
+        val selectedAfter = tabRepository.getSelectedTab()?.tabId
+        return tabs
+            .filter { it.tabId != selectedBefore && it.tabId != selectedAfter && it.lastAccessTime?.isBefore(cutoff) == true }
+            .mapTo(mutableSetOf()) { it.tabId }
+    }
 }
