@@ -17,6 +17,7 @@
 package com.duckduckgo.app.onboarding.store
 
 import android.content.Context
+import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.onboarding.ui.page.welcome.DownloadReasonSelection
 import com.duckduckgo.common.test.api.InMemorySharedPreferences
 import com.duckduckgo.data.store.api.SharedPreferencesProvider
@@ -36,9 +37,22 @@ class OnboardingStoreImplTest {
         on { getSharedPreferences(any(), any(), any()) } doReturn fakePreferences
     }
 
+    private val context: Context = mock {
+        on { getString(R.string.onboardingSitesDaxDialogOption4) } doReturn "Surprise me!"
+    }
+    private val siteSuggestionsProvider: OnboardingSiteSuggestionsProvider = mock {
+        on { getSiteSuggestions() } doReturn SiteSuggestions(
+            sports = "sports.fr",
+            news = "news.fr",
+            shopping = "shopping.fr",
+            surpriseMe = "surprise.fr",
+        )
+    }
+
     private val testee = OnboardingStoreImpl(
-        context = mock<Context>(),
+        context = context,
         sharedPreferencesProvider = sharedPreferencesProvider,
+        siteSuggestionsProvider = siteSuggestionsProvider,
     )
 
     @Test
@@ -99,5 +113,13 @@ class OnboardingStoreImplTest {
         testee.setTriedDuckAi()
 
         assertTrue(testee.getTriedDuckAi())
+    }
+
+    @Test
+    fun `when getting sites options then provider sites are mapped in order`() {
+        val options = testee.getSitesOptions()
+
+        assertEquals(listOf("sports.fr", "news.fr", "shopping.fr", "surprise.fr"), options.map { it.link })
+        assertEquals(listOf("sports.fr", "news.fr", "shopping.fr", "Surprise me!"), options.map { it.optionText })
     }
 }
