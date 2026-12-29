@@ -359,16 +359,24 @@ class TabSwitcherViewModel @Inject constructor(
                 selectTab(tabId)
             }
         } else {
-            if (viewState.value.tabSwitcherItems.find { it.id == tabId } is DuckAiTab) {
+            val tappedTab = viewState.value.tabSwitcherItems.find { it.id == tabId }
+            if (tappedTab is DuckAiTab) {
                 duckChat.reportDuckChatEntry(DuckChatEntryPoint.TAB_SWITCHER_EXISTING_CHAT, opensNewTab = false, hasPrompt = false)
                 pixel.fire(DuckChatPixelName.DUCK_CHAT_TAB_SWITCHER_SWITCH_TO_AI_TAB_COUNT)
                 pixel.fire(DuckChatPixelName.DUCK_CHAT_TAB_SWITCHER_SWITCH_TO_AI_TAB_DAILY, type = Daily())
             }
             tabRepository.select(tabId)
             command.value = Command.CloseAndSelectTab(tabId)
+            val tappedTabParams = when (tappedTab) {
+                is DuckAiTab -> SwitchedTabType.DUCK_AI to tappedTab.isActive
+                is NormalTab -> (if (tappedTab.isNewTabPage) SwitchedTabType.BLANK else SwitchedTabType.WEB) to tappedTab.isActive
+                else -> null
+            }?.let { (type, isActive) ->
+                mapOf(PIXEL_PARAM_TAB_TYPE to type.pixelValue, PIXEL_PARAM_IS_ACTIVE_TAB to isActive.toString())
+            }.orEmpty()
             pixel.fire(
                 AppPixelName.TAB_MANAGER_SWITCH_TABS,
-                mapOf(Pixel.PixelParameter.BROWSER_MODE to currentMode.value.name.lowercase()),
+                mapOf(Pixel.PixelParameter.BROWSER_MODE to currentMode.value.name.lowercase()) + tappedTabParams,
             )
         }
     }
@@ -1063,3 +1071,12 @@ class TabSwitcherViewModel @Inject constructor(
         }
     }
 }
+
+private enum class SwitchedTabType(val pixelValue: String) {
+    BLANK("blank"),
+    DUCK_AI("duck_ai"),
+    WEB("web"),
+}
+
+private const val PIXEL_PARAM_TAB_TYPE = "tab_type"
+private const val PIXEL_PARAM_IS_ACTIVE_TAB = "is_active_tab"

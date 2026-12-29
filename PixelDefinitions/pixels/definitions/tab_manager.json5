@@ -30,6 +30,27 @@
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
     },
+    "m_tab_manager_switch_tabs": {
+        "description": "User taps an existing tab in the tab switcher in normal mode (not selection mode), including the currently active one, and the switcher closes on that tab. Reports the kind of tab tapped and whether it was already active",
+        "owners": ["malmstein"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            "appVersion",
+            "browserMode",
+            {
+                "key": "tab_type",
+                "type": "string",
+                "description": "Kind of tab the user tapped: a blank New Tab page, a Duck.ai tab, or any other web page",
+                "enum": ["blank", "duck_ai", "web"]
+            },
+            {
+                "key": "is_active_tab",
+                "type": "boolean",
+                "description": "Whether the tapped tab was already the active tab"
+            }
+        ]
+    },
     "m_tab_manager_close_ai_tab": {
         "description": "User closes a single Duck.ai tab from the tab switcher via the close button or swipe; tracks AI tab lifecycle. Mirrors the iOS pixel of the same name",
         "owners": ["karlenDimla"],
