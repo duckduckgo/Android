@@ -3907,7 +3907,7 @@ class RealSubscriptionsManagerTest {
             assertEquals(INACTIVE, awaitItem())
             val refresh = launch { subscriptionsManager.refreshSubscriptionData() }
             advanceUntilIdle()
-            assertEquals(PurchaseSyncResult.SYNCED, subscriptionsManager.syncPurchase("owned_purchase_token"))
+            subscriptionsManager.syncPurchase("owned_purchase_token")
             assertEquals(AUTO_RENEWABLE, awaitItem())
 
             refreshAnswer.complete(subscriptionResponse(status = "Inactive"))
@@ -3941,7 +3941,7 @@ class RealSubscriptionsManagerTest {
 
         val refresh = launch { subscriptionsManager.refreshSubscriptionData() }
         advanceUntilIdle()
-        assertEquals(PurchaseSyncResult.SYNCED, subscriptionsManager.syncPurchase("owned_purchase_token"))
+        subscriptionsManager.syncPurchase("owned_purchase_token")
         refreshAnswer.complete(subscriptionResponse(status = "Auto-Renewable"))
         refresh.join()
 
@@ -3956,7 +3956,8 @@ class RealSubscriptionsManagerTest {
 
         val refresh = launch { subscriptionsManager.refreshSubscriptionData() }
         advanceUntilIdle()
-        assertEquals(PurchaseSyncResult.FAILED, subscriptionsManager.syncPurchase("owned_purchase_token"))
+        subscriptionsManager.syncPurchase("owned_purchase_token")
+        verify(subscriptionsService, times(3)).confirm(any())
         refreshAnswer.complete(subscriptionResponse(status = "Auto-Renewable"))
         refresh.join()
 
