@@ -35,8 +35,10 @@ import com.duckduckgo.duckchat.api.DuckChatHistoryParams
 import com.duckduckgo.duckchat.api.DuckChatHistorySource
 import com.duckduckgo.duckchat.impl.DuckChatInternal
 import com.duckduckgo.duckchat.impl.R
+import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelPageType
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.LimitsHandler
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import dev.zacsweers.metro.ContributesBinding
@@ -53,6 +55,7 @@ class RealDuckChatContextual @Inject constructor(
     private val globalActivityStarter: GlobalActivityStarter,
     private val textSelectionRepository: TextSelectionRepository,
     private val pendingImages: ContextualPendingImages,
+    private val limitsHandler: LimitsHandler,
 ) : DuckChatContextual {
 
     override suspend fun launch(
@@ -78,6 +81,8 @@ class RealDuckChatContextual @Inject constructor(
             showChatSurface()
             return
         }
+        // Anything shown from here starts a new sheet chat, so the old chat's attachments must not count in the entry dialog.
+        limitsHandler.reset(ChatStateStore.contextualKey(sourceTabId))
         if (hasPendingImage || textSelectionRepository.selections(sourceTabId).value.isNotEmpty()) {
             showEntryDialog(anchor, sourceTabId, askAboutPage = false, showChatSurface)
             return

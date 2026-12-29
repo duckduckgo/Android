@@ -61,6 +61,7 @@ import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper.Companion.METHOD
 import com.duckduckgo.duckchat.impl.history.OpenChatRequest
 import com.duckduckgo.duckchat.impl.history.OpenChatRequestStore
 import com.duckduckgo.duckchat.impl.localmodels.LocalModelJsBridge
+import com.duckduckgo.duckchat.impl.models.AIChatAttachmentUsage
 import com.duckduckgo.duckchat.impl.models.UserDefaultModelRepository
 import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintsUsage
@@ -3081,6 +3082,7 @@ class RealDuckChatJSHelperTest {
         )
 
         verify(mockDuckAiSessionCallback).onNewChatCreated("tab-1")
+        verify(mockLimitsHandler).reset("tab-1")
     }
 
     @Test
@@ -3097,6 +3099,7 @@ class RealDuckChatJSHelperTest {
         )
 
         verify(mockDuckAiSessionCallback, never()).onNewChatCreated(any())
+        verify(mockLimitsHandler).reset(ChatStateStore.contextualKey("tab-1"))
     }
 
     @Test
@@ -3781,28 +3784,59 @@ class RealDuckChatJSHelperTest {
     }
 
     @Test
-    fun whenResponseStateWithAttachmentsThenConversationImagesUsedUpdated() = runTest {
-        val data = JSONObject().apply {
-            put("status", "streaming")
-            put(
-                "attachments",
-                JSONObject().apply {
-                    put("imagesUsed", 2)
-                    put("filesUsed", 0)
-                    put("fileSizeBytesUsed", 0)
-                },
-            )
-        }
-
+    fun whenResponseStateWithAttachmentsThenUsageStoredForTheTab() = runTest {
         testee.processJsCallbackMessage(
             featureName = "aiChat",
             method = "responseState",
             id = "123",
-            data = data,
+            data = responseStateWithAttachments(),
+            pageContext = viewModel.updatedPageContext,
+            tabId = "tab-1",
+        )
+
+        verify(mockLimitsHandler).setUsage("tab-1", AIChatAttachmentUsage(imagesUsed = 2, filesUsed = 1, fileSizeBytesUsed = 10L))
+    }
+
+    @Test
+    fun whenContextualResponseStateWithAttachmentsThenUsageStoredForTheSheet() = runTest {
+        testee.processJsCallbackMessage(
+            featureName = "aiChat",
+            method = "responseState",
+            id = "123",
+            data = responseStateWithAttachments(),
+            mode = Mode.CONTEXTUAL,
+            pageContext = viewModel.updatedPageContext,
+            tabId = "tab-1",
+        )
+
+        verify(
+            mockLimitsHandler,
+        ).setUsage(ChatStateStore.contextualKey("tab-1"), AIChatAttachmentUsage(imagesUsed = 2, filesUsed = 1, fileSizeBytesUsed = 10L))
+    }
+
+    @Test
+    fun whenResponseStateWithAttachmentsWithoutTabThenUsageNotStored() = runTest {
+        testee.processJsCallbackMessage(
+            featureName = "aiChat",
+            method = "responseState",
+            id = "123",
+            data = responseStateWithAttachments(),
             pageContext = viewModel.updatedPageContext,
         )
 
-        verify(mockLimitsHandler).setConversationImagesUsed(2)
+        verify(mockLimitsHandler, never()).setUsage(any(), any())
+    }
+
+    private fun responseStateWithAttachments() = JSONObject().apply {
+        put("status", "streaming")
+        put(
+            "attachments",
+            JSONObject().apply {
+                put("imagesUsed", 2)
+                put("filesUsed", 1)
+                put("fileSizeBytesUsed", 10)
+            },
+        )
     }
 
     @Test
@@ -3815,9 +3849,10 @@ class RealDuckChatJSHelperTest {
             id = "123",
             data = data,
             pageContext = viewModel.updatedPageContext,
+            tabId = "tab-1",
         )
 
-        verify(mockLimitsHandler, never()).setConversationImagesUsed(any())
+        verify(mockLimitsHandler, never()).setUsage(any(), any())
     }
 
     @Test

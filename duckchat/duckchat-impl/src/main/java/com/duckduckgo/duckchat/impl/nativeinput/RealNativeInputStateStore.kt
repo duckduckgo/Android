@@ -23,6 +23,7 @@ import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStatePublisher
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.LimitsHandler
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -52,6 +53,7 @@ class RealNativeInputStateStore @Inject constructor(
     private val browserModeStateHolder: BrowserModeStateHolder,
     private val textSelectionRepository: TextSelectionRepository,
     private val chatStateStore: ChatStateStore,
+    private val limitsHandler: LimitsHandler,
 ) :
     NativeInputStateProvider,
     NativeInputStatePublisher {
@@ -83,12 +85,14 @@ class RealNativeInputStateStore @Inject constructor(
         flows.remove(tabId)
         textSelectionRepository.clear(tabId)
         chatStateStore.clear(tabId)
+        limitsHandler.clearTab(tabId)
     }
 
     override fun clearAll() {
         flows.clear()
         textSelectionRepository.clearAll()
         chatStateStore.clearAll()
+        limitsHandler.clearAll()
     }
 
     // Seed unpublished tabs with [NativeInputState.zero] only because StateFlow requires an initial

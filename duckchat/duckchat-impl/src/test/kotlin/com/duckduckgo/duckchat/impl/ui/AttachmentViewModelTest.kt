@@ -36,6 +36,7 @@ import com.duckduckgo.duckchat.impl.DuckChatInternal
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.helper.PendingChatAttachment
 import com.duckduckgo.duckchat.impl.helper.RealPendingChatAttachmentsStore
+import com.duckduckgo.duckchat.impl.models.AIChatAttachmentUsage
 import com.duckduckgo.duckchat.impl.models.AIChatModel
 import com.duckduckgo.duckchat.impl.models.AttachmentLimits
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
@@ -56,12 +57,12 @@ import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
-import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ConversationFileUsage
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachmentProcessor
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.LimitsHandler
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PageContextAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PromptLength
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.RealLimitsHandler
 import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedFile
 import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedImage
 import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachment
@@ -78,7 +79,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -157,6 +157,7 @@ class AttachmentViewModelTest {
         browserModeStateHolder,
         RealTextSelectionRepository(lazy { mock() }, mock()),
         ChatStateStore(),
+        limitsHandler,
     )
 
     private lateinit var viewModel: AttachmentViewModel
@@ -217,7 +218,7 @@ class AttachmentViewModelTest {
             pendingChatAttachmentsStore = pendingChatAttachmentsStore,
             browserMode = BrowserMode.REGULAR,
             imageAttachmentFailures = imageAttachmentFailures,
-        )
+        ).also { it.bindConversation(CONVERSATION_KEY) }
 
     private fun enablePastedText() {
         pastedTextEnabled.value = true
@@ -463,6 +464,46 @@ class AttachmentViewModelTest {
         addImages(3)
 
         assertEquals("Conversation limit reached", viewModel.attachmentState.value.imageLimitError)
+    }
+
+    @Test
+    fun whenAnotherChatUsedImagesThenTheyDoNotCountAgainstThisChat() = runTest {
+        val limits = ImageLimits(maxPerTurn = 10, maxPerConversation = 5)
+        modelStateFlow.value = ModelState(attachmentLimits = AttachmentLimits(images = limits))
+        selectDuckAiTab()
+        advanceUntilIdle()
+        limitsHandler.setUsage("other-tab", AIChatAttachmentUsage(imagesUsed = 5))
+        limitsHandler.setUsage(ChatStateStore.contextualKey(CONVERSATION_KEY), AIChatAttachmentUsage(imagesUsed = 5))
+        addImages(3)
+
+        assertNull(viewModel.attachmentState.value.imageLimitError)
+    }
+
+    @Test
+    fun whenBoundToAnotherChatThenItsUsageCounts() = runTest {
+        val limits = ImageLimits(maxPerTurn = 10, maxPerConversation = 5)
+        modelStateFlow.value = ModelState(attachmentLimits = AttachmentLimits(images = limits))
+        selectDuckAiTab()
+        advanceUntilIdle()
+        limitsHandler.setUsage("other-tab", AIChatAttachmentUsage(imagesUsed = 3))
+        addImages(3)
+        assertNull(viewModel.attachmentState.value.imageLimitError)
+
+        viewModel.bindConversation("other-tab")
+        advanceUntilIdle()
+
+        assertEquals("Conversation limit reached", viewModel.attachmentState.value.imageLimitError)
+    }
+
+    @Test
+    fun whenClearAttachmentsForNewChatThenOnlyTheBoundChatIsReset() = runTest {
+        limitsHandler.addConversationImagesSent(4)
+        limitsHandler.setUsage("other-tab", AIChatAttachmentUsage(imagesUsed = 2))
+
+        viewModel.clearAttachmentsForNewChat()
+
+        assertEquals(0, limitsHandler.usage.imagesUsed)
+        assertEquals(2, limitsHandler.usageFor("other-tab").value.imagesUsed)
     }
 
     @Test
@@ -1039,7 +1080,7 @@ class AttachmentViewModelTest {
         viewModel.clearAttachmentsForNewChat()
 
         assertNull(viewModel.attachmentState.value.fileTotalSizeError)
-        assertEquals(0L, limitsHandler.conversationFilesUsed.value.sizeBytes)
+        assertEquals(0L, limitsHandler.usage.fileSizeBytesUsed)
     }
 
     @Test
@@ -1939,31 +1980,19 @@ class AttachmentViewModelTest {
         supportedFileTypes = supportedFileTypes,
     )
 
-    private class FakeLimitsHandler : LimitsHandler {
-        private val _conversationImagesSent = MutableStateFlow(0)
-        override val conversationImagesSent: StateFlow<Int> = _conversationImagesSent
+    private class FakeLimitsHandler(
+        private val real: RealLimitsHandler = RealLimitsHandler(),
+    ) : LimitsHandler by real {
+        val usage: AIChatAttachmentUsage get() = real.usageFor(CONVERSATION_KEY).value
 
-        private val _conversationFilesUsed = MutableStateFlow(ConversationFileUsage(0, 0L))
-        override val conversationFilesUsed: StateFlow<ConversationFileUsage> = _conversationFilesUsed
+        fun addConversationImagesSent(count: Int) = update { it.copy(imagesUsed = it.imagesUsed + count) }
 
-        override fun setConversationImagesUsed(count: Int) {
-            _conversationImagesSent.value = count
-        }
+        fun addConversationFilesSent(count: Int) = update { it.copy(filesUsed = it.filesUsed + count) }
 
-        override fun setConversationFilesUsed(count: Int, sizeBytes: Long) {
-            _conversationFilesUsed.value = ConversationFileUsage(count, sizeBytes)
-        }
+        fun addConversationFileSizeSent(sizeBytes: Long) = update { it.copy(fileSizeBytesUsed = it.fileSizeBytesUsed + sizeBytes) }
 
-        fun addConversationImagesSent(count: Int) {
-            _conversationImagesSent.value += count
-        }
-
-        fun addConversationFilesSent(count: Int) {
-            _conversationFilesUsed.value = _conversationFilesUsed.value.copy(count = _conversationFilesUsed.value.count + count)
-        }
-
-        fun addConversationFileSizeSent(sizeBytes: Long) {
-            _conversationFilesUsed.value = _conversationFilesUsed.value.copy(sizeBytes = _conversationFilesUsed.value.sizeBytes + sizeBytes)
+        private fun update(transform: (AIChatAttachmentUsage) -> AIChatAttachmentUsage) {
+            real.setUsage(CONVERSATION_KEY, transform(usage))
         }
     }
 
@@ -2303,5 +2332,6 @@ class AttachmentViewModelTest {
     private val errorScope = NativeInputErrorScope(tabId = "tab", contextual = false)
     private companion object {
         const val INPUT_TAB = "input-tab"
+        const val CONVERSATION_KEY = "tab-duckai"
     }
 }

@@ -44,6 +44,7 @@ import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintsPixels
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintsUsage
 import com.duckduckgo.duckchat.impl.nativeinput.RealNativeInputStateStore
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.RealLimitsHandler
 import com.duckduckgo.duckchat.impl.voice.VoiceSessionStateManager
 import com.duckduckgo.duckchat.store.impl.DuckAiChat
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
@@ -98,7 +99,7 @@ class NewChatHintsViewModelTest {
         on { currentMode } doReturn MutableStateFlow(BrowserMode.REGULAR)
     }
     private val chatStateStore = ChatStateStore()
-    private val stateStore = RealNativeInputStateStore(lazy { repositories }, mode, mock(), chatStateStore)
+    private val stateStore = RealNativeInputStateStore(lazy { repositories }, mode, mock(), chatStateStore, RealLimitsHandler())
     private val input = stateStore.stateForTab("tab")
     private val models = MutableStateFlow(ModelState(models = listOf(model())))
     private val modelManager: DuckAiModelManager = mock { on { modelState } doReturn models }

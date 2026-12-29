@@ -37,9 +37,11 @@ import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper
 import com.duckduckgo.duckchat.impl.history.ChatHistoryItem
 import com.duckduckgo.duckchat.impl.history.ChatHistoryRepository
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
+import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.promo.messaging.PromoCampaignJSHelper
 import com.duckduckgo.duckchat.impl.store.DuckChatContextualDataStore
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.LimitsHandler
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiEntryWideEvent
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
@@ -106,6 +108,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
     private val pdfPageContextResolver: PdfPageContextResolver,
     private val attachErrors: PageContextAttachErrors,
     sheetCloseRequests: ContextualSheetCloseRequests,
+    private val limitsHandler: LimitsHandler,
 ) : ViewModel() {
 
     private val commandChannel = Channel<Command>(capacity = 1, onBufferOverflow = DROP_OLDEST)
@@ -357,6 +360,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
     }
 
     private suspend fun loadFreshChat(tabId: String) {
+        limitsHandler.reset(ChatStateStore.contextualKey(tabId))
         val chatUrl = duckChat.getDuckChatUrl("", false, sidebar = true)
         withContext(dispatchers.main()) {
             setSheetUrl(chatUrl)
@@ -395,6 +399,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         entry.serializedPageContext?.let { currentPageContext = it }
         pendingEntrySelections = entry.selectionsJson
         pendingEntryCarriesTermsConsent = entry.carriesTermsConsent
+        limitsHandler.reset(ChatStateStore.contextualKey(tabId))
         val handedOffWithoutContext = entry.serializedPageContext == null
         val chatUrl = duckChat.getDuckChatUrl("", false, sidebar = true)
         withContext(dispatchers.main()) {
@@ -1034,6 +1039,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
             val currentTabId = _viewState.value.tabId
             if (currentTabId.isBlank()) return@launch
             contextualDataStore.resetTabChat(currentTabId)
+            limitsHandler.reset(ChatStateStore.contextualKey(currentTabId))
             textSelectionRepository.consume(currentTabId)
             withContext(dispatchers.main()) {
                 clearSheetUrl()

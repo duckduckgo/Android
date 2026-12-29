@@ -27,6 +27,8 @@ import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState.InputContext
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState.InputMode
 import com.duckduckgo.duckchat.impl.ChatState
+import com.duckduckgo.duckchat.impl.models.AIChatAttachmentUsage
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.RealLimitsHandler
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.RealTextSelectionRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,12 +69,14 @@ class RealNativeInputStateStoreTest {
 
     private val textSelectionRepository = RealTextSelectionRepository(lazy { mock() }, mock())
     private val chatStateStore = ChatStateStore()
+    private val limitsHandler = RealLimitsHandler()
 
     private val testee = RealNativeInputStateStore(
         lazy { tabRepositoryProvider },
         browserModeStateHolder,
         textSelectionRepository,
         chatStateStore,
+        limitsHandler,
     )
 
     @Test
@@ -365,6 +369,33 @@ class RealNativeInputStateStoreTest {
         testee.clearAll()
 
         assertEquals(ChatState.HIDE, chatStateStore.stateFor("tab-a").value)
+    }
+
+    @Test
+    fun whenClearTabThenAttachmentUsageForThatTabIsReset() {
+        val used = AIChatAttachmentUsage(imagesUsed = 5)
+        limitsHandler.setUsage("tab-a", used)
+        limitsHandler.setUsage(ChatStateStore.contextualKey("tab-a"), used)
+        limitsHandler.setUsage("tab-b", used)
+
+        testee.clearTab("tab-a")
+
+        assertEquals(AIChatAttachmentUsage(), limitsHandler.usageFor("tab-a").value)
+        assertEquals(AIChatAttachmentUsage(), limitsHandler.usageFor(ChatStateStore.contextualKey("tab-a")).value)
+        assertEquals(used, limitsHandler.usageFor("tab-b").value)
+    }
+
+    @Test
+    fun whenClearAllThenAttachmentUsageForEveryTabIsReset() {
+        val used = AIChatAttachmentUsage(imagesUsed = 5)
+        val boundUsage = limitsHandler.usageFor("tab-a")
+        limitsHandler.setUsage("tab-a", used)
+        limitsHandler.setUsage(ChatStateStore.contextualKey("tab-b"), used)
+
+        testee.clearAll()
+
+        assertEquals(AIChatAttachmentUsage(), boundUsage.value)
+        assertEquals(AIChatAttachmentUsage(), limitsHandler.usageFor(ChatStateStore.contextualKey("tab-b")).value)
     }
 
     private fun tabEntity(tabId: String): TabEntity = TabEntity(tabId = tabId, position = 0)

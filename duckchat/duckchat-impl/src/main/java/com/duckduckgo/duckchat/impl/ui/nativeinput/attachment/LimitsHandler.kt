@@ -17,38 +17,59 @@
 package com.duckduckgo.duckchat.impl.ui.nativeinput.attachment
 
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.duckchat.impl.models.AIChatAttachmentUsage
+import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
-data class ConversationFileUsage(val count: Int, val sizeBytes: Long)
-
+/**
+ * Attachments the Duck.ai frontend reports as already used in a conversation, keyed like [ChatStateStore]
+ * (the tab id, or [ChatStateStore.contextualKey] for the contextual sheet) so one chat's usage never counts
+ * against another's limits.
+ */
 interface LimitsHandler {
-    val conversationImagesSent: StateFlow<Int>
-    val conversationFilesUsed: StateFlow<ConversationFileUsage>
+    fun usageFor(key: String): StateFlow<AIChatAttachmentUsage>
+    fun setUsage(key: String, usage: AIChatAttachmentUsage)
 
-    fun setConversationImagesUsed(count: Int)
-    fun setConversationFilesUsed(count: Int, sizeBytes: Long = 0L)
+    /** A new chat starts on [key]. */
+    fun reset(key: String)
+
+    /** The tab is gone: drops its own and its contextual sheet's usage. */
+    fun clearTab(tabId: String)
+    fun clearAll()
 }
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class, binding = binding<LimitsHandler>())
 class RealLimitsHandler @Inject constructor() : LimitsHandler {
 
-    private val _conversationImagesSent = MutableStateFlow(0)
-    override val conversationImagesSent: StateFlow<Int> = _conversationImagesSent
+    private val flows = ConcurrentHashMap<String, MutableStateFlow<AIChatAttachmentUsage>>()
 
-    private val _conversationFilesUsed = MutableStateFlow(ConversationFileUsage(0, 0L))
-    override val conversationFilesUsed: StateFlow<ConversationFileUsage> = _conversationFilesUsed
+    override fun usageFor(key: String): StateFlow<AIChatAttachmentUsage> = flowFor(key)
 
-    override fun setConversationImagesUsed(count: Int) {
-        _conversationImagesSent.value = count
+    override fun setUsage(key: String, usage: AIChatAttachmentUsage) {
+        flowFor(key).value = usage
     }
 
-    override fun setConversationFilesUsed(count: Int, sizeBytes: Long) {
-        _conversationFilesUsed.value = ConversationFileUsage(count, sizeBytes)
+    override fun reset(key: String) {
+        flows[key]?.value = AIChatAttachmentUsage()
     }
+
+    // Collectors keep the removed flow, so zero it first or a bound input would keep counting the closed chat.
+    override fun clearTab(tabId: String) {
+        listOf(tabId, ChatStateStore.contextualKey(tabId)).forEach { key -> flows.remove(key)?.value = AIChatAttachmentUsage() }
+    }
+
+    override fun clearAll() {
+        flows.values.forEach { it.value = AIChatAttachmentUsage() }
+        flows.clear()
+    }
+
+    private fun flowFor(key: String): MutableStateFlow<AIChatAttachmentUsage> =
+        flows.computeIfAbsent(key) { MutableStateFlow(AIChatAttachmentUsage()) }
 }
