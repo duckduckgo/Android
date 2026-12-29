@@ -203,7 +203,7 @@ class TabCardBinder(
                 glide.load(CommonR.drawable.ic_dax_icon).into(view)
             }
             else -> holder.faviconJob = lifecycleOwner.lifecycleScope.launch {
-                faviconManager.loadToViewFromLocalWithPlaceholder(card.tabId, url, view)
+                faviconManager.loadToViewFromLocalWithRetry(card.tabId, url, view)
             }
         }
     }

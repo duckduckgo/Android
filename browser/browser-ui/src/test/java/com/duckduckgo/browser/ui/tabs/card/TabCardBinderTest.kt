@@ -132,7 +132,7 @@ class TabCardBinderTest {
         val holder = bind(card(url = null), LIST)
 
         assertEquals(View.GONE, holder.url?.visibility)
-        verify(faviconManager, never()).loadToViewFromLocalWithPlaceholder(any(), anyOrNull(), any(), anyOrNull())
+        verify(faviconManager, never()).loadToViewFromLocalWithRetry(any(), anyOrNull(), any(), anyOrNull())
     }
 
     @Test
@@ -153,7 +153,7 @@ class TabCardBinderTest {
     @Test
     fun `when a card is recycled then its unfinished favicon load is cancelled`() = runTest {
         var cancelled = false
-        whenever(faviconManager.loadToViewFromLocalWithPlaceholder(any(), any(), any(), anyOrNull())).doSuspendableAnswer {
+        whenever(faviconManager.loadToViewFromLocalWithRetry(any(), any(), any(), anyOrNull())).doSuspendableAnswer {
             try {
                 awaitCancellation()
             } finally {
@@ -285,7 +285,7 @@ class TabCardBinderTest {
     @Test
     fun `when the address changes then the unfinished load of the old favicon is cancelled`() = runTest {
         var cancelled = false
-        whenever(faviconManager.loadToViewFromLocalWithPlaceholder(any(), eq("https://old.com"), any(), anyOrNull())).doSuspendableAnswer {
+        whenever(faviconManager.loadToViewFromLocalWithRetry(any(), eq("https://old.com"), any(), anyOrNull())).doSuspendableAnswer {
             try {
                 awaitCancellation()
             } finally {
@@ -311,7 +311,7 @@ class TabCardBinderTest {
     ) = bind(old, type).also { binder.update(it, new, Bundle().apply { putBoolean(key, true) }) }
 
     private suspend fun verifyFaviconLoaded(times: Int) {
-        verify(faviconManager, times(times)).loadToViewFromLocalWithPlaceholder(eq("1"), eq(URL), any(), anyOrNull())
+        verify(faviconManager, times(times)).loadToViewFromLocalWithRetry(eq("1"), eq(URL), any(), anyOrNull())
     }
 
     private fun card(
