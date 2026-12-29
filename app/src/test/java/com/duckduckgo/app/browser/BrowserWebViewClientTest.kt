@@ -339,6 +339,28 @@ class BrowserWebViewClientTest {
         assertEquals("Example", state.firstValue.title)
     }
 
+    @Test
+    fun whenHistoryBecomesEmptyWhileExperimentsAreLoadingThenPageStartedReportsOriginalHistory() = runTest {
+        val experiments = CompletableDeferred<List<Toggle>>()
+        mockContentScopeExperiments.stub { onBlocking { getActiveExperiments() } doSuspendableAnswer { experiments.await() } }
+        val originalHistory = historyWithTitle("Example")
+        val emptyHistory: WebBackForwardList = mock()
+        whenever(emptyHistory.currentIndex).thenReturn(-1)
+        val mockWebView = pageLoadMockWebView()
+        whenever(mockWebView.safeCopyBackForwardList()).thenReturn(originalHistory)
+
+        testee.onPageStarted(mockWebView, EXAMPLE_URL, null)
+        verify(listener, never()).pageStarted(any(), any())
+        whenever(mockWebView.safeCopyBackForwardList()).thenReturn(emptyHistory)
+        experiments.complete(emptyList())
+        coroutinesTestRule.testScope.testScheduler.advanceUntilIdle()
+
+        val state = argumentCaptor<WebViewNavigationState>()
+        verify(listener).pageStarted(state.capture(), any())
+        assertEquals(EXAMPLE_URL, state.firstValue.currentUrl)
+        assertEquals("Example", state.firstValue.title)
+    }
+
     private fun historyWithTitle(pageTitle: String): WebBackForwardList {
         val item: WebHistoryItem = mock()
         whenever(item.title).thenReturn(pageTitle)
