@@ -28,6 +28,8 @@ import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.Toggle
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertFalse
@@ -103,7 +105,7 @@ class WebViewSessionStorageModuleTest {
 
         fire.saveSession(webView, FIRE_TAB)
         regular.saveSession(webView, REGULAR_TAB)
-        coroutineRule.testScope.testScheduler.advanceUntilIdle()
+        coroutineRule.testScope.coroutineContext.job.children.toList().joinAll()
 
         assertNotNull(fireDatabase.webViewSessionDao().get(FIRE_TAB))
         assertNull(appDatabase.webViewSessionDao().get(FIRE_TAB))
