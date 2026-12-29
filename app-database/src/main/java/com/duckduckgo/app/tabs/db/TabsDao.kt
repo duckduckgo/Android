@@ -44,6 +44,9 @@ abstract class TabsDao {
     @Query("select * from tabs where deletable is 0 order by position")
     abstract fun tabs(): List<TabEntity>
 
+    @Query("select * from tabs order by position")
+    protected abstract fun tabsIncludingDeletable(): List<TabEntity>
+
     @Query("select * from tabs where deletable is 0 order by position")
     abstract fun liveTabs(): LiveData<List<TabEntity>>
 
@@ -293,6 +296,25 @@ abstract class TabsDao {
             newTabs.forEachIndexed { index, tabEntity ->
                 updateTab(tabEntity.copy(position = index))
             }
+        }
+    }
+
+    @Transaction
+    open fun moveTab(tabId: String, targetTabId: String, after: Boolean) {
+        val tabs = tabsIncludingDeletable().toMutableList()
+        val from = tabs.indexOfFirst { it.tabId == tabId && !it.deletable }
+        if (from == -1) return
+
+        val movedTab = tabs.removeAt(from)
+        val target = tabs.indexOfFirst { it.tabId == targetTabId && !it.deletable }
+        if (target == -1) return
+
+        val to = if (after) target + 1 else target
+        if (from == to) return
+
+        tabs.add(to, movedTab)
+        tabs.forEachIndexed { index, tab ->
+            if (tab.position != index) updateTab(tab.copy(position = index))
         }
     }
 }

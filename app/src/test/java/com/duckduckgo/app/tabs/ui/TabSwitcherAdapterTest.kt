@@ -46,6 +46,7 @@ import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Compa
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.DuckAiTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.NormalTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.SelectableTab
+import com.duckduckgo.app.tabs.ui.TabSwitcherItem.TrackersAnimationInfoPanel
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemKey
@@ -53,7 +54,10 @@ import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemRenderer
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemState
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -231,6 +235,64 @@ class TabSwitcherAdapterTest {
         adapter.updateData(listOf(NormalTab(entity = entity, isActive = false)))
         adapter.onLayoutTypeChanged(LIST)
         assertEquals(LIST_TAB, adapter.getItemViewType(0))
+    }
+
+    @Test
+    fun `drag moves one tab immediately and preserves the order of the other tabs`() {
+        val panel = TrackersAnimationInfoPanel(trackerCount = 1)
+        val tabs = listOf("a", "b", "c", "d").mapIndexed { position, id ->
+            NormalTab(TabEntity(id, position = position), isActive = false)
+        }
+        val initial = listOf(panel) + tabs
+        adapter.updateData(initial)
+        val moves = mutableListOf<Pair<Int, Int>>()
+        var changedItemCount = 0
+        adapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
+            override fun onItemRangeMoved(fromPosition: Int, toPosition: Int, itemCount: Int) {
+                moves.add(fromPosition to toPosition)
+            }
+
+            override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
+                changedItemCount += itemCount
+            }
+
+            override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) {
+                changedItemCount += itemCount
+            }
+        })
+
+        adapter.onDraggingStarted()
+        adapter.onTabMoved(1, 3)
+        adapter.updateData(initial.toList())
+        adapter.onTabMoved(3, 4)
+
+        val expected = listOf(panel.id, "b", "c", "d", "a")
+        assertEquals(expected, (0 until adapter.itemCount).map { adapter.getTabSwitcherItem(it)?.id })
+
+        adapter.onDraggingFinished()
+
+        assertEquals(expected, (0 until adapter.itemCount).map { adapter.getTabSwitcherItem(it)?.id })
+        assertEquals(listOf(1 to 3, 3 to 4), moves)
+        assertEquals(0, changedItemCount)
+    }
+
+    @Test
+    fun `drag ignores invalid targets and returning to the start needs no saved move`() {
+        val panel = TrackersAnimationInfoPanel(trackerCount = 1)
+        val first = NormalTab(TabEntity("a"), isActive = false)
+        val second = DuckAiTab(TabEntity("b"), isActive = false)
+        adapter.updateData(listOf(panel, first, second))
+
+        adapter.onDraggingStarted()
+        assertFalse(adapter.onTabMoved(1, RecyclerView.NO_POSITION))
+        assertFalse(adapter.onTabMoved(1, 0))
+        assertFalse(adapter.onTabMoved(0, 1))
+        assertTrue(adapter.onTabMoved(1, 2))
+        assertTrue(adapter.onTabMoved(2, 1))
+
+        assertNull(adapter.onDraggingFinished())
+        assertEquals(first, adapter.getTabSwitcherItem(1))
+        assertEquals(second, adapter.getTabSwitcherItem(2))
     }
 
     // --- Title rendering on payload-based bind (regression: stale title kept after URL changed) ---

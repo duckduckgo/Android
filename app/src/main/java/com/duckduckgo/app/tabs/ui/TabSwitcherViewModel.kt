@@ -37,6 +37,7 @@ import com.duckduckgo.app.pixels.duckchat.createWasUsedBeforePixelParams
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.app.tabs.TabManagerFeatureFlags
+import com.duckduckgo.app.tabs.model.RealTabRepositoryProvider
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType
@@ -60,7 +61,6 @@ import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.ViewState.Mode.Normal
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.ViewState.Mode.Selection
 import com.duckduckgo.app.trackerdetection.WebTrackersBlockedHistory
 import com.duckduckgo.browsermode.api.BrowserMode
-import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.browsermode.api.BrowserModeStateHolder
 import com.duckduckgo.browsermode.api.FireModeAvailability
 import com.duckduckgo.codegen.annotations.ContributesViewModel
@@ -106,7 +106,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 @ContributesViewModel(ActivityScope::class)
 class TabSwitcherViewModel @Inject constructor(
-    private val tabRepositoryProvider: BrowserModeDataProvider<TabRepository>,
+    private val tabRepositoryProvider: RealTabRepositoryProvider,
     private val browserModeStateHolder: BrowserModeStateHolder,
     private val fireModeAvailability: FireModeAvailability,
     private val dispatcherProvider: DispatcherProvider,
@@ -714,15 +714,12 @@ class TabSwitcherViewModel @Inject constructor(
     }
 
     fun onTabMoved(
-        fromIndex: Int,
-        toIndex: Int,
+        mode: BrowserMode,
+        tabId: String,
+        targetTabId: String,
+        after: Boolean,
     ) {
-        // Capture the repo for the current mode and run on appCoroutineScope
-        // so the DB write isn't canceled when the user immediately taps a tab to leave
-        val repo = tabRepository
-        appCoroutineScope.launch(dispatcherProvider.io()) {
-            repo.updateTabPosition(fromIndex, toIndex)
-        }
+        tabRepositoryProvider.forMode(mode).moveTab(tabId, targetTabId, after)
     }
 
     fun onTabDraggingStarted() {

@@ -286,6 +286,7 @@ class TabSwitcherActivity :
     private lateinit var tabsRecycler: RecyclerView
     private lateinit var tabsContainer: FrameLayout
     private lateinit var tabItemDecorator: TabItemDecorator
+    private var dragBrowserMode: BrowserMode? = null
     private lateinit var toolbar: Toolbar
 
     private var layoutTypeMenuItem: MenuItem? = null
@@ -539,7 +540,7 @@ class TabSwitcherActivity :
                 numberGridColumns = numberColumns,
                 touchSlop = ViewConfiguration.get(this).scaledTouchSlop,
                 onTabSwiped = { position -> this.onTabDeleted(position, true) },
-                onTabMoved = this::onTabMoved,
+                onTabMoved = tabsAdapter::onTabMoved,
                 onTabDraggingStarted = this::onTabDraggingStarted,
                 onTabLongPressed = this::showTabContextMenu,
                 onTabDragged = this::onTabDragged,
@@ -890,9 +891,10 @@ class TabSwitcherActivity :
     }
 
     private fun scrollToActiveTab(items: List<TabSwitcherItem>): Boolean {
-        val index = items.indexOfFirst {
+        val activeTab = items.firstOrNull {
             (it is NormalTab && it.isActive) || (it is DuckAiTab && it.isActive)
-        }
+        } ?: return false
+        val index = tabsAdapter.getAdapterPositionForTab(activeTab.id)
         if (index == -1) return false
         scrollToPosition(index)
         return true
@@ -1167,22 +1169,8 @@ class TabSwitcherActivity :
         }
     }
 
-    override fun onTabMoved(
-        from: Int,
-        to: Int,
-    ) {
-        val canSwapFromIndex = viewModel.tabSwitcherItems.indexOfFirst { it is TabSwitcherItem.Tab }.coerceAtLeast(0)
-        val tabSwitcherItemCount = viewModel.tabSwitcherItems.size
-
-        val canSwap = from in canSwapFromIndex..<tabSwitcherItemCount && to in canSwapFromIndex..<tabSwitcherItemCount
-        if (canSwap) {
-            tabsAdapter.onTabMoved(from, to)
-            // Adjust indices to account for any leading non-Tab header items (e.g. TrackerAnimationInfoPanel)
-            viewModel.onTabMoved(from - canSwapFromIndex, to - canSwapFromIndex)
-        }
-    }
-
     private fun onTabDraggingStarted() {
+        dragBrowserMode = viewModel.viewState.value.browserMode
         viewModel.onTabDraggingStarted()
         tabsAdapter.onDraggingStarted()
 
@@ -1193,10 +1181,18 @@ class TabSwitcherActivity :
     }
 
     private fun onTabDraggingFinished() {
+        val mode = checkNotNull(dragBrowserMode)
+        dragBrowserMode = null
         viewModel.onTabDraggingFinished()
-        tabsAdapter.onDraggingFinished()
+        tabsAdapter.onDraggingFinished()?.let { move ->
+            viewModel.onTabMoved(mode, move.tabId, move.targetTabId, move.after)
+        }
 
-        tabsRecycler.addItemDecoration(tabItemDecorator)
+        tabsRecycler.post {
+            if (dragBrowserMode == null && tabsRecycler.itemDecorationCount == 1) {
+                tabsRecycler.addItemDecoration(tabItemDecorator)
+            }
+        }
     }
 
     private fun showTabContextMenu(viewHolder: RecyclerView.ViewHolder): Boolean {

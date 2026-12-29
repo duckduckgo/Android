@@ -65,6 +65,48 @@ class TabsDaoTest {
     }
 
     @Test
+    fun whenTabMovesAfterExistingTabThenOtherTabsKeepTheirOrder() {
+        val closed = TabEntity("closed", position = 3, deletable = true)
+        listOf(TabEntity("dragged", position = 0), TabEntity("middle", position = 2), closed, TabEntity("target", position = 4))
+            .forEach(testee::insertTab)
+        testee.insertTabAtPosition(TabEntity("new", position = 1))
+
+        testee.moveTab("dragged", "target", after = true)
+
+        assertEquals(listOf("new", "middle", "target", "dragged"), testee.tabs().map { it.tabId })
+        testee.undoDeletableTab(closed)
+        assertEquals(listOf("new", "middle", "closed", "target", "dragged"), testee.tabs().map { it.tabId })
+    }
+
+    @Test
+    fun whenTabMovesBeforeExistingTabThenItIsInsertedAtTheTarget() {
+        listOf("first", "target", "middle", "dragged").forEachIndexed { index, id ->
+            testee.insertTab(TabEntity(id, position = index))
+        }
+
+        testee.moveTab("dragged", "target", after = false)
+        testee.moveTab("dragged", "target", after = false)
+
+        assertEquals(listOf("first", "dragged", "target", "middle"), testee.tabs().map { it.tabId })
+    }
+
+    @Test
+    fun whenMovedTabOrTargetIsUnavailableThenOrderDoesNotChange() {
+        testee.insertTab(TabEntity("first", position = 0))
+        testee.insertTab(TabEntity("closed", position = 2, deletable = true))
+        testee.insertTab(TabEntity("last", position = 4))
+        val original = testee.tabs()
+
+        testee.moveTab("first", "missing", after = true)
+        testee.moveTab("missing", "first", after = true)
+        testee.moveTab("first", "closed", after = true)
+        testee.moveTab("closed", "last", after = true)
+
+        assertEquals(original, testee.tabs())
+        assertEquals(2, testee.tab("closed")?.position)
+    }
+
+    @Test
     fun whenOnlyDeletableTabsExistTabsReturnsEmpty() {
         val deletableTab = TabEntity(
             tabId = "ID",

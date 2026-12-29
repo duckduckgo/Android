@@ -29,11 +29,11 @@ import com.duckduckgo.app.browser.tabs.transition.NewTabTransitionConfigProvider
 import com.duckduckgo.app.browser.tabs.transition.RealPendingNewTabTransitions
 import com.duckduckgo.app.browser.tabs.transition.SwitcherOpenMotion
 import com.duckduckgo.app.tabs.TabManagerFeatureFlags
+import com.duckduckgo.app.tabs.model.RealTabRepositoryProvider
+import com.duckduckgo.app.tabs.model.TabDataRepository
 import com.duckduckgo.app.tabs.model.TabEntity
-import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.Command
 import com.duckduckgo.browsermode.api.BrowserMode
-import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.ui.tabs.SwipingTabsFeatureProvider
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
@@ -75,7 +75,7 @@ class TabSwitcherNewTabTransitionFlowTest {
 
     @get:Rule val instantTaskExecutorRule = InstantTaskExecutorRule()
 
-    private val repository: TabRepository = mock {
+    private val repository: TabDataRepository = mock {
         on { flowTabs } doAnswer { flowOf(emptyList()) }
     }
     private val duckChat: DuckChat = mock()
@@ -230,7 +230,7 @@ class TabSwitcherNewTabTransitionFlowTest {
 
     private suspend fun startTabManager() {
         whenever(repository.add(anyOrNull(), any())).thenReturn(NEW_TAB)
-        val repositories: BrowserModeDataProvider<TabRepository> = mock()
+        val repositories: RealTabRepositoryProvider = mock()
         whenever(repositories.forMode(BrowserMode.REGULAR)).thenReturn(repository)
         val duckAiFeature: DuckAiFeatureState = mock()
         whenever(duckAiFeature.showOmnibarShortcutOnNtpAndOnFocus).thenReturn(MutableStateFlow(false))

@@ -38,8 +38,9 @@ import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.app.statistics.store.StatisticsDataStore
 import com.duckduckgo.app.tabs.TabManagerFeatureFlags
+import com.duckduckgo.app.tabs.model.RealTabRepositoryProvider
+import com.duckduckgo.app.tabs.model.TabDataRepository
 import com.duckduckgo.app.tabs.model.TabEntity
-import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.app.tabs.model.TabSwitcherData
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType.GRID
@@ -67,7 +68,6 @@ import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.ViewState.Mode.Selection
 import com.duckduckgo.app.trackerdetection.WebTrackersBlockedHistory
 import com.duckduckgo.browser.api.UserBrowserProperties
 import com.duckduckgo.browsermode.api.BrowserMode
-import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.browsermode.api.BrowserModeStateHolder
 import com.duckduckgo.browsermode.api.FireModeAvailability
 import com.duckduckgo.common.test.CoroutineTestRule
@@ -149,13 +149,11 @@ class TabSwitcherViewModelTest {
 
     private val commandCaptor = argumentCaptor<Command>()
 
-    private val mockTabRepository: TabRepository = mock()
+    private val mockTabRepository: TabDataRepository = mock()
 
-    private val mockFireTabRepository: TabRepository = mock()
+    private val mockFireTabRepository: TabDataRepository = mock()
 
-    @Suppress("UNCHECKED_CAST")
-    private val mockTabRepositoryProvider: BrowserModeDataProvider<TabRepository> =
-        mock<BrowserModeDataProvider<TabRepository>>()
+    private val mockTabRepositoryProvider: RealTabRepositoryProvider = mock()
 
     private val mockBrowserModeStateHolder: BrowserModeStateHolder = mock()
 
@@ -1328,13 +1326,13 @@ class TabSwitcherViewModelTest {
     }
 
     @Test
-    fun whenOnTabMovedRepositoryUpdatesTabPosition() = runTest {
-        val fromIndex = 0
-        val toIndex = 2
+    fun whenTabMovedTheDropModeRepositoryReceivesTheMove() {
+        whenever(mockTabRepositoryProvider.forMode(BrowserMode.FIRE)).thenReturn(mockFireTabRepository)
 
-        testee.onTabMoved(fromIndex, toIndex)
+        testee.onTabMoved(BrowserMode.FIRE, "dragged", "target", after = true)
 
-        verify(mockTabRepository).updateTabPosition(fromIndex, toIndex)
+        verify(mockFireTabRepository).moveTab("dragged", "target", after = true)
+        verify(mockTabRepository, never()).moveTab(any(), any(), any())
     }
 
     @Test
@@ -2806,7 +2804,7 @@ class TabSwitcherViewModelTest {
     @Test
     fun `when fire mode unavailable then disabled viewmodel ignores state holder and only resolves regular repo`() = runTest {
         // Use isolated mocks so the @Before viewmodel (which subscribed to currentModeFlow) does not interfere.
-        val isolatedProvider = mock<BrowserModeDataProvider<TabRepository>>()
+        val isolatedProvider = mock<RealTabRepositoryProvider>()
         val isolatedStateHolder = mock<BrowserModeStateHolder>()
         val isolatedAvailability = mock<FireModeAvailability>()
         val isolatedStateFlow = MutableStateFlow(BrowserMode.REGULAR)
@@ -2859,7 +2857,7 @@ class TabSwitcherViewModelTest {
         whenever(isolatedAvailability.isAvailable()).thenReturn(false)
         val isolatedStateHolder: BrowserModeStateHolder = mock()
         whenever(isolatedStateHolder.currentMode).thenReturn(MutableStateFlow(BrowserMode.REGULAR))
-        val isolatedProvider = mock<BrowserModeDataProvider<TabRepository>>()
+        val isolatedProvider = mock<RealTabRepositoryProvider>()
         whenever(isolatedProvider.forMode(BrowserMode.REGULAR)).thenReturn(mockTabRepository)
 
         val isolatedViewModel = TabSwitcherViewModel(
@@ -2936,7 +2934,7 @@ class TabSwitcherViewModelTest {
         whenever(isolatedAvailability.isAvailable()).thenReturn(false)
         val isolatedStateHolder: BrowserModeStateHolder = mock()
         whenever(isolatedStateHolder.currentMode).thenReturn(MutableStateFlow(BrowserMode.REGULAR))
-        val isolatedProvider = mock<BrowserModeDataProvider<TabRepository>>()
+        val isolatedProvider = mock<RealTabRepositoryProvider>()
         whenever(isolatedProvider.forMode(BrowserMode.REGULAR)).thenReturn(mockTabRepository)
 
         val isolatedViewModel = TabSwitcherViewModel(
