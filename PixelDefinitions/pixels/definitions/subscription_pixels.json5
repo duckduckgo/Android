@@ -252,6 +252,13 @@
         "suffixes": ["daily_count_short", "form_factor"],
         "parameters": ["appVersion", "freeTrial", "osVersion"]
     },
+    "m_privacy-pro_app_subscription-payment-fixed_success": {
+        "description": "Fired when Google Play's in-app payment message reports that the subscription status was updated and the app had already seen a payment problem (grace period or account hold). Without a payment problem seen first, for example when the user accepts a price increase from the same message, it is not fired.",
+        "owners": ["Kyriakos-Georgiopoulos"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": ["appVersion"]
+    },
     "m_subscribe": {
         "description": "Fired when a subscription purchase completes, capturing purchase origin and locale.",
         "owners": ["nalcalag"],

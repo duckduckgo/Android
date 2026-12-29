@@ -19,6 +19,7 @@ package com.duckduckgo.subscriptions.impl.failedpayment
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.subscriptions.impl.SubscriptionsManager
 import com.duckduckgo.subscriptions.impl.billing.InAppMessageResponse
+import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelSender
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import logcat.logcat
@@ -27,14 +28,24 @@ import javax.inject.Inject
 class InAppMessageResponseHandler @Inject constructor(
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
     private val subscriptionsManager: SubscriptionsManager,
+    private val store: FailedPaymentMessageStore,
+    private val pixelSender: SubscriptionPixelSender,
 ) {
 
     fun onResponse(response: InAppMessageResponse) {
         logResponseKind(response)
 
         val statusUpdated = response as? InAppMessageResponse.SubscriptionStatusUpdated ?: return
+        reportPaymentFixed()
         val purchaseToken = statusUpdated.purchaseToken ?: return
         appCoroutineScope.launch { subscriptionsManager.syncPurchase(purchaseToken) }
+    }
+
+    private fun reportPaymentFixed() {
+        val hadPaymentProblem = store.firstSeenDay != null
+        if (hadPaymentProblem) {
+            pixelSender.reportPaymentFixedSuccess()
+        }
     }
 
     private fun logResponseKind(response: InAppMessageResponse) {

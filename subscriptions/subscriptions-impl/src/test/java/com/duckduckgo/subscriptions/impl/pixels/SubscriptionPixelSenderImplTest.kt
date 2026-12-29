@@ -51,6 +51,14 @@ class SubscriptionPixelSenderImplTest {
     }
 
     @Test
+    fun whenReportPaymentFixedSuccessThenFiresCountAndDailyWithoutParameters() {
+        testee.reportPaymentFixedSuccess()
+
+        verify(pixel).fire(pixelName = "m_privacy-pro_app_subscription-payment-fixed_success_c", type = Count, parameters = emptyMap())
+        verify(pixel).fire(pixelName = "m_privacy-pro_app_subscription-payment-fixed_success_d", type = Daily(), parameters = emptyMap())
+    }
+
+    @Test
     fun whenReportUndoCancellationClickThenFiresCountAndDailyWithFreeTrial() {
         testee.reportSubscriptionSettingsUndoCancellationClick(isFreeTrial = false)
 
