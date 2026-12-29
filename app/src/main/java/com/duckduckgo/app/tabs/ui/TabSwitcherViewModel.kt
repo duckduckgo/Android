@@ -127,6 +127,7 @@ class TabSwitcherViewModel @Inject constructor(
     private val remoteMessageModel: RemoteMessageModel,
     private val tabManagerFeatureFlags: TabManagerFeatureFlags,
     private val newTabTransitionConfigProvider: NewTabTransitionConfigProvider,
+    private val blankTabOutcomeTracker: BlankTabOutcomeTracker,
 ) : ViewModel() {
 
     private val fireModeAvailable = fireModeAvailability.isAvailable()
@@ -374,10 +375,14 @@ class TabSwitcherViewModel @Inject constructor(
             }?.let { (type, isActive) ->
                 mapOf(PIXEL_PARAM_TAB_TYPE to type.pixelValue, PIXEL_PARAM_IS_ACTIVE_TAB to isActive.toString())
             }.orEmpty()
+            val browserMode = currentMode.value.name.lowercase()
             pixel.fire(
                 AppPixelName.TAB_MANAGER_SWITCH_TABS,
-                mapOf(Pixel.PixelParameter.BROWSER_MODE to currentMode.value.name.lowercase()) + tappedTabParams,
+                mapOf(Pixel.PixelParameter.BROWSER_MODE to browserMode) + tappedTabParams,
             )
+            if (tappedTab is NormalTab && tappedTab.isNewTabPage) {
+                blankTabOutcomeTracker.onBlankTabSelected(tabId, currentMode.value)
+            }
         }
     }
 

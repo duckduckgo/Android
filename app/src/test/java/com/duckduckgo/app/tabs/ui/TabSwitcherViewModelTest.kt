@@ -192,6 +192,7 @@ class TabSwitcherViewModelTest {
     private val mockDuckAiSessionCallback: DuckAiSessionCallback = mock()
     private val tabManagerFeatureFlags = FakeFeatureToggleFactory.create(TabManagerFeatureFlags::class.java)
     private val newTabTransitionConfigProvider: NewTabTransitionConfigProvider = mock()
+    private val mockBlankTabOutcomeTracker: BlankTabOutcomeTracker = mock()
     private val swipingTabsFeature = FakeFeatureToggleFactory.create(SwipingTabsFeature::class.java)
 
     private val swipingTabsFeatureProvider = SwipingTabsFeatureProvider(swipingTabsFeature)
@@ -278,6 +279,7 @@ class TabSwitcherViewModelTest {
             remoteMessageModel,
             tabManagerFeatureFlags,
             newTabTransitionConfigProvider,
+            mockBlankTabOutcomeTracker,
         )
     }
 
@@ -598,6 +600,26 @@ class TabSwitcherViewModelTest {
         testee.onTabSelected("active")
 
         verifySwitchTabsPixel(tabType = "web", isActiveTab = "true")
+    }
+
+    @Test
+    fun whenBlankTabSelectedThenBlankTabOutcomeTrackerNotified() = runTest {
+        tabList = listOf(TabEntity("active", url = "https://example.com", position = 0), TabEntity("blank", url = null, position = 1))
+        prepareTabsForSwitchTabsPixel()
+
+        testee.onTabSelected("blank")
+
+        verify(mockBlankTabOutcomeTracker).onBlankTabSelected("blank", BrowserMode.REGULAR)
+    }
+
+    @Test
+    fun whenWebTabSelectedThenBlankTabOutcomeTrackerNotNotified() = runTest {
+        tabList = listOf(TabEntity("active", url = "https://example.com", position = 0), TabEntity("web", url = "https://example.org", position = 1))
+        prepareTabsForSwitchTabsPixel()
+
+        testee.onTabSelected("web")
+
+        verify(mockBlankTabOutcomeTracker, never()).onBlankTabSelected(any(), any())
     }
 
     private fun TestScope.prepareTabsForSwitchTabsPixel() {
@@ -2898,6 +2920,7 @@ class TabSwitcherViewModelTest {
             remoteMessageModel,
             tabManagerFeatureFlags,
             newTabTransitionConfigProvider,
+            mockBlankTabOutcomeTracker,
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             isolatedViewModel.viewState.collect()
@@ -2946,6 +2969,7 @@ class TabSwitcherViewModelTest {
             remoteMessageModel,
             tabManagerFeatureFlags,
             newTabTransitionConfigProvider,
+            mockBlankTabOutcomeTracker,
         )
 
         assertFalse(isolatedViewModel.viewState.value.isBrowserModeToggleVisible)
@@ -3023,6 +3047,7 @@ class TabSwitcherViewModelTest {
             remoteMessageModel,
             tabManagerFeatureFlags,
             newTabTransitionConfigProvider,
+            mockBlankTabOutcomeTracker,
         )
 
         isolatedViewModel.onBrowserModeToggled(BrowserMode.FIRE, BrowserModeSwitchSource.TAB_SWITCHER_TOGGLE)
