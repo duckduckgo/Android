@@ -79,6 +79,30 @@ class UrlFileDownloaderTest {
     }
 
     @Test
+    fun whenDownloadStartsInRegularModeThenItemIsMarkedFromRegularMode() = runTest {
+        val downloadCallback = mock<DownloadCallback>()
+        whenever(call.execute()).thenReturn(Response.success("success".toResponseBody()))
+
+        urlFileDownloader.downloadFile(buildPendingDownload("https://example.com/file.txt"), "file.txt", downloadCallback)
+
+        verify(downloadCallback).onStart(argThat { fromRegularMode })
+    }
+
+    @Test
+    fun whenDownloadStartsInFireModeThenItemIsNotMarkedFromRegularMode() = runTest {
+        val downloadCallback = mock<DownloadCallback>()
+        whenever(call.execute()).thenReturn(Response.success("success".toResponseBody()))
+
+        urlFileDownloader.downloadFile(
+            buildPendingDownload("https://example.com/file.txt", browserMode = BrowserMode.FIRE),
+            "file.txt",
+            downloadCallback,
+        )
+
+        verify(downloadCallback).onStart(argThat { !fromRegularMode })
+    }
+
+    @Test
     fun whenDownloadFileFailedAsCancelledThenCallOnCancelCallback() = runTest {
         val pendingFileDownload = buildPendingDownload("https://example.com/file.txt")
         val filename = "file.txt"
@@ -259,6 +283,7 @@ class UrlFileDownloaderTest {
         contentDisposition: String? = null,
         mimeType: String? = null,
         userAgent: String? = null,
+        browserMode: BrowserMode = BrowserMode.REGULAR,
     ): FileDownloader.PendingFileDownload {
         return FileDownloader.PendingFileDownload(
             url = url,
@@ -266,7 +291,7 @@ class UrlFileDownloaderTest {
             mimeType = mimeType,
             subfolder = "folder",
             directory = File("directory"),
-            browserMode = BrowserMode.REGULAR,
+            browserMode = browserMode,
             userAgent = userAgent,
         )
     }

@@ -17,6 +17,7 @@
 package com.duckduckgo.downloads.impl
 
 import androidx.annotation.WorkerThread
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.utils.extensions.takeIfValidHeaderValue
 import com.duckduckgo.common.utils.formatters.time.DatabaseDateFormatter
 import com.duckduckgo.downloads.api.DownloadFailReason.ConnectionRefused
@@ -68,6 +69,7 @@ class UrlFileDownloader @Inject constructor(
                 contentLength = 0,
                 filePath = directory.path + File.separatorChar + fileName,
                 createdAt = DatabaseDateFormatter.timestamp(),
+                fromRegularMode = pendingFileDownload.browserMode == BrowserMode.REGULAR,
             ),
 
         )

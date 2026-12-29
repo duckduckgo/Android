@@ -108,6 +108,19 @@ class SearchDownloadsClientToolTest {
     }
 
     @Test
+    fun whenDownloadIsNotFromRegularModeThenItIsLeftOut() = runTest {
+        givenDownloads(
+            download("fire.pdf", "2026-10-28T09:30:00", fromRegularMode = false),
+            download("regular.pdf", "2026-10-27T09:30:00"),
+        )
+
+        val results = success(testee.execute(JSONObject("""{"query":"pdf"}"""), context)).getJSONArray("results")
+
+        assertEquals(1, results.length())
+        assertEquals("regular.pdf", results.getJSONObject(0).getString("fileName"))
+    }
+
+    @Test
     fun whenTimestampCrossesDaylightSavingThenOffsetOfThatDateIsUsed() = runTest {
         givenDownloads(download("summer.pdf", "2026-07-01T12:00:00"))
 
@@ -154,6 +167,7 @@ class SearchDownloadsClientToolTest {
     private fun download(
         fileName: String,
         createdAt: String,
+        fromRegularMode: Boolean = true,
     ) = DownloadItem(
         downloadId = 1L,
         downloadStatus = 1,
@@ -161,5 +175,6 @@ class SearchDownloadsClientToolTest {
         contentLength = 1L,
         createdAt = createdAt,
         filePath = "/sdcard/Download/$fileName",
+        fromRegularMode = fromRegularMode,
     )
 }
