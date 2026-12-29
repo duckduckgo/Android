@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
 import com.duckduckgo.common.ui.compose.tools.PreviewBox
+import kotlin.math.floor
 
 /**
  * DuckDuckGo design system composable radio button component.
@@ -121,7 +122,8 @@ private fun Modifier.drawRadioButton(
     this
         .size(dimensions.iconSize)
         .drawWithCache {
-            val centre = dimensions.iconSize.toPx() / 2f
+            // The View system centres the drawable on a whole pixel.
+            val centre = floor(size.width / 2f)
             val pxPerDp = density
             onDrawBehind {
                 val frame = frameAt(selected = selected, selectedFraction = selectedFraction())

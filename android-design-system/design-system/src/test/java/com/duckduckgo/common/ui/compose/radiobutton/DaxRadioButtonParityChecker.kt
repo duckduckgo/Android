@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.robolectric.Robolectric
@@ -58,7 +59,7 @@ internal class DaxRadioButtonParityChecker(
             }
         },
         {
-            Box(Modifier.padding(end = MISSING_XML_WIDTH)) {
+            Box(Modifier.padding(end = missingXmlWidth())) {
                 DaxRadioButton(
                     selected = selected,
                     onClick = {},
@@ -74,6 +75,14 @@ internal class DaxRadioButtonParityChecker(
     // not part of the Compose contract, so the capture moves the circle to the XML position and adds the missing width to compare 1:1.
     private companion object {
         val XML_CIRCLE_SHIFT = (-8).dp
-        val MISSING_XML_WIDTH = 8.dp
+        val XML_DRAWABLE_WIDTH = 32.dp
+        val XML_LABEL_PADDING = 12.dp
+        val COMPOSE_TOUCH_TARGET = 48.dp
+
+        // The View rounds its drawable and each padding to whole pixels before adding them up.
+        @Composable
+        fun missingXmlWidth(): Dp = with(LocalDensity.current) {
+            (XML_DRAWABLE_WIDTH.roundToPx() + 2 * XML_LABEL_PADDING.roundToPx() - COMPOSE_TOUCH_TARGET.roundToPx()).toDp()
+        }
     }
 }
