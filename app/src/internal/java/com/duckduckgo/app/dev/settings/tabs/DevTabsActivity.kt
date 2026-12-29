@@ -76,6 +76,10 @@ class DevTabsActivity : DuckDuckGoActivity() {
             viewModel.clearFireTabs()
         }
 
+        binding.ageTabsButton.setOnClickListener {
+            binding.tabAgeInDays.text.toLongOrNull()?.let { viewModel.ageAllTabs(it) }
+        }
+
         binding.addBookmarksButton.setOnClickListener {
             viewModel.addBookmarks(binding.bookmarksCount.text.toInt())
         }
