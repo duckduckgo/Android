@@ -52,7 +52,10 @@ class ShowOnAppLaunchViewModelTest {
         AndroidBrowserConfigFeature::class.java,
         ioDispatcher = coroutineTestRule.testDispatcher,
     )
-    private val fakeShowOnAppLaunchFeature = FakeFeatureToggleFactory.create(ShowOnAppLaunchFeature::class.java)
+    private val fakeShowOnAppLaunchFeature = FakeFeatureToggleFactory.create(
+        ShowOnAppLaunchFeature::class.java,
+        ioDispatcher = coroutineTestRule.testDispatcher,
+    )
     private val providerSettings = MutableStateFlow<AfterInactivitySettings>(AfterInactivitySettings.LastUsedTab)
     private val fakeProvider = FakeAfterInactivitySettingsDataProvider(providerSettings)
     private val pixel: Pixel = mock()
