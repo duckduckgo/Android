@@ -36,10 +36,11 @@ import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -102,12 +103,15 @@ class DuckChatContextualEntryViewModel @Inject constructor(
 
     private var requestedAttach: Job? = null
 
+    private var mainPageLoading: Flow<Boolean> = flowOf(false)
+
     // When the user asks about an image, the page isn't attached automatically, the same as for a text selection.
     private var hasAttachedImage: Boolean = false
 
-    fun start(tabId: String, askedAboutPage: Boolean = false) {
+    fun start(tabId: String, askedAboutPage: Boolean = false, mainPageLoading: Flow<Boolean> = flowOf(false)) {
         val firstStart = this.tabId.isEmpty()
         this.tabId = tabId
+        this.mainPageLoading = mainPageLoading
         duckChatPixels.reportContextualFloatingInputShown()
         if (firstStart && askedAboutPage) awaitRequestedPage()
     }
@@ -130,7 +134,7 @@ class DuckChatContextualEntryViewModel @Inject constructor(
         _viewState.update { it.copy(latestPageContext = serializedPageContext) }
         // The dialog is only shown from "Ask about page", so attach regardless of the auto-attach feature
         // flag — unless the user explicitly removed the context this session. If the user asked for the page, it's always attached.
-        if (requested || (!userRemovedContext && !hasTextSelections() && !hasAttachedImage)) attach(serializedPageContext)
+        if (requested || (!userRemovedContext && !hasTextSelections() && !hasAttachedImage)) attach(serializedPageContext, byUser = requested)
     }
 
     fun onImageAttached() {
@@ -143,7 +147,7 @@ class DuckChatContextualEntryViewModel @Inject constructor(
         when {
             pageContext != null -> {
                 duckChatPixels.reportContextualPageContextManuallyAttachedNative()
-                attach(pageContext)
+                attach(pageContext, byUser = true)
             }
             _viewState.value.latestPageContext?.let { PdfPageContextResolver.isPdf(it) } == true -> showPdfError()
             else -> {
@@ -156,9 +160,8 @@ class DuckChatContextualEntryViewModel @Inject constructor(
     private fun awaitRequestedPage() {
         requestedAttach?.cancel()
         requestedAttach = viewModelScope.launch {
-            delay(PageContextAttachErrors.REQUEST_TIMEOUT)
+            attachErrors.awaitRequestedPage(tabId, mainPageLoading)
             requestedAttach = null
-            attachErrors.showTimedOut(tabId)
         }
     }
 
@@ -184,7 +187,9 @@ class DuckChatContextualEntryViewModel @Inject constructor(
         prompt: NativeInputPrompt,
         suggestionId: String,
     ) {
-        if (_viewState.value.attachedContext == null && !hasTextSelections() && !prompt.hasImages()) latestValidPageContext?.let { attach(it) }
+        if (_viewState.value.attachedContext == null && !hasTextSelections() && !prompt.hasImages()) {
+            latestValidPageContext?.let { attach(it, byUser = true) }
+        }
         fireUnifiedInputPromptSubmitted(prompt)
         inputOutcomeTracker.suggestedPrompt()
         submit(prompt.withSuggestion(suggestionId), carriesTermsConsent = false)
@@ -267,10 +272,11 @@ class DuckChatContextualEntryViewModel @Inject constructor(
 
     private fun hasTextSelections(): Boolean = textSelectionRepository.selections(tabId).value.isNotEmpty()
 
-    private fun attach(serializedPageContext: String) {
+    private fun attach(serializedPageContext: String, byUser: Boolean) {
         val json = runCatching { JSONObject(serializedPageContext) }.getOrNull() ?: return
         userRemovedContext = false
-        attachErrors.clear(tabId)
+        attachErrors.onPageAttached(tabId)
+        if (byUser && _viewState.value.attachedContext == null) duckChatPixels.reportContextualEntryPageContextAttached()
         _viewState.update {
             it.copy(
                 attachedContext = AttachedPageContext(

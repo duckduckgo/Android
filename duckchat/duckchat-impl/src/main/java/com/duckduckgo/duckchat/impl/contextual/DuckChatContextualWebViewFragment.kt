@@ -509,7 +509,7 @@ class DuckChatContextualWebViewFragment :
                     pastedJson = submitted.pastedJson,
                 )
             },
-            onAskAboutPage = { viewModel.onAskAboutPageClicked() },
+            onAskAboutPage = { viewModel.onAskAboutPageClicked(sharedContextualViewModel.mainPageLoading) },
             onPageContextRemoved = { viewModel.removePageContext() },
             onVoiceChatRequested = {
                 viewModel.onContextualClose()

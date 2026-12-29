@@ -198,6 +198,20 @@
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
+    "m_aichat_contextual_entry_page_context_attached": {
+        "description": "The Duck.ai contextual entry dialog (the floating input opened from the address bar menu) attached the current page to the prompt: after Ask about page, a suggested prompt, or the attach button. Not sent when the dialog attaches the page on its own (opened for a new chat), nor again while the page stays attached.",
+        "owners": ["malmstein"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "m_aichat_contextual_page_context_late_attached": {
+        "description": "A page the user asked to attach in the Duck.ai contextual entry dialog or sheet arrived and was attached after m_aichat_contextual_page_context_error_shown fired with outcome=timeout. Sent at most once per timed out request.",
+        "owners": ["malmstein"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": ["appVersion"]
+    },
     "m_aichat_contextual_page_context_manually_attached_native_count": {
         "description": "The page context has been manually attached to the Contextual sheet in the Native side",
         "owners": ["malmstein"],
@@ -290,7 +304,7 @@
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_page_context_error_shown": {
-        "description": "The Duck.ai contextual sheet's input footer started showing a page context attach error after the user asked to attach the page. Fires once per shown error, not on re-renders or when a replaced error comes back.",
+        "description": "A page the user asked to attach in the Duck.ai contextual entry dialog or sheet couldn't be read. outcome=error fires when the input footer shows the error. outcome=timeout fires 5 seconds after the request, even if the footer is still waiting for the page to finish loading; m_aichat_contextual_page_context_late_attached counts the ones that recover. Fires once per error, not on re-renders.",
         "owners": ["malmstein"],
         "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],

@@ -34,6 +34,7 @@ import com.duckduckgo.duckchat.impl.history.ChatHistoryItem
 import com.duckduckgo.duckchat.impl.history.ChatHistoryRepository
 import com.duckduckgo.duckchat.impl.models.ChatType
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
+import com.duckduckgo.duckchat.impl.pixel.PageContextErrorShown
 import com.duckduckgo.duckchat.impl.promo.messaging.PromoCampaignJSHelper
 import com.duckduckgo.duckchat.impl.store.DuckChatContextualDataStore
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelection
@@ -1151,6 +1152,24 @@ class DuckChatContextualWebViewViewModelTest {
 
         assertTrue(testee.viewState.value.showContext)
         assertNull(errorStore.shownMessage("tab-1"))
+    }
+
+    @Test
+    fun `ask about page on a slow page shows no error while it loads and reports the late attach`() = runTest {
+        whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(false)
+        val loading = MutableStateFlow(true)
+        testee.onSheetOpened("tab-1")
+
+        testee.onAskAboutPageClicked(loading)
+        coroutineRule.testScope.testScheduler.advanceTimeBy(8_000)
+        assertNull(errorStore.shownMessage("tab-1"))
+        verify(duckChatPixels).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_TIMEOUT)
+        loading.value = false
+        testee.onPageContextReceived("tab-1", serializedPageData)
+
+        assertTrue(testee.viewState.value.showContext)
+        assertNull(errorStore.shownMessage("tab-1"))
+        verify(duckChatPixels).reportContextualPageContextLateAttached()
     }
 
     @Test
