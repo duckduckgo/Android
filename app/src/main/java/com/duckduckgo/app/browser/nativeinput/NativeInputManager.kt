@@ -111,6 +111,7 @@ class NativeInputCallbacks(
         filesJson: JSONArray?,
         selectionsJson: JSONArray?,
         pastedJson: JSONArray?,
+        pageContextJson: JSONArray?,
     ) -> Unit,
     val onChatSuggestionSelected: (String) -> Unit,
     val duckAiEntryPointResolver: (DuckChatEntryPoint) -> DuckChatEntryPoint = { it },
@@ -239,7 +240,7 @@ class RealNativeInputManager @Inject constructor(
     private var isNativeChatInputEnabled: Boolean = false
     private var isNavBarFeatureEnabled: Boolean = false
     private var inputModeCapability: NativeInputState.InputMode = NativeInputState.InputMode.SEARCH_ONLY
-    private var submittingVoicePrompt = false
+    private var dictatedPrompt: String? = null
     private var isExiting: Boolean = false
     private var isPickingImage: Boolean = false
     private var duckAiToolbarHidden: Boolean = false
@@ -449,14 +450,14 @@ class RealNativeInputManager @Inject constructor(
         val widget = omnibarWidget()
         if (widget != null) {
             widget.nextDuckAiEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT
-            submittingVoicePrompt = true
+            // Read by the submission, which comes after this returns when the input first reads its attached tabs.
+            dictatedPrompt = query.trim()
             try {
                 if (!widget.isChatTabSelected()) {
                     widget.selectChatTab()
                 }
                 widget.submitMessage(query)
             } finally {
-                submittingVoicePrompt = false
                 widget.nextDuckAiEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT
             }
         } else {
@@ -988,6 +989,8 @@ class RealNativeInputManager @Inject constructor(
             },
             onChatSubmitted = { query ->
                 consumeInputFocusRequest()
+                val voice = query == dictatedPrompt
+                dictatedPrompt = null
                 if (omnibarController.isDuckAiMode()) {
                     // Already in a Duck.ai chat — every submission, URL or not, is a chat prompt
                     // that reaches the Duck.ai webview.
@@ -996,6 +999,7 @@ class RealNativeInputManager @Inject constructor(
                     val filesJson = widget.getFileAttachmentsJson()
                     val selectionsJson = widget.getTextSelectionsJson()
                     val pastedJson = widget.getPastedTextsJson()
+                    val pageContextJson = widget.takeTabAttachmentsForPrompt()
                     widget.text = ""
                     widget.clearAttachments()
                     callbacks.onDuckAiChatSubmitted(
@@ -1007,6 +1011,7 @@ class RealNativeInputManager @Inject constructor(
                         filesJson,
                         selectionsJson,
                         pastedJson,
+                        pageContextJson,
                     )
                     widget.clearSelectedTool()
                     widget.onPromptSubmitted()
@@ -1041,7 +1046,7 @@ class RealNativeInputManager @Inject constructor(
                     nativeInputEventListener.onChatPromptSubmitted()
                     val entryPoint = widget.nextDuckAiEntryPoint
                     widget.nextDuckAiEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT
-                    callbacks.onDuckAiQuerySubmitted(query, entryPoint, submittingVoicePrompt)
+                    callbacks.onDuckAiQuerySubmitted(query, entryPoint, voice)
                 }
             },
         )

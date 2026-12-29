@@ -122,4 +122,15 @@
     <string name="duckAiOnDeviceAiStatusDownloading">Downloading…</string>
     <string name="duckAiOnDeviceAiStatusFailed">Download failed, we\'ll try again</string>
     <string name="duckAiOnDeviceAiStatusDiskFull">Not enough storage. Free up space, then turn this off and on.</string>
+
+    <!-- Tab picker -->
+    <string name="duckAiAttachAddTabs">Add Tabs</string>
+    <string name="duckAiTabPickerTitle">Add tabs</string>
+    <plurals name="duckAiTabPickerPrompt">
+        <item quantity="one" instruction="Placeholder is the most tabs that can be attached to a Duck.ai message">Pick up to %1$d tab</item>
+        <item quantity="other" instruction="Placeholder is the most tabs that can be attached to a Duck.ai message">Pick up to %1$d tabs</item>
+    </plurals>
+    <string name="duckAiTabPickerSelectionCount" instruction="Placeholder 1 is how many tabs are selected. Placeholder 2 is the most tabs that can be selected">%1$d of %2$d</string>
+    <string name="duckAiTabPickerNoMatches">No matching tabs</string>
+    <string name="duckAiTabPickerConfirm">Attach selected tabs</string>
 </resources>

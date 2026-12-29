@@ -62,7 +62,7 @@ import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
@@ -115,7 +115,8 @@ class AttachmentViewTest {
         assertSame(chip, files.getChildAt(0))
         assertEquals(draft.files, files.getAttachments())
         verify(host, never()).attachmentChanged(any(), any(), any(), any())
-        verifyNoInteractions(viewModel)
+        verify(viewModel, atLeastOnce()).offersTabPicker()
+        verifyNoMoreInteractions(viewModel)
     }
 
     @Test

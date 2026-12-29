@@ -19,6 +19,7 @@ package com.duckduckgo.duckchat.impl.helper
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import org.json.JSONArray
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 
@@ -43,6 +44,8 @@ data class PendingNativePrompt(
     val pastedTexts: List<String> = emptyList(),
     /** False when the user could not have seen the terms (e.g. the search-only address bar), so sending must not accept them. */
     val carriesTermsConsent: Boolean = true,
+    /** The pages of the tabs attached to the prompt, read when it was submitted. */
+    val pageContext: JSONArray? = null,
 )
 
 interface PendingNativePromptStore {
@@ -55,6 +58,7 @@ interface PendingNativePromptStore {
         files: List<PendingNativeFile> = emptyList(),
         pastedTexts: List<String> = emptyList(),
         carriesTermsConsent: Boolean = true,
+        pageContext: JSONArray? = null,
     )
     fun consume(): PendingNativePrompt?
 }
@@ -74,8 +78,9 @@ class RealPendingNativePromptStore @Inject constructor() : PendingNativePromptSt
         files: List<PendingNativeFile>,
         pastedTexts: List<String>,
         carriesTermsConsent: Boolean,
+        pageContext: JSONArray?,
     ) {
-        pending.set(PendingNativePrompt(prompt, modelId, reasoningEffort, selectedTool, images, files, pastedTexts, carriesTermsConsent))
+        pending.set(PendingNativePrompt(prompt, modelId, reasoningEffort, selectedTool, images, files, pastedTexts, carriesTermsConsent, pageContext))
     }
 
     override fun consume(): PendingNativePrompt? {

@@ -168,9 +168,9 @@ interface DuckChatFeature {
 
     /**
      * @return `true` when the tab attachment feature (@-mention tabs in chat) is enabled
-     * If the remote feature is not present defaults to `false`
+     * If the remote feature is not present defaults to `internal`
      */
-    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun chatTabAttachments(): Toggle
 
     /**

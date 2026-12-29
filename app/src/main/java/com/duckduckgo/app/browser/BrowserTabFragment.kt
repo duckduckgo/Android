@@ -1550,7 +1550,8 @@ class BrowserTabFragment :
                     }
                 },
                 onSearchSubmitted = { query -> onUserSubmittedText(query) },
-                onDuckAiChatSubmitted = { query, modelId, reasoningEffort, selectedTool, imagesJson, filesJson, selectionsJson, pastedJson ->
+                onDuckAiChatSubmitted = {
+                        query, modelId, reasoningEffort, selectedTool, imagesJson, filesJson, selectionsJson, pastedJson, pageContextJson ->
                     viewModel.onDuckAiChatPromptSubmitted()
                     contentScopeScripts.sendSubscriptionEvent(
                         SubscriptionEventData(
@@ -1586,6 +1587,9 @@ class BrowserTabFragment :
                                 )
                                 if (selectionsJson != null) {
                                     put("selections", selectionsJson)
+                                }
+                                if (pageContextJson != null) {
+                                    put("pageContext", pageContextJson)
                                 }
                                 termsConsent.carry(this, browserMode)
                             },
