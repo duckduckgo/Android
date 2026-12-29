@@ -523,6 +523,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
     private fun configureInputBehavior() =
         with(inputField) {
             setHorizontallyScrolling(true)
+            keepScrollGestureWhileTextOverflows()
 
             doOnTextChanged { text, _, _, _ ->
                 val liveQuery = inputField.text.getTextToSubmit()?.toString().orEmpty()
