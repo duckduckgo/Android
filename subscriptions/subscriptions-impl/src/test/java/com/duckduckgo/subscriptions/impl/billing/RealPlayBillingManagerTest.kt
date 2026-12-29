@@ -35,10 +35,12 @@ import com.duckduckgo.subscriptions.impl.wideevents.LastLoadProductsOutcome
 import com.duckduckgo.subscriptions.impl.wideevents.SubscriptionPurchaseWideEvent
 import com.duckduckgo.subscriptions.impl.wideevents.SubscriptionSwitchWideEvent
 import com.duckduckgo.subscriptions.impl.wideevents.SubscriptionUndoCancellationWideEvent
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -551,6 +553,119 @@ class RealPlayBillingManagerTest {
     }
 
     @Test
+    fun `when purchase with suspended token arrives outside billing flow then emits payment recovered`() = runTest {
+        processLifecycleOwner.currentState = RESUMED
+        givenSuspendedSubscriptionSeen(purchaseToken = "suspended_token")
+
+        assertPurchaseStateAfterPurchase(
+            purchaseToken = "suspended_token",
+            expected = PurchaseState.PaymentRecovered(purchaseToken = "suspended_token"),
+        )
+    }
+
+    @Test
+    fun `when subscription is seen active again before the purchase arrives then still emits payment recovered`() = runTest {
+        processLifecycleOwner.currentState = RESUMED
+        givenSuspendedSubscriptionSeen(purchaseToken = "suspended_token")
+        billingClientAdapter.suspendedPurchases = emptyList()
+        billingClientAdapter.activePurchases = listOf(purchase(purchaseToken = "suspended_token"))
+        subject.getPlaySubscriptions()
+
+        assertPurchaseStateAfterPurchase(
+            purchaseToken = "suspended_token",
+            expected = PurchaseState.PaymentRecovered(purchaseToken = "suspended_token"),
+        )
+    }
+
+    @Test
+    fun `when purchase with another token arrives outside billing flow then emits purchased`() = runTest {
+        processLifecycleOwner.currentState = RESUMED
+        givenSuspendedSubscriptionSeen(purchaseToken = "suspended_token")
+
+        assertPurchaseStateAfterPurchase(
+            purchaseToken = "new_token",
+            expected = PurchaseState.Purchased(purchaseToken = "new_token", packageName = "packageName"),
+        )
+    }
+
+    @Test
+    fun `when only an active subscription was seen then its purchase emits purchased`() = runTest {
+        processLifecycleOwner.currentState = RESUMED
+        billingClientAdapter.activePurchases = listOf(purchase(purchaseToken = "active_token"))
+        subject.getPlaySubscriptions()
+
+        assertPurchaseStateAfterPurchase(
+            purchaseToken = "active_token",
+            expected = PurchaseState.Purchased(purchaseToken = "active_token", packageName = "packageName"),
+        )
+    }
+
+    @Test
+    fun `when purchase with suspended token arrives during billing flow then emits purchased`() = runTest {
+        processLifecycleOwner.currentState = RESUMED
+        givenSuspendedSubscriptionSeen(purchaseToken = "suspended_token")
+        billingClientAdapter.launchBillingFlowResult = LaunchBillingFlowResult.Success
+        subject.launchBillingFlow(activity = mock(), planId = MONTHLY_PLAN_US, externalId = "external_id", offerId = null)
+
+        assertPurchaseStateAfterPurchase(
+            purchaseToken = "suspended_token",
+            expected = PurchaseState.Purchased(purchaseToken = "suspended_token", packageName = "packageName"),
+        )
+    }
+
+    @Test
+    fun `when purchase during billing flow is handled later then still emits purchased`() = runTest {
+        val delayedSubject = createSubject(isMainProcess = true, coroutineScope = CoroutineScope(StandardTestDispatcher(testScheduler)))
+        processLifecycleOwner.lifecycle.removeObserver(subject)
+        processLifecycleOwner.lifecycle.addObserver(delayedSubject)
+        processLifecycleOwner.currentState = RESUMED
+        runCurrent()
+        givenSuspendedSubscriptionSeen(purchaseToken = "suspended_token", billingManager = delayedSubject)
+        billingClientAdapter.launchBillingFlowResult = LaunchBillingFlowResult.Success
+        delayedSubject.launchBillingFlow(activity = mock(), planId = MONTHLY_PLAN_US, externalId = "external_id", offerId = null)
+
+        assertPurchaseStateAfterPurchase(
+            purchaseToken = "suspended_token",
+            expected = PurchaseState.Purchased(purchaseToken = "suspended_token", packageName = "packageName"),
+            billingManager = delayedSubject,
+        )
+    }
+
+    @Test
+    fun `when purchase with suspended token arrives after a cancelled billing flow then emits payment recovered`() = runTest {
+        processLifecycleOwner.currentState = RESUMED
+        givenSuspendedSubscriptionSeen(purchaseToken = "suspended_token")
+        billingClientAdapter.launchBillingFlowResult = LaunchBillingFlowResult.Success
+        subject.launchBillingFlow(activity = mock(), planId = MONTHLY_PLAN_US, externalId = "external_id", offerId = null)
+        billingClientAdapter.purchasesListener?.invoke(PurchasesUpdateResult.UserCancelled)
+
+        assertPurchaseStateAfterPurchase(
+            purchaseToken = "suspended_token",
+            expected = PurchaseState.PaymentRecovered(purchaseToken = "suspended_token"),
+        )
+    }
+
+    @Test
+    fun `when purchase with suspended token arrives during plan change then emits purchased`() = runTest {
+        processLifecycleOwner.currentState = RESUMED
+        givenSuspendedSubscriptionSeen(purchaseToken = "suspended_token")
+        billingClientAdapter.launchBillingFlowResult = LaunchBillingFlowResult.Success
+        subject.launchSubscriptionUpdate(
+            activity = mock(),
+            newPlanId = MONTHLY_PLAN_US,
+            externalId = "external_id",
+            newOfferId = null,
+            oldPurchaseToken = "old_purchase_token",
+            replacementMode = SubscriptionReplacementMode.WITHOUT_PRORATION,
+        )
+
+        assertPurchaseStateAfterPurchase(
+            purchaseToken = "suspended_token",
+            expected = PurchaseState.Purchased(purchaseToken = "suspended_token", packageName = "packageName"),
+        )
+    }
+
+    @Test
     fun `when launch cancellation undo flow then replaces old purchase without proration and reports undo wide event`() = runTest {
         processLifecycleOwner.currentState = RESUMED
         billingClientAdapter.launchBillingFlowResult = LaunchBillingFlowResult.Success
@@ -1046,11 +1161,34 @@ class RealPlayBillingManagerTest {
         assertEquals(ShowInAppMessagesResult.Requested, result)
     }
 
+    private suspend fun givenSuspendedSubscriptionSeen(
+        purchaseToken: String,
+        billingManager: PlayBillingManager = subject,
+    ) {
+        billingClientAdapter.suspendedPurchases = listOf(purchase(isSuspended = true, purchaseToken = purchaseToken))
+        billingManager.getPlaySubscriptions()
+    }
+
+    private suspend fun assertPurchaseStateAfterPurchase(
+        purchaseToken: String,
+        expected: PurchaseState,
+        billingManager: PlayBillingManager = subject,
+    ) {
+        billingManager.purchaseState.test {
+            billingClientAdapter.purchasesListener?.invoke(
+                PurchasesUpdateResult.PurchasePresent(purchaseToken = purchaseToken, packageName = "packageName"),
+            )
+            assertEquals(expected, awaitItem())
+        }
+    }
+
     private fun purchase(
         product: String = BASIC_SUBSCRIPTION,
         purchaseState: Int = Purchase.PurchaseState.PURCHASED,
         isSuspended: Boolean = false,
+        purchaseToken: String = "purchase_token",
     ): Purchase = mock {
+        whenever(it.purchaseToken).thenReturn(purchaseToken)
         whenever(it.products).thenReturn(listOf(product))
         whenever(it.purchaseState).thenReturn(purchaseState)
         whenever(it.isSuspended).thenReturn(isSuspended)
@@ -1060,8 +1198,11 @@ class RealPlayBillingManagerTest {
         subscriptionsFeature.connectBillingBeforeQueryingPurchases().setRawStoredState(Toggle.State(remoteEnableState = enabled))
     }
 
-    private fun createSubject(isMainProcess: Boolean) = RealPlayBillingManager(
-        coroutineScope = coroutineRule.testScope,
+    private fun createSubject(
+        isMainProcess: Boolean,
+        coroutineScope: CoroutineScope = coroutineRule.testScope,
+    ) = RealPlayBillingManager(
+        coroutineScope = coroutineScope,
         pixelSender = pixelSender,
         billingClient = billingClientAdapter,
         dispatcherProvider = coroutineRule.testDispatcherProvider,
