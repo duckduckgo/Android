@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.duckduckgo.common.ui.compose.text.DaxText
+import com.duckduckgo.common.ui.compose.text.wholePixelFontSize
 import com.duckduckgo.common.ui.compose.theme.AlertGreen
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTextStyle
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
@@ -45,7 +46,6 @@ import com.duckduckgo.common.ui.compose.theme.Gray50
 import com.duckduckgo.common.ui.compose.theme.asTextStyle
 import com.duckduckgo.common.ui.compose.tools.PreviewBox
 import com.duckduckgo.mobile.android.R
-import kotlin.math.roundToInt
 
 /**
  * DaxStatusIndicator component is representing one of three states: Always On, On, or Off.
@@ -140,7 +140,7 @@ internal object StatusIndicatorDefaults {
         @ReadOnlyComposable
         get() {
             val caption = DuckDuckGoTheme.typography.caption.asTextStyle
-            val fontSize = with(LocalDensity.current) { caption.fontSize.toPx().roundToInt().toSp() }
+            val fontSize = with(LocalDensity.current) { wholePixelFontSize(caption.fontSize) }
             return DuckDuckGoTextStyle(
                 caption.copy(
                     fontSize = fontSize,
