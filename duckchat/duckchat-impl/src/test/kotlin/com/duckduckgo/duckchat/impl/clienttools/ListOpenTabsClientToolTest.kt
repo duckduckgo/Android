@@ -168,6 +168,19 @@ class ListOpenTabsClientToolTest {
     }
 
     @Test
+    fun whenLimitGivenThenNeverViewedTabIsRankedByWhenItWasOpened() = runTest {
+        val opened = LocalDateTime.of(2026, 11, 25, 12, 0)
+        givenRegularTabs(
+            TabEntity(tabId = "usedBefore", url = "https://example.com/before", lastAccessTime = opened.minusHours(1)),
+            TabEntity(tabId = "neverViewed", url = "https://example.com/background", viewed = false, lastAccessTime = opened),
+            TabEntity(tabId = "usedAfter", url = "https://example.com/after", lastAccessTime = opened.plusHours(1)),
+        )
+
+        assertEquals(listOf("neverViewed", "usedAfter"), listedTabIds(limit = 2))
+        assertEquals(listOf("usedAfter"), listedTabIds(limit = 1))
+    }
+
+    @Test
     fun whenLimitGivenThenAtMostThatManyTabsAreReturned() = runTest {
         givenRegularTabs(*Array(5) { TabEntity(tabId = "t$it", url = "https://example.com/$it") })
 
@@ -227,6 +240,11 @@ class ListOpenTabsClientToolTest {
         val title = "t".repeat(254) + emoji + "more"
 
         assertEquals("t".repeat(254) + emoji, ClientToolOutput.title(title))
+    }
+
+    private suspend fun listedTabIds(limit: Int): List<String> {
+        val tabs = success(testee.execute(JSONObject().put("limit", limit), regular)).getJSONArray("tabs")
+        return List(tabs.length()) { tabs.getJSONObject(it).getString("tabId") }
     }
 
     private fun success(result: ClientToolResult): JSONObject = (result as ClientToolResult.Success).value

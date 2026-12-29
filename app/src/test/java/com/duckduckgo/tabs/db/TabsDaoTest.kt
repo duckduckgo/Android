@@ -35,6 +35,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDateTime
 
 @RunWith(AndroidJUnit4::class)
 class TabsDaoTest {
@@ -612,6 +613,44 @@ class TabsDaoTest {
         assertEquals(1, storedTab?.position)
         assertEquals(storedTab, testee.selectedTab())
     }
+
+    @Test
+    fun whenNeverViewedTabHasNewestLastAccessThenLastAccessedTabIsNewestViewedTab() = runTest {
+        val older = accessedTab("older", hour = 9)
+        val newest = accessedTab("newest", hour = 10)
+        val neverViewed = accessedTab("neverViewed", hour = 11, viewed = false)
+        listOf(older, newest, neverViewed).forEach { testee.insertTab(it) }
+
+        assertEquals(newest, testee.lastAccessedTab())
+        assertEquals(newest, testee.flowLastAccessedTab().first())
+    }
+
+    @Test
+    fun whenOnlyNeverViewedTabsThenLastAccessedTabIsNull() = runTest {
+        testee.insertTab(accessedTab("neverViewed", hour = 11, viewed = false))
+
+        assertNull(testee.lastAccessedTab())
+        assertNull(testee.flowLastAccessedTab().first())
+    }
+
+    @Test
+    fun whenNeverViewedTabBecomesViewedThenItIsLastAccessedTab() = runTest {
+        testee.insertTab(accessedTab("viewed", hour = 10))
+        testee.insertTab(accessedTab("background", hour = 11, viewed = false))
+
+        testee.updateUrlAndTitle("background", "https://example.com", "Example", viewed = true)
+
+        assertEquals("background", testee.lastAccessedTab()?.tabId)
+        assertEquals("background", testee.flowLastAccessedTab().first()?.tabId)
+    }
+
+    private fun accessedTab(tabId: String, hour: Int, viewed: Boolean = true) = TabEntity(
+        tabId = tabId,
+        url = "https://example.com/$tabId",
+        title = tabId,
+        viewed = viewed,
+        lastAccessTime = LocalDateTime.of(2026, 3, 4, hour, 0),
+    )
 
     /**
      * LiveData requires observers to produce values so this simple helper registers an observer to fetch the current value.

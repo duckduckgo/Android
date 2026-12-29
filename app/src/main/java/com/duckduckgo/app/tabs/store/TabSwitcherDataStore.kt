@@ -37,6 +37,8 @@ interface TabSwitcherDataStore {
     suspend fun setTabLayoutType(layoutType: LayoutType)
     fun isTrackersAnimationInfoTileHidden(): Flow<Boolean>
     suspend fun setTrackersAnimationInfoTileHidden(isHidden: Boolean)
+    fun isLastAccessBackfillDone(): Flow<Boolean>
+    suspend fun setLastAccessBackfillDone(isDone: Boolean)
 }
 
 @ContributesBinding(AppScope::class)
@@ -47,6 +49,7 @@ class TabSwitcherPrefsDataStore @Inject constructor(
         const val KEY_USER_STATE = "KEY_USER_STATE"
         const val KEY_LAYOUT_TYPE = "KEY_LAYOUT_TYPE"
         const val KEY_IS_ANIMATION_TILE_DISMISSED = "KEY_IS_ANIMATION_TILE_DISMISSED"
+        const val KEY_IS_LAST_ACCESS_BACKFILL_DONE = "KEY_IS_LAST_ACCESS_BACKFILL_DONE"
     }
 
     override val data: Flow<TabSwitcherData> = store.data.map { preferences ->
@@ -77,6 +80,18 @@ class TabSwitcherPrefsDataStore @Inject constructor(
     override suspend fun setTrackersAnimationInfoTileHidden(isHidden: Boolean) {
         store.edit { preferences ->
             preferences[booleanPreferencesKey(KEY_IS_ANIMATION_TILE_DISMISSED)] = isHidden
+        }
+    }
+
+    override fun isLastAccessBackfillDone(): Flow<Boolean> {
+        return store.data.map { preferences ->
+            preferences[booleanPreferencesKey(KEY_IS_LAST_ACCESS_BACKFILL_DONE)] ?: false
+        }
+    }
+
+    override suspend fun setLastAccessBackfillDone(isDone: Boolean) {
+        store.edit { preferences ->
+            preferences[booleanPreferencesKey(KEY_IS_LAST_ACCESS_BACKFILL_DONE)] = isDone
         }
     }
 }

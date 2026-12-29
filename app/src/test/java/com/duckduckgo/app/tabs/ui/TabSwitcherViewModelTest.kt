@@ -3201,6 +3201,10 @@ class TabSwitcherViewModelTest {
         override suspend fun setTrackersAnimationInfoTileHidden(isHidden: Boolean) {
             animationTileDismissedFlow.value = isHidden
         }
+
+        override fun isLastAccessBackfillDone(): Flow<Boolean> = flowOf(false)
+
+        override suspend fun setLastAccessBackfillDone(isDone: Boolean) {}
     }
 
     private fun TestScope.prepareSelectionMode() {
