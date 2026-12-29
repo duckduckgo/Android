@@ -279,6 +279,16 @@ abstract class TabsDao {
     )
 
     @Query(
+        "update tabs set lastAccessTime = :lastAccessTime where lastAccessTime < :cutoff and tabId != :nextSelectedTabId" +
+            " and tabId in (select tabId from tab_selection)",
+    )
+    abstract fun updateLastAccessOfTabBeingLeft(
+        nextSelectedTabId: String,
+        cutoff: LocalDateTime,
+        lastAccessTime: LocalDateTime,
+    )
+
+    @Query(
         "update tabs set lastAccessTime = case when viewed is 1 then :viewedTime else :neverViewedTime end" +
             " where lastAccessTime is null",
     )

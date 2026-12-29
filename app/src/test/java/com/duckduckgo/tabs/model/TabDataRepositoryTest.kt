@@ -54,9 +54,11 @@ import com.duckduckgo.duckchat.api.nativeinput.NativeInputStatePublisher
 import com.duckduckgo.duckchat.impl.store.DuckChatContextualDataStore
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
+import com.duckduckgo.inactivetabs.api.InactiveTabsPolicy
 import com.duckduckgo.privacy.config.api.ContentBlocking
 import io.reactivex.plugins.RxJavaPlugins
 import io.reactivex.schedulers.TestScheduler
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -88,6 +90,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.time.Instant
 import java.time.LocalDateTime
@@ -1368,6 +1371,139 @@ class TabDataRepositoryTest {
         verify(pageContextJSHelper).clearTab(TAB_ID)
     }
 
+    @Test
+    fun whenAnotherTabIsSelectedThenTabBeingLeftIsMarkedAsUsedOnlyIfItWouldBecomeInactive() = runTest {
+        assertEquals(NOW, lastAccessAfterLeaving(CUTOFF.minusSeconds(1)) { select("other") })
+        assertEquals(CUTOFF, lastAccessAfterLeaving(CUTOFF) { select("other") })
+    }
+
+    @Test
+    fun whenTabIsAddedThenTabBeingLeftIsMarkedAsUsedOnlyIfItWouldBecomeInactive() = runTest {
+        assertEquals(NOW, lastAccessAfterLeaving(CUTOFF.minusSeconds(1)) { add("https://new.com") })
+        assertEquals(CUTOFF, lastAccessAfterLeaving(CUTOFF) { add("https://new.com") })
+    }
+
+    @Test
+    fun whenTabIsAddedFromSourceTabThenTabBeingLeftIsMarkedAsUsedOnlyIfItWouldBecomeInactive() = runTest {
+        assertEquals(NOW, lastAccessAfterLeaving(CUTOFF.minusSeconds(1)) { addFromSourceTab("https://new.com", sourceTabId = "current") })
+        assertEquals(CUTOFF, lastAccessAfterLeaving(CUTOFF) { addFromSourceTab("https://new.com", sourceTabId = "current") })
+    }
+
+    @Test
+    fun whenAnotherTabIsSelectedThenOtherOldTabsAreNotMarkedAsUsed() = runTest {
+        withCurrentAndOtherTab(currentLastAccess = OLD) { dao ->
+            dao.insertTab(TabEntity(tabId = "third", url = "https://third.com", position = 2, lastAccessTime = OLD))
+
+            inactiveTabsRepository(dao).select("other")
+
+            assertEquals(OLD, dao.tab("other")?.lastAccessTime)
+            assertEquals(OLD, dao.tab("third")?.lastAccessTime)
+        }
+    }
+
+    @Test
+    fun whenNoTabCanBeInactiveThenTabBeingLeftIsNotChanged() = runTest {
+        assertEquals(OLD, lastAccessAfterLeaving(OLD, cutoff = null) { select("other") })
+        assertEquals(OLD, lastAccessAfterLeaving(OLD, cutoff = null) { add("https://new.com") })
+    }
+
+    @Test
+    fun whenInFireModeThenPolicyIsNotAskedAndTabBeingLeftIsNotChanged() = runTest {
+        val policy: InactiveTabsPolicy = mock()
+        withCurrentAndOtherTab(currentLastAccess = OLD) { dao ->
+            val testee = inactiveTabsRepository(dao, policy, BrowserMode.FIRE)
+
+            testee.select("other")
+            testee.select("current")
+            testee.add("https://new.com")
+
+            assertEquals(OLD, dao.tab("current")?.lastAccessTime)
+            assertEquals(OLD, dao.tab("other")?.lastAccessTime)
+        }
+        verifyNoInteractions(policy)
+    }
+
+    @Test
+    fun whenSelectedTabIsSelectedAgainThenItIsNotChanged() = runTest {
+        assertEquals(OLD, lastAccessAfterLeaving(OLD) { select("current") })
+    }
+
+    @Test
+    fun whenLastAccessOfTabBeingLeftIsUnknownThenItStaysUnknown() = runTest {
+        assertNull(lastAccessAfterLeaving(null) { select("other") })
+    }
+
+    @Test
+    fun whenDefaultTabIsRequestedAndThereAreTabsThenNothingChanges() = runTest {
+        withCurrentAndOtherTab(currentLastAccess = OLD) { dao ->
+            val tabsBefore = dao.tabs()
+
+            inactiveTabsRepository(dao).addDefaultTab()
+
+            assertEquals(tabsBefore, dao.tabs())
+            assertEquals("current", dao.selectedTab()?.tabId)
+        }
+    }
+
+    @Test
+    fun whenTabsAreSelectedFromDifferentCoroutinesThenLastRequestWins() = runTest {
+        val scheduler = TestScheduler()
+        val previousScheduler = RxJavaPlugins.getSingleSchedulerHandler()
+        val firstCutoff = CompletableDeferred<LocalDateTime?>()
+        val slowOnFirstRead = object : InactiveTabsPolicy {
+            private var reads = 0
+            override suspend fun inactiveCutoff(): LocalDateTime? = if (reads++ == 0) firstCutoff.await() else CUTOFF
+        }
+        withCurrentAndOtherTab(currentLastAccess = OLD) { dao ->
+            dao.insertTab(TabEntity(tabId = "third", url = "https://third.com", position = 2, lastAccessTime = OLD))
+            val testee = inactiveTabsRepository(dao, slowOnFirstRead)
+            RxJavaPlugins.setSingleSchedulerHandler { scheduler }
+            try {
+                launch(start = CoroutineStart.UNDISPATCHED) { testee.select("other") }
+                launch(start = CoroutineStart.UNDISPATCHED) { testee.select("third") }
+                firstCutoff.complete(CUTOFF)
+                testScheduler.runCurrent()
+                scheduler.triggerActions()
+            } finally {
+                RxJavaPlugins.setSingleSchedulerHandler(previousScheduler)
+            }
+
+            assertEquals("third", dao.selectedTab()?.tabId)
+        }
+    }
+
+    private suspend fun lastAccessAfterLeaving(
+        lastAccessTime: LocalDateTime?,
+        cutoff: LocalDateTime? = CUTOFF,
+        leave: suspend TabDataRepository.() -> Unit,
+    ): LocalDateTime? = withCurrentAndOtherTab(lastAccessTime) { dao ->
+        inactiveTabsRepository(dao, FakeInactiveTabsPolicy(cutoff)).leave()
+        dao.tab("current")?.lastAccessTime
+    }
+
+    private suspend fun <T> withCurrentAndOtherTab(
+        currentLastAccess: LocalDateTime?,
+        block: suspend (TabsDao) -> T,
+    ): T {
+        val db = createDatabase()
+        val dao = db.tabsDao()
+        dao.insertTab(TabEntity(tabId = "current", url = "https://current.com", position = 0, lastAccessTime = currentLastAccess))
+        dao.insertTab(TabEntity(tabId = "other", url = "https://other.com", position = 1, lastAccessTime = OLD))
+        dao.insertTabSelection(TabSelectionEntity(tabId = "current"))
+        return block(dao).also { db.close() }
+    }
+
+    private fun inactiveTabsRepository(
+        dao: TabsDao,
+        inactiveTabsPolicy: InactiveTabsPolicy = FakeInactiveTabsPolicy(CUTOFF),
+        browserMode: BrowserMode = BrowserMode.REGULAR,
+    ) = tabDataRepository(
+        dao = dao,
+        timeProvider = FakeTimeProvider().apply { currentTime = NOW.toInstant(ZoneOffset.UTC) },
+        browserMode = browserMode,
+        inactiveTabsPolicy = inactiveTabsPolicy,
+    )
+
     private fun tabDataRepository(
         dao: TabsDao = mockDatabase(),
         entityLookup: EntityLookup = mock(),
@@ -1386,6 +1522,7 @@ class TabDataRepositoryTest {
         pageTitleFetcher: PageTitleFetcher = mock(),
         browserMode: BrowserMode = BrowserMode.REGULAR,
         appCoroutineScope: CoroutineScope = coroutinesTestRule.testScope,
+        inactiveTabsPolicy: InactiveTabsPolicy = FakeInactiveTabsPolicy(cutoff = null),
     ): TabDataRepository {
         return TabDataRepository(
             dao,
@@ -1416,6 +1553,7 @@ class TabDataRepositoryTest {
             pageTitleFetcher,
             pageContextJSHelper,
             browserMode,
+            inactiveTabsPolicy,
         )
     }
 
@@ -1474,6 +1612,13 @@ class TabDataRepositoryTest {
 
     companion object {
         const val TAB_ID = "abcd"
+        val NOW: LocalDateTime = LocalDateTime.of(2026, 6, 30, 12, 0)
+        val CUTOFF: LocalDateTime = LocalDateTime.of(2026, 6, 9, 12, 0)
+        val OLD: LocalDateTime = LocalDateTime.of(2026, 1, 1, 12, 0)
+    }
+
+    private class FakeInactiveTabsPolicy(private val cutoff: LocalDateTime?) : InactiveTabsPolicy {
+        override suspend fun inactiveCutoff(): LocalDateTime? = cutoff
     }
 
     private class FakeTimeProvider : CurrentTimeProvider {
