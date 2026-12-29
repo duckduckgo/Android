@@ -430,6 +430,10 @@ enum class AppPixelName(override val pixelName: String) : Pixel.PixelName {
     TAB_MANAGER_LONG_PRESS("m_tab_manager_long_press"),
     TAB_MANAGER_LONG_PRESS_DAILY("m_tab_manager_long_press_daily"),
     TAB_MANAGER_LONG_PRESS_MENU_ITEM_CLICKED("m_tab_manager_long_press_menu_item_clicked"),
+    TAB_SWITCHER_ASK_DUCK_AI_SHOWN("m_tab_switcher_ask_duck_ai_shown"),
+    TAB_SWITCHER_ASK_DUCK_AI_SHOWN_DAILY("m_tab_switcher_ask_duck_ai_shown_daily"),
+    TAB_SWITCHER_ASK_DUCK_AI_CLICKED("m_tab_switcher_ask_duck_ai_clicked"),
+    TAB_SWITCHER_ASK_DUCK_AI_CLICKED_DAILY("m_tab_switcher_ask_duck_ai_clicked_daily"),
 
     SWIPE_TABS_USED("m_swipe_tabs_used"),
     SWIPE_TABS_USED_DAILY("m_swipe_tabs_used_daily"),

@@ -55,7 +55,37 @@
                 "key": "action",
                 "type": "string",
                 "description": "The row the user tapped",
-                "enum": ["share", "bookmark", "select", "close", "close_others"]
+                "enum": ["share", "bookmark", "ask_about_page", "select", "close", "close_others"]
+            }
+        ]
+    },
+    "m_tab_switcher_ask_duck_ai_shown": {
+        "description": "A tab switcher menu opened with the row that asks Duck.ai about tabs in it. The row is only offered when the tabs have a page that can be attached.",
+        "owners": ["YoussefKeyrouz"],
+        "triggers": ["impression"],
+        "suffixes": [["form_factor"], ["first_daily_count", "form_factor"]],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "surface",
+                "type": "string",
+                "description": "Which menu opened: the menu shown by long-pressing a tab, or the menu the tab switcher shows while tabs are being selected",
+                "enum": ["tab_long_press", "more"]
+            }
+        ]
+    },
+    "m_tab_switcher_ask_duck_ai_clicked": {
+        "description": "User taps the row that asks Duck.ai about tabs, in a tab switcher menu",
+        "owners": ["YoussefKeyrouz"],
+        "triggers": ["user_interaction"],
+        "suffixes": [["form_factor"], ["first_daily_count", "form_factor"]],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "surface",
+                "type": "string",
+                "description": "Which menu the row was in: the menu shown by long-pressing a tab, or the menu the tab switcher shows while tabs are being selected",
+                "enum": ["tab_long_press", "more"]
             }
         ]
     }

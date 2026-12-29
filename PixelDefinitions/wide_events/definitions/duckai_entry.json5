@@ -4,7 +4,7 @@
         "owners": ["malmstein"],
         "meta": {
             "type": "android-duckai-entry",
-            "version": "0.4"
+            "version": "0.5"
         },
         "feature": {
             "name": "duckai_entry",
@@ -50,6 +50,8 @@
                             "share_sheet",
                             "swipe_up_new_chat",
                             "image_long_press",
+                            "tab_switcher_long_press",
+                            "tab_switcher_select_mode",
                             "tab_swipe",
                             "app_open"
                         ]

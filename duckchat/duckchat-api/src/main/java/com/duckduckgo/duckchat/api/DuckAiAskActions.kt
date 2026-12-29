@@ -29,6 +29,32 @@ interface DuckAiAskActions {
      * @param tabId the tab the image is in.
      */
     suspend fun askAboutImage(imageUrl: String, isDesktop: Boolean, tabId: String): AskAboutImageResult
+
+    /**
+     * Whether "Ask Duck.ai" can be offered for [tabIds]: true when at least one of them can be attached right now, and no more of
+     * them than one chat takes.
+     * Only tabs open in the host activity's browser mode qualify. False when asking about tabs is turned off.
+     */
+    suspend fun canAskAboutTabs(tabIds: List<String>): Boolean
+
+    /**
+     * Opens a new chat, in the host activity's browser mode, with the ones of [tabIds] that can be attached.
+     * Opens nothing when none can, when more can than one chat takes, or when that mode stopped being the active one while the
+     * tabs were looked up.
+     */
+    suspend fun askAboutTabs(tabIds: List<String>, entryPoint: DuckChatEntryPoint): AskAboutTabsResult
+}
+
+/** What [DuckAiAskActions.askAboutTabs] did. */
+sealed interface AskAboutTabsResult {
+    /** A new chat opened with the tabs attached. */
+    data object Opened : AskAboutTabsResult
+
+    /** Nothing opened: more tabs can be attached than one chat takes. */
+    data object TooMany : AskAboutTabsResult
+
+    /** Nothing opened: none of the tabs can be attached, or the host activity's browser mode is no longer the active one. */
+    data object NothingAttachable : AskAboutTabsResult
 }
 
 /** The result of [DuckAiAskActions.askAboutImage]. */

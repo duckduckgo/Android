@@ -41,6 +41,9 @@ sealed interface PendingChatAttachment {
         val model: Deferred<AIChatModel?>,
         override val mode: BrowserMode,
     ) : PendingChatAttachment
+
+    /** Open tabs to attach as page context. Tabs with no usable page are left out. */
+    data class Tabs(val tabIds: List<String>, override val mode: BrowserMode) : PendingChatAttachment
 }
 
 /** Holds what a launch attaches to its new chat, so the launch itself only carries a token. */
@@ -98,6 +101,7 @@ class RealPendingChatAttachmentsStore @Inject constructor() : PendingChatAttachm
                 image.cancel()
                 model.cancel()
             }
+            is PendingChatAttachment.Tabs -> Unit
         }
     }
 }
