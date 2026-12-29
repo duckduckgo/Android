@@ -1286,7 +1286,6 @@ class RealDuckAiModelManagerTest {
     fun whenAccessTokenExistsThenModelsFetchedWithBearerHeader() = runTest {
         whenever(dataStore.getSelectedModel()).thenReturn(null)
         whenever(subscriptions.getSubscriptionStatus()).thenReturn(SubscriptionStatus.INACTIVE)
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = true))
         whenever(subscriptions.getAccessToken()).thenReturn("token123")
         whenever(modelsService.getModels(any(), anyOrNull(), anyOrNull())).thenReturn(
             AIChatModelsResponse(listOf(remoteModel("id", accessTier = listOf("free"), entityHasAccess = true))),
@@ -1302,7 +1301,6 @@ class RealDuckAiModelManagerTest {
     fun whenNoAccessTokenThenModelsFetchedWithoutAuthorizationHeader() = runTest {
         whenever(dataStore.getSelectedModel()).thenReturn(null)
         whenever(subscriptions.getSubscriptionStatus()).thenReturn(SubscriptionStatus.INACTIVE)
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = true))
         whenever(subscriptions.getAccessToken()).thenReturn(null)
         whenever(modelsService.getModels(any(), anyOrNull(), anyOrNull())).thenReturn(
             AIChatModelsResponse(listOf(remoteModel("id", accessTier = listOf("free"), entityHasAccess = true))),
@@ -1318,7 +1316,6 @@ class RealDuckAiModelManagerTest {
     fun whenAccessTokenLookupFailsThenModelsStillFetchedUnauthenticated() = runTest {
         whenever(dataStore.getSelectedModel()).thenReturn(null)
         whenever(subscriptions.getSubscriptionStatus()).thenReturn(SubscriptionStatus.INACTIVE)
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = true))
         subscriptions.stub { onBlocking { getAccessToken() }.thenThrow(RuntimeException("boom")) }
         whenever(modelsService.getModels(any(), anyOrNull(), anyOrNull())).thenReturn(
             AIChatModelsResponse(listOf(remoteModel("id", accessTier = listOf("free"), entityHasAccess = true))),
@@ -1329,22 +1326,6 @@ class RealDuckAiModelManagerTest {
 
         verify(modelsService).getModels("https://duck.ai/duckchat/v1/models", null, null)
         assertEquals(1, testee.modelState.value.models.size)
-    }
-
-    @Test
-    fun whenUpdatedPickersDisabledThenAccessTokenNotSent() = runTest {
-        whenever(dataStore.getSelectedModel()).thenReturn(null)
-        whenever(subscriptions.getSubscriptionStatus()).thenReturn(SubscriptionStatus.INACTIVE)
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = false))
-        whenever(modelsService.getModels(any(), anyOrNull(), anyOrNull())).thenReturn(
-            AIChatModelsResponse(listOf(remoteModel("id", accessTier = listOf("free"), entityHasAccess = true))),
-        )
-
-        testee = createManager()
-        testee.fetchModels()
-
-        verify(modelsService).getModels("https://duck.ai/duckchat/v1/models", null, null)
-        verify(subscriptions, never()).getAccessToken()
     }
 
     @Test
@@ -1402,10 +1383,9 @@ class RealDuckAiModelManagerTest {
     }
 
     @Test
-    fun whenUpdatedPickersEnabledThenLabelledModelsSortFirstKeepingEndpointOrder() = runTest {
+    fun whenModelsFetchedThenLabelledModelsSortFirstKeepingEndpointOrder() = runTest {
         whenever(dataStore.getSelectedModel()).thenReturn(null)
         whenever(subscriptions.getSubscriptionStatus()).thenReturn(SubscriptionStatus.INACTIVE)
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = true))
         whenever(modelsService.getModels(any(), anyOrNull(), anyOrNull())).thenReturn(
             AIChatModelsResponse(
                 listOf(
@@ -1427,27 +1407,9 @@ class RealDuckAiModelManagerTest {
     }
 
     @Test
-    fun whenUpdatedPickersDisabledThenEndpointOrderKept() = runTest {
-        whenever(dataStore.getSelectedModel()).thenReturn(null)
-        whenever(subscriptions.getSubscriptionStatus()).thenReturn(SubscriptionStatus.INACTIVE)
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = false))
-        whenever(modelsService.getModels(any(), anyOrNull(), anyOrNull())).thenReturn(
-            AIChatModelsResponse(
-                listOf(remoteModel("plain"), remoteModel("labelled", label = "EVERYDAY_USE")),
-            ),
-        )
-
-        testee = createManager()
-        testee.fetchModels()
-
-        assertEquals(listOf("plain", "labelled"), testee.modelState.value.models.map { it.id })
-    }
-
-    @Test
     fun whenLabelledModelSortsFirstThenDerivedDefaultStillFollowsEndpointOrder() = runTest {
         whenever(dataStore.getSelectedModel()).thenReturn(null)
         whenever(subscriptions.getSubscriptionStatus()).thenReturn(SubscriptionStatus.INACTIVE)
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = true))
         whenever(modelsService.getModels(any(), anyOrNull(), anyOrNull())).thenReturn(
             AIChatModelsResponse(
                 listOf(

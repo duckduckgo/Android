@@ -369,10 +369,8 @@ class RealDuckAiModelManager @Inject constructor(
         return modelsService.getModels(url, authorizationHeader(), cookies)
     }
 
-    // The picker sublines (model `label`) are only returned on an authenticated request, so the
-    // token rides along only while the updated pickers are the ones consuming it.
+    // The picker sublines (model `label`) are only returned on an authenticated request.
     private suspend fun authorizationHeader(): String? {
-        if (!duckChatFeature.value.updatedPickers().isEnabled()) return null
         return runCatching {
             subscriptions.getAccessToken()?.takeUnless { it.isBlank() }?.let { "Bearer $it" }
         }.getOrElse {
@@ -577,10 +575,7 @@ class RealDuckAiModelManager @Inject constructor(
         .ifEmpty { "UNPARSEABLE" }
 
     /** Labelled models lead the list, as the backend marks them as the ones to recommend. */
-    private suspend fun List<AIChatModel>.sortLabelledFirst(): List<AIChatModel> {
-        if (!duckChatFeature.value.updatedPickers().isEnabled()) return this
-        return sortedBy { if (it.label != null) 0 else 1 }
-    }
+    private fun List<AIChatModel>.sortLabelledFirst(): List<AIChatModel> = sortedBy { if (it.label != null) 0 else 1 }
 
     private fun resolveModel(
         remote: RemoteAIChatModel,

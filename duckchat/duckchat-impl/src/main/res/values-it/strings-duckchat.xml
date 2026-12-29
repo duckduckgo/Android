@@ -278,8 +278,6 @@
     <string name="duckAiModelPickerTryFreeTrial" instruction="Header above the locked models in the Duck.ai model picker, shown when the user can still start a free trial.">Provalo gratuitamente</string>
     <string name="duckAiModelPickerSubscriberExclusive" instruction="Header above the locked models in the Duck.ai model picker, shown when unlocking them requires a paid subscription.">Esclusiva per abbonati</string>
     <string name="duckAiModelPickerProExclusive" instruction="Header above the locked models in the Duck.ai model picker, shown when they require the Pro plan specifically. &apos;Pro&apos; is the plan name and stays untranslated.">Esclusiva del piano Pro</string>
-    <string name="duckAiModelPickerPlusModels">Plus</string>
-    <string name="duckAiModelPickerProModels">Pro</string>
 
     <!-- Reasoning Mode Picker -->
     <string name="duckChatReasoningModeContentDescription">Modalità ragionamento</string>
