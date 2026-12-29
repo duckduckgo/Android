@@ -39,12 +39,14 @@ import androidx.compose.ui.unit.sp
 import com.duckduckgo.common.ui.compose.contextmenu.DaxContextMenuIconButton
 import com.duckduckgo.common.ui.compose.contextmenu.DaxContextMenuScope
 import com.duckduckgo.common.ui.compose.text.DaxText
+import com.duckduckgo.common.ui.compose.text.wholePixelFontSize
 import com.duckduckgo.common.ui.compose.theme.Black48
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTextStyle
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
 import com.duckduckgo.common.ui.compose.theme.White48
 import com.duckduckgo.common.ui.compose.theme.asTextStyle
 import com.duckduckgo.common.ui.compose.tools.PreviewSurface
+import kotlin.math.roundToInt
 
 /**
  * Section header row for the DuckDuckGo design system. A title header with an
@@ -124,20 +126,24 @@ private val FloorCenterVertically = object : Alignment.Vertical {
     override fun align(size: Int, space: Int): Int = (space - size) shr 1
 }
 
+/** Compose rounds a line height up to whole pixels, so half a pixel under the target keeps a float error from adding one. */
+private const val HALF_PIXEL = 0.5f
+
 /**
  * The XML header draws its title with a TextView, which has no letter spacing, keeps the font padding, adds the line height as space above
- * every line but the first, and scales the line height with the font scale on its own instead of with the font size. The shared h4 token
- * keeps its own spacing for other consumers.
+ * every line but the first, and scales the line height with the font scale on its own instead of with the font size. It rounds both the
+ * font size and the line height to whole pixels. The shared h4 token keeps its own spacing for other consumers.
  */
 @Suppress("DEPRECATION")
 @Composable
 private fun DuckDuckGoTextStyle.asXmlTextViewStyle(): DuckDuckGoTextStyle {
     val density = LocalDensity.current
-    val lineHeightPx = with(density) { asTextStyle.lineHeight.toPx() }
-    val fontSizePx = with(density) { asTextStyle.fontSize.toPx() }
-    val lineHeightInFontSizes = lineHeightPx / fontSizePx
+    val lineHeightPx = with(density) { asTextStyle.lineHeight.toPx().roundToInt() }
+    val fontSizePx = with(density) { asTextStyle.fontSize.toPx().roundToInt() }
+    val lineHeightInFontSizes = (lineHeightPx - HALF_PIXEL) / fontSizePx
     return DuckDuckGoTextStyle(
         asTextStyle.copy(
+            fontSize = with(density) { wholePixelFontSize(asTextStyle.fontSize) },
             letterSpacing = 0.sp,
             lineHeight = lineHeightInFontSizes.em,
             platformStyle = PlatformTextStyle(includeFontPadding = true),
