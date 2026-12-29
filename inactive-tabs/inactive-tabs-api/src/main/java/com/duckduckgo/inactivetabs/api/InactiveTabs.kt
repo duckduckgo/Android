@@ -18,7 +18,9 @@ package com.duckduckgo.inactivetabs.api
 
 import kotlinx.coroutines.flow.Flow
 
+/** Tells which tabs are inactive, so screens can leave them out of tab lists and counts. Inactive tabs are hidden, never deleted. */
 interface InactiveTabs {
+    /** The current setting and the tabs that are inactive now. Emits again when either changes. */
     val state: Flow<InactiveTabsState>
 
     /** True when there are inactive tabs and the first-time tip hasn't been shown yet. */
@@ -28,6 +30,7 @@ interface InactiveTabs {
     suspend fun onFirstTimeTipShown()
 }
 
+/** Whether tabs can become inactive, and which ones are. */
 sealed interface InactiveTabsState {
     /** The feature isn't available. */
     data object Unavailable : InactiveTabsState

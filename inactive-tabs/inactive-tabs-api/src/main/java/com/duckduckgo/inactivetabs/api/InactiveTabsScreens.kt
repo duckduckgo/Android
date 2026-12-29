@@ -28,5 +28,6 @@ data object InactiveTabsScreen : GlobalActivityStarter.ActivityParams {
  * @property source where the settings are opened from.
  */
 data class InactiveTabsSettingsScreen(val source: Source) : GlobalActivityStarter.ActivityParams {
+    /** The places that can open the Inactive Tabs settings. */
     enum class Source { GENERAL_SETTINGS, BANNER_MENU, INACTIVE_TABS_SCREEN }
 }

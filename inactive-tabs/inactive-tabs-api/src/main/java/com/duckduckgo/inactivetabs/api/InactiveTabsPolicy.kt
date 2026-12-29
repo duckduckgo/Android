@@ -18,6 +18,7 @@ package com.duckduckgo.inactivetabs.api
 
 import java.time.LocalDateTime
 
+/** Decides how long a tab can go unused before it becomes inactive. */
 interface InactiveTabsPolicy {
     /** Tabs last used before this time are inactive. Null when no tab can be inactive. */
     suspend fun inactiveCutoff(): LocalDateTime?
