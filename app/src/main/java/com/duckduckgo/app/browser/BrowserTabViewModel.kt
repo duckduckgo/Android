@@ -36,6 +36,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient.FileChooserParams
 import android.webkit.WebView
 import androidx.annotation.AnyThread
+import androidx.annotation.MainThread
 import androidx.annotation.VisibleForTesting
 import androidx.core.net.toUri
 import androidx.lifecycle.LiveData
@@ -1987,9 +1988,13 @@ class BrowserTabViewModel @Inject constructor(
             currentBrowserViewState().isDesktopBrowsingMode
         }
 
-    // Synchronous, main-thread variant for pageChanged() (see isDesktopSiteEnabled for the load path).
-    private fun isDesktopModeRememberedForUrl(url: String): Boolean =
-        desktopModeSettings.isDesktopModeRememberedSync(url)
+    @MainThread
+    fun isDesktopSiteEnabledSync(url: String): Boolean =
+        if (rememberDesktopModeFeature.self().isEnabled()) {
+            desktopModeSettings.isDesktopModeRememberedSync(url)
+        } else {
+            currentBrowserViewState().isDesktopBrowsingMode
+        }
 
     override fun isTabInForeground(): Boolean =
         if (swipingTabsFeature.isEnabled) {
@@ -2601,7 +2606,7 @@ class BrowserTabViewModel @Inject constructor(
 
         if (rememberDesktopModeFeature.self().isEnabled()) {
             browserViewState.value = currentBrowserViewState().copy(
-                isDesktopBrowsingMode = isDesktopModeRememberedForUrl(url),
+                isDesktopBrowsingMode = desktopModeSettings.isDesktopModeRememberedSync(url),
             )
         }
 
