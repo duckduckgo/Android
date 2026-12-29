@@ -57,6 +57,7 @@ import com.duckduckgo.mobile.android.R as CommonR
  * Draws a [TabCard] into a [TabCardViewHolder], loading its favicon and preview.
  *
  * @param drawPreview lets the screen draw a card's preview itself. When it returns true, the saved preview isn't loaded.
+ * It must clear the view's Glide request before drawing.
  */
 class TabCardBinder(
     private val lifecycleOwner: LifecycleOwner,
@@ -188,6 +189,7 @@ class TabCardBinder(
         card: TabCard,
         glide: RequestManager,
     ) {
+        holder.faviconJob?.cancel()
         val view = holder.favicon
         val url = card.url
         when {
@@ -200,11 +202,9 @@ class TabCardBinder(
                 glide.clear(view)
                 glide.load(CommonR.drawable.ic_dax_icon).into(view)
             }
-            else -> holder.trackJob(
-                lifecycleOwner.lifecycleScope.launch {
-                    faviconManager.loadToViewFromLocalWithPlaceholder(card.tabId, url, view)
-                },
-            )
+            else -> holder.faviconJob = lifecycleOwner.lifecycleScope.launch {
+                faviconManager.loadToViewFromLocalWithPlaceholder(card.tabId, url, view)
+            }
         }
     }
 
@@ -214,6 +214,7 @@ class TabCardBinder(
         glide: RequestManager,
     ) {
         val tabPreview = holder.tabPreview ?: return
+        holder.previewJob?.cancel()
         if (drawPreview(holder, card)) return
 
         val previewFile = card.previewFile
@@ -222,35 +223,33 @@ class TabCardBinder(
             glide.load(placeholder)
                 .into(tabPreview)
         } else if (previewFile != null) {
-            holder.trackJob(
-                lifecycleOwner.lifecycleScope.launch {
-                    val cachedWebViewPreview = withContext(dispatchers.io()) {
-                        File(webViewPreviewPersister.fullPathForFile(card.tabId, previewFile)).takeIf { it.exists() }
-                    }
+            holder.previewJob = lifecycleOwner.lifecycleScope.launch {
+                val cachedWebViewPreview = withContext(dispatchers.io()) {
+                    File(webViewPreviewPersister.fullPathForFile(card.tabId, previewFile)).takeIf { it.exists() }
+                }
 
-                    if (cachedWebViewPreview == null) {
-                        glide.clear(tabPreview)
-                        return@launch
-                    }
+                if (cachedWebViewPreview == null) {
+                    glide.clear(tabPreview)
+                    return@launch
+                }
 
-                    val transition = if (!crossfadeFirstPreview && tabPreview.drawable == null) {
-                        DrawableTransitionOptions()
-                    } else {
-                        DrawableTransitionOptions.withCrossFade()
-                    }
-                    try {
-                        glide.load(cachedWebViewPreview)
-                            .transition(transition).transform(
-                                fitAndClipBottom(),
-                                RoundedCorners(tabPreview.context.resources.getDimensionPixelSize(CommonR.dimen.smallShapeCornerRadius)),
-                            )
-                            .into(tabPreview)
-                    } catch (e: Exception) {
-                        logcat(ERROR) { "Error loading tab preview for ${card.tabId}: ${e.message}" }
-                        glide.load(CommonR.drawable.ic_dax_icon_72).into(tabPreview)
-                    }
-                },
-            )
+                val transition = if (!crossfadeFirstPreview && tabPreview.drawable == null) {
+                    DrawableTransitionOptions()
+                } else {
+                    DrawableTransitionOptions.withCrossFade()
+                }
+                try {
+                    glide.load(cachedWebViewPreview)
+                        .transition(transition).transform(
+                            fitAndClipBottom(),
+                            RoundedCorners(tabPreview.context.resources.getDimensionPixelSize(CommonR.dimen.smallShapeCornerRadius)),
+                        )
+                        .into(tabPreview)
+                } catch (e: Exception) {
+                    logcat(ERROR) { "Error loading tab preview for ${card.tabId}: ${e.message}" }
+                    glide.load(CommonR.drawable.ic_dax_icon_72).into(tabPreview)
+                }
+            }
         } else {
             glide.clear(tabPreview)
         }

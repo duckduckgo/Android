@@ -16,6 +16,8 @@
 
 package com.duckduckgo.browser.ui.tabs.card
 
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.ContextThemeWrapper
 import android.view.View
@@ -36,9 +38,13 @@ import com.duckduckgo.browser.ui.tabs.card.TabCardType.GRID
 import com.duckduckgo.browser.ui.tabs.card.TabCardType.LIST
 import com.duckduckgo.browser.ui.urldisplay.AddressDisplayFormatter
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.common.utils.DispatcherProvider
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -53,6 +59,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.Shadows.shadowOf
+import java.io.File
 import com.duckduckgo.mobile.android.R as CommonR
 
 @RunWith(AndroidJUnit4::class)
@@ -76,13 +83,20 @@ class TabCardBinderTest {
         on { getShortUrl(URL) }.thenReturn("example.com")
     }
     private var screenDrawsPreview = false
+    private val screenPreview = ColorDrawable(Color.RED)
+    private var ioDispatcher: CoroutineDispatcher = coroutineRule.testDispatcher
     private val binder = TabCardBinder(
         lifecycleOwner = lifecycleOwner,
         webViewPreviewPersister = persister,
         faviconManager = faviconManager,
-        dispatchers = coroutineRule.testDispatcherProvider,
+        dispatchers = object : DispatcherProvider by coroutineRule.testDispatcherProvider {
+            override fun io() = ioDispatcher
+        },
         addressDisplayFormatter = formatter,
-        drawPreview = { _, _ -> screenDrawsPreview },
+        drawPreview = { holder, _ ->
+            if (screenDrawsPreview) holder.tabPreview?.setImageDrawable(screenPreview)
+            screenDrawsPreview
+        },
     )
 
     @Test
@@ -252,6 +266,36 @@ class TabCardBinderTest {
         }
 
         verify(persister, times(2)).fullPathForFile("1", "new.jpg")
+    }
+
+    @Test
+    fun `when the screen draws the preview then a saved one still loading does not replace it`() {
+        val savedPreview = File.createTempFile("preview", ".jpg")
+        whenever(persister.fullPathForFile(any(), any())).thenReturn(savedPreview.path)
+        ioDispatcher = StandardTestDispatcher(coroutineRule.testDispatcher.scheduler)
+        val holder = bind(card(), GRID)
+
+        screenDrawsPreview = true
+        binder.update(holder, card(), Bundle().apply { putBoolean(TabCardDiffKeys.DIFF_KEY_PREVIEW, true) })
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+
+        assertSame(screenPreview, holder.tabPreview?.drawable)
+    }
+
+    @Test
+    fun `when the address changes then the unfinished load of the old favicon is cancelled`() = runTest {
+        var cancelled = false
+        whenever(faviconManager.loadToViewFromLocalWithPlaceholder(any(), eq("https://old.com"), any(), anyOrNull())).doSuspendableAnswer {
+            try {
+                awaitCancellation()
+            } finally {
+                cancelled = true
+            }
+        }
+
+        update(card(url = "https://old.com"), card(), LIST, TabCardDiffKeys.DIFF_KEY_URL)
+
+        assertTrue(cancelled)
     }
 
     private fun bind(

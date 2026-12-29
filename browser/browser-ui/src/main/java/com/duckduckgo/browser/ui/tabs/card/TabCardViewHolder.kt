@@ -48,16 +48,12 @@ class TabCardViewHolder(
     val url: TextView? = null,
 ) : ViewHolder(rootView) {
 
-    private val loadJobs = mutableListOf<Job>()
-
-    internal fun trackJob(job: Job) {
-        loadJobs.removeAll { it.isCompleted }
-        loadJobs.add(job)
-    }
+    internal var faviconJob: Job? = null
+    internal var previewJob: Job? = null
 
     internal fun cancelLoadJobs() {
-        loadJobs.forEach { it.cancel() }
-        loadJobs.clear()
+        faviconJob?.cancel()
+        previewJob?.cancel()
     }
 
     companion object {
