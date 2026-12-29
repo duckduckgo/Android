@@ -519,7 +519,7 @@
     "autofill_import_google_passwords_preimport_prompt_displayed": {
         "description": "The prompt explaining the Google Password Manager import was displayed to the user.",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -544,7 +544,7 @@
     "autofill_import_google_passwords_preimport_prompt_confirmed": {
         "description": "The user accepted the pre-import prompt, starting the Google Password Manager import web flow.",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -569,7 +569,7 @@
     "autofill_import_google_passwords_result_user_cancelled": {
         "description": "The user backed out of the Google Password Manager import. `stage` says where they were when they left: the pre-import prompt, or a stage of the web flow itself.",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -600,7 +600,7 @@
     "autofill_import_google_passwords_result_success": {
         "description": "The Google Password Manager import completed and the credentials were written to the password store.",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",

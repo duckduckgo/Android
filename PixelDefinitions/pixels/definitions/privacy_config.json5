@@ -2,7 +2,7 @@
     "privacy_config_downloaded": {
         "description": "Fired when the remote privacy config has been downloaded and stored successfully, reporting how long each stage took. Durations are bucketed; no URLs, identifiers or exact timings are sent.",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",

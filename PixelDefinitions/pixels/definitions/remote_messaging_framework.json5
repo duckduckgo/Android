@@ -164,7 +164,7 @@
     "m_remote_message_image_load_success": {
         "description": "Triggered when a remote message image is successfully loaded and displayed",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["impression"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -178,7 +178,7 @@
     "m_remote_message_image_load_failed": {
         "description": "Triggered when a remote message image fails to load",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -192,7 +192,7 @@
     "m_remote_message_card_image_load_success": {
         "description": "Triggered when a card item image is successfully loaded within a card-style remote message",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["impression"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -211,7 +211,7 @@
     "m_remote_message_card_image_load_failed": {
         "description": "Triggered when a card item image fails to load within a card-style remote message",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",

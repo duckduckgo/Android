@@ -51,7 +51,7 @@
     "onboarding_quick-setup": {
         "description": "Fires when the Quick Setup screen is shown to a reinstall user during onboarding and again when the user taps the Start browsing CTA. Sent as Unique once per user per event (shown/clicked).",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["impression", "user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -98,7 +98,7 @@
     "onboarding_welcome": {
         "description": "Onboarding welcome/intro step. shown when the welcome dialog is displayed; clicked when the user taps continue (engage) or skips (dismiss). Unique once per user per (event, value).",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["impression", "user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -113,7 +113,7 @@
     "onboarding_set-default": {
         "description": "Set-as-default-browser step. shown when the comparison/set-default screen is displayed; clicked engage when the user taps 'Choose your browser'; confirmed ddg/other after the OS default-browser chooser returns. Unique once per user per (event, value).",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["impression", "user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -135,7 +135,7 @@
     "onboarding_widget-prompt": {
         "description": "Widget-prompt onboarding page. shown when the page is displayed; clicked engage/dismiss on the Add widget / Skip CTAs; confirmed added/not_added after the system add-widget prompt returns. Unique once per user per (event, value).",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["impression", "user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -157,7 +157,7 @@
     "onboarding_address-bar-position": {
         "description": "Address-bar-position step. shown when the address-bar-position screen is displayed; clicked carries the chosen position. Unique once per user per (event, value).",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["impression", "user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -179,7 +179,7 @@
     "onboarding_search-experience": {
         "description": "Search-experience step. shown when the search-experience screen is displayed; clicked carries the chosen experience. Unique once per user per (event, value).",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["impression", "user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -200,7 +200,7 @@
     "onboarding_skip-onboarding": {
         "description": "Skip-onboarding step. shown when the skip-onboarding screen is displayed; clicked engage (confirm skip) or dismiss (resume). Unique once per user per (event, value).",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["impression", "user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -215,7 +215,7 @@
     "onboarding_notifications": {
         "description": "Notification-permission step. shown when the runtime permission prompt is displayed; confirmed granted/denied from the permission result. Unique once per user per (event, value).",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["impression", "user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -240,7 +240,7 @@
     "onboarding_search-chat-toggle": {
         "description": "Search/chat toggle preview step. shown when the input-screen preview is displayed; clicked when the user tries a query, with value encoding whether the query came from a suggestion or was custom, and whether it was a search or a Duck.ai chat. Unique once per user per (event, value).",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["impression", "user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -262,7 +262,7 @@
     "onboarding_ai-intro": {
         "description": "AI intro step. shown when the AI comparison chart is displayed; clicked engage when the user taps the primary CTA. Unique once per user per event.",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["impression", "user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -277,7 +277,7 @@
     "onboarding_fire-button": {
         "description": "Fire-button step. In the custom Duck.ai flow: shown when the in-browser fire-button demo is presented, clicked engage when the demo completes. In contextual onboarding: shown when the fire-button DAX dialog is displayed, clicked engage when the user taps the fire button (via Got it or the toolbar fire icon), dismiss when the user closes. Unique once per user per (event, value).",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["impression", "user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -294,7 +294,7 @@
     "onboarding_search": {
         "description": "Contextual onboarding search step. shown when the try-a-search DAX bubble is displayed; clicked with value suggested/custom when the user submits a query, or dismiss when the user closes the bubble via the close button. Unique once per user per event.",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["impression", "user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -315,7 +315,7 @@
     "onboarding_search-results": {
         "description": "Contextual onboarding search-results step. shown when the SERP contextual DAX dialog is displayed; clicked engage when the user taps Got it, dismiss when the user closes. Unique once per user per (event, value).",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["impression", "user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -332,7 +332,7 @@
     "onboarding_visit-site": {
         "description": "Contextual onboarding visit-site step. shown when the visit-site suggestions DAX bubble is displayed; clicked with value suggested/custom when the user submits a query, or dismiss when the user closes the bubble via the close button. Unique once per user per event.",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["impression", "user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -354,7 +354,7 @@
     "onboarding_trackers-blocked": {
         "description": "Contextual onboarding trackers-blocked step. shown when any tracker-related DAX dialog is displayed (trackers found, main network, or no trackers); clicked engage when the user taps Got it, dismiss when the user closes. Unique once per user per (event, value).",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["impression", "user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -371,7 +371,7 @@
     "onboarding_end": {
         "description": "Contextual onboarding end step. shown when the final DAX bubble/dialog is displayed; clicked engage when the user taps the primary CTA, dismiss when the user closes. Unique once per user per (event, value).",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["impression", "user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -405,7 +405,7 @@
     "onboarding_password-import": {
         "description": "Password-import-from-Google onboarding step, initial prompt. shown when the prompt is displayed; clicked engage/dismiss on the Import / Skip CTAs. The outcome of the import is reported by onboarding_password-import-complete and onboarding_password-import-error, and the export web flow by its own pixels. Unique once per user per (event, value).",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["impression", "user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -425,7 +425,7 @@
     "onboarding_password-import-complete": {
         "description": "Password-import-from-Google onboarding step, import-complete screen. shown when the screen resolves to the imported state; clicked engage on its Continue CTA. Carries no count of imported passwords. Unique once per user per (event, value).",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle", "user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -445,7 +445,7 @@
     "onboarding_password-import-error": {
         "description": "Password-import-from-Google onboarding step, import failure. shown transient when the retry alert is raised because the export flow did not deliver a file, permanent when the import-complete screen resolves to the failed state; clicked retry/dismiss on the retry alert's Retry / Cancel buttons, engage on the failed screen's Continue CTA. Unique once per user per (event, value).",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["exception", "user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
@@ -465,7 +465,7 @@
     "onboarding_subscription-promo": {
         "description": "Contextual onboarding subscription-promo step. shown when the Privacy Pro DAX bubble is displayed; clicked engage when the user taps the primary CTA, dismiss when the user closes. Unique once per user per (event, value).",
         "owners": ["catalinradoiu"],
-        "triggers": ["other"],
+        "triggers": ["impression", "user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": [
             "appVersion",
