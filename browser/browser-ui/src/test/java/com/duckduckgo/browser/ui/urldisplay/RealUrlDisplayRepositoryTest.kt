@@ -24,6 +24,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.cash.turbine.test
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.data.store.api.SharedPreferencesProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -49,7 +50,11 @@ class RealUrlDisplayRepositoryTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     // Literals on purpose. Existing installs have their values under these names, so a renamed constant must fail here.
-    private val preferences = context.getSharedPreferences("com.duckduckgo.app.settings_activity.settings", Context.MODE_PRIVATE)
+    private val filename = "com.duckduckgo.app.settings_activity.settings"
+    private val preferences = context.getSharedPreferences(filename, Context.MODE_PRIVATE)
+    private val sharedPreferencesProvider = mock<SharedPreferencesProvider> {
+        on { getSharedPreferences(filename) }.thenReturn(preferences)
+    }
     private var fullUrlEnabled by StoredBoolean("KEY_IS_FULL_URL_ENABLED")
     private var migrated by StoredBoolean("URL_PREFERENCE_MIGRATED")
     private var setByUser by StoredBoolean("URL_PREFERENCE_SET_BY_USER")
@@ -60,7 +65,7 @@ class RealUrlDisplayRepositoryTest {
     fun setup() {
         preferences.edit(commit = true) { clear() }
         testee = RealUrlDisplayRepository(
-            context = context,
+            sharedPreferencesProvider = sharedPreferencesProvider,
             appBuildConfig = appBuildConfig,
             appCoroutineScope = coroutineRule.testScope,
         )

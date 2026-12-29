@@ -118,7 +118,7 @@ class TabCardBinderTest {
         val holder = bind(card(url = null), LIST)
 
         assertEquals(View.GONE, holder.url?.visibility)
-        verifyFaviconLoaded(times = 0)
+        verify(faviconManager, never()).loadToViewFromLocalWithPlaceholder(any(), anyOrNull(), any(), anyOrNull())
     }
 
     @Test

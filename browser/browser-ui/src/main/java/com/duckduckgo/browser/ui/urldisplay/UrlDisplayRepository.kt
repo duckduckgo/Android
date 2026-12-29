@@ -16,12 +16,11 @@
 
 package com.duckduckgo.browser.ui.urldisplay
 
-import android.annotation.SuppressLint
-import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
+import com.duckduckgo.data.store.api.SharedPreferencesProvider
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -69,7 +68,7 @@ interface UrlDisplayRepository {
 )
 @SingleIn(AppScope::class)
 class RealUrlDisplayRepository @Inject constructor(
-    private val context: Context,
+    private val sharedPreferencesProvider: SharedPreferencesProvider,
     private val appBuildConfig: AppBuildConfig,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : UrlDisplayRepository {
@@ -145,8 +144,7 @@ class RealUrlDisplayRepository @Inject constructor(
         set(value) = preferences.edit { putBoolean(URL_PREFERENCE_SET_BY_USER, value) }
 
     // Shared with SettingsSharedPreferences in :app, where existing installs already have these values.
-    @delegate:SuppressLint("DenyListedApi")
-    private val preferences: SharedPreferences by lazy { context.getSharedPreferences(FILENAME, Context.MODE_PRIVATE) }
+    private val preferences: SharedPreferences by lazy { sharedPreferencesProvider.getSharedPreferences(FILENAME) }
 
     private companion object {
         const val FILENAME = "com.duckduckgo.app.settings_activity.settings"

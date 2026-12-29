@@ -44,6 +44,7 @@ dependencies {
     api project(':browser-api')
     api project(':browser-mode-api')
     api project(path: ':common-utils')
+    api project(':data-store-api')
     api project(':design-system')
     api project(':duckchat-api')
     api project(':feature-toggles-api')
