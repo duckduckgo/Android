@@ -150,7 +150,6 @@ routes a tap to the native input. The flags below gate Duck.ai-side integrations
 |---|---|
 | `aiChat.nativeChatInput` | Native composer on Duck.ai pages (`native-input=true` param). |
 | `aiChat.contextualNativeInput` | Native input in the contextual sheet. |
-| `aiChat.nativePromptEditing` | Edit-message screen. |
 | `aiChat.nativeInputNavBar` | Persistent nav bar above the top omnibar input. |
 | `pluginPointNativeInput` + each plugin `featureName` | Individual controls (remote kill switches). |
 
