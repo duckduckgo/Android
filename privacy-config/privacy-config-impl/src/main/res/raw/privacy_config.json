@@ -1196,6 +1196,26 @@
                     ]
                 }
             }
+        },
+        "youTubeShortcutPrompt": {
+            "state": "enabled",
+            "exceptions": [],
+            "features": {
+                "youTubeShortcutPromptExperiment": {
+                    "state": "enabled",
+                    "minSupportedVersion": 53090000,
+                    "cohorts": [
+                        {
+                            "name": "control",
+                            "weight": 1
+                        },
+                        {
+                            "name": "treatment",
+                            "weight": 1
+                        }
+                    ]
+                }
+            }
         }
     },
     "unprotectedTemporary": []
