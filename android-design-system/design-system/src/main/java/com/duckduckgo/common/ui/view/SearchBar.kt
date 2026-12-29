@@ -46,6 +46,10 @@ class SearchBarView @JvmOverloads constructor(
 ) : ConstraintLayout(context, attrs, defStyleAttr), SearchBar {
     private val binding: ViewSearchBarBinding by viewBinding()
 
+    var query: String
+        get() = binding.omnibarTextInput.text?.toString().orEmpty()
+        set(value) = binding.omnibarTextInput.setText(value)
+
     init {
         context.obtainStyledAttributes(
             attrs,

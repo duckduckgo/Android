@@ -87,7 +87,7 @@
     <string name="deleteBookmark" instruction="%1$s is the bookmark name">"Vil du slette %1$s-bokmerket?"</string>
     <string name="addToFavorites">Legg til i favoritter</string>
     <string name="editBookmark">Rediger bokmerke</string>
-    <string name="importBookmarksDescription">Hvis bokmerkene dine er lagret i en annen nettleser, kan\ndu importere dem til DuckDuckGo.</string>
+    <string name="importBookmarksDescription">Hvis bokmerkene dine er lagret i en annen nettleser, kan du importere dem til DuckDuckGo.</string>
     <string name="importBookmarks">Importer bokmerker</string>
     <string name="noResultsFor" instruction="%1$s is the search term">Ingen resultater for «%1$s»</string>
     <string name="removeFromFavorites">Fjern fra favoritter</string>

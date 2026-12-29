@@ -87,7 +87,7 @@
     <string name="deleteBookmark" instruction="%1$s is the bookmark name">"Eliminar marcador %1$s?"</string>
     <string name="addToFavorites">Adicionar aos favoritos</string>
     <string name="editBookmark">Editar marcador</string>
-    <string name="importBookmarksDescription">Se os teus marcadores estão guardados noutro navegador, podes\nimportá-los para o DuckDuckGo.</string>
+    <string name="importBookmarksDescription">Se os teus marcadores estão guardados noutro navegador, podes importá-los para o DuckDuckGo.</string>
     <string name="importBookmarks">Importar marcadores</string>
     <string name="noResultsFor" instruction="%1$s is the search term">Nenhum resultado para \"%1$s\"</string>
     <string name="removeFromFavorites">Remover dos favoritos</string>

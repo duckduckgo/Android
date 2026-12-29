@@ -87,7 +87,7 @@
     <string name="deleteBookmark" instruction="%1$s is the bookmark name">"Törlöd a(z) %1$s könyvjelzőt?"</string>
     <string name="addToFavorites">Hozzáadás a kedvencekhez</string>
     <string name="editBookmark">Könyvjelző szerkesztése</string>
-    <string name="importBookmarksDescription">Ha a könyvjelzőid egy másik böngészőben vannak mentve,\nimportálhatod azokat a DuckDuckGo alkalmazásba.</string>
+    <string name="importBookmarksDescription">Ha a könyvjelzőid egy másik böngészőben vannak mentve, importálhatod azokat a DuckDuckGo alkalmazásba.</string>
     <string name="importBookmarks">Könyvjelzők importálása</string>
     <string name="noResultsFor" instruction="%1$s is the search term">Nincs találat erre: „%1$s”</string>
     <string name="removeFromFavorites">Eltávolítás a kedvencek közül</string>
