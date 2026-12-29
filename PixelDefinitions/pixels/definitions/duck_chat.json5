@@ -138,14 +138,14 @@
     "m_aichat_contextual_new_chat_menu_tapped_count": {
         "description": "User started a new chat from the recent chats popup menu in the contextual sheet",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_new_chat_menu_tapped_daily": {
         "description": "(Daily Pixel) User started a new chat from the recent chats popup menu in the contextual sheet",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
@@ -410,28 +410,28 @@
     "m_aichat_voice_entry_tapped_count": {
         "description": "User tapped the voice entry point button to open Duck.ai voice mode",
         "owners": ["aitorvs", "karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_voice_entry_tapped_daily": {
         "description": "(Daily Pixel) User tapped the voice entry point button to open Duck.ai voice mode",
         "owners": ["aitorvs", "karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_voice_session_started": {
         "description": "Fires when the native layer receives a voiceSessionStarted bridge message from the Duck.ai frontend, indicating a voice session has actually begun",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_voice_session_digital-assistant_started": {
         "description": "Fires when Duck.ai voice chat is launched as the digital assistant (e.g. via Google Assistant ACTION_ASSIST intent)",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
@@ -1014,28 +1014,28 @@
     "m_aichat_voice_notification_open_chat_tapped": {
         "description": "User tapped the Open Chat action on the Duck.ai voice session notification, returning to the chat",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_voice_notification_end_chat_tapped": {
         "description": "User tapped the End Chat action on the Duck.ai voice session notification",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_voice_service_started": {
         "description": "The Duck.ai voice microphone foreground service was created (voice session resources active)",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_voice_service_killed": {
         "description": "The Duck.ai voice microphone foreground service was destroyed (voice session resources released)",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
@@ -1349,14 +1349,14 @@
     "m_aichat_unified_input_voice_search_tapped_count": {
         "description": "User tapped the in-field microphone for voice search in the Unified Input",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_unified_input_voice_search_tapped_daily": {
         "description": "(Daily Pixel) User tapped the in-field microphone for voice search in the Unified Input",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
@@ -1896,70 +1896,70 @@
     "m_aichat_contextual_quick_action_ask_about_page_selected_count": {
         "description": "User tapped the Ask About Page quick action in the Contextual sheet",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_quick_action_ask_about_page_selected_daily": {
         "description": "(Daily Pixel) User tapped the Ask About Page quick action in the Contextual sheet",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_chats_button_tapped_count": {
         "description": "User tapped the chats menu icon in the Contextual sheet, regardless of whether the recent chats popup or chat history opened",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_chats_button_tapped_daily": {
         "description": "(Daily Pixel) User tapped the chats menu icon in the Contextual sheet, regardless of whether the recent chats popup or chat history opened",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_recent_chats_popup_displayed_count": {
         "description": "Recent chats popup menu was displayed from the chats icon in the Contextual sheet",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_recent_chats_popup_displayed_daily": {
         "description": "(Daily Pixel) Recent chats popup menu was displayed from the chats icon in the Contextual sheet",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_recent_chat_selected_count": {
         "description": "User selected a recent chat from the recent chats popup menu in the Contextual sheet",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_recent_chat_selected_daily": {
         "description": "(Daily Pixel) User selected a recent chat from the recent chats popup menu in the Contextual sheet",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_view_all_chats_tapped_count": {
         "description": "User tapped View All Chats from the recent chats popup menu in the Contextual sheet",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_view_all_chats_tapped_daily": {
         "description": "(Daily Pixel) User tapped View All Chats from the recent chats popup menu in the Contextual sheet",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
@@ -2028,21 +2028,21 @@
     "m_aichat_recent_chat_delete_button_tapped": {
         "description": "Fired when user taps the delete (fire) icon on a recent chat row in the Duck.ai suggestions list",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_recent_chat_delete_confirmed": {
         "description": "Fired when user confirms deletion of a recent chat from the Duck.ai suggestions list",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_recent_chat_delete_cancelled": {
         "description": "Fired when user cancels deletion of a recent chat from the Duck.ai suggestions list",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
     },
@@ -2077,7 +2077,7 @@
     "m_aichat_contextual_quick_action_ask_about_page_shown": {
         "description": "The Ask About Page quick action pill was shown in the Contextual sheet",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["impression"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
     },
@@ -2175,7 +2175,7 @@
     "aichat_contextual_address_bar_menu_shown": {
         "description": "Fired when the Duck.ai menu offering New Chat and Ask About Page is shown from the address bar",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion", "duckAiAddressBarMenuPageType"]
     },
@@ -2189,21 +2189,21 @@
     "aichat_contextual_address_bar_menu_new_chat_selected": {
         "description": "Fired when the user selects New Chat in the address bar Duck.ai menu",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion", "duckAiAddressBarMenuPageType"]
     },
     "aichat_contextual_address_bar_menu_ask_about_page_selected": {
         "description": "Fired when the user selects Ask About Page in the address bar Duck.ai menu",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
     },
     "aichat_contextual_address_bar_menu_ask_about_search_selected": {
         "description": "Fired when the user selects Ask About Search in the address bar Duck.ai menu",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
     },
@@ -2217,70 +2217,70 @@
     "aichat_contextual_open_duckai_menu_tapped": {
         "description": "Fired when the user selects Open Duck.ai in the contextual sheet chats menu",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
     },
     "aichat_contextual_floating_input_opened": {
         "description": "Fired when the floating contextual input (entry) is opened",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
     },
     "aichat_contextual_floating_input_dismissed_without_submission": {
         "description": "Fired when the floating contextual input is closed without the user sending a prompt.",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
     },
     "aichat_contextual_floating_input_promoted_to_sheet": {
         "description": "Fired when a prompt sent from the floating contextual input opens the contextual sheet",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_omnibar_menu_new_voice_chat_tapped": {
         "description": "User tapped New Voice Chat in the Duck.ai plus menu in the omnibar",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_omnibar_menu_new_image_tapped": {
         "description": "User tapped New Image in the Duck.ai plus menu in the omnibar",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_omnibar_menu_new_tab_tapped": {
         "description": "User tapped New Tab in the Duck.ai plus menu in the omnibar",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_omnibar_menu_new_fire_tab_tapped": {
         "description": "User tapped New Fire Tab in the Duck.ai plus menu in the omnibar",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_omnibar_new_chat_button_tapped": {
         "description": "User tapped New Chat in the Duck.ai omnibar, either the dedicated button or the entry in the \"+\" menu",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
     "m_aichat_omnibar_sidebar_button_tapped": {
         "description": "User tapped the sidebar button in the Duck.ai omnibar, which opens the recent chats sidebar",
         "owners": ["karlenDimla"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
