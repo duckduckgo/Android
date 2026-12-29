@@ -363,6 +363,8 @@ dependencies {
     implementation project(':httpsupgrade-api')
     implementation project(':httpsupgrade-impl')
     implementation project(':httpsupgrade-store')
+    implementation project(':inactive-tabs-api')
+    implementation project(':inactive-tabs-impl')
     implementation project(':installation-impl')
     implementation project(':internal-features-api')
     implementation project(':js-messaging-api')

@@ -1,0 +1,77 @@
+/*
+ * Copyright (c) 2026 DuckDuckGo
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.duckduckgo.inactivetabs.impl.store
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.inactivetabs.impl.InactiveTabsThreshold
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import java.io.IOException
+import javax.inject.Inject
+
+interface InactiveTabsSettingsStore {
+    val threshold: Flow<InactiveTabsThreshold>
+
+    val isFirstTimeTipShown: Flow<Boolean>
+
+    suspend fun setThreshold(threshold: InactiveTabsThreshold)
+
+    suspend fun setFirstTimeTipShown()
+}
+
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class RealInactiveTabsSettingsStore @Inject constructor(
+    @InactiveTabsPreferences private val store: DataStore<Preferences>,
+) : InactiveTabsSettingsStore {
+
+    // Selecting and adding tabs waits for the threshold, so an unreadable file must not fail them.
+    private val preferences: Flow<Preferences> = store.data.catch { error ->
+        if (error is IOException) emit(emptyPreferences()) else throw error
+    }
+
+    override val threshold: Flow<InactiveTabsThreshold> = preferences
+        .map { prefs -> InactiveTabsThreshold.entries.find { it.name == prefs[KEY_THRESHOLD] } ?: InactiveTabsThreshold.DEFAULT }
+        .distinctUntilChanged()
+
+    override val isFirstTimeTipShown: Flow<Boolean> = preferences
+        .map { it[KEY_FIRST_TIME_TIP_SHOWN] ?: false }
+        .distinctUntilChanged()
+
+    override suspend fun setThreshold(threshold: InactiveTabsThreshold) {
+        store.edit { it[KEY_THRESHOLD] = threshold.name }
+    }
+
+    override suspend fun setFirstTimeTipShown() {
+        store.edit { it[KEY_FIRST_TIME_TIP_SHOWN] = true }
+    }
+
+    private companion object {
+        val KEY_THRESHOLD = stringPreferencesKey("THRESHOLD")
+        val KEY_FIRST_TIME_TIP_SHOWN = booleanPreferencesKey("FIRST_TIME_TIP_SHOWN")
+    }
+}
