@@ -700,10 +700,13 @@ class BrowserWebViewClient @Inject constructor(
                 thirdPartyCookieManager.processUriForThirdPartyCookies(webView, url.toUri(), browserMode)
             }
         }
-        val navigationList = webView.safeCopyBackForwardList() ?: return
+        val navigationListAtStart = webView.safeCopyBackForwardList() ?: return
 
         appCoroutineScope.launch(dispatcherProvider.main()) {
             val activeExperiments = contentScopeExperiments.getActiveExperiments()
+            // The page can finish loading during the call above. Reporting the earlier list would then replace its title with an empty one.
+            // A destroyed WebView can return an empty history list.
+            val navigationList = webView.safeCopyBackForwardList()?.takeIf { it.currentItem != null } ?: navigationListAtStart
             wideEventNavigation?.let { (tabId, navigationId) ->
                 pageLoadWideEvent.onContentScopeExperimentsResolved(tabId, navigationId)
             }
