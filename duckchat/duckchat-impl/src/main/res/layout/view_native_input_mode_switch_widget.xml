@@ -109,6 +109,12 @@
                     android:layout_height="wrap_content"
                     android:visibility="gone" />
 
+                <FrameLayout
+                    android:id="@+id/tabSuggestionsContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
+
                 <LinearLayout
                     android:id="@+id/inputModeWidgetCardContent"
                     android:layout_width="match_parent"

@@ -45,6 +45,23 @@ class TabAttachmentResolver @Inject constructor(
         cachedTabPages.openTabIds(browserMode).chunked(BATCH_SIZE).flatMap { attachable(it, browserMode) }
 
     /**
+     * The first [count] tabs among [tabIds] that can be attached right now, in the order given. Pages are read a few tabs at a
+     * time and reading stops once [count] are found, so a long list is never read whole.
+     */
+    suspend fun firstAttachable(
+        tabIds: List<String>,
+        count: Int,
+        browserMode: BrowserMode,
+    ): List<TabAttachment> {
+        val found = mutableListOf<TabAttachment>()
+        for (batch in tabIds.chunked(BATCH_SIZE)) {
+            if (found.size >= count) break
+            found += attachable(batch, browserMode)
+        }
+        return found.take(count)
+    }
+
+    /**
      * The page each of [attachments] shows now, as the page context Duck.ai receives plus its `tabId`. Called when the prompt
      * is sent, so a tab that navigated after it was attached sends its current page. A tab with no usable page is left out.
      */

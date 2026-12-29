@@ -58,6 +58,18 @@ interface NativeInputHost {
     /** Clear the input field text (clear-text control). */
     fun clearInput()
 
+    /**
+     * Calls [listener] with the input text and its selection: once now, then after each text change, tap inside the field
+     * and focus change. Both selection values are -1 while the field has no focus. The host keeps one listener; null clears it.
+     */
+    fun setInputChangedListener(listener: ((text: String, selectionStart: Int, selectionEnd: Int) -> Unit)?)
+
+    /** Remove the input text from [start] up to, not including, [end] and leave the caret at [start]. Focus and the keyboard stay as they are. */
+    fun removeInputText(start: Int, end: Int)
+
+    /** Whether the list of open tabs for an `@` mention is showing. While it is, the input's own suggestions stay hidden. */
+    fun setTabSuggestionsShowing(showing: Boolean)
+
     /** The send button was tapped. */
     fun onSubmitClicked()
 

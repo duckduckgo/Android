@@ -30,7 +30,12 @@ class FakeTabPageContextRepository : TabPageContextRepository {
         stored[tabId] = CachedPageContext(tabId, url, serializedPageContext, collectedAt = 0)
     }
 
-    override suspend fun getPageContexts(tabIds: List<String>): Map<String, CachedPageContext> = stored.filterKeys { it in tabIds }
+    val lookedUpTabIds = mutableListOf<String>()
+
+    override suspend fun getPageContexts(tabIds: List<String>): Map<String, CachedPageContext> {
+        lookedUpTabIds += tabIds
+        return stored.filterKeys { it in tabIds }
+    }
 
     override suspend fun deleteAll() = stored.clear()
 }

@@ -630,7 +630,7 @@ class AttachmentViewModelTest {
     fun whenTabAttachedThenItIsInStateForTheBoundInput() = runTest {
         viewModel.bindTabAttachments(INPUT_TAB)
 
-        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.TAB_PICKER)
+        assertTrue(viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.TAB_PICKER))
 
         assertEquals(listOf(tabAttachment("tab-a")), viewModel.attachmentState.value.tabAttachments)
         assertEquals(listOf(tabAttachment("tab-a")), tabAttachmentRepository.attachments(INPUT_TAB).value)
@@ -638,7 +638,7 @@ class AttachmentViewModelTest {
 
     @Test
     fun whenTabAttachedBeforeBindingThenNothingIsAttached() = runTest {
-        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.TAB_PICKER)
+        assertFalse(viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.TAB_PICKER))
 
         assertTrue(viewModel.attachmentState.value.tabAttachments.isEmpty())
     }
@@ -828,7 +828,7 @@ class AttachmentViewModelTest {
         viewModel.bindTabAttachments(INPUT_TAB)
         viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.TAB_PICKER)
 
-        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.TAB_PICKER)
+        assertFalse(viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.TAB_PICKER))
 
         verify(duckChatPixels, times(1)).fireTabAttached(any(), any())
     }

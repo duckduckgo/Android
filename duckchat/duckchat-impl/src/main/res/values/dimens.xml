@@ -30,6 +30,9 @@
     <dimen name="nativeInputMenuWidth">260dp</dimen>
     <dimen name="nativeInputButtonSize">36dp</dimen>
 
+    <!-- Keeps a long host from squeezing out the tab title in the @ mention list -->
+    <dimen name="tabSuggestionHostMaxWidth">120dp</dimen>
+
     <!-- Added to keyline_0 so the input text aligns with the bottom row icon glyphs -->
     <dimen name="nativeInputFieldStartMargin">6dp</dimen>
 

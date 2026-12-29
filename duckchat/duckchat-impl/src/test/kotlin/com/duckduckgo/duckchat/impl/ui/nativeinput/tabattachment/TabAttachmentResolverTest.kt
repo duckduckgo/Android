@@ -259,6 +259,29 @@ class TabAttachmentResolverTest {
         )
     }
 
+    @Test
+    fun whenEnoughAttachableTabsAreFoundThenThePagesOfTheRestAreNotRead() = runTest {
+        val tabIds = (1..1000).map { "tab$it" }
+        tabIds.take(20).forEach { givenTab(it, "https://example.com/$it") }
+        tabIds.take(20).forEach { givenPageContext(it, "https://example.com/$it", pageContext("https://example.com/$it")) }
+
+        val attachable = testee.firstAttachable(tabIds, count = 3, BrowserMode.REGULAR)
+
+        assertEquals(listOf("tab1", "tab2", "tab3"), attachable.map { it.tabId })
+        assertTrue(pageContexts.lookedUpTabIds.size < 20)
+    }
+
+    @Test
+    fun whenTheFirstTabsHaveNoUsablePageThenLaterOnesFillTheCount() = runTest {
+        val tabIds = (1..30).map { "tab$it" }
+        tabIds.forEach { givenTab(it, "https://example.com/$it") }
+        listOf("tab25", "tab27", "tab29", "tab30").forEach { givenPageContext(it, "https://example.com/$it", pageContext("https://example.com/$it")) }
+
+        val attachable = testee.firstAttachable(tabIds, count = 3, BrowserMode.REGULAR)
+
+        assertEquals(listOf("tab25", "tab27", "tab29"), attachable.map { it.tabId })
+    }
+
     private suspend fun resolvedTabIds(vararg tabIds: String): List<String> =
         testee.resolve(tabIds.map { attachment(it) }, BrowserMode.REGULAR).map { it.getString("tabId") }
 
