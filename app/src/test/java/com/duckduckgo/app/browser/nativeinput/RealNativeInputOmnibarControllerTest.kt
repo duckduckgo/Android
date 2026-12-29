@@ -17,12 +17,9 @@
 package com.duckduckgo.app.browser.nativeinput
 
 import android.content.Context
-import android.content.ContextWrapper
-import android.content.res.Resources
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.app.browser.R
@@ -33,9 +30,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.spy
 import org.mockito.kotlin.whenever
 
 @RunWith(AndroidJUnit4::class)
@@ -53,18 +48,8 @@ class RealNativeInputOmnibarControllerTest {
     private val tabsMenu = View(context).apply { id = R.id.tabsMenu }
     private val browserMenu = View(context).apply { id = R.id.browserMenu }
 
-    // :app unit tests run without Android resources, so the title's context serves the one string it reads.
-    private val aiTitleContext = object : ContextWrapper(context) {
-        private val resources = spy(context.resources).also {
-            doReturn("Duck.ai").whenever(it).getString(R.string.duckAiHeaderPaidTitle)
-        }
-
-        override fun getResources(): Resources = resources
-    }
-    private val aiTitle = TextView(aiTitleContext).apply {
-        id = R.id.aiTitle
-        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-    }
+    private val aiTitle = View(context).apply { id = R.id.aiTitle }
+    private val paidTitle = View(context).apply { id = R.id.duckAIPaidTitle }
     private val duckAIFreePill = View(context).apply { id = R.id.duckAIFreePill }
     private val duckAIFreePillUpgrade = View(context).apply { id = R.id.duckAIFreePillUpgrade }
     private val duckAIFreePillChevron = View(context).apply { id = R.id.duckAIFreePillChevron }
@@ -75,6 +60,7 @@ class RealNativeInputOmnibarControllerTest {
         addView(tabsMenu)
         addView(browserMenu)
         addView(aiTitle)
+        addView(paidTitle)
         addView(duckAIFreePill)
         addView(duckAIFreePillUpgrade)
         addView(duckAIFreePillChevron)
@@ -146,7 +132,7 @@ class RealNativeInputOmnibarControllerTest {
         assertEquals(View.VISIBLE, duckAIFreePill.visibility)
         assertEquals(View.GONE, duckAIFreePillUpgrade.visibility)
         assertEquals(View.GONE, duckAIFreePillChevron.visibility)
-        assertEquals(View.GONE, aiTitle.visibility)
+        assertEquals(View.GONE, paidTitle.visibility)
         assertFalse(duckAIFreePill.isClickable)
         assertEquals(0, impressions) // non-upgradeable pill -> no free-label impression
     }
@@ -155,11 +141,13 @@ class RealNativeInputOmnibarControllerTest {
     fun whenOverlayActiveAndTierUnknownThenTitleAndPillHidden() {
         whenever(omnibar.omnibarView).thenReturn(omnibarView)
         aiTitle.visibility = View.VISIBLE
+        paidTitle.visibility = View.VISIBLE
         duckAIFreePill.visibility = View.VISIBLE
 
         testee.hideBackground()
 
         assertEquals(View.GONE, aiTitle.visibility)
+        assertEquals(View.GONE, paidTitle.visibility)
         assertEquals(View.GONE, duckAIFreePill.visibility)
     }
 
@@ -170,7 +158,8 @@ class RealNativeInputOmnibarControllerTest {
 
         testee.updateTierTitle(DuckAiTier.Paid, {}) {}
 
-        assertEquals(View.VISIBLE, aiTitle.visibility)
+        assertEquals(View.VISIBLE, paidTitle.visibility)
+        assertEquals(View.GONE, aiTitle.visibility)
         assertEquals(View.GONE, duckAIFreePill.visibility)
     }
 
@@ -182,7 +171,7 @@ class RealNativeInputOmnibarControllerTest {
 
         testee.updateTierTitle(DuckAiTier.Free, {}) { impressions++ }
 
-        assertEquals(View.GONE, aiTitle.visibility)
+        assertEquals(View.GONE, paidTitle.visibility)
         assertEquals(View.VISIBLE, duckAIFreePill.visibility)
         assertEquals(1, impressions)
     }
@@ -190,13 +179,13 @@ class RealNativeInputOmnibarControllerTest {
     @Test
     fun whenOverlayActiveAndTierPaidThenTitleShownAndPillHidden() {
         whenever(omnibar.omnibarView).thenReturn(omnibarView)
-        aiTitle.visibility = View.GONE
         duckAIFreePill.visibility = View.VISIBLE
         testee.updateTierTitle(DuckAiTier.Paid, {}) {}
 
         testee.hideBackground()
 
-        assertEquals(View.VISIBLE, aiTitle.visibility)
+        assertEquals(View.VISIBLE, paidTitle.visibility)
+        assertEquals(View.GONE, aiTitle.visibility)
         assertEquals(View.GONE, duckAIFreePill.visibility)
     }
 
@@ -211,6 +200,28 @@ class RealNativeInputOmnibarControllerTest {
         testee.updateTierTitle(DuckAiTier.Free, {}) {}
 
         assertEquals(View.GONE, duckAIFreePill.visibility)
+    }
+
+    @Test
+    fun whenTierPaidWithoutOverlayActiveThenPaidTitleStaysHidden() {
+        whenever(omnibar.omnibarView).thenReturn(omnibarView)
+        paidTitle.visibility = View.VISIBLE
+
+        testee.updateTierTitle(DuckAiTier.Paid, {}) {}
+
+        assertEquals(View.GONE, paidTitle.visibility)
+    }
+
+    @Test
+    fun whenOverlayRestoredThenPaidTitleHidden() {
+        whenever(omnibar.omnibarView).thenReturn(omnibarView)
+        testee.updateTierTitle(DuckAiTier.Paid, {}) {}
+        testee.hideBackground()
+        assertEquals(View.VISIBLE, paidTitle.visibility)
+
+        testee.restore()
+
+        assertEquals(View.GONE, paidTitle.visibility)
     }
 
     @Test
@@ -249,7 +260,7 @@ class RealNativeInputOmnibarControllerTest {
 
         layOut(omnibarView)
 
-        assertFalse(aiTitle.isLayoutRequested)
+        assertFalse(paidTitle.isLayoutRequested)
     }
 
     private fun layOut(view: View) {
