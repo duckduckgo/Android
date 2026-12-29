@@ -41,6 +41,7 @@ import com.duckduckgo.browser.api.autocomplete.AutoComplete.AutoCompleteSuggesti
 import com.duckduckgo.browser.api.autocomplete.AutoComplete.AutoCompleteSuggestion.AutoCompleteUrlSuggestion
 import com.duckduckgo.browser.api.autocomplete.AutoComplete.AutoCompleteSuggestion.AutoCompleteUrlSuggestion.AutoCompleteBookmarkSuggestion
 import com.duckduckgo.browser.api.autocomplete.AutoComplete.AutoCompleteSuggestion.AutoCompleteUrlSuggestion.AutoCompleteSwitchToTabSuggestion
+import com.duckduckgo.browser.ui.tabs.inactiveTabIds
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.common.utils.AppUrl
@@ -56,6 +57,7 @@ import com.duckduckgo.history.api.HistoryEntry
 import com.duckduckgo.history.api.HistoryEntry.VisitedPage
 import com.duckduckgo.history.api.HistoryEntry.VisitedSERP
 import com.duckduckgo.history.api.NavigationHistory
+import com.duckduckgo.inactivetabs.api.InactiveTabs
 import com.duckduckgo.savedsites.api.SavedSitesRepository
 import com.duckduckgo.savedsites.api.models.SavedSite
 import com.duckduckgo.savedsites.api.models.SavedSite.Bookmark
@@ -108,6 +110,7 @@ class AutoCompleteApi constructor(
     private val dispatchers: DispatcherProvider,
     private val pixel: Pixel,
     private val deviceAppLookup: DeviceAppLookup,
+    private val inactiveTabs: InactiveTabs,
     @AppCoroutineScope private val coroutineScope: CoroutineScope,
     private val config: AutoComplete.Config,
     private val isOmnibar: Boolean = false,
@@ -266,7 +269,14 @@ class AutoCompleteApi constructor(
             historyItems.filter { it.suggestion is AutoCompleteHistorySuggestion } as List<RankedSuggestion<AutoCompleteHistorySuggestion>>
         return (removeDuplicates(navigationHistory, bookmarksFavoritesAndTabs) + searchHistory)
             .sortedByDescending { it.score }
+            .withInactiveTabsLast()
             .map { it.suggestion }
+    }
+
+    /** Reorders only the tabs among themselves, so every other suggestion keeps the place its score gave it. */
+    private fun List<RankedSuggestion<*>>.withInactiveTabsLast(): List<RankedSuggestion<*>> {
+        val tabs = filter { it.suggestion is AutoCompleteSwitchToTabSuggestion }.sortedBy { it.isInactiveTab }.iterator()
+        return map { if (it.suggestion is AutoCompleteSwitchToTabSuggestion) tabs.next() else it }
     }
 
     private fun getTopHits(
@@ -434,8 +444,8 @@ class AutoCompleteApi constructor(
     private fun getAutocompleteSwitchToTabResults(query: String): Flow<List<RankedSuggestion<AutoCompleteSwitchToTabSuggestion>>> =
         runCatching {
             val repo = tabRepositoryProvider.forMode(browserMode)
-            combine(repo.flowTabs, repo.flowSelectedTab) { tabs, selectedTab ->
-                rankTabs(query, tabs.filter { it.tabId != selectedTab?.tabId })
+            combine(repo.flowTabs, repo.flowSelectedTab, inactiveTabs.state) { tabs, selectedTab, inactiveTabsState ->
+                rankTabs(query, tabs.filter { it.tabId != selectedTab?.tabId }, inactiveTabsState.inactiveTabIds())
             }.distinctUntilChanged()
         }.getOrElse { flowOf(emptyList()) }
 
@@ -506,11 +516,13 @@ class AutoCompleteApi constructor(
     private fun rankTabs(
         query: String,
         tabs: List<TabEntity>,
+        inactiveTabIds: Set<String>,
     ): List<RankedSuggestion<AutoCompleteSwitchToTabSuggestion>> {
         return tabs.asSequence()
             .filter { it.url != null }
+            .sortedBy { it.tabId in inactiveTabIds }
             .distinctBy { it.url }
-            .sortTabsByRank(query)
+            .sortTabsByRank(query, inactiveTabIds)
     }
 
     private fun rankBookmarks(
@@ -535,7 +547,10 @@ class AutoCompleteApi constructor(
         return history.asSequence().sortHistoryByRank(query)
     }
 
-    private fun Sequence<TabEntity>.sortTabsByRank(query: String): List<RankedSuggestion<AutoCompleteSwitchToTabSuggestion>> {
+    private fun Sequence<TabEntity>.sortTabsByRank(
+        query: String,
+        inactiveTabIds: Set<String>,
+    ): List<RankedSuggestion<AutoCompleteSwitchToTabSuggestion>> {
         return this.map { tabEntity ->
             RankedSuggestion(
                 AutoCompleteSwitchToTabSuggestion(
@@ -544,6 +559,7 @@ class AutoCompleteApi constructor(
                     url = tabEntity.url.orEmpty(),
                     tabId = tabEntity.tabId,
                 ),
+                isInactiveTab = tabEntity.tabId in inactiveTabIds,
             )
         }
             .map { scoreTitle(it, query) }
@@ -684,6 +700,7 @@ class AutoCompleteApi constructor(
     private data class RankedSuggestion<T : AutoCompleteSuggestion>(
         val suggestion: T,
         val score: Int = DEFAULT_SCORE,
+        val isInactiveTab: Boolean = false,
     )
 
     private companion object {

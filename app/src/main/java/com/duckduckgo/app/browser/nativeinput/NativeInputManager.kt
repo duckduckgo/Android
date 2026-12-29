@@ -41,10 +41,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.Observer
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.map
 import androidx.recyclerview.widget.RecyclerView
 import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.browser.omnibar.Omnibar
@@ -52,7 +49,6 @@ import com.duckduckgo.app.browser.omnibar.QueryUrlPredictor
 import com.duckduckgo.app.pixels.AppPixelName
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.tabs.DuckChatLaunch
-import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.browser.api.autocomplete.AutoComplete.AutoCompleteSuggestion
 import com.duckduckgo.browser.ui.tabs.TabSwitcherButton
 import com.duckduckgo.common.ui.view.getColorFromAttr
@@ -84,6 +80,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -166,7 +163,7 @@ interface NativeInputManager {
         tabId: String,
         layoutInflater: LayoutInflater,
         lifecycleOwner: LifecycleOwner,
-        tabs: LiveData<List<TabEntity>>,
+        tabCount: StateFlow<Int>,
         currentTabUrl: Flow<String?>,
         query: String = "",
         onSearchResultsPage: Boolean = false,
@@ -260,8 +257,7 @@ class RealNativeInputManager @Inject constructor(
     private var inlineNavButtonsShown: Boolean = false
     private var navBarHeightPx: Int = 0
     private var navBarIsBottom: Boolean = false
-    private var navBarTabCountLiveData: LiveData<Int>? = null
-    private var navBarTabCountObserver: Observer<Int>? = null
+    private val navBarTabCountJob = ConflatedJob()
     private var lastCallbacks: NativeInputCallbacks? = null
 
     /** True while an enter morph from [attachWidget] still owns [NativeInputLayoutCoordinator]'s animating flag. */
@@ -679,7 +675,7 @@ class RealNativeInputManager @Inject constructor(
         tabId: String,
         layoutInflater: LayoutInflater,
         lifecycleOwner: LifecycleOwner,
-        tabs: LiveData<List<TabEntity>>,
+        tabCount: StateFlow<Int>,
         currentTabUrl: Flow<String?>,
         query: String,
         onSearchResultsPage: Boolean,
@@ -739,8 +735,8 @@ class RealNativeInputManager @Inject constructor(
             interactionLatched = false,
         )
         inlineNavButtonsShown = showInlineNavButtons
-        bindWidget(widgetView, lifecycleOwner, tabs, currentTabUrl, callbacks, isBottom, showInlineNavButtons)
-        if (navBarView != null) bindNavBar(navBarView, widgetView, lifecycleOwner, tabs, callbacks)
+        bindWidget(widgetView, lifecycleOwner, tabCount, currentTabUrl, callbacks, isBottom, showInlineNavButtons)
+        if (navBarView != null) bindNavBar(navBarView, widgetView, lifecycleOwner, tabCount, callbacks)
         if (!omnibarController.isDuckAiMode() && prefillText.isNotEmpty()) {
             // Restore the cache before setting text — triggerAutocomplete preserves the
             // current searchResults, so a stale cache (post-submit reset, or overwritten by
@@ -1095,9 +1091,7 @@ class RealNativeInputManager @Inject constructor(
         }
         navBarShown = null
         pendingEnterOwnsAnimating = false
-        navBarTabCountObserver?.let { existing -> navBarTabCountLiveData?.removeObserver(existing) }
-        navBarTabCountObserver = null
-        navBarTabCountLiveData = null
+        navBarTabCountJob.cancel()
         floatingSubmitContainer?.let { container ->
             val parent = container.parent as? ViewGroup
             if (parent?.isInLayout == true) parent.post { parent.removeView(container) } else parent?.removeView(container)
@@ -1173,7 +1167,7 @@ class RealNativeInputManager @Inject constructor(
         navBarView: View,
         widgetView: View,
         lifecycleOwner: LifecycleOwner,
-        tabs: LiveData<List<TabEntity>>,
+        tabCount: StateFlow<Int>,
         callbacks: NativeInputCallbacks,
     ) {
         bindInputModeNavBar(
@@ -1187,34 +1181,30 @@ class RealNativeInputManager @Inject constructor(
             onBrowserMenu = callbacks.onBrowserMenuPressed,
         )
         navBarView.findViewById<TabSwitcherButton?>(R.id.inputModeWidgetNavTabs)?.let { tabsButton ->
-            bindNavBarTabCount(tabsButton, lifecycleOwner, tabs)
+            bindNavBarTabCount(tabsButton, lifecycleOwner, tabCount)
         }
     }
 
     /**
-     * The fragment's viewLifecycleOwner is reused across show/hide cycles, so the previous observer is
-     * removed before re-observing — otherwise each cycle stacks an observer that keeps updating a
-     * detached button. Shared by the nav-bar strip and the
+     * The fragment's viewLifecycleOwner is reused across show/hide cycles, so the previous collection is
+     * cancelled first — otherwise each cycle stacks one that keeps updating a detached button. Shared by the nav-bar strip and the
      * search-only inline buttons.
      */
     private fun bindNavBarTabCount(
         tabsButton: TabSwitcherButton,
         lifecycleOwner: LifecycleOwner,
-        tabs: LiveData<List<TabEntity>>,
+        tabCount: StateFlow<Int>,
     ) {
-        navBarTabCountObserver?.let { existing -> navBarTabCountLiveData?.removeObserver(existing) }
-        val tabCount = tabs.map { it.size }
-        val observer = Observer<Int> { count -> tabsButton.count = count }
-        navBarTabCountLiveData = tabCount
-        navBarTabCountObserver = observer
-        tabCount.observe(lifecycleOwner, observer)
-        tabsButton.count = tabCount.value ?: 0
+        tabsButton.count = tabCount.value
+        navBarTabCountJob += tabCount
+            .onEach { tabsButton.count = it }
+            .launchIn(lifecycleOwner.lifecycleScope)
     }
 
     private fun bindWidget(
         widgetView: View,
         lifecycleOwner: LifecycleOwner,
-        tabs: LiveData<List<TabEntity>>,
+        tabCount: StateFlow<Int>,
         currentTabUrl: Flow<String?>,
         callbacks: NativeInputCallbacks,
         isBottom: Boolean,
@@ -1278,7 +1268,7 @@ class RealNativeInputManager @Inject constructor(
         bindChatSuggestions(widgetView, lifecycleOwner, callbacks)
         bindSearchTabAutocompleteClearing(widgetView, callbacks.onClearAutocomplete)
         bindVoiceButtons(widgetView, callbacks)
-        bindInlineNavButtons(widgetView, lifecycleOwner, tabs, callbacks, showInlineNavButtons)
+        bindInlineNavButtons(widgetView, lifecycleOwner, tabCount, callbacks, showInlineNavButtons)
     }
 
     private fun bindVoiceButtons(
@@ -1470,7 +1460,7 @@ class RealNativeInputManager @Inject constructor(
     private fun bindInlineNavButtons(
         widgetView: View,
         lifecycleOwner: LifecycleOwner,
-        tabs: LiveData<List<TabEntity>>,
+        tabCount: StateFlow<Int>,
         callbacks: NativeInputCallbacks,
         show: Boolean,
     ) {
@@ -1487,7 +1477,7 @@ class RealNativeInputManager @Inject constructor(
         widgetView.findViewById<View?>(R.id.inputModeWidgetNavMenu)?.setOnClickListener { callbacks.onBrowserMenuPressed() }
         widgetView.findViewById<TabSwitcherButton?>(R.id.inputModeWidgetNavTabs)?.let { tabsButton ->
             tabsButton.setOnClickListener { callbacks.onTabSwitcherPressed() }
-            bindNavBarTabCount(tabsButton, lifecycleOwner, tabs)
+            bindNavBarTabCount(tabsButton, lifecycleOwner, tabCount)
         }
     }
 

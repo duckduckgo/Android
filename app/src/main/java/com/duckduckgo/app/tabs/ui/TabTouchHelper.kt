@@ -144,7 +144,7 @@ class TabTouchHelper(
         recyclerView: RecyclerView,
         viewHolder: ViewHolder,
     ): Int {
-        if (viewHolder.isTabAnimatedTabViewHolder() || mode is Mode.Selection) {
+        if (viewHolder.isHeaderViewHolder() || mode is Mode.Selection) {
             return 0
         }
         return super.getMovementFlags(recyclerView, viewHolder)
@@ -169,8 +169,9 @@ class TabTouchHelper(
         return ObjectAnimator.ofFloat(view, View.SCALE_Y, view.scaleY, scaleTo)
     }
 
-    private fun ViewHolder?.isTabAnimatedTabViewHolder(): Boolean =
-        this is TabSwitcherAdapter.TabSwitcherViewHolder.TrackerAnimationInfoPanelViewHolder
+    private fun ViewHolder.isHeaderViewHolder(): Boolean =
+        this is TabSwitcherAdapter.TabSwitcherViewHolder.TrackerAnimationInfoPanelViewHolder ||
+            this is TabSwitcherAdapter.TabSwitcherViewHolder.InactiveTabsBannerViewHolder
 
     companion object {
         private const val ANIM_DURATION = 100L

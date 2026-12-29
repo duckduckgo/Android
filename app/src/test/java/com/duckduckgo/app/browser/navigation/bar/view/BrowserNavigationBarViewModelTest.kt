@@ -21,6 +21,7 @@ import com.duckduckgo.app.browser.navigation.bar.view.BrowserNavigationBarViewMo
 import com.duckduckgo.app.browser.navigation.bar.view.BrowserNavigationBarViewModel.EnabledState
 import com.duckduckgo.app.pixels.AppPixelName
 import com.duckduckgo.app.statistics.pixels.Pixel
+import com.duckduckgo.app.tabs.FakeInactiveTabs
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browsermode.api.BrowserMode
@@ -45,6 +46,8 @@ class BrowserNavigationBarViewModelTest {
 
     private val pixelMock: Pixel = mock()
 
+    private val inactiveTabs = FakeInactiveTabs()
+
     private lateinit var testee: BrowserNavigationBarViewModel
 
     @Before
@@ -56,6 +59,7 @@ class BrowserNavigationBarViewModelTest {
             tabRepository = tabRepositoryMock,
             dispatcherProvider = coroutineTestRule.testDispatcherProvider,
             browserMode = BrowserMode.REGULAR,
+            inactiveTabs = inactiveTabs,
         )
     }
 
@@ -322,6 +326,32 @@ class BrowserNavigationBarViewModelTest {
             Assert.assertEquals(EnabledState.FIRE_BUTTON_ONLY, awaitItem().enabledState)
             testee.setFireButtonHighlight(false)
             Assert.assertEquals(EnabledState.NONE, awaitItem().enabledState)
+        }
+    }
+
+    @Test
+    fun `when some tabs are inactive then they count neither as tabs nor as unread`() = runTest {
+        whenever(tabRepositoryMock.flowTabs).thenReturn(
+            flowOf(listOf(TabEntity("active", viewed = true), TabEntity("inactive", viewed = false))),
+        )
+        testee = BrowserNavigationBarViewModel(
+            pixel = pixelMock,
+            tabRepository = tabRepositoryMock,
+            dispatcherProvider = coroutineTestRule.testDispatcherProvider,
+            browserMode = BrowserMode.REGULAR,
+            inactiveTabs = inactiveTabs,
+        )
+
+        testee.viewState.test {
+            var state = expectMostRecentItem()
+            Assert.assertEquals(2, state.tabsCount)
+            Assert.assertTrue(state.hasUnreadTabs)
+
+            inactiveTabs.givenInactive("inactive")
+
+            state = expectMostRecentItem()
+            Assert.assertEquals(1, state.tabsCount)
+            Assert.assertFalse(state.hasUnreadTabs)
         }
     }
 }

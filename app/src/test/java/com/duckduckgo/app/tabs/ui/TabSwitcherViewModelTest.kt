@@ -37,6 +37,7 @@ import com.duckduckgo.app.pixels.BrowserModeSwitchSource
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.app.statistics.store.StatisticsDataStore
+import com.duckduckgo.app.tabs.FakeInactiveTabs
 import com.duckduckgo.app.tabs.TabManagerFeatureFlags
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
@@ -49,6 +50,7 @@ import com.duckduckgo.app.tabs.model.TabSwitcherData.UserState.EXISTING
 import com.duckduckgo.app.tabs.model.TabSwitcherData.UserState.NEW
 import com.duckduckgo.app.tabs.store.TabSwitcherDataStore
 import com.duckduckgo.app.tabs.store.TabSwitcherPrefsDataStore
+import com.duckduckgo.app.tabs.ui.TabSwitcherItem.InactiveTabsBanner
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.DuckAiTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.NormalTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.SelectableTab
@@ -76,6 +78,7 @@ import com.duckduckgo.common.test.blockingObserve
 import com.duckduckgo.common.ui.DuckDuckGoTheme
 import com.duckduckgo.common.ui.tabs.SwipingTabsFeature
 import com.duckduckgo.common.ui.tabs.SwipingTabsFeatureProvider
+import com.duckduckgo.common.utils.swap
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.DuckAiSessionCallback
 import com.duckduckgo.duckchat.api.DuckAiSessionExitTrigger
@@ -84,6 +87,7 @@ import com.duckduckgo.duckchat.api.DuckChatEntryPoint
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
+import com.duckduckgo.inactivetabs.api.InactiveTabsState
 import com.duckduckgo.remote.messaging.api.Action
 import com.duckduckgo.remote.messaging.api.Content
 import com.duckduckgo.remote.messaging.api.RemoteMessage
@@ -104,6 +108,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -130,6 +135,7 @@ import org.mockito.kotlin.whenever
 import org.robolectric.annotation.Config
 import java.util.Date
 import kotlin.Boolean
+import kotlin.random.Random
 
 @RunWith(androidx.test.ext.junit.runners.AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -239,6 +245,8 @@ class TabSwitcherViewModelTest {
         prepareSelectionMode()
     }
 
+    private val inactiveTabs = FakeInactiveTabs()
+
     private fun initializeMockTabEntitesData() {
         runBlocking { whenever(mockTabRepository.getTabs()).thenReturn(tabList) }
         whenever(mockTabRepository.flowTabs).thenReturn(flowOf(tabList))
@@ -279,6 +287,7 @@ class TabSwitcherViewModelTest {
             remoteMessageModel,
             tabManagerFeatureFlags,
             newTabTransitionConfigProvider,
+            inactiveTabs,
         )
     }
 
@@ -2837,6 +2846,7 @@ class TabSwitcherViewModelTest {
             remoteMessageModel,
             tabManagerFeatureFlags,
             newTabTransitionConfigProvider,
+            inactiveTabs,
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             isolatedViewModel.viewState.collect()
@@ -2885,6 +2895,7 @@ class TabSwitcherViewModelTest {
             remoteMessageModel,
             tabManagerFeatureFlags,
             newTabTransitionConfigProvider,
+            inactiveTabs,
         )
 
         assertFalse(isolatedViewModel.viewState.value.isBrowserModeToggleVisible)
@@ -2962,6 +2973,7 @@ class TabSwitcherViewModelTest {
             remoteMessageModel,
             tabManagerFeatureFlags,
             newTabTransitionConfigProvider,
+            inactiveTabs,
         )
 
         isolatedViewModel.onBrowserModeToggled(BrowserMode.FIRE, BrowserModeSwitchSource.TAB_SWITCHER_TOGGLE)
@@ -3265,6 +3277,236 @@ class TabSwitcherViewModelTest {
         override fun widgetAdded(): Boolean {
             TODO("Not yet implemented")
         }
+    }
+
+    @Test
+    fun whenSomeTabsAreInactiveThenGridAndRegularTabCountLeaveThemOut() = runTest {
+        collectViewState()
+        assertEquals(listOf("1", "2", "3"), testee.tabs.map { it.id })
+        assertEquals(3, testee.viewState.value.regularTabCount)
+
+        inactiveTabs.givenInactive("2")
+        advanceUntilIdle()
+
+        assertEquals(listOf("1", "3"), testee.tabs.map { it.id })
+        assertEquals(2, testee.viewState.value.regularTabCount)
+    }
+
+    @Test
+    fun whenAllTabsClosedThenInactiveTabsAreKept() = runTest {
+        inactiveTabs.givenInactive("2")
+        collectViewState()
+
+        testee.onCloseAllTabsRequested()
+        verify(mockCommandObserver).onChanged(Command.CloseAllTabsRequest(numTabs = 2))
+        testee.onCloseAllTabsConfirmed()
+        advanceUntilIdle()
+
+        verify(mockTabRepository).markDeletable(listOf("1", "3"))
+        verify(mockCommandObserver).onChanged(Command.CloseAndShowUndoMessage(listOf("1", "3")))
+    }
+
+    @Test
+    fun whenAllTabsSelectedThenInactiveTabsAreNotSelected() = runTest {
+        inactiveTabs.givenInactive("2")
+        collectViewState()
+
+        testee.onSelectionModeRequested()
+        testee.onSelectAllTabs()
+        advanceUntilIdle()
+
+        assertEquals(Selection(listOf("1", "3")), testee.viewState.value.mode)
+        assertEquals(listOf("1", "3"), testee.tabSwitcherItems.map { it.id })
+    }
+
+    @Test
+    fun whenOtherTabsClosedThenInactiveTabsAreKept() = runTest {
+        inactiveTabs.givenInactive("2")
+        collectViewState()
+
+        testee.onTabContextMenuItemClicked("1", TabSwitcherViewModel.TabContextMenuAction.CLOSE_OTHERS)
+
+        verify(mockCommandObserver).onChanged(Command.CloseTabsRequest(listOf("3"), isClosingOtherTabs = true))
+    }
+
+    @Test
+    fun whenTheLastTabInTheGridIsClosedThenTabSwitcherClosesEvenWithInactiveTabsLeft() = runTest {
+        inactiveTabs.givenInactive("2", "3")
+        collectViewState()
+
+        testee.onTabCloseInNormalModeRequested(testee.tabs.single())
+        advanceUntilIdle()
+
+        verify(mockCommandObserver).onChanged(Command.CloseAndShowUndoMessage(listOf("1")))
+    }
+
+    @Test
+    fun whenThereAreInactiveTabsThenBannerIsBetweenTrackersPanelAndTabs() = runTest {
+        inactiveTabs.givenInactive("2")
+        collectViewState()
+
+        val items = testee.tabSwitcherItems
+        assertTrue(items[0] is TrackersAnimationInfoPanel)
+        assertEquals(InactiveTabsBanner(count = 1, days = 21), items[1])
+        assertEquals(listOf("1", "3"), items.drop(2).map { it.id })
+    }
+
+    @Test
+    fun whenTrackersPanelIsHiddenThenInactiveTabsBannerStillShows() = runTest {
+        whenever(mockTabSwitcherPrefsDataStore.isTrackersAnimationInfoTileHidden()).thenReturn(flowOf(true))
+        inactiveTabs.givenInactive("2")
+        initializeViewModel()
+        collectViewState()
+
+        assertEquals(InactiveTabsBanner(count = 1, days = 21), testee.tabSwitcherItems.first())
+    }
+
+    @Test
+    fun whenNoTabsAreInactiveThenBannerIsNotShown() = runTest {
+        collectViewState()
+
+        listOf(InactiveTabsState.Unavailable, InactiveTabsState.NeverMove, InactiveTabsState.MoveAfter(21, emptySet())).forEach { state ->
+            inactiveTabs.state.value = state
+            advanceUntilIdle()
+
+            assertEquals(listOf("1", "2", "3"), testee.tabs.map { it.id })
+            assertFalse("$state", testee.tabSwitcherItems.any { it is InactiveTabsBanner })
+        }
+    }
+
+    @Test
+    fun whenSelectingTabsThenInactiveTabsBannerIsNotShown() = runTest {
+        inactiveTabs.givenInactive("2")
+        collectViewState()
+
+        testee.onSelectionModeRequested()
+        advanceUntilIdle()
+
+        assertFalse(testee.tabSwitcherItems.any { it is InactiveTabsBanner })
+    }
+
+    @Test
+    fun whenInFireModeThenInactiveTabsBannerIsNotShown() = runTest {
+        whenever(mockTabRepositoryProvider.forMode(BrowserMode.FIRE)).thenReturn(mockFireTabRepository)
+        whenever(mockFireTabRepository.flowTabs).thenReturn(flowOf(listOf(TabEntity("fire", position = 0))))
+        whenever(mockFireTabRepository.flowSelectedTab).thenReturn(flowOf(null))
+        whenever(mockFireTabRepository.tabSwitcherData).thenReturn(flowOf(tabSwitcherData))
+        inactiveTabs.givenInactive("2")
+        currentModeFlow.value = BrowserMode.FIRE
+        initializeViewModel()
+        collectViewState()
+
+        assertEquals(listOf("fire"), testee.tabSwitcherItems.map { it.id })
+    }
+
+    @Test
+    fun whenNumberOfInactiveTabsChangesThenBannerFollows() = runTest {
+        inactiveTabs.givenInactive("2")
+        collectViewState()
+
+        inactiveTabs.givenInactive("2", "3")
+        advanceUntilIdle()
+
+        assertEquals(2, testee.tabSwitcherItems.filterIsInstance<InactiveTabsBanner>().single().count)
+    }
+
+    @Test
+    fun whenTabDraggedForwardPastInactiveTabsThenItLandsAfterTheTabItWasDroppedOn() = runTest {
+        val tabs = givenReorderableTabs("a", "x", "b", "y", "c")
+        inactiveTabs.givenInactive("x", "y")
+        collectViewState()
+
+        testee.onTabDraggingStarted()
+        testee.onTabMoved(0, 2)
+        testee.onTabDraggingFinished()
+
+        assertEquals(listOf("x", "b", "y", "c", "a"), tabs.saved)
+    }
+
+    @Test
+    fun whenTabDraggedBackPastInactiveTabsThenItLandsBeforeTheTabItWasDroppedOn() = runTest {
+        val tabs = givenReorderableTabs("a", "x", "b", "y", "c")
+        inactiveTabs.givenInactive("x", "y")
+        collectViewState()
+
+        testee.onTabDraggingStarted()
+        testee.onTabMoved(2, 1)
+        testee.onTabMoved(1, 0)
+        testee.onTabDraggingFinished()
+
+        assertEquals(listOf("c", "a", "x", "b", "y"), tabs.saved)
+    }
+
+    @Test
+    fun whenTabsAreDraggedThenSavedOrderAlwaysMatchesTheGrid() = runTest {
+        val random = Random(seed = 21)
+        repeat(200) { round ->
+            val ids = List(random.nextInt(2, 12)) { "tab$it" }
+            val inactive = ids.filter { random.nextInt(3) == 0 }
+            val grid = (ids - inactive.toSet()).toMutableList()
+            if (grid.size < 2) return@repeat
+            val tabs = givenReorderableTabs(*ids.toTypedArray())
+            inactiveTabs.givenInactive(*inactive.toTypedArray())
+            val collection = collectViewState()
+
+            repeat(3) {
+                val savedDuringDrag = mutableListOf(tabs.saved)
+                var position = random.nextInt(grid.size)
+                testee.onTabDraggingStarted()
+                repeat(random.nextInt(1, 8)) {
+                    val target = random.nextInt(grid.size)
+                    testee.onTabMoved(position, target)
+                    grid.add(target, grid.removeAt(position))
+                    position = target
+                    savedDuringDrag += tabs.saved
+                    if (random.nextBoolean()) {
+                        tabs.show(savedDuringDrag.random(random))
+                        advanceTimeBy(101)
+                    }
+                }
+                testee.onTabDraggingFinished()
+                assertEquals("round $round, tabs $ids, inactive $inactive", grid, tabs.saved - inactive.toSet())
+                tabs.show(tabs.saved)
+                advanceUntilIdle()
+            }
+            collection.cancel()
+        }
+    }
+
+    private fun TestScope.collectViewState(): Job {
+        val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { testee.viewState.collect() }
+        advanceUntilIdle()
+        return job
+    }
+
+    private fun givenReorderableTabs(vararg ids: String): ReorderableTabs {
+        val tabs = ReorderableTabs(ids.toList(), mockTabRepository)
+        whenever(mockTabRepositoryProvider.forMode(BrowserMode.REGULAR)).thenReturn(tabs)
+        testee = createViewModel()
+        return tabs
+    }
+
+    /** [saved] follows the moves at once, while [flowTabs] can be behind and only changes with [show]. */
+    private class ReorderableTabs(
+        ids: List<String>,
+        repository: TabRepository,
+    ) : TabRepository by repository {
+        var saved = ids
+            private set
+        override val flowTabs = MutableStateFlow(ids.toEntities())
+
+        fun show(ids: List<String>) {
+            flowTabs.value = ids.toEntities()
+        }
+
+        override suspend fun updateTabPosition(
+            from: Int,
+            to: Int,
+        ) {
+            saved = saved.swap(from, to)
+        }
+
+        private fun List<String>.toEntities() = mapIndexed { index, id -> TabEntity(id, url = "https://$id.com", position = index) }
     }
 }
 

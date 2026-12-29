@@ -36,7 +36,6 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
-import androidx.lifecycle.LiveData
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -49,7 +48,7 @@ import com.duckduckgo.app.browser.omnibar.QueryUrlPredictor
 import com.duckduckgo.app.pixels.AppPixelName
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.tabs.DuckChatLaunch
-import com.duckduckgo.app.tabs.model.TabEntity
+import com.duckduckgo.browser.ui.tabs.TabSwitcherButton
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
@@ -641,7 +640,7 @@ class RealNativeInputManagerTest {
             tabId = "tab",
             layoutInflater = inflater,
             lifecycleOwner = lifecycleOwner,
-            tabs = mock<LiveData<List<TabEntity>>>(),
+            tabCount = MutableStateFlow(0),
             currentTabUrl = url,
             launch = if (forceImageGeneration) DuckChatLaunch.ImageGeneration() else DuckChatLaunch.Open(),
             callbacks = NativeInputCallbacks(
@@ -696,7 +695,7 @@ class RealNativeInputManagerTest {
             tabId = "tab",
             layoutInflater = inflater,
             lifecycleOwner = lifecycleOwner,
-            tabs = mock<LiveData<List<TabEntity>>>(),
+            tabCount = MutableStateFlow(0),
             currentTabUrl = emptyFlow(),
             callbacks = NativeInputCallbacks(
                 onSearchTextChanged = {},
@@ -953,7 +952,7 @@ class RealNativeInputManagerTest {
             tabId = "tab",
             layoutInflater = inflater,
             lifecycleOwner = lifecycleOwner,
-            tabs = mock<LiveData<List<TabEntity>>>(),
+            tabCount = MutableStateFlow(0),
             currentTabUrl = emptyFlow(),
             callbacks = NativeInputCallbacks(
                 onSearchTextChanged = {},
@@ -1347,7 +1346,7 @@ class RealNativeInputManagerTest {
             tabId = "tab",
             layoutInflater = layoutInflater,
             lifecycleOwner = lifecycleOwner,
-            tabs = mock<LiveData<List<TabEntity>>>(),
+            tabCount = MutableStateFlow(0),
             currentTabUrl = currentTabUrl,
             callbacks = NativeInputCallbacks(
                 onSearchTextChanged = {},
@@ -1680,7 +1679,7 @@ class RealNativeInputManagerTest {
             tabId = "tab",
             layoutInflater = layoutInflater,
             lifecycleOwner = lifecycleOwner,
-            tabs = mock<LiveData<List<TabEntity>>>(),
+            tabCount = MutableStateFlow(0),
             currentTabUrl = emptyFlow(),
             query = prefill,
             onSearchResultsPage = onSearchResultsPage,
@@ -1696,12 +1695,52 @@ class RealNativeInputManagerTest {
         return input
     }
 
+    @Test
+    fun whenInputShownThenTabsButtonStartsWithTheTabCountAndFollowsIt() {
+        givenBrowserInputReady()
+        val tabsButton = TabSwitcherButton(context).apply { id = R.id.inputModeWidgetNavTabs }
+        val widgetView = FrameLayout(context).apply {
+            id = R.id.inputModeRoot
+            addView(FakeInput(context).apply { id = com.duckduckgo.duckchat.impl.R.id.inputModeWidget })
+            addView(
+                FrameLayout(context).apply {
+                    id = R.id.inlineNavButtonsContainer
+                    addView(tabsButton)
+                },
+            )
+        }
+        val layoutInflater: LayoutInflater = mock()
+        whenever(layoutInflater.inflate(any<Int>(), any<ViewGroup>(), any<Boolean>())).thenReturn(widgetView)
+        val tabCount = MutableStateFlow(3)
+
+        testee.showNativeInput(
+            tabId = "tab",
+            layoutInflater = layoutInflater,
+            lifecycleOwner = lifecycleOwner,
+            tabCount = tabCount,
+            currentTabUrl = emptyFlow(),
+            callbacks = NativeInputCallbacks(
+                onSearchTextChanged = {},
+                onSearchSubmitted = {},
+                onDuckAiChatSubmitted = { _, _, _, _, _, _, _, _ -> },
+                onChatSuggestionSelected = {},
+                onClearAutocomplete = {},
+                onStopTapped = {},
+            ),
+        )
+        assertEquals(3, tabsButton.count)
+
+        tabCount.value = 2
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(2, tabsButton.count)
+    }
+
     private fun showNativeInput() {
         testee.showNativeInput(
             tabId = "tab",
             layoutInflater = LayoutInflater.from(context),
             lifecycleOwner = lifecycleOwner,
-            tabs = mock<LiveData<List<TabEntity>>>(),
+            tabCount = MutableStateFlow(0),
             currentTabUrl = emptyFlow(),
             query = "",
             callbacks = mock<NativeInputCallbacks>(),

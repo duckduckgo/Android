@@ -59,6 +59,7 @@ import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Unique
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.app.trackerdetection.model.Entity
 import com.duckduckgo.browser.api.UserBrowserProperties
+import com.duckduckgo.browser.ui.tabs.withoutInactive
 import com.duckduckgo.browser.ui.urldisplay.AddressDisplayFormatter
 import com.duckduckgo.browser.ui.urldisplay.UrlDisplayRepository
 import com.duckduckgo.codegen.annotations.ContributesViewModel
@@ -72,6 +73,7 @@ import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.DuckChatInputModeState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName
+import com.duckduckgo.inactivetabs.api.InactiveTabs
 import com.duckduckgo.privacy.dashboard.impl.pixels.PrivacyDashboardPixels
 import com.duckduckgo.serp.logos.api.SerpLogo
 import com.duckduckgo.voice.api.VoiceSearchAvailability
@@ -116,6 +118,7 @@ class OmnibarLayoutViewModel @Inject constructor(
     private val omnibarPreFillKillSwitch: OmnibarPreFillKillSwitch,
     private val progressBarUpgradeFeature: ProgressBarUpgradeFeature,
     private val duckAiBackButtonFeature: DuckAiBackButtonFeature,
+    inactiveTabs: InactiveTabs,
     appBrandDesignUpdateToggles: AppBrandDesignUpdateToggles,
 ) : ViewModel() {
 
@@ -143,7 +146,7 @@ class OmnibarLayoutViewModel @Inject constructor(
 
     val viewState = combine(
         _viewState,
-        tabRepository.flowTabs,
+        tabRepository.flowTabs.withoutInactive(inactiveTabs),
         addressBarTrackersAnimationManager.softwareRenderingModeEnabled,
     ) { state, tabs, useSoftwareRenderingMode ->
         state.copy(

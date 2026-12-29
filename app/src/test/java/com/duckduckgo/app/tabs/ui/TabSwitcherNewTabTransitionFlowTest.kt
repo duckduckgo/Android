@@ -28,6 +28,7 @@ import com.duckduckgo.app.browser.tabs.transition.NewTabTransitionConfig
 import com.duckduckgo.app.browser.tabs.transition.NewTabTransitionConfigProvider
 import com.duckduckgo.app.browser.tabs.transition.RealPendingNewTabTransitions
 import com.duckduckgo.app.browser.tabs.transition.SwitcherOpenMotion
+import com.duckduckgo.app.tabs.FakeInactiveTabs
 import com.duckduckgo.app.tabs.TabManagerFeatureFlags
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
@@ -258,6 +259,7 @@ class TabSwitcherNewTabTransitionFlowTest {
             remoteMessageModel = mock(),
             tabManagerFeatureFlags = FakeFeatureToggleFactory.create(TabManagerFeatureFlags::class.java),
             newTabTransitionConfigProvider = configProvider,
+            inactiveTabs = FakeInactiveTabs(),
         )
         TabSwitcherActivity::class.java.getDeclaredField("newTabTransition\$delegate").apply { isAccessible = true }
             .set(activity, lazyOf(newTabTransition))

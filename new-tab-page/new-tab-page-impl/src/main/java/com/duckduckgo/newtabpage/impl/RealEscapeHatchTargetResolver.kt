@@ -16,11 +16,13 @@
 
 package com.duckduckgo.newtabpage.impl
 
+import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.browsermode.api.FireModeAvailability
 import com.duckduckgo.di.scopes.ActivityScope
+import com.duckduckgo.inactivetabs.api.InactiveTabsPolicy
 import com.duckduckgo.newtabpage.api.EscapeHatchTarget
 import com.duckduckgo.newtabpage.api.EscapeHatchTargetResolver
 import dev.zacsweers.metro.ContributesBinding
@@ -34,6 +36,7 @@ class RealEscapeHatchTargetResolver @Inject constructor(
     private val browserMode: BrowserMode,
     private val tabRepositoryProvider: BrowserModeDataProvider<TabRepository>,
     private val fireModeAvailability: FireModeAvailability,
+    private val inactiveTabsPolicy: InactiveTabsPolicy,
 ) : EscapeHatchTargetResolver {
 
     override suspend fun resolve(): EscapeHatchTarget? {
@@ -47,10 +50,17 @@ class RealEscapeHatchTargetResolver @Inject constructor(
             listOf(BrowserMode.REGULAR)
         }
         val candidates = candidateModes.mapNotNull { mode ->
-            tabRepositoryProvider.forMode(mode).getLastAccessedTab()?.let { it to mode }
+            tabRepositoryProvider.forMode(mode).getLastAccessedTab()
+                ?.takeUnless { mode == BrowserMode.REGULAR && it.isInactive() }
+                ?.let { it to mode }
         }
         val (tab, mode) = candidates.maxByOrNull { (candidate, _) -> candidate.lastAccessTime ?: LocalDateTime.MIN }
             ?: return null
         return EscapeHatchTarget(tab.tabId, mode)
+    }
+
+    private suspend fun TabEntity.isInactive(): Boolean {
+        val cutoff = inactiveTabsPolicy.inactiveCutoff() ?: return false
+        return lastAccessTime?.isBefore(cutoff) == true
     }
 }

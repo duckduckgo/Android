@@ -41,6 +41,7 @@ import com.duckduckgo.common.utils.toStringDropScheme
 import com.duckduckgo.duckchat.api.DuckAiPageContextLifecycle
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStatePublisher
 import com.duckduckgo.duckchat.impl.store.DuckChatContextualDataStore
+import com.duckduckgo.inactivetabs.api.InactiveTabsPolicy
 import io.reactivex.Scheduler
 import io.reactivex.schedulers.Schedulers
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +53,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import logcat.LogPriority.INFO
 import logcat.LogPriority.WARN
@@ -79,6 +81,7 @@ class TabDataRepository(
     private val pageTitleFetcher: PageTitleFetcher,
     private val pageContextJSHelper: DuckAiPageContextLifecycle,
     private val browserMode: BrowserMode,
+    private val inactiveTabsPolicy: InactiveTabsPolicy,
 ) : TabRepository, TabAtomicOperations {
 
     override val liveTabs: LiveData<List<TabEntity>> = tabsDao.liveTabs().distinctUntilChanged()
@@ -232,6 +235,7 @@ class TabDataRepository(
                 logcat(WARN) { "Source tab not found in this browser mode; opening the tab without it" }
             }
 
+            keepTabBeingLeftActive(tabId)
             tabsDao.addAndSelectTab(
                 TabEntity(
                     tabId = tabId,
@@ -542,9 +546,22 @@ class TabDataRepository(
 
     override suspend fun select(tabId: String) {
         databaseExecutor().scheduleDirect {
+            keepTabBeingLeftActive(tabId)
             val selection = TabSelectionEntity(tabId = tabId)
             tabsDao.insertTabSelection(selection)
         }
+    }
+
+    /**
+     * A tab's last access is only recorded when it gets selected, so one that stayed selected for weeks would become inactive
+     * the moment the user leaves it. Runs before the selection moves, so nobody can see that tab both unselected and unused.
+     *
+     * Blocks the database thread for the cutoff, because waiting for it before scheduling would let tab operations overtake each other.
+     */
+    private fun keepTabBeingLeftActive(nextSelectedTabId: String) {
+        if (browserMode == BrowserMode.FIRE) return
+        val inactiveCutoff = runBlocking { inactiveTabsPolicy.inactiveCutoff() } ?: return
+        tabsDao.updateLastAccessOfTabBeingLeft(nextSelectedTabId, inactiveCutoff, timeProvider.localDateTimeNow())
     }
 
     override suspend fun getTab(tabId: String): TabEntity? {

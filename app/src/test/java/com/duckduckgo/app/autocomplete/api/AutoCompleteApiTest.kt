@@ -36,6 +36,7 @@ import com.duckduckgo.browser.api.autocomplete.AutoComplete.AutoCompleteSuggesti
 import com.duckduckgo.browser.api.autocomplete.AutoComplete.AutoCompleteSuggestion.AutoCompleteHistoryRelatedSuggestion.AutoCompleteHistorySearchSuggestion
 import com.duckduckgo.browser.api.autocomplete.AutoComplete.AutoCompleteSuggestion.AutoCompleteHistoryRelatedSuggestion.AutoCompleteHistorySuggestion
 import com.duckduckgo.browser.api.autocomplete.AutoComplete.AutoCompleteSuggestion.AutoCompleteSearchSuggestion
+import com.duckduckgo.browser.api.autocomplete.AutoComplete.AutoCompleteSuggestion.AutoCompleteUrlSuggestion
 import com.duckduckgo.browser.api.autocomplete.AutoComplete.AutoCompleteSuggestion.AutoCompleteUrlSuggestion.AutoCompleteBookmarkSuggestion
 import com.duckduckgo.browser.api.autocomplete.AutoComplete.AutoCompleteSuggestion.AutoCompleteUrlSuggestion.AutoCompleteSwitchToTabSuggestion
 import com.duckduckgo.browsermode.api.BrowserMode
@@ -50,6 +51,8 @@ import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.history.api.HistoryEntry.VisitedPage
 import com.duckduckgo.history.api.HistoryEntry.VisitedSERP
 import com.duckduckgo.history.api.NavigationHistory
+import com.duckduckgo.inactivetabs.api.InactiveTabs
+import com.duckduckgo.inactivetabs.api.InactiveTabsState
 import com.duckduckgo.savedsites.api.SavedSitesRepository
 import com.duckduckgo.savedsites.api.models.SavedSite.Bookmark
 import com.duckduckgo.savedsites.api.models.SavedSite.Favorite
@@ -76,6 +79,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -120,12 +124,15 @@ class AutoCompleteApiTest {
 
     private val fakeAutocompleteSpeedFeature = FakeFeatureToggleFactory.create(AutocompleteSpeedFeature::class.java)
 
+    private val mockInactiveTabs: InactiveTabs = mock()
+
     private lateinit var testee: AutoCompleteApi
 
     @Before
     fun before() {
         MockitoAnnotations.openMocks(this)
         whenever(mockTabRepository.flowSelectedTab).thenReturn(flowOf(TabEntity("0", position = 0)))
+        whenever(mockInactiveTabs.state).thenReturn(flowOf(InactiveTabsState.Unavailable))
         whenever(mockTabRepository.flowTabs).thenReturn(flowOf(listOf(TabEntity("1", position = 1))))
         whenever(mockNavigationHistory.getHistory()).thenReturn(flowOf(emptyList()))
         whenever(mockTabRepository.liveTabs).thenReturn(tabsLiveData)
@@ -2459,6 +2466,56 @@ class AutoCompleteApiTest {
         ),
     )
 
+    @Test
+    fun whenActiveAndInactiveTabHaveTheSameUrlThenActiveTabIsSuggested() = runTest {
+        givenSwitchToTabSources(
+            TabEntity(tabId = "inactive", position = 1, title = "title", url = "https://bar.com"),
+            TabEntity(tabId = "active", position = 2, title = "title", url = "https://bar.com"),
+        )
+        givenInactive("inactive")
+
+        assertEquals(listOf("active"), suggestedTabIds("title"))
+    }
+
+    @Test
+    fun whenInactiveTabMatchesBetterThenActiveTabIsStillSuggestedFirstAndBookmarkKeepsItsPlace() = runTest {
+        givenSwitchToTabSources(
+            TabEntity(tabId = "inactive", position = 1, title = "title", url = "https://title.com"),
+            TabEntity(tabId = "active", position = 2, title = "a title", url = "https://bar.com"),
+        )
+        whenever(mockSavedSitesRepository.getBookmarks()).thenReturn(flowOf(listOf(bookmark(title = "title", url = "https://baz.com"))))
+        assertEquals(listOf("title.com", "baz.com", "bar.com"), suggestedUrlPhrases("title"))
+
+        givenInactive("inactive")
+
+        assertEquals(listOf("bar.com", "baz.com", "title.com"), suggestedUrlPhrases("title"))
+    }
+
+    @Test
+    fun whenOnlyAnInactiveTabMatchesThenItIsSuggested() = runTest {
+        givenSwitchToTabSources(TabEntity(tabId = "inactive", position = 1, title = "title", url = "https://bar.com"))
+        givenInactive("inactive")
+
+        assertEquals(listOf("inactive"), suggestedTabIds("title"))
+    }
+
+    private fun givenInactive(tabId: String) {
+        whenever(mockInactiveTabs.state).thenReturn(flowOf(InactiveTabsState.MoveAfter(days = 21, inactiveTabIds = setOf(tabId))))
+    }
+
+    private suspend fun givenSwitchToTabSources(vararg tabs: TabEntity) {
+        whenever(mockAutoCompleteService.autoComplete("title")).thenReturn(emptyList())
+        whenever(mockSavedSitesRepository.getBookmarks()).thenReturn(flowOf(emptyList()))
+        whenever(mockSavedSitesRepository.getFavorites()).thenReturn(flowOf(emptyList()))
+        whenever(mockTabRepository.flowTabs).thenReturn(flowOf(tabs.toList()))
+    }
+
+    private suspend fun suggestedTabIds(query: String) =
+        testee.autoComplete(query).first().suggestions.filterIsInstance<AutoCompleteSwitchToTabSuggestion>().map { it.tabId }
+
+    private suspend fun suggestedUrlPhrases(query: String) =
+        testee.autoComplete(query).first().suggestions.filterIsInstance<AutoCompleteUrlSuggestion>().map { it.phrase }
+
     private fun createTestee(
         config: AutoComplete.Config = AutoComplete.Config(),
         isOmnibar: Boolean = false,
@@ -2477,6 +2534,7 @@ class AutoCompleteApiTest {
             dispatchers,
             mockPixel,
             mockDeviceAppLookup,
+            mockInactiveTabs,
             coroutineTestRule.testScope,
             config,
             isOmnibar,

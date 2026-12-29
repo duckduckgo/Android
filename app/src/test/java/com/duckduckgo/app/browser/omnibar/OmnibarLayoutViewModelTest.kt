@@ -29,6 +29,7 @@ import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelParameter.FIRE_BUTTON_STATE
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Unique
+import com.duckduckgo.app.tabs.FakeInactiveTabs
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.app.trackerdetection.model.Entity
@@ -121,6 +122,8 @@ class OmnibarLayoutViewModelTest {
 
     private lateinit var fakeStandardizedLeadingIconToggle: StandardizedLeadingIconFeatureToggle
     private lateinit var fakeOmnibarPreFillKillSwitch: OmnibarPreFillKillSwitch
+    private val inactiveTabs = FakeInactiveTabs()
+
     private lateinit var testee: OmnibarLayoutViewModel
 
     private val EMPTY_URL = ""
@@ -180,6 +183,26 @@ class OmnibarLayoutViewModelTest {
         }
     }
 
+    @Test
+    fun whenSomeTabsAreInactiveThenTheyCountNeitherAsTabsNorAsUnread() = runTest {
+        whenever(tabRepository.flowTabs).thenReturn(
+            flowOf(listOf(TabEntity(tabId = "active", viewed = true), TabEntity(tabId = "inactive", viewed = false))),
+        )
+        initializeViewModel()
+
+        testee.viewState.test {
+            var viewState = expectMostRecentItem()
+            assertEquals(2, viewState.tabCount)
+            assertTrue(viewState.hasUnreadTabs)
+
+            inactiveTabs.givenInactive("inactive")
+
+            viewState = expectMostRecentItem()
+            assertEquals(1, viewState.tabCount)
+            assertFalse(viewState.hasUnreadTabs)
+        }
+    }
+
     private fun initializeViewModel() {
         testee = OmnibarLayoutViewModel(
             tabRepository = tabRepository,
@@ -201,6 +224,7 @@ class OmnibarLayoutViewModelTest {
             omnibarPreFillKillSwitch = fakeOmnibarPreFillKillSwitch,
             progressBarUpgradeFeature = fakeProgressBarUpgradeFeature,
             duckAiBackButtonFeature = fakeDuckAiBackButtonFeature,
+            inactiveTabs = inactiveTabs,
             appBrandDesignUpdateToggles = fakeAppBrandDesignUpdateToggles,
         )
     }

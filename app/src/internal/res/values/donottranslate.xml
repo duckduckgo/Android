@@ -52,6 +52,9 @@
     <string name="devSettingsFireTabsScreenTabsToAdd">Fire tabs to add</string>
     <string name="devSettingsFireTabsScreenAddTabsButtonText">Add Fire Tabs</string>
     <string name="devSettingsFireTabsScreenClearTabsButtonText">Clear Fire Tabs</string>
+    <string name="devSettingsTabsScreenAgeHeader">Tab age</string>
+    <string name="devSettingsTabsScreenDaysToAge">Days to age tabs by</string>
+    <string name="devSettingsTabsScreenAgeTabsButtonText">Age All Tabs</string>
     <string name="devSettingsTabsBookmarksScreenHeader" instruction="Not translated">Current bookmarks count: %1$d</string>
     <string name="devSettingsTabsFavoritesScreenHeader" instruction="Not translated">Current favorites count: %1$d</string>
     <string name="devSettingsTabsScreenBookmarksToAdd">Bookmarks to add</string>

@@ -38,6 +38,7 @@ import com.duckduckgo.app.pixels.BrowserModeSwitchSource
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelParameter
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
+import com.duckduckgo.app.tabs.FakeInactiveTabs
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutExperimentMetrics
@@ -59,6 +60,7 @@ import junit.framework.TestCase
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -131,6 +133,8 @@ class BrowserViewModelTest {
 
     private val selectedTabFlow = MutableSharedFlow<TabEntity?>(replay = 1)
     private val tabsFlow = MutableSharedFlow<List<TabEntity>>(replay = 1)
+
+    private val inactiveTabs = FakeInactiveTabs()
 
     private lateinit var testee: BrowserViewModel
 
@@ -1022,6 +1026,7 @@ class BrowserViewModelTest {
             duckAiSessionCallback = mockDuckAiSessionCallback,
             duckChat = mockDuckChat,
             youTubeShortcutExperimentMetrics = mockYouTubeShortcutExperimentMetrics,
+            inactiveTabs = inactiveTabs,
         )
     }
 
@@ -1049,6 +1054,7 @@ class BrowserViewModelTest {
             duckAiSessionCallback = mockDuckAiSessionCallback,
             duckChat = mockDuckChat,
             youTubeShortcutExperimentMetrics = mockYouTubeShortcutExperimentMetrics,
+            inactiveTabs = inactiveTabs,
         )
     }
 
@@ -1066,5 +1072,30 @@ class BrowserViewModelTest {
 
     companion object {
         const val TAB_ID = "TAB_ID"
+    }
+
+    @Test
+    fun whenSomeTabsAreInactiveThenPagerSkipsThem() = runTest {
+        val emitted = mutableListOf<List<String>>()
+        backgroundScope.launch { testee.tabsFlow.map { tabs -> tabs.map { it.tabId } }.toList(emitted) }
+        tabsFlow.emit(listOf(TabEntity(tabId = "t1", position = 0), TabEntity(tabId = "t2", position = 1), TabEntity(tabId = "t3", position = 2)))
+        runCurrent()
+
+        inactiveTabs.givenInactive("t2")
+        runCurrent()
+
+        assertEquals(listOf(listOf("t1", "t2", "t3"), listOf("t1", "t3")), emitted)
+    }
+
+    @Test
+    fun whenOnlyInactiveTabsAreLeftThenPagerShowsThem() = runTest {
+        inactiveTabs.givenInactive("t1", "t2")
+        val emitted = mutableListOf<List<String>>()
+        backgroundScope.launch { testee.tabsFlow.map { tabs -> tabs.map { it.tabId } }.toList(emitted) }
+
+        tabsFlow.emit(listOf(TabEntity(tabId = "t1", position = 0), TabEntity(tabId = "t2", position = 1)))
+        runCurrent()
+
+        assertEquals(listOf(listOf("t1", "t2")), emitted)
     }
 }

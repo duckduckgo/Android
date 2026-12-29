@@ -37,6 +37,7 @@ dependencies {
     implementation project(':experiments-api')
     implementation project(':feature-toggles-api')
     implementation project(':feature-toggles-internal-api')
+    implementation project(':inactive-tabs-api')
     implementation project(':navigation-api')
     implementation project(":new-tab-page-api")
     implementation project(':privacy-config-api')

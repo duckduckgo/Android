@@ -48,6 +48,7 @@ dependencies {
     api project(':design-system')
     api project(':duckchat-api')
     api project(':feature-toggles-api')
+    api project(':inactive-tabs-api')
     api project(':navigation-api')
     api project(':new-tab-page-api')
     api project(':settings-api')

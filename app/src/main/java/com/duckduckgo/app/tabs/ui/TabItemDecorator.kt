@@ -74,6 +74,7 @@ class TabItemDecorator(context: Context) : RecyclerView.ItemDecoration() {
                         drawTabDecoration(child, canvas, activeTabBorderStroke)
                     }
                     tabSwitcherItem is TabSwitcherItem.TrackersAnimationInfoPanel -> Unit // No border for animation tile
+                    tabSwitcherItem is TabSwitcherItem.InactiveTabsBanner -> Unit
                 }
             }
         }

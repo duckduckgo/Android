@@ -44,6 +44,7 @@ import com.duckduckgo.duckchat.api.DuckAiPageContextLifecycle
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStatePublisher
 import com.duckduckgo.duckchat.impl.store.ContextualTabLookup
 import com.duckduckgo.duckchat.impl.store.DuckChatContextualDataStore
+import com.duckduckgo.inactivetabs.api.InactiveTabsPolicy
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.ContributesTo
@@ -108,6 +109,7 @@ abstract class TabRepositoryModule {
             duckAiTabSessionRepository: DuckAiTabSessionRepository,
             pageTitleFetcher: PageTitleFetcher,
             pageContextJSHelper: DuckAiPageContextLifecycle,
+            inactiveTabsPolicy: InactiveTabsPolicy,
         ): TabDataRepository = TabDataRepository(
             tabsDao = tabsDao,
             siteFactory = siteFactory,
@@ -127,6 +129,7 @@ abstract class TabRepositoryModule {
             pageTitleFetcher = pageTitleFetcher,
             browserMode = BrowserMode.REGULAR,
             pageContextJSHelper = pageContextJSHelper,
+            inactiveTabsPolicy = inactiveTabsPolicy,
         )
 
         @Provides
@@ -150,6 +153,7 @@ abstract class TabRepositoryModule {
             duckAiTabSessionRepository: DuckAiTabSessionRepository,
             pageTitleFetcher: PageTitleFetcher,
             pageContextJSHelper: DuckAiPageContextLifecycle,
+            inactiveTabsPolicy: InactiveTabsPolicy,
         ): TabDataRepository = TabDataRepository(
             tabsDao = tabsDao,
             siteFactory = siteFactory,
@@ -169,6 +173,7 @@ abstract class TabRepositoryModule {
             pageTitleFetcher = pageTitleFetcher,
             browserMode = BrowserMode.FIRE,
             pageContextJSHelper = pageContextJSHelper,
+            inactiveTabsPolicy = inactiveTabsPolicy,
         )
     }
 }

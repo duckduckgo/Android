@@ -77,6 +77,7 @@ import com.duckduckgo.app.pixels.BrowserModeSwitchSource
 import com.duckduckgo.app.settings.SettingsActivity
 import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType
+import com.duckduckgo.app.tabs.ui.TabSwitcherItem.InactiveTabsBanner
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.DuckAiTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.NormalTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.SelectableTab
@@ -867,7 +868,7 @@ class TabSwitcherActivity :
                 object : SpanSizeLookup() {
                     override fun getSpanSize(position: Int): Int =
                         if (tabsAdapter.getTabSwitcherItem(position).let {
-                                it is TrackersAnimationInfoPanel
+                                it is TrackersAnimationInfoPanel || it is InactiveTabsBanner
                             }
                         ) {
                             columnCount
@@ -923,7 +924,7 @@ class TabSwitcherActivity :
         val rowHeight = tabsRecycler.children.firstOrNull {
             val pos = tabsRecycler.getChildAdapterPosition(it)
             pos != RecyclerView.NO_POSITION && tabsAdapter.getTabSwitcherItem(pos).let { item ->
-                item !is TrackersAnimationInfoPanel
+                item !is TrackersAnimationInfoPanel && item !is InactiveTabsBanner
             }
         }?.height ?: 0
         val centerOffset = (innerHeight - rowHeight) / 2
@@ -1165,7 +1166,7 @@ class TabSwitcherActivity :
                 is DuckAiTab -> {
                     viewModel.onTabCloseInNormalModeRequested(tab, swipeGestureUsed = deletedBySwipe)
                 }
-                is TrackersAnimationInfoPanel -> Unit
+                is TrackersAnimationInfoPanel, is InactiveTabsBanner -> Unit
                 is SelectableTab -> Unit
             }
         }

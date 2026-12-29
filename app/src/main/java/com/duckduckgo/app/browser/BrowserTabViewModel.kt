@@ -372,6 +372,7 @@ import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.browser.ui.autocomplete.AutocompleteHistoryDeleteFeature
 import com.duckduckgo.browser.ui.browsermenu.VpnMenuState
 import com.duckduckgo.browser.ui.newtab.hatch.NewTabReturnHatchFeature
+import com.duckduckgo.browser.ui.tabs.withoutInactive
 import com.duckduckgo.browser.ui.urldisplay.AddressDisplayFormatter
 import com.duckduckgo.browser.ui.urldisplay.UrlDisplayRepository
 import com.duckduckgo.browsermode.api.BrowserMode
@@ -428,6 +429,7 @@ import com.duckduckgo.duckchat.impl.messaging.sync.SyncStatusChangedObserver
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.history.api.NavigationHistory
+import com.duckduckgo.inactivetabs.api.InactiveTabs
 import com.duckduckgo.js.messaging.api.JsCallbackData
 import com.duckduckgo.js.messaging.api.SubscriptionEventData
 import com.duckduckgo.malicioussiteprotection.api.MaliciousSiteProtection.Feed
@@ -659,6 +661,7 @@ class BrowserTabViewModel @Inject constructor(
     private val duckAiAskActions: DuckAiAskActions,
     private val warningPageCallbackGuardFeature: WarningPageCallbackGuardFeature,
     private val pageLoadFeature: PageLoadFeature,
+    inactiveTabs: InactiveTabs,
 ) : ViewModel(),
     WebViewClientListener,
     EditSavedSiteListener,
@@ -712,6 +715,11 @@ class BrowserTabViewModel @Inject constructor(
     internal var suppressDuckAiOnboardingCta = false
     private var duckAiOnboardingCtaUnblockJob: Job? = null
     val tabs: LiveData<List<TabEntity>> = tabRepository.liveTabs
+
+    // Started eagerly so that the count is already known when the native input opens.
+    val activeTabCount: StateFlow<Int> = tabRepository.flowTabs.withoutInactive(inactiveTabs)
+        .map { it.size }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, initialValue = 0)
     val liveSelectedTab: LiveData<TabEntity> = tabRepository.liveSelectedTab
     val command: SingleLiveEvent<Command> = SingleLiveEvent()
     private var refreshOnViewVisible = MutableStateFlow(true)
