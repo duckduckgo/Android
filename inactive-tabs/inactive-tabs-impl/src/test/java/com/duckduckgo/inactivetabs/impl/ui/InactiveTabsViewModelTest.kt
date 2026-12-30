@@ -32,6 +32,7 @@ import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.DuckChatEntryPoint
 import com.duckduckgo.inactivetabs.api.InactiveTabs
+import com.duckduckgo.inactivetabs.api.InactiveTabsPolicy
 import com.duckduckgo.inactivetabs.api.InactiveTabsState
 import com.duckduckgo.inactivetabs.api.InactiveTabsState.MoveAfter
 import com.duckduckgo.inactivetabs.api.InactiveTabsState.NeverMove
@@ -63,6 +64,7 @@ class InactiveTabsViewModelTest {
 
     private val repository = StatefulTabRepository()
     private val inactiveTabs = FakeInactiveTabs()
+    private var inactiveCutoff: LocalDateTime? = NOW.minusDays(21)
     private val duckChat: DuckChat = mock {
         on { isDuckChatUrl(any()) } doAnswer { it.getArgument<Uri>(0).host == "duck.ai" }
     }
@@ -223,11 +225,26 @@ class InactiveTabsViewModelTest {
     }
 
     @Test
-    fun whenTabBecameActiveWhileTheViewWasOpenThenCloseTabsLeavesItAlone() = runTest {
+    fun whenTabWasUsedAgainButTheShownTabsAreBehindThenCloseTabsLeavesItAlone() = runTest {
         givenTabs(tab("a", 30), tab("usedAgain", 40))
-        val current = MutableStateFlow<InactiveTabsState>(MoveAfter(days = 21, inactiveTabIds = setOf("a")))
-        val testee = testee(inactiveTabsWithShownStateBehind(current))
+        val testee = testee()
+        repository.emitsChanges = false
+        repository.updateTabLastAccess("usedAgain")
         assertEquals(listOf("a", "usedAgain"), testee.shownTabIds())
+
+        testee.commands.test {
+            testee.onCloseTabsClicked()
+
+            assertEquals(Command.CloseWithClosedTabs(listOf("a")), awaitItem())
+        }
+        assertEquals(setOf("a"), repository.deletableTabIds)
+    }
+
+    @Test
+    fun whenTabWasSelectedButTheShownTabsAreBehindThenCloseTabsLeavesItAlone() = runTest {
+        givenTabs(tab("a", 30), tab("selected", 40))
+        val testee = testee()
+        repository.select("selected")
 
         testee.commands.test {
             testee.onCloseTabsClicked()
@@ -240,8 +257,8 @@ class InactiveTabsViewModelTest {
     @Test
     fun whenNoShownTabIsInactiveAnymoreThenCloseTabsClosesNothingAndTheViewStillWorks() = runTest {
         givenTabs(tab("a", 30), tab("b", 40))
-        val current = MutableStateFlow<InactiveTabsState>(MoveAfter(days = 21, inactiveTabIds = emptySet()))
-        val testee = testee(inactiveTabsWithShownStateBehind(current))
+        val testee = testee()
+        inactiveCutoff = null
 
         testee.commands.test {
             testee.onCloseTabsClicked()
@@ -318,6 +335,21 @@ class InactiveTabsViewModelTest {
     }
 
     @Test
+    fun whenAnotherTabIsClosedThenOnlyItsUndoIsOnOfferUntilItEnds() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40), tab("c", 50))
+        val testee = testee()
+        testee.onTabCloseClicked("a")
+        assertEquals("a", testee.undoableTabId)
+
+        testee.onTabCloseClicked("b")
+        testee.onUndoCloseTabExpired("a")
+        assertEquals("b", testee.undoableTabId)
+
+        testee.onUndoCloseTab("b")
+        assertNull(testee.undoableTabId)
+    }
+
+    @Test
     fun whenUndoExpiresThenOnlyThatTabIsDeleted() = runTest {
         givenTabs(tab("a", 30), tab("b", 40), tab("c", 50))
         val testee = testee()
@@ -353,13 +385,6 @@ class InactiveTabsViewModelTest {
         }
     }
 
-    /** The first subscriber is the screen, which is still behind. Later ones read [current]. */
-    private fun inactiveTabsWithShownStateBehind(current: Flow<InactiveTabsState>) = object : InactiveTabs by inactiveTabs {
-        private var reads = 0
-        override val state: Flow<InactiveTabsState>
-            get() = if (reads++ == 0) inactiveTabs.state else current
-    }
-
     private fun givenTabs(
         vararg tabs: TabEntity,
         inactive: Set<String> = tabs.map { it.tabId }.toSet(),
@@ -373,6 +398,9 @@ class InactiveTabsViewModelTest {
         return InactiveTabsViewModel(
             tabRepository = repository,
             inactiveTabs = inactiveTabs,
+            inactiveTabsPolicy = object : InactiveTabsPolicy {
+                override suspend fun inactiveCutoff() = inactiveCutoff
+            },
             tabTitleResolver = RealTabTitleResolver(InstrumentationRegistry.getInstrumentation().targetContext),
             duckChat = duckChat,
             urlDisplayRepository = urlDisplayRepository,
@@ -416,6 +444,10 @@ class InactiveTabsViewModelTest {
             this.tabs = tabs
             if (emitsChanges) flowTabs.value = tabs.filterNot { it.deletable }
         }
+
+        override suspend fun getTabs() = tabs.filterNot { it.deletable }
+
+        override suspend fun getSelectedTab() = selections.lastOrNull()
 
         override suspend fun getTab(tabId: String) = tabs.find { it.tabId == tabId }
 

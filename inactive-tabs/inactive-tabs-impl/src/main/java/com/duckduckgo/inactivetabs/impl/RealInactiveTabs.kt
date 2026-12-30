@@ -90,16 +90,16 @@ class RealInactiveTabs @Inject constructor(
     private fun inactiveTabIds(threshold: InactiveTabsThreshold): Flow<Set<String>> =
         combine(tabRepository.flowTabs, tabRepository.flowSelectedTab, clock.now) { _, _, now -> now }
             .conflate()
-            .map { now -> readInactiveTabIds(threshold.cutoff(now)) }
+            .map { now -> tabRepository.readInactiveTabIds(threshold.cutoff(now)) }
+}
 
-    private suspend fun readInactiveTabIds(cutoff: LocalDateTime?): Set<String> {
-        if (cutoff == null) return emptySet()
-        // The selection can move while the tabs are read, so a tab selected before or after the read doesn't count as inactive.
-        val selectedBefore = tabRepository.getSelectedTab()?.tabId
-        val tabs = tabRepository.getTabs()
-        val selectedAfter = tabRepository.getSelectedTab()?.tabId
-        return tabs
-            .filter { it.tabId != selectedBefore && it.tabId != selectedAfter && it.lastAccessTime?.isBefore(cutoff) == true }
-            .mapTo(mutableSetOf()) { it.tabId }
-    }
+internal suspend fun TabRepository.readInactiveTabIds(cutoff: LocalDateTime?): Set<String> {
+    if (cutoff == null) return emptySet()
+    // The selection can move while the tabs are read, so a tab selected before or after the read doesn't count as inactive.
+    val selectedBefore = getSelectedTab()?.tabId
+    val tabs = getTabs()
+    val selectedAfter = getSelectedTab()?.tabId
+    return tabs
+        .filter { it.tabId != selectedBefore && it.tabId != selectedAfter && it.lastAccessTime?.isBefore(cutoff) == true }
+        .mapTo(mutableSetOf()) { it.tabId }
 }

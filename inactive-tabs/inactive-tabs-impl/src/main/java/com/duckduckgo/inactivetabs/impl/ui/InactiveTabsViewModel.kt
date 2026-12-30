@@ -25,7 +25,6 @@ import com.duckduckgo.app.tabs.model.isAboutBlank
 import com.duckduckgo.browser.ui.tabs.TabTitleResolver
 import com.duckduckgo.browser.ui.tabs.card.TabCard
 import com.duckduckgo.browser.ui.tabs.card.TabCardType
-import com.duckduckgo.browser.ui.tabs.inactiveTabIds
 import com.duckduckgo.browser.ui.urldisplay.UrlDisplayRepository
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.RegularMode
@@ -35,7 +34,9 @@ import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.DuckChatEntryPoint
 import com.duckduckgo.inactivetabs.api.InactiveTabs
+import com.duckduckgo.inactivetabs.api.InactiveTabsPolicy
 import com.duckduckgo.inactivetabs.api.InactiveTabsState
+import com.duckduckgo.inactivetabs.impl.readInactiveTabIds
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,7 +44,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -58,7 +58,8 @@ data class InactiveTabCard(
 @ContributesViewModel(ActivityScope::class)
 class InactiveTabsViewModel @Inject constructor(
     @RegularMode private val tabRepository: TabRepository,
-    private val inactiveTabs: InactiveTabs,
+    inactiveTabs: InactiveTabs,
+    private val inactiveTabsPolicy: InactiveTabsPolicy,
     private val tabTitleResolver: TabTitleResolver,
     private val duckChat: DuckChat,
     urlDisplayRepository: UrlDisplayRepository,
@@ -92,6 +93,10 @@ class InactiveTabsViewModel @Inject constructor(
 
     /** A closed tab stays in [viewState] until the database has caught up. */
     private val closedTabIds = mutableSetOf<String>()
+
+    /** The tab whose Undo is on offer. Kept here so that the offer survives rotation. */
+    var undoableTabId: String? = null
+        private set
 
     init {
         val latestViewState = combine(
@@ -128,7 +133,8 @@ class InactiveTabsViewModel @Inject constructor(
 
     fun onCloseTabsClicked() {
         leaveWith {
-            val inactiveTabIds = inactiveTabs.state.firstOrNull()?.inactiveTabIds().orEmpty()
+            // InactiveTabs.state can be behind the database, and closing a tab the user just went back to would lose it.
+            val inactiveTabIds = tabRepository.readInactiveTabIds(inactiveTabsPolicy.inactiveCutoff())
             val tabIds = shownTabIds().filter { it in inactiveTabIds }.ifEmpty { return@leaveWith null }
             tabRepository.markDeletable(tabIds)
             Command.CloseWithClosedTabs(tabIds)
@@ -144,6 +150,7 @@ class InactiveTabsViewModel @Inject constructor(
                 Command.CloseWithClosedTabs(listOf(tabId))
             }
         } else {
+            undoableTabId = tabId
             viewModelScope.launch {
                 markDeletable(tabId)
                 _commands.send(Command.ShowUndoCloseTab(tabId))
@@ -152,12 +159,19 @@ class InactiveTabsViewModel @Inject constructor(
     }
 
     fun onUndoCloseTab(tabId: String) {
+        clearUndoableTab(tabId)
         closedTabIds.remove(tabId)
         viewModelScope.launch { tabRepository.undoDeletable(listOf(tabId)) }
     }
 
     fun onUndoCloseTabExpired(tabId: String) {
+        clearUndoableTab(tabId)
         viewModelScope.launch { tabRepository.deleteTabs(listOf(tabId)) }
+    }
+
+    // A snackbar reports its end after its animation, when another tab may already be on offer.
+    private fun clearUndoableTab(tabId: String) {
+        if (undoableTabId == tabId) undoableTabId = null
     }
 
     /** Does nothing when already leaving. A null command means there was nothing to do after all, so the screen stays while it has tabs. */

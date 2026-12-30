@@ -102,8 +102,6 @@ class InactiveTabsActivity : DuckDuckGoActivity() {
 
     private var currentLayoutType: LayoutType? = null
 
-    private var undoableTabId: String? = null
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableTransparentEdgeToEdge()
@@ -115,6 +113,7 @@ class InactiveTabsActivity : DuckDuckGoActivity() {
         binding.closeInactiveTabsButton.setOnClickListener { viewModel.onCloseTabsClicked() }
 
         observeViewModel()
+        viewModel.undoableTabId?.let(::showUndoCloseTab)
     }
 
     private fun configureInsets() {
@@ -207,16 +206,14 @@ class InactiveTabsActivity : DuckDuckGoActivity() {
 
     private fun showUndoCloseTab(tabId: String) {
         // Leaving while Undo is on offer hands it to the caller.
-        undoableTabId = tabId
         setClosedTabsResult(listOf(tabId))
 
         Snackbar.make(binding.root, R.string.inactiveTabsTabClosed, UNDO_DURATION_MS)
             .setAnchorView(binding.closeInactiveTabsButton)
             .setAnimationMode(BaseTransientBottomBar.ANIMATION_MODE_SLIDE)
             .setTextMaxLines(1)
-            .setAction(CommonR.string.undo) {
-                // Handled in onDismissed.
-            }
+            // Not in onDismissed, which runs after the exit animation. The user can leave before that.
+            .setAction(CommonR.string.undo) { onUndoOver(tabId, viewModel::onUndoCloseTab) }
             .addCallback(
                 object : Snackbar.Callback() {
                     override fun onDismissed(
@@ -224,7 +221,6 @@ class InactiveTabsActivity : DuckDuckGoActivity() {
                         event: Int,
                     ) {
                         when (event) {
-                            DISMISS_EVENT_ACTION -> onUndoOver(tabId, viewModel::onUndoCloseTab)
                             DISMISS_EVENT_SWIPE, DISMISS_EVENT_TIMEOUT -> onUndoOver(tabId, viewModel::onUndoCloseTabExpired)
                         }
                     }
@@ -239,11 +235,7 @@ class InactiveTabsActivity : DuckDuckGoActivity() {
     ) {
         // The caller owns the closed tab by now, and can still offer to bring it back.
         if (isFinishing || isDestroyed) return
-        // A snackbar reports its end after its animation, when another tab may already be on offer.
-        if (undoableTabId == tabId) {
-            undoableTabId = null
-            setResult(RESULT_CANCELED)
-        }
+        if (viewModel.undoableTabId == tabId) setResult(RESULT_CANCELED)
         action(tabId)
     }
 
