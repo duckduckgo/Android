@@ -113,6 +113,19 @@ abstract class TabsDao {
         }
     }
 
+    // Deleting the selected tab leaves a null in tab_selection, and "not in" matches nothing when the list has a null.
+    @Query(
+        "select tabId from tabs where deletable is 0 and lastAccessTime < :cutoff" +
+            " and tabId not in (select tabId from tab_selection where tabId is not null)",
+    )
+    abstract fun getTabIdsLastUsedBefore(cutoff: LocalDateTime): List<String>
+
+    @Transaction
+    open fun markTabsAsDeletableIfLastUsedBefore(tabIds: List<String>, cutoff: LocalDateTime): List<String> {
+        val unusedTabIds = getTabIdsLastUsedBefore(cutoff).toSet()
+        return tabIds.filter { it in unusedTabIds }.onEach(::setDeletable)
+    }
+
     @Transaction
     open fun undoDeletableTab(tab: TabEntity) {
         // ensure the tab is in the DB

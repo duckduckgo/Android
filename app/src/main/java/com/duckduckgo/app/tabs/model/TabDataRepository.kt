@@ -58,6 +58,7 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority.INFO
 import logcat.LogPriority.WARN
 import logcat.logcat
+import java.time.LocalDateTime
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.suspendCoroutine
@@ -443,6 +444,13 @@ class TabDataRepository(
         databaseExecutor().scheduleDirect {
             tabsDao.markTabsAsDeletable(tabIds)
         }
+    }
+
+    override suspend fun markDeletableIfLastUsedBefore(
+        tabIds: List<String>,
+        cutoff: LocalDateTime,
+    ): List<String> = awaitTabDatabaseOperation {
+        tabsDao.markTabsAsDeletableIfLastUsedBefore(tabIds, cutoff)
     }
 
     override suspend fun undoDeletable(tab: TabEntity) {

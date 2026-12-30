@@ -37,12 +37,16 @@ class DefaultSnackbar(
         private const val SNACKBAR_DISPLAY_TIME_MS = 3500
     }
 
+    private var isActionTaken = false
+
     private val snackbar = Snackbar.make(parentView, message, Snackbar.LENGTH_LONG)
         .setDuration(SNACKBAR_DISPLAY_TIME_MS)
         .apply {
             if (showAction) {
                 setAction(action) {
-                    // noop, handled in onDismissed callback
+                    // Not in onDismissed, which runs after the exit animation. The screen can be gone by then.
+                    isActionTaken = true
+                    onAction()
                 }
                 actionTextColor?.let { setActionTextColor(it) }
             }
@@ -53,12 +57,13 @@ class DefaultSnackbar(
                     transientBottomBar: Snackbar?,
                     event: Int,
                 ) {
+                    // The action can be tapped while the snackbar is already on its way out, which still ends with a timeout.
+                    if (isActionTaken) return
                     when (event) {
-                        // handle the UNDO action here as we only have one
-                        BaseTransientBottomBar.BaseCallback.DISMISS_EVENT_ACTION -> onAction()
                         BaseTransientBottomBar.BaseCallback.DISMISS_EVENT_SWIPE,
                         BaseTransientBottomBar.BaseCallback.DISMISS_EVENT_TIMEOUT,
                         -> onDismiss()
+                        BaseTransientBottomBar.BaseCallback.DISMISS_EVENT_ACTION,
                         BaseTransientBottomBar.BaseCallback.DISMISS_EVENT_CONSECUTIVE,
                         BaseTransientBottomBar.BaseCallback.DISMISS_EVENT_MANUAL,
                         -> { /* noop */ }

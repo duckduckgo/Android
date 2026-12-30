@@ -55,6 +55,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.time.LocalDateTime
 
 @RunWith(AndroidJUnit4::class)
 class ShowOnAppLaunchOptionHandlerImplTest {
@@ -1275,6 +1276,13 @@ class ShowOnAppLaunchOptionHandlerImplTest {
         }
 
         override suspend fun markDeletable(tabIds: List<String>) {
+            TODO("Not yet implemented")
+        }
+
+        override suspend fun markDeletableIfLastUsedBefore(
+            tabIds: List<String>,
+            cutoff: LocalDateTime,
+        ): List<String> {
             TODO("Not yet implemented")
         }
 

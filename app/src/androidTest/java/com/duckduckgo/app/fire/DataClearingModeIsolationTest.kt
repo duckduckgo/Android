@@ -68,6 +68,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.io.File
+import java.time.LocalDateTime
 
 /**
  * G3 — Mode isolation safety-net.
@@ -369,6 +370,7 @@ class DataClearingModeIsolationTest {
         override suspend fun delete(tab: TabEntity) = error("not used in test")
         override suspend fun markDeletable(tab: TabEntity) = error("not used in test")
         override suspend fun markDeletable(tabIds: List<String>) = error("not used in test")
+        override suspend fun markDeletableIfLastUsedBefore(tabIds: List<String>, cutoff: LocalDateTime) = error("not used in test")
         override suspend fun undoDeletable(tab: TabEntity) = error("not used in test")
         override suspend fun undoDeletable(tabIds: List<String>, moveActiveTabToEnd: Boolean) = error("not used in test")
         override suspend fun purgeDeletableTabs() = error("not used in test")

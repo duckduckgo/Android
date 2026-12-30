@@ -3411,6 +3411,60 @@ class TabSwitcherViewModelTest {
     }
 
     @Test
+    fun whenInactiveTabsBannerClickedThenInactiveTabsOpen() = runTest {
+        testee.onInactiveTabsBannerClicked()
+
+        verify(mockCommandObserver).onChanged(Command.OpenInactiveTabs)
+    }
+
+    @Test
+    fun whenTabsWereClosedInInactiveTabsThenUndoIsOfferedForExactlyThose() = runTest {
+        testee.onInactiveTabsClosed(listOf("2", "3"))
+
+        verify(mockCommandObserver).onChanged(Command.ShowUndoDeleteTabsMessage(listOf("2", "3")))
+    }
+
+    @Test
+    fun whenUndoForTabsClosedInInactiveTabsTimesOutThenOnlyThoseAreDeleted() = runTest {
+        testee.onInactiveTabsClosed(listOf("2", "3"))
+
+        testee.onUndoDeleteSnackbarDismissed(undoableTabIds())
+
+        verify(mockTabRepository).deleteTabs(listOf("2", "3"))
+        verify(mockTabRepository, never()).purgeDeletableTabs()
+    }
+
+    @Test
+    fun whenUndoTappedForTabsClosedInInactiveTabsThenExactlyThoseAreRestored() = runTest {
+        testee.onInactiveTabsClosed(listOf("2", "3"))
+
+        testee.onUndoDeleteTabs(undoableTabIds())
+
+        verify(mockTabRepository).undoDeletable(listOf("2", "3"))
+        verify(mockTabRepository, never()).deleteTabs(any())
+        verify(mockTabRepository, never()).purgeDeletableTabs()
+    }
+
+    @Test
+    fun whenAnotherTabIsClosedAfterInactiveTabsThenUndoIsOnlyOfferedForThatTab() = runTest {
+        collectViewState()
+        testee.onInactiveTabsClosed(listOf("2", "3"))
+        testee.onTabCloseInNormalModeRequested(testee.tabs.first { it.id == "1" })
+        advanceUntilIdle()
+
+        assertEquals(listOf("1"), undoableTabIds())
+        testee.onUndoDeleteSnackbarDismissed(undoableTabIds())
+        verify(mockTabRepository).deleteTabs(listOf("1"))
+    }
+
+    @Test
+    fun whenTabWasOpenedInInactiveTabsThenTabSwitcherClosesAndSelectsIt() = runTest {
+        testee.onInactiveTabOpened("2")
+
+        verify(mockCommandObserver).onChanged(Command.CloseAndSelectTab("2"))
+    }
+
+    @Test
     fun whenTabDraggedForwardPastInactiveTabsThenItLandsAfterTheTabItWasDroppedOn() = runTest {
         val tabs = givenReorderableTabs("a", "x", "b", "y", "c")
         inactiveTabs.givenInactive("x", "y")
@@ -3471,6 +3525,11 @@ class TabSwitcherViewModelTest {
             }
             collection.cancel()
         }
+    }
+
+    private fun undoableTabIds(): List<String> {
+        verify(mockCommandObserver, atLeastOnce()).onChanged(commandCaptor.capture())
+        return (commandCaptor.lastValue as Command.ShowUndoDeleteTabsMessage).tabIds
     }
 
     private fun TestScope.collectViewState(): Job {

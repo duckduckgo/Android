@@ -14,7 +14,18 @@
   ~ limitations under the License.
   -->
 
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="?attr/daxColorContainer" />
-    <corners android:radius="28dp" />
-</shape>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?attr/daxColorRipple">
+    <item>
+        <shape>
+            <solid android:color="?attr/daxColorContainer" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <item android:id="@android:id/mask">
+        <shape>
+            <solid android:color="@android:color/white" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+</ripple>

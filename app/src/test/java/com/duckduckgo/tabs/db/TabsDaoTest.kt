@@ -532,6 +532,35 @@ class TabsDaoTest {
     }
 
     @Test
+    fun whenMarkingTabsLastUsedBeforeCutoffThenOnlyThoseAreMarkedAndReturned() {
+        val cutoff = LocalDateTime.of(2026, 6, 9, 12, 0)
+        val old = cutoff.minusSeconds(1)
+        listOf("OLD" to old, "SELECTED" to old, "USED" to cutoff, "UNKNOWN" to null, "WAITING" to old, "NOT_ASKED" to old)
+            .forEachIndexed { index, (tabId, lastAccess) -> testee.insertTab(TabEntity(tabId, position = index, lastAccessTime = lastAccess)) }
+        testee.insertTabSelection(TabSelectionEntity(tabId = "SELECTED"))
+        testee.markTabsAsDeletable(listOf("WAITING"))
+
+        val marked = testee.markTabsAsDeletableIfLastUsedBefore(listOf("OLD", "SELECTED", "USED", "UNKNOWN", "WAITING", "GONE"), cutoff)
+
+        assertEquals(listOf("OLD"), marked)
+        assertEquals(setOf("OLD", "WAITING"), testee.getDeletableTabIds().toSet())
+    }
+
+    @Test
+    fun whenSelectedTabWasDeletedThenTabsLastUsedBeforeCutoffAreStillMarked() {
+        val cutoff = LocalDateTime.of(2026, 6, 9, 12, 0)
+        val selected = TabEntity("SELECTED", position = 0)
+        val other = TabEntity("OTHER", position = 1)
+        listOf(selected, other, TabEntity("OLD", position = 2, lastAccessTime = cutoff.minusSeconds(1))).forEach(testee::insertTab)
+        testee.insertTabSelection(TabSelectionEntity(tabId = "SELECTED"))
+        testee.markTabAsDeletable(selected)
+        testee.markTabAsDeletable(other)
+        assertNull(testee.selectedTab())
+
+        assertEquals(listOf("OLD"), testee.markTabsAsDeletableIfLastUsedBefore(listOf("OLD"), cutoff))
+    }
+
+    @Test
     fun whenUndoDeletableTabsThenModifyOnlyDeletableColumn() {
         val tab1 = TabEntity(tabId = "TAB_ID1", url = "www.duckduckgo.com", position = 0, deletable = true)
         val tab2 = TabEntity(tabId = "TAB_ID2", url = "www.duckduckgo.com", position = 1, deletable = true)
@@ -580,6 +609,21 @@ class TabsDaoTest {
         assertNull(testee.tab(tab2.tabId))
         assertNotNull(testee.tab(tab3.tabId))
         assertEquals(tab3, testee.selectedTab())
+    }
+
+    @Test
+    fun whenDeleteTabsAndUpdateSelectionThenOtherTabsWaitingOnUndoAreKept() {
+        listOf("SELECTED", "EXPIRED", "WAITING").forEachIndexed { index, tabId -> testee.insertTab(TabEntity(tabId, position = index)) }
+        testee.insertTabSelection(TabSelectionEntity(tabId = "SELECTED"))
+        testee.markTabsAsDeletable(listOf("EXPIRED"))
+        testee.markTabsAsDeletable(listOf("WAITING"))
+
+        testee.deleteTabsAndUpdateSelection(listOf("EXPIRED"))
+
+        assertNull(testee.tab("EXPIRED"))
+        assertEquals(listOf("WAITING"), testee.getDeletableTabIds())
+        testee.undoDeletableTabs(listOf("WAITING"), moveActiveTabToEnd = false)
+        assertEquals(listOf("SELECTED", "WAITING"), testee.tabs().map { it.tabId })
     }
 
     @Test

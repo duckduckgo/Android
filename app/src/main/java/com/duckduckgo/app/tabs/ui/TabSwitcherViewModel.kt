@@ -288,6 +288,7 @@ class TabSwitcherViewModel @Inject constructor(
         data object DismissSnackbar : Command()
         data object SwitchToRegularModeAndClose : Command()
         data object ShowDuckAiChatsMenu : Command()
+        data object OpenInactiveTabs : Command()
 
         /**
          * Closes the tab manager and shows [tabId], growing it in with [motion].
@@ -864,6 +865,20 @@ class TabSwitcherViewModel @Inject constructor(
             reused -> Command.CloseToNewTab(newTabRequestId, tabId, motion = null)
             else -> Command.CloseToNewTab(newTabRequestId, tabId, config.motionFor(config.tabManagerOrigin))
         }
+    }
+
+    fun onInactiveTabsBannerClicked() {
+        command.value = Command.OpenInactiveTabs
+    }
+
+    /** The tabs are already marked as deletable. */
+    fun onInactiveTabsClosed(tabIds: List<String>) {
+        command.value = Command.ShowUndoDeleteTabsMessage(tabIds)
+    }
+
+    /** The tab is already selected. */
+    fun onInactiveTabOpened(tabId: String) {
+        command.value = Command.CloseAndSelectTab(tabId)
     }
 
     fun onFireTabsPromoDismissed() {
