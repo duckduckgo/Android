@@ -38,6 +38,8 @@ import com.duckduckgo.inactivetabs.api.InactiveTabsState.MoveAfter
 import com.duckduckgo.inactivetabs.api.InactiveTabsState.NeverMove
 import com.duckduckgo.inactivetabs.api.InactiveTabsState.Unavailable
 import com.duckduckgo.inactivetabs.impl.ui.InactiveTabsViewModel.Command
+import com.duckduckgo.inactivetabs.impl.ui.InactiveTabsViewModel.Result
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -133,7 +135,8 @@ class InactiveTabsViewModelTest {
             testee.onCloseTabsClicked()
             testee.onTabCloseClicked("a")
 
-            assertEquals(Command.CloseWithOpenedTab("a"), awaitItem())
+            assertEquals(Command.Close, awaitItem())
+            assertEquals(Result.OpenedTab("a"), testee.onLeave())
             expectNoEvents()
         }
         assertEquals(listOf("a"), repository.selections.map { it.tabId })
@@ -189,7 +192,8 @@ class InactiveTabsViewModelTest {
             assertEquals(emptyList<TabEntity>(), repository.selections)
 
             testee.onTabSelected("a")
-            assertEquals(Command.CloseWithOpenedTab("a"), awaitItem())
+            assertEquals(Command.Close, awaitItem())
+            assertEquals(Result.OpenedTab("a"), testee.onLeave())
         }
     }
 
@@ -218,7 +222,8 @@ class InactiveTabsViewModelTest {
             testee.onCloseTabsClicked()
             testee.onCloseTabsClicked()
 
-            assertEquals(Command.CloseWithClosedTabs(listOf("a", "b")), awaitItem())
+            assertEquals(Command.Close, awaitItem())
+            assertEquals(Result.ClosedTabs(listOf("a", "b")), testee.onLeave())
             expectNoEvents()
         }
         assertEquals(setOf("a", "b"), repository.deletableTabIds)
@@ -235,7 +240,8 @@ class InactiveTabsViewModelTest {
         testee.commands.test {
             testee.onCloseTabsClicked()
 
-            assertEquals(Command.CloseWithClosedTabs(listOf("a")), awaitItem())
+            assertEquals(Command.Close, awaitItem())
+            assertEquals(Result.ClosedTabs(listOf("a")), testee.onLeave())
         }
         assertEquals(setOf("a"), repository.deletableTabIds)
     }
@@ -249,7 +255,8 @@ class InactiveTabsViewModelTest {
         testee.commands.test {
             testee.onCloseTabsClicked()
 
-            assertEquals(Command.CloseWithClosedTabs(listOf("a")), awaitItem())
+            assertEquals(Command.Close, awaitItem())
+            assertEquals(Result.ClosedTabs(listOf("a")), testee.onLeave())
         }
         assertEquals(setOf("a"), repository.deletableTabIds)
     }
@@ -266,7 +273,8 @@ class InactiveTabsViewModelTest {
             assertEquals(emptySet<String>(), repository.deletableTabIds)
 
             testee.onTabSelected("a")
-            assertEquals(Command.CloseWithOpenedTab("a"), awaitItem())
+            assertEquals(Command.Close, awaitItem())
+            assertEquals(Result.OpenedTab("a"), testee.onLeave())
         }
     }
 
@@ -295,7 +303,8 @@ class InactiveTabsViewModelTest {
             testee.onTabCloseClicked("a")
             testee.onTabCloseClicked("a")
 
-            assertEquals(Command.CloseWithClosedTabs(listOf("a")), awaitItem())
+            assertEquals(Command.Close, awaitItem())
+            assertEquals(Result.ClosedTabs(listOf("a")), testee.onLeave())
             expectNoEvents()
         }
         assertEquals(setOf("a"), repository.deletableTabIds)
@@ -312,7 +321,8 @@ class InactiveTabsViewModelTest {
             testee.onTabCloseClicked("b")
 
             assertEquals(Command.ShowUndoCloseTab("a"), awaitItem())
-            assertEquals(Command.CloseWithClosedTabs(listOf("b")), awaitItem())
+            assertEquals(Command.Close, awaitItem())
+            assertEquals(Result.ClosedTabs(listOf("b")), testee.onLeave())
         }
     }
 
@@ -360,6 +370,91 @@ class InactiveTabsViewModelTest {
 
         assertEquals(setOf("a"), repository.deletableTabIds)
         assertEquals(listOf("a", "c"), repository.allTabIds)
+    }
+
+    @Test
+    fun whenLeavingWithoutClosingOrOpeningTabsThenNothingIsHandedBack() = runTest {
+        givenTabs(tab("a", 30))
+
+        assertNull(testee().onLeave())
+    }
+
+    @Test
+    fun whenLeavingWhileUndoIsOnOfferThenTheTabIsHandedBackAndItsUndoIsLeftToTheCaller() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+        val testee = testee()
+        testee.onTabCloseClicked("a")
+
+        assertEquals(Result.ClosedTabs(listOf("a")), testee.onLeave())
+
+        testee.onUndoCloseTabExpired("a")
+        testee.onUndoCloseTab("a")
+        assertEquals(setOf("a"), repository.deletableTabIds)
+    }
+
+    @Test
+    fun whenLeavingAfterUndoWasUsedThenNothingIsHandedBack() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+        val testee = testee()
+        testee.onTabCloseClicked("a")
+        testee.onUndoCloseTab("a")
+
+        assertNull(testee.onLeave())
+    }
+
+    @Test
+    fun whenLeavingAfterUndoExpiredThenNothingIsHandedBack() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+        val testee = testee()
+        testee.onTabCloseClicked("a")
+        testee.onUndoCloseTabExpired("a")
+
+        assertNull(testee.onLeave())
+    }
+
+    @Test
+    fun whenAnOlderUndoEndsLateThenTheNewerOneIsStillHandedBack() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40), tab("c", 50))
+        val testee = testee()
+        testee.onTabCloseClicked("a")
+        testee.onTabCloseClicked("b")
+        testee.onUndoCloseTabExpired("a")
+
+        assertEquals(Result.ClosedTabs(listOf("b")), testee.onLeave())
+    }
+
+    @Test
+    fun whenCloseTabsClickedWhileUndoIsOnOfferThenTheNewerCloseReplacesIt() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40), tab("c", 50))
+        val testee = testee()
+        testee.onTabCloseClicked("a")
+        testee.onCloseTabsClicked()
+
+        assertEquals(Result.ClosedTabs(listOf("b", "c")), testee.onLeave())
+    }
+
+    @Test
+    fun whenTheLastTabIsClosedWhileUndoIsOnOfferThenTheNewerCloseReplacesIt() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+        val testee = testee()
+        testee.onTabCloseClicked("a")
+        testee.onTabCloseClicked("b")
+
+        assertEquals(Result.ClosedTabs(listOf("b")), testee.onLeave())
+    }
+
+    @Test
+    fun whenTheUserLeavesBeforeCloseTabsHasReadTheTabsThenNothingIsClosed() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+        val testee = testee()
+        val read = CompletableDeferred<Unit>()
+        repository.beforeGetTabs = { read.await() }
+
+        testee.onCloseTabsClicked()
+        assertNull(testee.onLeave())
+        read.complete(Unit)
+
+        assertEquals(emptySet<String>(), repository.deletableTabIds)
     }
 
     @Test
@@ -445,7 +540,12 @@ class InactiveTabsViewModelTest {
             if (emitsChanges) flowTabs.value = tabs.filterNot { it.deletable }
         }
 
-        override suspend fun getTabs() = tabs.filterNot { it.deletable }
+        var beforeGetTabs: suspend () -> Unit = {}
+
+        override suspend fun getTabs(): List<TabEntity> {
+            beforeGetTabs()
+            return tabs.filterNot { it.deletable }
+        }
 
         override suspend fun getSelectedTab() = selections.lastOrNull()
 

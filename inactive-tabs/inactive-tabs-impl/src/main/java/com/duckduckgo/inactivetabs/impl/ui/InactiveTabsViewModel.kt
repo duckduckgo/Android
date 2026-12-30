@@ -75,9 +75,12 @@ class InactiveTabsViewModel @Inject constructor(
 
     sealed interface Command {
         data object Close : Command
-        data class CloseWithClosedTabs(val tabIds: List<String>) : Command
-        data class CloseWithOpenedTab(val tabId: String) : Command
         data class ShowUndoCloseTab(val tabId: String) : Command
+    }
+
+    sealed interface Result {
+        data class ClosedTabs(val tabIds: List<String>) : Result
+        data class OpenedTab(val tabId: String) : Result
     }
 
     private val _viewState = MutableStateFlow<ViewState?>(null)
@@ -98,6 +101,11 @@ class InactiveTabsViewModel @Inject constructor(
     var undoableTabId: String? = null
         private set
 
+    private var leavingResult: Result? = null
+
+    /** Once true, the caller owns the closed tabs and their Undo. */
+    private var hasLeft = false
+
     init {
         val latestViewState = combine(
             inactiveTabs.state,
@@ -111,7 +119,7 @@ class InactiveTabsViewModel @Inject constructor(
             combine(latestViewState, isLeaving) { latest, _ -> latest }.collect { latest ->
                 when {
                     isLeaving.value -> Unit
-                    latest == null -> leaveWith { Command.Close }
+                    latest == null -> if (isLeaving.compareAndSet(expect = false, update = true)) _commands.send(Command.Close)
                     else -> _viewState.value = latest
                 }
             }
@@ -127,7 +135,7 @@ class InactiveTabsViewModel @Inject constructor(
             }
             tabRepository.updateTabLastAccess(tabId)
             tabRepository.select(tabId)
-            Command.CloseWithOpenedTab(tabId)
+            Result.OpenedTab(tabId)
         }
     }
 
@@ -136,8 +144,10 @@ class InactiveTabsViewModel @Inject constructor(
             // InactiveTabs.state can be behind the database, and closing a tab the user just went back to would lose it.
             val inactiveTabIds = tabRepository.readInactiveTabIds(inactiveTabsPolicy.inactiveCutoff())
             val tabIds = shownTabIds().filter { it in inactiveTabIds }.ifEmpty { return@leaveWith null }
+            // Nobody would offer Undo for tabs closed after the user left.
+            if (hasLeft) return@leaveWith null
             tabRepository.markDeletable(tabIds)
-            Command.CloseWithClosedTabs(tabIds)
+            Result.ClosedTabs(tabIds)
         }
     }
 
@@ -147,7 +157,7 @@ class InactiveTabsViewModel @Inject constructor(
         if (isLastTab) {
             leaveWith {
                 markDeletable(tabId)
-                Command.CloseWithClosedTabs(listOf(tabId))
+                Result.ClosedTabs(listOf(tabId))
             }
         } else {
             undoableTabId = tabId
@@ -158,13 +168,21 @@ class InactiveTabsViewModel @Inject constructor(
         }
     }
 
+    /** Returns what to hand back to the caller, or null when there is nothing. */
+    fun onLeave(): Result? {
+        hasLeft = true
+        return leavingResult ?: undoableTabId?.let { Result.ClosedTabs(listOf(it)) }
+    }
+
     fun onUndoCloseTab(tabId: String) {
+        if (hasLeft) return
         clearUndoableTab(tabId)
         closedTabIds.remove(tabId)
         viewModelScope.launch { tabRepository.undoDeletable(listOf(tabId)) }
     }
 
     fun onUndoCloseTabExpired(tabId: String) {
+        if (hasLeft) return
         clearUndoableTab(tabId)
         viewModelScope.launch { tabRepository.deleteTabs(listOf(tabId)) }
     }
@@ -174,11 +192,12 @@ class InactiveTabsViewModel @Inject constructor(
         if (undoableTabId == tabId) undoableTabId = null
     }
 
-    /** Does nothing when already leaving. A null command means there was nothing to do after all, so the screen stays while it has tabs. */
-    private fun leaveWith(command: suspend () -> Command?) {
+    /** Does nothing when already leaving. A null result means there was nothing to do after all, so the screen stays while it has tabs. */
+    private fun leaveWith(result: suspend () -> Result?) {
         if (!isLeaving.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch {
-            command()?.let { _commands.send(it) } ?: run { isLeaving.value = false }
+            leavingResult = result()
+            if (leavingResult != null) _commands.send(Command.Close) else isLeaving.value = false
         }
     }
 

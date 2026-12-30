@@ -48,6 +48,7 @@ import com.duckduckgo.inactivetabs.api.InactiveTabsScreen
 import com.duckduckgo.inactivetabs.impl.R
 import com.duckduckgo.inactivetabs.impl.databinding.ActivityInactiveTabsBinding
 import com.duckduckgo.inactivetabs.impl.ui.InactiveTabsViewModel.Command
+import com.duckduckgo.inactivetabs.impl.ui.InactiveTabsViewModel.Result
 import com.duckduckgo.inactivetabs.impl.ui.InactiveTabsViewModel.ViewState
 import com.google.android.material.snackbar.BaseTransientBottomBar
 import com.google.android.material.snackbar.Snackbar
@@ -186,57 +187,43 @@ class InactiveTabsActivity : DuckDuckGoActivity() {
 
     private fun processCommand(command: Command) {
         when (command) {
-            // Keeps the result, because the last tab closed can still be on offer to undo.
             Command.Close -> finish()
-            is Command.CloseWithClosedTabs -> {
-                setClosedTabsResult(command.tabIds)
-                finish()
-            }
-            is Command.CloseWithOpenedTab -> {
-                setResult(RESULT_OK, Intent().putExtra(InactiveTabsScreen.RESULT_OPENED_TAB_ID, command.tabId))
-                finish()
-            }
             is Command.ShowUndoCloseTab -> showUndoCloseTab(command.tabId)
         }
     }
 
-    private fun setClosedTabsResult(tabIds: List<String>) {
-        setResult(RESULT_OK, Intent().putStringArrayListExtra(InactiveTabsScreen.RESULT_CLOSED_TAB_IDS, ArrayList(tabIds)))
+    override fun finish() {
+        when (val result = viewModel.onLeave()) {
+            is Result.ClosedTabs ->
+                setResult(RESULT_OK, Intent().putStringArrayListExtra(InactiveTabsScreen.RESULT_CLOSED_TAB_IDS, ArrayList(result.tabIds)))
+            is Result.OpenedTab -> setResult(RESULT_OK, Intent().putExtra(InactiveTabsScreen.RESULT_OPENED_TAB_ID, result.tabId))
+            null -> Unit
+        }
+        super.finish()
     }
 
     private fun showUndoCloseTab(tabId: String) {
-        // Leaving while Undo is on offer hands it to the caller.
-        setClosedTabsResult(listOf(tabId))
-
         Snackbar.make(binding.root, R.string.inactiveTabsTabClosed, UNDO_DURATION_MS)
             .setAnchorView(binding.closeInactiveTabsButton)
             .setAnimationMode(BaseTransientBottomBar.ANIMATION_MODE_SLIDE)
             .setTextMaxLines(1)
             // Not in onDismissed, which runs after the exit animation. The user can leave before that.
-            .setAction(CommonR.string.undo) { onUndoOver(tabId, viewModel::onUndoCloseTab) }
+            .setAction(CommonR.string.undo) { viewModel.onUndoCloseTab(tabId) }
             .addCallback(
                 object : Snackbar.Callback() {
                     override fun onDismissed(
                         transientBottomBar: Snackbar?,
                         event: Int,
                     ) {
+                        // After rotation, the new screen offers Undo for this tab.
+                        if (isDestroyed) return
                         when (event) {
-                            DISMISS_EVENT_SWIPE, DISMISS_EVENT_TIMEOUT -> onUndoOver(tabId, viewModel::onUndoCloseTabExpired)
+                            DISMISS_EVENT_SWIPE, DISMISS_EVENT_TIMEOUT -> viewModel.onUndoCloseTabExpired(tabId)
                         }
                     }
                 },
             )
             .show()
-    }
-
-    private fun onUndoOver(
-        tabId: String,
-        action: (tabId: String) -> Unit,
-    ) {
-        // The caller owns the closed tab by now, and can still offer to bring it back.
-        if (isFinishing || isDestroyed) return
-        if (viewModel.undoableTabId == tabId) setResult(RESULT_CANCELED)
-        action(tabId)
     }
 
     private companion object {
