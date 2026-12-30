@@ -20,12 +20,14 @@ import androidx.lifecycle.LiveData
 import androidx.room.*
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabSelectionEntity
+import com.duckduckgo.app.tabs.model.isAboutBlank
 import com.duckduckgo.common.utils.swap
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import logcat.logcat
 import java.time.LocalDateTime
+import java.util.UUID
 import kotlin.math.max
 
 @Dao
@@ -154,27 +156,23 @@ abstract class TabsDao {
     }
 
     @Transaction
-    open fun purgeDeletableTabsAndUpdateSelection() {
+    open fun purgeDeletableTabsAndUpdateSelection(inactiveCutoff: LocalDateTime? = null) {
         deleteTabsMarkedAsDeletable()
         if (selectedTab() != null) {
             return
         }
-        lastTab()?.let {
-            insertTabSelection(TabSelectionEntity(tabId = it.tabId))
-        }
+        selectNextTab(lastTab(), inactiveCutoff)
     }
 
     @Transaction
-    open fun deleteTabsAndUpdateSelection(tabIds: List<String>) {
+    open fun deleteTabsAndUpdateSelection(tabIds: List<String>, inactiveCutoff: LocalDateTime? = null) {
         deleteTabs(tabIds)
 
         if (selectedTab() != null) {
             return
         }
 
-        firstTab()?.let {
-            insertTabSelection(TabSelectionEntity(tabId = it.tabId))
-        }
+        selectNextTab(firstTab(), inactiveCutoff)
     }
 
     @Query("delete from tabs")
@@ -211,38 +209,46 @@ abstract class TabsDao {
     }
 
     @Transaction
-    open fun deleteTabAndUpdateSelection(tab: TabEntity) {
-        deleteTab(tab)
-
-        if (selectedTab() != null) {
-            return
-        }
-
-        firstTab()?.let {
-            insertTabSelection(TabSelectionEntity(tabId = it.tabId))
-        }
-    }
-
-    @Transaction
     open fun deleteTabAndUpdateSelection(
         tab: TabEntity,
-        newSelectedTab: TabEntity? = null,
+        parentTab: TabEntity? = null,
+        inactiveCutoff: LocalDateTime? = null,
     ) {
         deleteTab(tab)
 
-        if (newSelectedTab != null) {
-            insertTabSelection(TabSelectionEntity(tabId = newSelectedTab.tabId))
+        val hasActiveParent = parentTab != null && !parentTab.isInactive(inactiveCutoff)
+        if (!hasActiveParent && selectedTab() != null) {
             return
         }
 
-        if (selectedTab() != null) {
-            return
-        }
+        selectNextTab(parentTab ?: firstTab(), inactiveCutoff)
+    }
 
-        firstTab()?.let {
-            insertTabSelection(TabSelectionEntity(tabId = it.tabId))
+    private fun selectNextTab(usualNextTab: TabEntity?, inactiveCutoff: LocalDateTime?) {
+        if (usualNextTab == null) return
+
+        val nextTab = usualNextTab.takeUnless { it.isInactive(inactiveCutoff) } ?: lastUsedActiveTab(inactiveCutoff)
+        if (nextTab != null) {
+            insertTabSelection(TabSelectionEntity(tabId = nextTab.tabId))
+        } else {
+            val position = lastTab()?.let { it.position + 1 } ?: 0
+            addAndSelectTab(TabEntity(tabId = UUID.randomUUID().toString(), position = position))
         }
     }
+
+    // A tab opened in the background has a last access time too, so only viewed tabs count as used. The others tie, and the first one wins.
+    private fun lastUsedActiveTab(inactiveCutoff: LocalDateTime?): TabEntity? = tabs()
+        .filterNot { it.isInactive(inactiveCutoff) }
+        .maxWithOrNull(compareBy { tab -> tab.lastAccessTime.takeIf { tab.viewed } })
+
+    @Transaction
+    open fun hasActiveTabs(inactiveCutoff: LocalDateTime?): Boolean {
+        val selectedTabId = selectedTab()?.tabId
+        return tabs().any { it.tabId == selectedTabId || !it.isInactive(inactiveCutoff) }
+    }
+
+    private fun TabEntity.isInactive(cutoff: LocalDateTime?): Boolean =
+        cutoff != null && (!url.isNullOrBlank() || isAboutBlank) && lastAccessTime?.isBefore(cutoff) == true
 
     @Transaction
     open fun deleteSelectedBlankTabAndSelectTarget(

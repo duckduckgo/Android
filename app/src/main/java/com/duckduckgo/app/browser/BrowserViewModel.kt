@@ -20,6 +20,7 @@ import android.content.Intent
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.asLiveData
 import androidx.lifecycle.viewModelScope
 import com.duckduckgo.app.browser.BrowserViewModel.Command.DismissSetAsDefaultBrowserDialog
 import com.duckduckgo.app.browser.BrowserViewModel.Command.DoNotAskAgainSetAsDefaultBrowserDialog
@@ -216,10 +217,11 @@ class BrowserViewModel @Inject constructor(
 
     val selectedTabFlow: Flow<String> = if (isSelectedTabDebounceRemoved) distinctSelectedTabFlow else lastAccessedTabFlow
 
-    // While the undo message shows after closing every active tab, only inactive tabs are left, and the pager needs a page.
-    val tabsFlow: Flow<List<TabModel>> = combine(tabRepository.flowTabs, inactiveTabs.state) { tabs, state ->
-        tabs.withoutInactive(state).ifEmpty { tabs }
-    }
+    private val activeTabsFlow: Flow<List<TabEntity>> = tabRepository.flowTabs.withoutInactive(inactiveTabs)
+
+    val activeTabs: LiveData<List<TabEntity>> = activeTabsFlow.asLiveData()
+
+    val tabsFlow: Flow<List<TabModel>> = activeTabsFlow
         .map { tabs -> tabs.map { tab -> TabModel(tab.tabId, tab.url, tab.skipHome, tab.sourceTabId) } }
         .distinctUntilChanged()
 

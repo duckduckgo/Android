@@ -70,6 +70,21 @@ class RealInactiveTabsTest {
     }
 
     @Test
+    fun whenBlankTabIsOldThenItIsActive() = runTest {
+        val noUrl = tab("a", OLD).copy(url = null)
+        val emptyUrl = tab("b", OLD).copy(url = "")
+
+        assertEquals(moveAfter21Days("c"), stateOf(noUrl, emptyUrl, tab("c", OLD)))
+    }
+
+    @Test
+    fun whenAboutBlankTabIsOldThenItIsInactive() = runTest {
+        val aboutBlank = tab("a", OLD).copy(url = "", title = "about:blank")
+
+        assertEquals(moveAfter21Days("a"), stateOf(aboutBlank, tab("b", now)))
+    }
+
+    @Test
     fun whenSelectedTabIsOldThenOnlyTheOtherOldTabsAreInactive() = runTest {
         val repository = FakeTabRepository(listOf(tab("a", OLD), tab("b", OLD), tab("c", now)), storedSelectedTabId = "a")
 
@@ -235,7 +250,8 @@ class RealInactiveTabsTest {
 
     private fun moveAfter21Days(vararg inactiveTabIds: String) = MoveAfter(days = 21, inactiveTabIds = inactiveTabIds.toSet())
 
-    private fun tab(tabId: String, lastAccessTime: LocalDateTime?) = TabEntity(tabId = tabId, lastAccessTime = lastAccessTime)
+    private fun tab(tabId: String, lastAccessTime: LocalDateTime?) =
+        TabEntity(tabId = tabId, url = "https://$tabId.com", lastAccessTime = lastAccessTime)
 
     private fun setFeatureEnabled(isEnabled: Boolean) = feature.self().setRawStoredState(State(enable = isEnabled))
 
