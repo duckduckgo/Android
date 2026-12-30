@@ -642,6 +642,7 @@ class BrowserTabViewModel @Inject constructor(
     private val browserMode: BrowserMode,
     private val desktopModeSettings: DesktopModeSettings,
     private val rememberDesktopModeFeature: RememberDesktopModeFeature,
+    private val historyNavigationUserAgentFeature: HistoryNavigationUserAgentFeature,
     private val adBlockingOmnibarAnimationProvider: AdBlockingOmnibarAnimationProvider,
     private val newTabPageModalPresenterRegistry: NewTabPageModalPresenterRegistry,
     private val newTabPageModalTrigger: NewTabPageModalTrigger,
@@ -2591,6 +2592,7 @@ class BrowserTabViewModel @Inject constructor(
     private fun pageChanged(
         url: String,
         title: String?,
+        restoreDesktopMode: Boolean = true,
     ) {
         logcat(VERBOSE) { "Page changed: $url" }
         resetAdBlockingAnimationState()
@@ -2604,7 +2606,7 @@ class BrowserTabViewModel @Inject constructor(
 
         hasCtaBeenShownForCurrentPage.set(false)
 
-        if (rememberDesktopModeFeature.self().isEnabled()) {
+        if (restoreDesktopMode && rememberDesktopModeFeature.self().isEnabled()) {
             browserViewState.value = currentBrowserViewState().copy(
                 isDesktopBrowsingMode = desktopModeSettings.isDesktopModeRememberedSync(url),
             )
@@ -2957,10 +2959,13 @@ class BrowserTabViewModel @Inject constructor(
     }
 
     override fun pageRefreshed(refreshedUrl: String) {
-        logcat { "pageRefreshed URL: $url refreshedUrl $refreshedUrl" }
-        if (url == null || refreshedUrl == url) {
+        val currentUrl = url
+        logcat { "pageRefreshed URL: $currentUrl refreshedUrl $refreshedUrl" }
+        if (currentUrl == null || refreshedUrl == currentUrl) {
             logcat(VERBOSE) { "Page refreshed: $refreshedUrl" }
-            pageChanged(refreshedUrl, title)
+            // Keep the mode used to start a same-page reload so progress updates use the same User-Agent.
+            val restoreDesktopMode = currentUrl == null || !historyNavigationUserAgentFeature.self().isEnabled()
+            pageChanged(refreshedUrl, title, restoreDesktopMode = restoreDesktopMode)
         }
     }
 

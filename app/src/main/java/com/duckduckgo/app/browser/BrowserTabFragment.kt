@@ -733,6 +733,9 @@ class BrowserTabFragment :
     lateinit var androidBrowserConfigFeature: AndroidBrowserConfigFeature
 
     @Inject
+    lateinit var historyNavigationUserAgentFeature: HistoryNavigationUserAgentFeature
+
+    @Inject
     lateinit var passkeyInitializer: WebViewPasskeyInitializer
 
     @Inject
@@ -4546,7 +4549,10 @@ class BrowserTabFragment :
                 }
             }
 
-            if (webViewVersionProvider.getMajorVersion() == "124") {
+            if (webViewVersionProvider.getMajorVersion() == "124" &&
+                historyNavigationUserAgentFeature.self().isEnabled() &&
+                historyNavigationUserAgentFeature.webView124CacheWorkaround().isEnabled()
+            ) {
                 it.configureWebView124History()
             }
             pageTranslation.attach(tabId, it)
@@ -5480,10 +5486,20 @@ class BrowserTabFragment :
         updateClientHints: Boolean = true,
     ) {
         val webView = webView ?: return
+        val updateUserAgent = historyNavigationUserAgentFeature.self().isEnabled()
+        if (!updateUserAgent && !updateClientHints) return
         val history = webView.safeCopyBackForwardList() ?: return
         val url = history.getItemAtIndex(history.currentIndex + steps)?.url ?: return
 
-        refreshUserAgent(url, viewModel.isDesktopSiteEnabledSync(url))
+        if (updateUserAgent) {
+            // A plain reload keeps the tab's displayed mode. User refresh handles mode changes by reframing the page.
+            val isDesktop = if (steps == 0) {
+                viewModel.browserViewState.value?.isDesktopBrowsingMode == true
+            } else {
+                viewModel.isDesktopSiteEnabledSync(url)
+            }
+            refreshUserAgent(url, isDesktop)
+        }
         if (updateClientHints) {
             clientBrandHintProvider.setOn(webView.safeSettings, url)
         }

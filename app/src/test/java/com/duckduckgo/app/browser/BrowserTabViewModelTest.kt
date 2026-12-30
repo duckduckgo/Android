@@ -803,6 +803,7 @@ class BrowserTabViewModelTest {
     private val fakeNewTabReturnHatchFeature = FakeFeatureToggleFactory.create(NewTabReturnHatchFeature::class.java)
     private val mockDesktopModeSettings: DesktopModeSettings = mock()
     private val fakeRememberDesktopModeFeature = FakeFeatureToggleFactory.create(RememberDesktopModeFeature::class.java)
+    private val fakeHistoryNavigationUserAgentFeature = FakeFeatureToggleFactory.create(HistoryNavigationUserAgentFeature::class.java)
     private val fakeWarningPageCallbackGuardFeature = FakeFeatureToggleFactory.create(WarningPageCallbackGuardFeature::class.java)
     private val fakePageLoadFeature = FakeFeatureToggleFactory.create(PageLoadFeature::class.java, ioDispatcher = coroutineRule.testDispatcher)
     private val mockSuggestRedirectEvaluator: SuggestRedirectEvaluator = mock()
@@ -851,6 +852,7 @@ class BrowserTabViewModelTest {
             fakeAutocompleteHistoryDeleteFeature.self().setRawStoredState(State(enable = true))
 
             fakeRememberDesktopModeFeature.self().setRawStoredState(State(enable = true))
+            fakeHistoryNavigationUserAgentFeature.self().setRawStoredState(State(enable = true))
 
             fakeCustomTabsFeature.handleTrustedCallersNonHttpLinks().setRawStoredState(State(enable = true))
 
@@ -1163,6 +1165,7 @@ class BrowserTabViewModelTest {
                 browserMode = browserMode,
                 desktopModeSettings = mockDesktopModeSettings,
                 rememberDesktopModeFeature = fakeRememberDesktopModeFeature,
+                historyNavigationUserAgentFeature = fakeHistoryNavigationUserAgentFeature,
                 adBlockingOmnibarAnimationProvider = mockAdBlockingOmnibarAnimationProvider,
                 newTabPageModalPresenterRegistry = NewTabPageModalPresenterRegistry(),
                 newTabPageModalTrigger = mockNewTabPageModalTrigger,
@@ -4874,6 +4877,22 @@ class BrowserTabViewModelTest {
         testee.onRefreshRequested(triggeredByUser = false)
 
         assertCommandIssued<NavigationCommand.Refresh>()
+        testee.pageRefreshed(exampleUrl)
+        assertFalse(browserViewState().isDesktopBrowsingMode)
+        assertFalse(testee.siteLiveData.value?.isDesktopMode == true)
+    }
+
+    @Test
+    fun whenHistoryUserAgentFixDisabledThenPageRefreshedAppliesRememberedMode() {
+        fakeHistoryNavigationUserAgentFeature.self().setRawStoredState(State(enable = false))
+        whenever(mockDesktopModeSettings.isDesktopModeRememberedSync(exampleUrl)).thenReturn(false)
+        loadUrl(exampleUrl)
+        whenever(mockDesktopModeSettings.isDesktopModeRememberedSync(exampleUrl)).thenReturn(true)
+
+        testee.pageRefreshed(exampleUrl)
+
+        assertTrue(browserViewState().isDesktopBrowsingMode)
+        assertTrue(testee.siteLiveData.value?.isDesktopMode == true)
     }
 
     @Test
@@ -4883,6 +4902,24 @@ class BrowserTabViewModelTest {
         whenever(mockDesktopModeSettings.isDesktopModeRemembered("http://example.com/some/path")).thenReturn(true)
 
         assertTrue(testee.isDesktopSiteEnabled("http://example.com/some/path"))
+    }
+
+    @Test
+    fun whenRememberDesktopModeEnabledThenIsDesktopSiteEnabledSyncUsesDestinationMode() {
+        val destination = "https://example.org/"
+        setDesktopBrowsingMode(true)
+        whenever(mockDesktopModeSettings.isDesktopModeRememberedSync(destination)).thenReturn(false)
+
+        assertFalse(testee.isDesktopSiteEnabledSync(destination))
+        verify(mockDesktopModeSettings).isDesktopModeRememberedSync(destination)
+    }
+
+    @Test
+    fun whenRememberDesktopModeDisabledThenIsDesktopSiteEnabledSyncUsesTabMode() {
+        fakeRememberDesktopModeFeature.self().setRawStoredState(State(enable = false))
+        setDesktopBrowsingMode(true)
+
+        assertTrue(testee.isDesktopSiteEnabledSync("https://example.org/"))
     }
 
     @Test
