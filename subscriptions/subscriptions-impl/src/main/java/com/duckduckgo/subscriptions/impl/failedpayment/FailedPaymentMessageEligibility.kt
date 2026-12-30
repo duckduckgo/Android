@@ -22,6 +22,7 @@ import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.subscriptions.api.SubscriptionStatus
 import com.duckduckgo.subscriptions.impl.SubscriptionsFeature
 import com.duckduckgo.subscriptions.impl.SubscriptionsManager
+import com.duckduckgo.subscriptions.impl.billing.LatestPurchaseResult
 import com.duckduckgo.subscriptions.impl.billing.PlayBillingManager
 import com.duckduckgo.subscriptions.impl.billing.PlaySubscription
 import com.duckduckgo.subscriptions.impl.billing.PlaySubscriptionsResult
@@ -76,6 +77,8 @@ class RealFailedPaymentMessageEligibility @Inject constructor(
             return Failure.NoPlaySubscription
         }
 
+        syncFixedPaymentIfNeeded(playSubscriptions)
+
         val paymentState = paymentStateOf(playSubscriptions)
         if (paymentState == PaymentState.ACCOUNT_HOLD && !settings.includeAccountHold) return Failure.AccountHoldExcluded
 
@@ -90,6 +93,20 @@ class RealFailedPaymentMessageEligibility @Inject constructor(
             paymentState = paymentState,
             today = today,
         )
+    }
+
+    private suspend fun syncFixedPaymentIfNeeded(playSubscriptions: List<PlaySubscription>) {
+        val hadPaymentProblem = store.firstSeenDay != null
+        val isStoredStatusOutdated = paymentStateOf(playSubscriptions) == PaymentState.STORED_STATUS_OUTDATED
+        if (!hadPaymentProblem || !isStoredStatusOutdated) return
+
+        val purchaseToken = latestPurchaseTokenOrNull() ?: return
+        subscriptionsManager.syncPurchase(purchaseToken)
+    }
+
+    private suspend fun latestPurchaseTokenOrNull(): String? {
+        val result = playBillingManager.getLatestPurchase().result as? LatestPurchaseResult.Present
+        return result?.purchase?.purchaseToken
     }
 
     private suspend fun paymentStateOf(playSubscriptions: List<PlaySubscription>): PaymentState {
