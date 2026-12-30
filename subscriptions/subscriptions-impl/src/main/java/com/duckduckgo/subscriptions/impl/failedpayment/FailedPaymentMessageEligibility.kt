@@ -20,6 +20,7 @@ import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.subscriptions.api.SubscriptionStatus
+import com.duckduckgo.subscriptions.impl.PurchaseSyncResult
 import com.duckduckgo.subscriptions.impl.SubscriptionsFeature
 import com.duckduckgo.subscriptions.impl.SubscriptionsManager
 import com.duckduckgo.subscriptions.impl.billing.LatestPurchaseResult
@@ -35,6 +36,7 @@ import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 
 interface FailedPaymentMessageEligibility {
     suspend fun checkEligibility(): FailedPaymentMessageEligibilityResult
@@ -77,9 +79,7 @@ class RealFailedPaymentMessageEligibility @Inject constructor(
             return Failure.NoPlaySubscription
         }
 
-        syncFixedPaymentIfNeeded(playSubscriptions)
-
-        val paymentState = paymentStateOf(playSubscriptions)
+        val paymentState = paymentStateAfterSync(playSubscriptions)
         if (paymentState == PaymentState.ACCOUNT_HOLD && !settings.includeAccountHold) return Failure.AccountHoldExcluded
 
         val today = currentTimeProvider.localDateTimeNow().toLocalDate()
@@ -95,13 +95,32 @@ class RealFailedPaymentMessageEligibility @Inject constructor(
         )
     }
 
-    private suspend fun syncFixedPaymentIfNeeded(playSubscriptions: List<PlaySubscription>) {
+    private suspend fun paymentStateAfterSync(playSubscriptions: List<PlaySubscription>): PaymentState {
+        val paymentState = paymentStateOf(playSubscriptions)
         val hadPaymentProblem = store.firstSeenDay != null
-        val isStoredStatusOutdated = paymentStateOf(playSubscriptions) == PaymentState.STORED_STATUS_OUTDATED
-        if (!hadPaymentProblem || !isStoredStatusOutdated) return
+        if (!hadPaymentProblem || paymentState.isPaymentProblem) return paymentState
+        if (paymentState == PaymentState.SYNC_PENDING && !canSyncAgain()) return paymentState
 
-        val purchaseToken = latestPurchaseTokenOrNull() ?: return
-        subscriptionsManager.syncPurchase(purchaseToken)
+        return when (syncLatestPurchase()) {
+            PurchaseSyncResult.SYNCED -> {
+                store.lastSyncTimeMillis = currentTimeProvider.currentTimeMillis()
+                paymentStateOf(playSubscriptions)
+            }
+            PurchaseSyncResult.NOT_THIS_ACCOUNT -> PaymentState.NO_PROBLEM
+            PurchaseSyncResult.PURCHASE_NOT_FOUND,
+            PurchaseSyncResult.ALREADY_RUNNING,
+            PurchaseSyncResult.FAILED,
+            -> PaymentState.SYNC_PENDING
+        }
+    }
+
+    private fun canSyncAgain(): Boolean {
+        return hasIntervalPassed(since = store.lastSyncTimeMillis, minInterval = MIN_SYNC_INTERVAL)
+    }
+
+    private suspend fun syncLatestPurchase(): PurchaseSyncResult {
+        val purchaseToken = latestPurchaseTokenOrNull() ?: return PurchaseSyncResult.PURCHASE_NOT_FOUND
+        return subscriptionsManager.syncPurchase(purchaseToken)
     }
 
     private suspend fun latestPurchaseTokenOrNull(): String? {
@@ -115,7 +134,7 @@ class RealFailedPaymentMessageEligibility @Inject constructor(
 
         return when (subscriptionsManager.subscriptionStatus()) {
             SubscriptionStatus.GRACE_PERIOD -> PaymentState.GRACE_PERIOD
-            SubscriptionStatus.INACTIVE -> PaymentState.STORED_STATUS_OUTDATED
+            SubscriptionStatus.INACTIVE, SubscriptionStatus.EXPIRED -> PaymentState.SYNC_PENDING
             else -> PaymentState.NO_PROBLEM
         }
     }
@@ -128,7 +147,7 @@ class RealFailedPaymentMessageEligibility @Inject constructor(
         when (paymentState) {
             PaymentState.ACCOUNT_HOLD -> saveFirstSeenDayIfMissing(today.minusDays(gracePeriodDays.toLong()))
             PaymentState.GRACE_PERIOD -> saveFirstSeenDayIfMissing(today)
-            PaymentState.STORED_STATUS_OUTDATED -> Unit
+            PaymentState.SYNC_PENDING -> Unit
             PaymentState.NO_PROBLEM -> store.clear()
         }
     }
@@ -138,12 +157,11 @@ class RealFailedPaymentMessageEligibility @Inject constructor(
         paymentState: PaymentState,
         today: LocalDate,
     ): FailedPaymentMessageEligibilityResult {
-        val hasPaymentProblem = paymentState == PaymentState.ACCOUNT_HOLD || paymentState == PaymentState.GRACE_PERIOD
-        val eligible = Eligible(hasPaymentProblem = hasPaymentProblem)
+        val eligible = Eligible(hasPaymentProblem = paymentState.isPaymentProblem)
         val firstSeenDay = store.firstSeenDay ?: return eligible
         val dayNumber = dayNumber(firstSeenDay = firstSeenDay, today = today)
         val minInterval = settings.minIntervalForDay(dayNumber) ?: return Failure.OutsideSchedule
-        if (!hasIntervalPassed(minInterval)) return Failure.TooSoon
+        if (!hasIntervalPassed(since = store.lastRequestTimeMillis, minInterval = minInterval)) return Failure.TooSoon
 
         return eligible
     }
@@ -169,16 +187,21 @@ class RealFailedPaymentMessageEligibility @Inject constructor(
         return daysSinceFirstSeen.toInt() + 1
     }
 
-    private fun hasIntervalPassed(minInterval: Duration): Boolean {
-        val lastRequestTimeMillis = store.lastRequestTimeMillis ?: return true
-        val timeSinceLastRequest = (currentTimeProvider.currentTimeMillis() - lastRequestTimeMillis).milliseconds
-        return timeSinceLastRequest >= minInterval
+    private fun hasIntervalPassed(since: Long?, minInterval: Duration): Boolean {
+        if (since == null) return true
+
+        val elapsed = (currentTimeProvider.currentTimeMillis() - since).milliseconds
+        return elapsed >= minInterval
     }
 
-    private enum class PaymentState {
-        ACCOUNT_HOLD,
-        GRACE_PERIOD,
-        STORED_STATUS_OUTDATED,
-        NO_PROBLEM,
+    private enum class PaymentState(val isPaymentProblem: Boolean) {
+        ACCOUNT_HOLD(isPaymentProblem = true),
+        GRACE_PERIOD(isPaymentProblem = true),
+        SYNC_PENDING(isPaymentProblem = false),
+        NO_PROBLEM(isPaymentProblem = false),
+    }
+
+    private companion object {
+        val MIN_SYNC_INTERVAL = 5.minutes
     }
 }

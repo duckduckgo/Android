@@ -40,6 +40,10 @@ class FailedPaymentMessageStore @Inject constructor(
         get() = getLongOrNull(KEY_LAST_REQUEST_TIME_MILLIS)
         set(value) = putLongOrRemove(key = KEY_LAST_REQUEST_TIME_MILLIS, value = value)
 
+    var lastSyncTimeMillis: Long?
+        get() = getLongOrNull(KEY_LAST_SYNC_TIME_MILLIS)
+        set(value) = putLongOrRemove(key = KEY_LAST_SYNC_TIME_MILLIS, value = value)
+
     fun clear() {
         preferences.edit { clear() }
     }
@@ -62,5 +66,6 @@ class FailedPaymentMessageStore @Inject constructor(
         const val FILENAME = "com.duckduckgo.subscriptions.failed.payment.message"
         const val KEY_FIRST_SEEN_EPOCH_DAY = "KEY_FIRST_SEEN_EPOCH_DAY"
         const val KEY_LAST_REQUEST_TIME_MILLIS = "KEY_LAST_REQUEST_TIME_MILLIS"
+        const val KEY_LAST_SYNC_TIME_MILLIS = "KEY_LAST_SYNC_TIME_MILLIS"
     }
 }
