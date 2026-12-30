@@ -203,6 +203,7 @@ class TabSwitcherAdapter(
             }
             is TabSwitcherViewHolder.InactiveTabsBannerViewHolder -> {
                 holder.bind(differ.currentList[position] as TabSwitcherItem.InactiveTabsBanner)
+                holder.itemView.setOnClickListener { itemClickListener.onInactiveTabsBannerClicked() }
             }
             else -> throw IllegalArgumentException("Unknown ViewHolder type: $holder")
         }

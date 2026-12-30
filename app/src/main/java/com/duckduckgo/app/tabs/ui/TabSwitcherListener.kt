@@ -21,4 +21,5 @@ interface TabSwitcherListener {
     fun onTabSelected(tabId: String)
     fun onTabDeleted(position: Int, deletedBySwipe: Boolean)
     fun onTabMoved(from: Int, to: Int)
+    fun onInactiveTabsBannerClicked()
 }

@@ -583,6 +583,21 @@ class TabsDaoTest {
     }
 
     @Test
+    fun whenDeleteTabsAndUpdateSelectionThenOtherTabsWaitingOnUndoAreKept() {
+        listOf("SELECTED", "EXPIRED", "WAITING").forEachIndexed { index, tabId -> testee.insertTab(TabEntity(tabId, position = index)) }
+        testee.insertTabSelection(TabSelectionEntity(tabId = "SELECTED"))
+        testee.markTabsAsDeletable(listOf("EXPIRED"))
+        testee.markTabsAsDeletable(listOf("WAITING"))
+
+        testee.deleteTabsAndUpdateSelection(listOf("EXPIRED"))
+
+        assertNull(testee.tab("EXPIRED"))
+        assertEquals(listOf("WAITING"), testee.getDeletableTabIds())
+        testee.undoDeletableTabs(listOf("WAITING"), moveActiveTabToEnd = false)
+        assertEquals(listOf("SELECTED", "WAITING"), testee.tabs().map { it.tabId })
+    }
+
+    @Test
     fun whenAddAndSelectWithBlankParentAndUpdateIfBlankParentTrueThenUpdateTabBeforeInserting() {
         val zero = TabEntity(
             "TAB_ID0",

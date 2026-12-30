@@ -39,6 +39,7 @@ import android.widget.ImageView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.appcompat.app.AppCompatDelegate.FEATURE_SUPPORT_ACTION_BAR
 import androidx.appcompat.widget.Toolbar
 import androidx.core.text.HtmlCompat
@@ -132,6 +133,7 @@ import com.duckduckgo.downloads.api.DownloadsScreens.DownloadsScreenNoParams
 import com.duckduckgo.duckchat.api.DuckAiChatsMenu
 import com.duckduckgo.duckchat.api.DuckChatHistorySource
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemRenderer
+import com.duckduckgo.inactivetabs.api.InactiveTabsScreen
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.navigation.api.getActivityParams
 import kotlinx.coroutines.CoroutineScope
@@ -310,6 +312,13 @@ class TabSwitcherActivity :
     }
 
     private var lastSnackbar: DefaultSnackbar? = null
+
+    private val inactiveTabsLauncher = registerForActivityResult(StartActivityForResult()) { result ->
+        if (result.resultCode == RESULT_OK) {
+            result.data?.getStringArrayListExtra(InactiveTabsScreen.RESULT_CLOSED_TAB_IDS)?.let(viewModel::onInactiveTabsClosed)
+            result.data?.getStringExtra(InactiveTabsScreen.RESULT_OPENED_TAB_ID)?.let(viewModel::onInactiveTabOpened)
+        }
+    }
 
     private var switcherOpen: SwitcherOpen? = null
     private val switcherOpenTimeout = Runnable { playSwitcherOpen(timedOut = true) }
@@ -1001,6 +1010,7 @@ class TabSwitcherActivity :
                 finishAfterTransition()
             }
             Command.ShowDuckAiChatsMenu -> showDuckAiChatsMenu()
+            Command.OpenInactiveTabs -> globalActivityStarter.startForResult(this, InactiveTabsScreen, inactiveTabsLauncher)
             is Command.CloseToNewTab -> newTabTransition.closeToNewTab(command.requestId, command.tabId, command.motion) { animated ->
                 if (animated) finishWithoutAnimation() else finishAfterTransition()
             }
@@ -1186,6 +1196,8 @@ class TabSwitcherActivity :
             viewModel.onTabMoved(from - canSwapFromIndex, to - canSwapFromIndex)
         }
     }
+
+    override fun onInactiveTabsBannerClicked() = viewModel.onInactiveTabsBannerClicked()
 
     private fun onTabDraggingStarted() {
         viewModel.onTabDraggingStarted()
