@@ -486,6 +486,14 @@ class RealFailedPaymentMessageEligibilityTest {
     }
 
     @Test
+    fun whenStatusInactiveWithoutStoredValuesThenEligibleAndNoFirstSeenDaySaved() = runTest {
+        givenStatus(INACTIVE)
+
+        assertEquals(Eligible(hasPaymentProblem = false), testee.checkEligibility())
+        assertNull(store.firstSeenDay)
+    }
+
+    @Test
     fun whenRequestRecordedWithPaymentProblemThenTimeSavedAndNextCheckTooSoon() = runTest {
         givenStatus(GRACE_PERIOD)
 
