@@ -27,8 +27,6 @@ import com.duckduckgo.app.lifecycle.MainProcessLifecycleObserver
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.subscriptions.impl.SubscriptionTier
-import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.ADVANCED_SUBSCRIPTION
-import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.BASIC_SUBSCRIPTION
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.LIST_OF_PRODUCTS
 import com.duckduckgo.subscriptions.impl.SubscriptionsFeature
 import com.duckduckgo.subscriptions.impl.billing.BillingError.ERROR
@@ -128,6 +126,8 @@ interface PlayBillingManager {
      * billing client was connected before the query.
      */
     suspend fun getLatestPurchase(): LatestPurchaseLookup
+
+    suspend fun getPlaySubscriptions(): PlaySubscriptionsResult
 }
 
 @SingleIn(AppScope::class)
@@ -507,10 +507,7 @@ class RealPlayBillingManager @Inject constructor(
     }
 
     override fun getLatestPurchaseToken(): String? {
-        val activePurchases = purchases.filter { purchase: Purchase ->
-            (purchase.products.contains(BASIC_SUBSCRIPTION) || purchase.products.contains(ADVANCED_SUBSCRIPTION)) &&
-                purchase.purchaseState == Purchase.PurchaseState.PURCHASED
-        }
+        val activePurchases = purchases.filter { purchase -> isPurchasedSubscription(purchase) }
 
         val latestPurchase = activePurchases.maxByOrNull { it.purchaseTime }
 
@@ -543,14 +540,43 @@ class RealPlayBillingManager @Inject constructor(
         LatestPurchaseLookup(result = queryLatestPurchase(), billingConnect = BillingConnect.CONNECTED)
     }
 
+    override suspend fun getPlaySubscriptions(): PlaySubscriptionsResult = withContext(dispatcherProvider.io()) {
+        if (!billingClient.ready) {
+            val connectFailureCause = connectWithTimeout()
+            if (connectFailureCause != null) {
+                logcat { "Billing: getPlaySubscriptions could not connect: $connectFailureCause" }
+                return@withContext PlaySubscriptionsResult.Unavailable
+            }
+        }
+        queryPlaySubscriptions()
+    }
+
+    private suspend fun queryPlaySubscriptions(): PlaySubscriptionsResult {
+        return when (val result = billingClient.queryPurchases(includeSuspended = true)) {
+            is QueryPurchasesResult.Success -> {
+                val subscriptions = result.purchases
+                    .filter { purchase -> isPurchasedSubscription(purchase) }
+                    .map { purchase -> PlaySubscription(isSuspended = purchase.isSuspended) }
+                PlaySubscriptionsResult.Success(subscriptions)
+            }
+            is QueryPurchasesResult.Failure -> {
+                logcat { "Billing: getPlaySubscriptions query failed: ${result.billingError} - ${result.debugMessage}" }
+                PlaySubscriptionsResult.Unavailable
+            }
+        }
+    }
+
+    private fun isPurchasedSubscription(purchase: Purchase): Boolean {
+        val isOurProduct = purchase.products.any { product -> product in LIST_OF_PRODUCTS }
+        val isPurchased = purchase.purchaseState == Purchase.PurchaseState.PURCHASED
+        return isOurProduct && isPurchased
+    }
+
     private suspend fun queryLatestPurchase(): LatestPurchaseResult {
         return when (val result = billingClient.queryPurchases()) {
             is QueryPurchasesResult.Success -> {
                 val latest = result.purchases
-                    .filter { purchase ->
-                        (purchase.products.contains(BASIC_SUBSCRIPTION) || purchase.products.contains(ADVANCED_SUBSCRIPTION)) &&
-                            purchase.purchaseState == Purchase.PurchaseState.PURCHASED
-                    }
+                    .filter { purchase -> isPurchasedSubscription(purchase) }
                     .maxByOrNull { it.purchaseTime }
                 if (latest != null) LatestPurchaseResult.Present(latest) else LatestPurchaseResult.Absent
             }
@@ -609,6 +635,14 @@ sealed class LatestPurchaseResult {
      * [cause] is a low-cardinality tag identifying which path produced the Unknown result.
      */
     data class Unknown(val cause: String) : LatestPurchaseResult()
+}
+
+data class PlaySubscription(val isSuspended: Boolean)
+
+sealed interface PlaySubscriptionsResult {
+    data class Success(val subscriptions: List<PlaySubscription>) : PlaySubscriptionsResult
+
+    data object Unavailable : PlaySubscriptionsResult
 }
 
 sealed class PurchaseState {

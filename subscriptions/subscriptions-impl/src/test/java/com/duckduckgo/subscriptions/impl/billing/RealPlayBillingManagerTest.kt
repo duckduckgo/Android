@@ -12,6 +12,7 @@ import com.android.billingclient.api.Purchase
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
+import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.ADVANCED_SUBSCRIPTION
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.BASIC_SUBSCRIPTION
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.LIST_OF_PRODUCTS
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.MONTHLY_PLAN_US
@@ -40,6 +41,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -695,6 +697,41 @@ class RealPlayBillingManagerTest {
     }
 
     @Test
+    fun `getLatestPurchaseToken returns the token of the most recent purchase of any subscription product`() = runTest {
+        val older = purchase(product = BASIC_SUBSCRIPTION)
+        whenever(older.purchaseTime).thenReturn(1000L)
+        whenever(older.purchaseToken).thenReturn("older token")
+        val newer = purchase(product = ADVANCED_SUBSCRIPTION)
+        whenever(newer.purchaseTime).thenReturn(2000L)
+        whenever(newer.purchaseToken).thenReturn("newer token")
+        billingClientAdapter.activePurchases = listOf(newer, older)
+        processLifecycleOwner.currentState = RESUMED
+
+        assertEquals("newer token", subject.getLatestPurchaseToken())
+    }
+
+    @Test
+    fun `getLatestPurchaseToken ignores pending purchases and unrelated products`() = runTest {
+        val pending = purchase(purchaseState = Purchase.PurchaseState.PENDING)
+        whenever(pending.purchaseToken).thenReturn("pending token")
+        val unrelated = purchase(product = "some.other.product")
+        whenever(unrelated.purchaseToken).thenReturn("unrelated token")
+        billingClientAdapter.activePurchases = listOf(pending, unrelated)
+        processLifecycleOwner.currentState = RESUMED
+
+        assertNull(subject.getLatestPurchaseToken())
+    }
+
+    @Test
+    fun `getLatestPurchase returns Present for the advanced subscription`() = runTest {
+        val advancedPurchase = purchase(product = ADVANCED_SUBSCRIPTION)
+        billingClientAdapter.activePurchases = listOf(advancedPurchase)
+        processLifecycleOwner.currentState = RESUMED
+
+        assertEquals(LatestPurchaseResult.Present(advancedPurchase), subject.getLatestPurchase().result)
+    }
+
+    @Test
     fun `getLatestPurchase returns Present when active subscription purchase exists`() = runTest {
         val activePurchase = mock<Purchase> {
             whenever(it.products).thenReturn(listOf(BASIC_SUBSCRIPTION))
@@ -894,6 +931,87 @@ class RealPlayBillingManagerTest {
         billingClientAdapter.verifyConnectInvoked(times = 0)
     }
 
+    @Test
+    fun `getLatestPurchase does not see suspended purchases`() = runTest {
+        billingClientAdapter.suspendedPurchases = listOf(purchase(isSuspended = true))
+        processLifecycleOwner.currentState = RESUMED
+
+        val result = subject.getLatestPurchase().result
+
+        assertEquals(LatestPurchaseResult.Absent, result)
+    }
+
+    @Test
+    fun `getPlaySubscriptions returns active and suspended subscriptions`() = runTest {
+        billingClientAdapter.activePurchases = listOf(purchase(product = ADVANCED_SUBSCRIPTION))
+        billingClientAdapter.suspendedPurchases = listOf(purchase(isSuspended = true))
+        processLifecycleOwner.currentState = RESUMED
+
+        val result = subject.getPlaySubscriptions()
+
+        val expected = listOf(PlaySubscription(isSuspended = false), PlaySubscription(isSuspended = true))
+        assertEquals(PlaySubscriptionsResult.Success(expected), result)
+    }
+
+    @Test
+    fun `getPlaySubscriptions ignores purchases for unrelated products`() = runTest {
+        billingClientAdapter.activePurchases = listOf(purchase(product = "some.other.product"))
+        processLifecycleOwner.currentState = RESUMED
+
+        val result = subject.getPlaySubscriptions()
+
+        assertEquals(PlaySubscriptionsResult.Success(emptyList()), result)
+    }
+
+    @Test
+    fun `getPlaySubscriptions ignores purchases that are not in PURCHASED state`() = runTest {
+        billingClientAdapter.activePurchases = listOf(purchase(purchaseState = Purchase.PurchaseState.PENDING))
+        processLifecycleOwner.currentState = RESUMED
+
+        val result = subject.getPlaySubscriptions()
+
+        assertEquals(PlaySubscriptionsResult.Success(emptyList()), result)
+    }
+
+    @Test
+    fun `getPlaySubscriptions connects then returns subscriptions when billing client is not ready`() = runTest {
+        billingClientAdapter.suspendedPurchases = listOf(purchase(isSuspended = true))
+
+        val result = subject.getPlaySubscriptions()
+
+        assertEquals(PlaySubscriptionsResult.Success(listOf(PlaySubscription(isSuspended = true))), result)
+        billingClientAdapter.verifyConnectInvoked()
+    }
+
+    @Test
+    fun `getPlaySubscriptions returns Unavailable when connecting fails`() = runTest {
+        billingClientAdapter.billingInitResult = BillingInitResult.Failure(BILLING_UNAVAILABLE)
+
+        val result = subject.getPlaySubscriptions()
+
+        assertEquals(PlaySubscriptionsResult.Unavailable, result)
+    }
+
+    @Test
+    fun `getPlaySubscriptions returns Unavailable when the query fails`() = runTest {
+        processLifecycleOwner.currentState = RESUMED
+        billingClientAdapter.queryPurchasesFailure = QueryPurchasesResult.Failure(billingError = NETWORK_ERROR)
+
+        val result = subject.getPlaySubscriptions()
+
+        assertEquals(PlaySubscriptionsResult.Unavailable, result)
+    }
+
+    private fun purchase(
+        product: String = BASIC_SUBSCRIPTION,
+        purchaseState: Int = Purchase.PurchaseState.PURCHASED,
+        isSuspended: Boolean = false,
+    ): Purchase = mock {
+        whenever(it.products).thenReturn(listOf(product))
+        whenever(it.purchaseState).thenReturn(purchaseState)
+        whenever(it.isSuspended).thenReturn(isSuspended)
+    }
+
     private fun givenConnectBeforeQueryingEnabled(enabled: Boolean) {
         subscriptionsFeature.connectBillingBeforeQueryingPurchases().setRawStoredState(Toggle.State(remoteEnableState = enabled))
     }
@@ -936,6 +1054,8 @@ class FakeBillingClientAdapter : BillingClientAdapter {
     )
 
     var activePurchases: List<Purchase> = emptyList()
+    var suspendedPurchases: List<Purchase> = emptyList()
+    var queryPurchasesFailure: QueryPurchasesResult.Failure? = null
     var launchBillingFlowResult: LaunchBillingFlowResult = LaunchBillingFlowResult.Failure(error = SERVICE_UNAVAILABLE)
     var billingInitResult: BillingInitResult = BillingInitResult.Success
     var connectDuration: Duration = Duration.ZERO
@@ -986,10 +1106,12 @@ class FakeBillingClientAdapter : BillingClientAdapter {
         }
     }
 
-    override suspend fun queryPurchases(): QueryPurchasesResult {
+    override suspend fun queryPurchases(includeSuspended: Boolean): QueryPurchasesResult {
         methodInvocations.add(QueryPurchases)
+        queryPurchasesFailure?.let { return it }
         return if (ready) {
-            QueryPurchasesResult.Success(activePurchases)
+            val purchases = if (includeSuspended) activePurchases + suspendedPurchases else activePurchases
+            QueryPurchasesResult.Success(purchases)
         } else {
             QueryPurchasesResult.Failure(BillingError.SERVICE_DISCONNECTED, "Service not connected")
         }

@@ -136,7 +136,7 @@ class RealBillingClientAdapter @Inject constructor(
         }
     }
 
-    override suspend fun queryPurchases(): QueryPurchasesResult {
+    override suspend fun queryPurchases(includeSuspended: Boolean): QueryPurchasesResult {
         val client = billingClient
         if (client == null || !client.isReady) {
             return QueryPurchasesResult.Failure(
@@ -148,6 +148,7 @@ class RealBillingClientAdapter @Inject constructor(
         return try {
             val queryParams = QueryPurchasesParams.newBuilder()
                 .setProductType(ProductType.SUBS)
+                .includeSuspendedSubscriptions(includeSuspended)
                 .build()
 
             val (billingResult, purchases) = client.queryPurchasesAsync(queryParams)
