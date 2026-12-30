@@ -757,6 +757,7 @@ class BrowserTabViewModelTest {
     private val mockSiteErrorHandler: StringSiteErrorHandler = mock()
     private val mockSiteHttpErrorHandler: HttpCodeSiteErrorHandler = mock()
     private val mockSubscriptionsJSHelper: SubscriptionsJSHelper = mock()
+    private val fakeBufferedSubscriptionBridgeRepliesFeature = FakeFeatureToggleFactory.create(BufferedSubscriptionBridgeRepliesFeature::class.java)
     private val tabManager: TabManager = mock()
     private val mockOmnibarFeatureRepository: OmnibarRepository = mock()
 
@@ -1128,6 +1129,7 @@ class BrowserTabViewModelTest {
                 siteErrorHandler = mockSiteErrorHandler,
                 siteHttpErrorHandler = mockSiteHttpErrorHandler,
                 subscriptionsJSHelper = mockSubscriptionsJSHelper,
+                bufferedSubscriptionBridgeRepliesFeature = fakeBufferedSubscriptionBridgeRepliesFeature,
                 tabManager = tabManager,
                 addressDisplayFormatter = mockAddressDisplayFormatter,
                 autoCompleteSettings = mockAutoCompleteSettings,
@@ -13813,6 +13815,7 @@ class BrowserTabViewModelTest {
     @Test
     fun whenProcessJsCallbackMessageForSubscriptionsThenEmitResponse() =
         runTest {
+            fakeBufferedSubscriptionBridgeRepliesFeature.self().setRawStoredState(State(enable = true))
             val response = JsCallbackData(
                 params = JSONObject().put("platform", "android"),
                 featureName = SUBSCRIPTIONS_FEATURE_NAME,
@@ -13835,7 +13838,29 @@ class BrowserTabViewModelTest {
         }
 
     @Test
+    fun whenProcessJsCallbackMessageForSubscriptionsWithDefaultFlagThenSendResponseCommand() = runTest {
+        val response = JsCallbackData(
+            params = JSONObject().put("platform", "android"),
+            featureName = SUBSCRIPTIONS_FEATURE_NAME,
+            method = "handshake",
+            id = "id",
+        )
+        whenever(mockSubscriptionsJSHelper.processJsCallbackMessage(SUBSCRIPTIONS_FEATURE_NAME, "handshake", "id", null, null))
+            .thenReturn(response)
+
+        testee.contentScopeJsResponseFlow.test {
+            testee.processJsCallbackMessage(SUBSCRIPTIONS_FEATURE_NAME, "handshake", "id", null) { "someUrl" }
+            testScheduler.runCurrent()
+            expectNoEvents()
+        }
+        assertCommandIssued<Command.SendResponseToJs> {
+            assertEquals(response, data)
+        }
+    }
+
+    @Test
     fun whenSubscriptionHandshakeRepliesBecomeReadyWhileViewStoppedThenDeliverBothInOrder() = runTest {
+        fakeBufferedSubscriptionBridgeRepliesFeature.self().setRawStoredState(State(enable = true))
         val firstReply = CompletableDeferred<JsCallbackData>()
         val secondReply = CompletableDeferred<JsCallbackData>()
         whenever(mockSubscriptionsJSHelper.processJsCallbackMessage(SUBSCRIPTIONS_FEATURE_NAME, "handshake", "first", null, null))
@@ -13873,6 +13898,7 @@ class BrowserTabViewModelTest {
     @Test
     fun whenProcessJsCallbackMessageForSubscriptionsAndResponseIsNullThenNoResponseEmitted() =
         runTest {
+            fakeBufferedSubscriptionBridgeRepliesFeature.self().setRawStoredState(State(enable = true))
             val method = "openSubscriptionPurchase"
             whenever(mockSubscriptionsJSHelper.processJsCallbackMessage(SUBSCRIPTIONS_FEATURE_NAME, method, "id", null, null)).thenReturn(null)
             testee.processJsCallbackMessage(

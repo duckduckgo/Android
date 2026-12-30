@@ -599,6 +599,7 @@ class BrowserTabViewModel @Inject constructor(
     private val siteErrorHandler: StringSiteErrorHandler,
     private val siteHttpErrorHandler: HttpCodeSiteErrorHandler,
     private val subscriptionsJSHelper: SubscriptionsJSHelper,
+    private val bufferedSubscriptionBridgeRepliesFeature: BufferedSubscriptionBridgeRepliesFeature,
     private val duckChatJSHelper: DuckChatJSHelper,
     private val tabManager: TabManager,
     private val addressDisplayFormatter: AddressDisplayFormatter,
@@ -5659,9 +5660,14 @@ class BrowserTabViewModel @Inject constructor(
 
             SUBSCRIPTIONS_FEATURE_NAME -> {
                 viewModelScope.launch(dispatchers.io()) {
-                    val response = subscriptionsJSHelper.processJsCallbackMessage(featureName, method, id, data, context)
+                    val bufferReply = bufferedSubscriptionBridgeRepliesFeature.self().isEnabled()
+                    val response = subscriptionsJSHelper.processJsCallbackMessage(featureName, method, id, data, context) ?: return@launch
                     withContext(dispatchers.main()) {
-                        response?.let { _contentScopeJsResponseChannel.send(it) }
+                        if (bufferReply) {
+                            _contentScopeJsResponseChannel.send(response)
+                        } else {
+                            command.value = SendResponseToJs(response)
+                        }
                     }
                 }
             }
