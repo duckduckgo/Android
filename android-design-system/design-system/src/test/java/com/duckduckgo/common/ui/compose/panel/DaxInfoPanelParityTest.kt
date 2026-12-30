@@ -59,6 +59,7 @@ class DaxInfoPanelParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
         case = "edge_font13",
         text = WRAPPED_TEXT,
         fontScale = 1.3f,
+        maxDifferingPixelsRatio = ICON_EDGE_MAX_DIFFERING_PIXELS_RATIO,
     )
 
     @Test

@@ -75,7 +75,11 @@ class DaxPanelFractionalDensityParityTest(isDark: Boolean) : ComposeXmlParityTes
 
     @Test
     @Config(qualifiers = "+440dpi")
-    fun alertDensity440LongText() = alertChecker.check(case = "density440_edge_long_text", text = LONG_TEXT)
+    fun alertDensity440LongText() = alertChecker.check(
+        case = "density440_edge_long_text",
+        text = LONG_TEXT,
+        maxDifferingPixelsRatio = ICON_EDGE_MAX_DIFFERING_PIXELS_RATIO,
+    )
 
     @Test
     @Config(qualifiers = "+440dpi")

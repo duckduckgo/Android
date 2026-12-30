@@ -44,8 +44,8 @@ internal const val LONG_TEXT = "This panel has a much longer text. It can be use
 internal const val LINK_TEXT = "This panel has a link. Visit the settings to learn more about it."
 internal const val LINK = "the settings"
 
-// The View and Compose vector rasterisers draw the edge of the 16dp icon circle differently: 123 to 175 pixels by up to 0.19. A panel of
-// one or two lines is small enough for them to be up to 0.111% of its pixels on macOS. No pixel of the text is above the max distance.
+// The View and Compose vector rasterisers draw the edge of the 16dp icon circle differently: 123 to 175 pixels by up to 0.19. In a small
+// panel they are up to 0.111% of the pixels on macOS, and Linux CI counts a few more. No pixel of the text is above the max distance.
 internal const val ICON_EDGE_MAX_DIFFERING_PIXELS_RATIO = 0.0015f
 
 /**
