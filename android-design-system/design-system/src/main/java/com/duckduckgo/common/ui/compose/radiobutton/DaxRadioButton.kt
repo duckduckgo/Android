@@ -16,13 +16,12 @@
 
 package com.duckduckgo.common.ui.compose.radiobutton
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +32,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -94,10 +96,7 @@ fun DaxRadioButton(
             this.selected = selected
         }
     }
-    val progress = updateTransition(targetState = selected, label = "DaxRadioButton").animateFloat(
-        transitionSpec = { tween(durationMillis = if (targetState) TO_ON.durationMs else TO_OFF.durationMs, easing = LinearEasing) },
-        label = "selected",
-    ) { isSelected -> if (isSelected) 1f else 0f }
+    val toggle = rememberRadioToggle(selected)
     val touchTarget = if (onClick != null) Modifier.minimumInteractiveComponentSize() else Modifier
     Box(
         modifier = modifier
@@ -106,18 +105,16 @@ fun DaxRadioButton(
             .padding(dimensions.padding)
             .drawRadioButton(
                 dimensions = dimensions,
-                selected = selected,
                 color = color,
-                selectedFraction = { progress.value },
+                frame = { toggle.value.frame() },
             ),
     )
 }
 
 private fun Modifier.drawRadioButton(
     dimensions: DaxRadioButtonDimensions,
-    selected: Boolean,
     color: Color,
-    selectedFraction: () -> Float,
+    frame: () -> RadioFrame,
 ): Modifier =
     this
         .size(dimensions.iconSize)
@@ -126,12 +123,11 @@ private fun Modifier.drawRadioButton(
             val centre = floor(size.width / 2f)
             val pxPerDp = density
             onDrawBehind {
-                val frame = frameAt(selected = selected, selectedFraction = selectedFraction())
                 withTransform({
                     translate(left = centre, top = centre)
                     scale(scaleX = pxPerDp, scaleY = pxPerDp, pivot = Offset.Zero)
                 }) {
-                    drawFrame(frame = frame, color = color)
+                    drawFrame(frame = frame(), color = color)
                 }
             }
         }
@@ -150,14 +146,34 @@ private fun DrawScope.drawFrame(frame: RadioFrame, color: Color) {
     }
 }
 
-private fun frameAt(selected: Boolean, selectedFraction: Float): RadioFrame {
-    if (selectedFraction >= 1f) return RestOn
-    if (selectedFraction <= 0f) return RestOff
-    return if (selected) {
-        TO_ON.frameAt(timeMs = selectedFraction * TO_ON.durationMs)
-    } else {
-        TO_OFF.frameAt(timeMs = (1f - selectedFraction) * TO_OFF.durationMs)
+/** The animation into [selected], from 0 to 1 of its duration. */
+private class RadioToggle(val selected: Boolean, initialProgress: Float) {
+    private val transition = if (selected) TO_ON else TO_OFF
+    private val progress = Animatable(initialProgress)
+
+    suspend fun run() {
+        if (progress.value < 1f) progress.animateTo(targetValue = 1f, animationSpec = tween(transition.durationMs, easing = LinearEasing))
     }
+
+    fun frame(): RadioFrame = when {
+        progress.value < 1f -> transition.frameAt(timeMs = progress.value * transition.durationMs)
+        selected -> RestOn
+        else -> RestOff
+    }
+}
+
+/**
+ * Starts a new [RadioToggle] on every change of [selected]. Like the View radio button, a change that interrupts a running animation plays
+ * the opposite one from its start, where a Compose transition would carry on from the current value and end early.
+ */
+@Composable
+private fun rememberRadioToggle(selected: Boolean): State<RadioToggle> {
+    val toggle = remember { mutableStateOf(RadioToggle(selected = selected, initialProgress = 1f)) }
+    LaunchedEffect(selected) {
+        if (toggle.value.selected != selected) toggle.value = RadioToggle(selected = selected, initialProgress = 0f)
+        toggle.value.run()
+    }
+    return toggle
 }
 
 /**
