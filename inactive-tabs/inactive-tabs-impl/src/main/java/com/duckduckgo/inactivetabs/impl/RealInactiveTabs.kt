@@ -18,6 +18,7 @@ package com.duckduckgo.inactivetabs.impl
 
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.tabs.model.TabRepository
+import com.duckduckgo.app.tabs.model.isAboutBlank
 import com.duckduckgo.browsermode.api.RegularMode
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
@@ -100,8 +101,8 @@ private suspend fun TabRepository.readInactiveTabIds(cutoff: LocalDateTime?): Se
     val tabs = getTabs()
     val selectedAfter = getSelectedTab()?.tabId
     return tabs
-        // A blank tab has nothing to come back to, and New Tab reuses it.
-        .filterNot { it.url.isNullOrBlank() }
+        // A blank tab has nothing to come back to, and New Tab reuses it. An about:blank popup has no url either, but it is a page.
+        .filterNot { it.url.isNullOrBlank() && !it.isAboutBlank }
         .filter { it.tabId != selectedBefore && it.tabId != selectedAfter && it.lastAccessTime?.isBefore(cutoff) == true }
         .mapTo(mutableSetOf()) { it.tabId }
 }

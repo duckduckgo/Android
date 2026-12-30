@@ -1532,6 +1532,13 @@ class TabDataRepositoryTest {
     }
 
     @Test
+    fun whenSelectedTabIsRemovedAndUsualNextTabIsAnOldAboutBlankTabThenActiveTabIsSelected() = runTest {
+        fun aboutBlank(tabId: String) = tab(tabId, OLD).copy(url = "", title = "about:blank")
+
+        assertSelectedAfterRemoval(listOf(aboutBlank("first"), tab("active", NOW), aboutBlank("parent"), aboutBlank("last"))) { "active" }
+    }
+
+    @Test
     fun whenSelectedTabIsRemovedAndNoTabCanBeInactiveThenUsualNextTabIsSelected() = runTest {
         assertSelectedAfterRemoval(tabsWithInactiveUsualNextTabs, FakeInactiveTabsPolicy(cutoff = null)) { it.usualNextTabId }
     }

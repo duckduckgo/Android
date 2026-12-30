@@ -78,6 +78,13 @@ class RealInactiveTabsTest {
     }
 
     @Test
+    fun whenAboutBlankTabIsOldThenItIsInactive() = runTest {
+        val aboutBlank = tab("a", OLD).copy(url = "", title = "about:blank")
+
+        assertEquals(moveAfter21Days("a"), stateOf(aboutBlank, tab("b", now)))
+    }
+
+    @Test
     fun whenSelectedTabIsOldThenOnlyTheOtherOldTabsAreInactive() = runTest {
         val repository = FakeTabRepository(listOf(tab("a", OLD), tab("b", OLD), tab("c", now)), storedSelectedTabId = "a")
 

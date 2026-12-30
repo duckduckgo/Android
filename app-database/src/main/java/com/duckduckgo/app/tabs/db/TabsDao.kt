@@ -20,6 +20,7 @@ import androidx.lifecycle.LiveData
 import androidx.room.*
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabSelectionEntity
+import com.duckduckgo.app.tabs.model.isAboutBlank
 import com.duckduckgo.common.utils.swap
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.SingleIn
@@ -247,7 +248,7 @@ abstract class TabsDao {
     }
 
     private fun TabEntity.isInactive(cutoff: LocalDateTime?): Boolean =
-        cutoff != null && !url.isNullOrBlank() && lastAccessTime?.isBefore(cutoff) == true
+        cutoff != null && (!url.isNullOrBlank() || isAboutBlank) && lastAccessTime?.isBefore(cutoff) == true
 
     @Transaction
     open fun deleteSelectedBlankTabAndSelectTarget(
