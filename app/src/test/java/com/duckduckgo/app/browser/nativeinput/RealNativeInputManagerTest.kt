@@ -111,8 +111,9 @@ class RealNativeInputManagerTest {
     private val edgeToEdgeHandler = EdgeToEdgeHandler()
     private val duckAiChatStore: DuckAiChatStore = mock()
     private var autoFocusWidgetRoot: View? = null
+    private var renderedNewChatHints: View? = null
     private val newChatHintsRenderer = object : NewChatHintsRenderer {
-        override suspend fun create(context: Context, tabId: String): View = View(context)
+        override suspend fun create(context: Context, tabId: String): View = View(context).also { renderedNewChatHints = it }
     }
     private val nativeInputStateBugKillSwitch = FakeFeatureToggleFactory.create(NativeInputStateBugKillSwitch::class.java)
     private val nativeInputRecalculateContentPaddingOnTabSwitchFeature = FakeFeatureToggleFactory.create(
@@ -868,6 +869,28 @@ class RealNativeInputManagerTest {
         showNativeInput()
 
         assertNull(rootView.findViewById<View?>(R.id.inputModeRoot))
+    }
+
+    @Test
+    fun whenDuckAiHintsAreVisibleThenTheyCoverThePageIndependentlyOfTheInput() {
+        givenAutoFocusWidget()
+        requireNotNull(autoFocusWidgetRoot).visibility = View.GONE
+        val hints = requireNotNull(renderedNewChatHints)
+        val page: View = mock()
+
+        assertTrue(testee.hasOverlayOnPage(page))
+
+        hints.alpha = 0f
+        assertFalse(testee.hasOverlayOnPage(page))
+    }
+
+    @Test
+    fun whenDuckAiSettingsHideTheAttachedInputThenItDoesNotCoverThePage() {
+        givenAutoFocusWidget(url = MutableStateFlow("https://duck.ai/chat?settings=open"))
+
+        assertEquals(View.GONE, requireNotNull(autoFocusWidgetRoot).visibility)
+        assertTrue(testee.isNativeInputShown())
+        assertFalse(testee.hasOverlayOnPage(mock()))
     }
 
     @Test

@@ -70,6 +70,25 @@ class FileBasedWebViewPreviewGeneratorTest {
     }
 
     @Test
+    fun whenWebViewIsHiddenThenNoCopy() = runTest {
+        val webView = webView()
+        whenever(webView.isShown).thenReturn(false)
+
+        assertNull(generator.generatePreview(window, webView))
+        assertNull(copiedRegion)
+    }
+
+    @Test
+    fun whenWebViewBelongsToAnotherWindowThenNoCopy() = runTest {
+        val webView = webView()
+        val otherDecor: View = mock()
+        val otherWindow: Window = mock { on { peekDecorView() } doReturn otherDecor }
+
+        assertNull(generator.generatePreview(otherWindow, webView))
+        assertNull(copiedRegion)
+    }
+
+    @Test
     fun whenWebViewHasNoVisiblePixelsThenNoCopy() = runTest {
         val webView = webView()
         doReturn(false).whenever(webView).getGlobalVisibleRect(any())

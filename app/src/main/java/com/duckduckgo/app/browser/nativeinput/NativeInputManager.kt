@@ -19,6 +19,7 @@ package com.duckduckgo.app.browser.nativeinput
 import android.app.Activity
 import android.content.res.Configuration
 import android.graphics.Outline
+import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.transition.ChangeBounds
@@ -152,6 +153,8 @@ interface NativeInputManager {
 
     /** True when the native input widget is currently attached (top or bottom omnibar). */
     fun isNativeInputShown(): Boolean
+
+    fun hasOverlayOnPage(page: View): Boolean
 
     /** True when the widget is shown with the chat tab selected. */
     fun isChatTabSelected(): Boolean
@@ -401,6 +404,23 @@ class RealNativeInputManager @Inject constructor(
         if (!::rootView.isInitialized) return false
         return widgetRoot != null ||
             rootView.findViewById<View?>(R.id.inputModeRoot) != null
+    }
+
+    override fun hasOverlayOnPage(page: View): Boolean {
+        val hints = newChatHintsView
+        if (hints != null && hints.isShown && hints.alpha > 0f) return true
+        if (!isNativeInputShown()) return false
+        if (!omnibarController.isDuckAiMode()) return true
+
+        // The persistent Duck.ai input can sit outside the page's viewport.
+        val input = rootView.findViewById<View>(R.id.inputModeRoot) ?: return true
+        if (!input.isShown) return false
+
+        val pageBounds = Rect()
+        val inputBounds = Rect()
+        return !page.getGlobalVisibleRect(pageBounds) ||
+            !input.getGlobalVisibleRect(inputBounds) ||
+            Rect.intersects(pageBounds, inputBounds)
     }
 
     override fun isChatTabSelected(): Boolean {

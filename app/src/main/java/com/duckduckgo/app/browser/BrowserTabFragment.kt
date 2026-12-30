@@ -3812,21 +3812,9 @@ class BrowserTabFragment :
             viewModel.url != null &&
             browserActivity?.newTabTransitionState?.isRunning?.value != true &&
             !isInputCoveringPage() &&
-            !nativeInputOverlapsPreview(view) &&
+            !nativeInputManager.hasOverlayOnPage(view) &&
             !binding.webViewFullScreenContainer.isVisible &&
             !binding.duckAiContextualFragmentContainer.isVisible
-
-    private fun nativeInputOverlapsPreview(view: WebView): Boolean {
-        if (!nativeInputManager.isNativeInputShown()) return false
-        if (omnibar.viewMode != ViewMode.DuckAI) return true
-        // The persistent Duck.ai input can sit outside the WebView's viewport.
-        val input = binding.rootView.findViewById<View>(R.id.inputModeRoot) ?: return true
-        val pageBounds = Rect()
-        val inputBounds = Rect()
-        return !view.getGlobalVisibleRect(pageBounds) ||
-            !input.getGlobalVisibleRect(inputBounds) ||
-            Rect.intersects(pageBounds, inputBounds)
-    }
 
     private fun openInNewBackgroundTab() {
         viewModel.tabs.removeObservers(this)
