@@ -65,11 +65,14 @@ internal object DaxListItemDefaults {
      * padding. It rounds its text size to whole pixels and takes its line height, in whole pixels, from the platform's sp table, where
      * Compose keeps the line height in proportion to the font size when the font scale is non-linear. The line height is given in em of the
      * rounded font size, half a pixel short, because Compose rounds a line height up to whole pixels and float error would otherwise add one.
+     *
+     * A theme can provide body1 with an em line height, as the onboarding theme does. That has no pixel size, so the style is kept as it is.
      */
     val settingsPrimaryTextStyle: DuckDuckGoTextStyle
         @Composable
         get() {
             val body1 = DuckDuckGoTheme.typography.body1.asTextStyle
+            if (!body1.lineHeight.isSp) return DuckDuckGoTheme.typography.body1
             val density = LocalDensity.current
             val fontSizePx = with(density) { body1.fontSize.toPx().roundToInt() }
             val lineHeightPx = with(density) { body1.lineHeight.toPx().roundToInt() }
