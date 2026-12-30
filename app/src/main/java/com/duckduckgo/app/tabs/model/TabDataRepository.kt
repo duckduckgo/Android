@@ -217,7 +217,8 @@ class TabDataRepository(
         databaseExecutor().scheduleDirect {
             logcat(INFO) { "Trying to add tab, is default? $isDefaultTab, current tabs count: ${tabsDao.tabs().size}" }
 
-            if (isDefaultTab && tabsDao.hasActiveTabs(inactiveCutoff())) {
+            val inactiveCutoff = if (isDefaultTab) inactiveCutoff() else null
+            if (isDefaultTab && tabsDao.hasActiveTabs(inactiveCutoff)) {
                 logcat(INFO) { "Default tab being added but there are already active tabs; will not add this tab" }
                 return@scheduleDirect
             }
@@ -237,18 +238,20 @@ class TabDataRepository(
             }
 
             keepTabBeingLeftActive(tabId)
-            tabsDao.addAndSelectTab(
-                TabEntity(
-                    tabId = tabId,
-                    url = data.value?.url,
-                    title = data.value?.title,
-                    skipHome = skipHome,
-                    viewed = true,
-                    position = position,
-                    sourceTabId = knownSourceTabId,
-                ),
-                updateIfBlankParent = updateIfBlankParent,
+            val newTab = TabEntity(
+                tabId = tabId,
+                url = data.value?.url,
+                title = data.value?.title,
+                skipHome = skipHome,
+                viewed = true,
+                position = position,
+                sourceTabId = knownSourceTabId,
             )
+            if (inactiveCutoff != null) {
+                tabsDao.insertAndSelectTab(newTab)
+            } else {
+                tabsDao.addAndSelectTab(newTab, updateIfBlankParent = updateIfBlankParent)
+            }
             duckAiTabSessionRepository.tryClaimEntryPointSource(tabId, data.value?.url)
         }
     }

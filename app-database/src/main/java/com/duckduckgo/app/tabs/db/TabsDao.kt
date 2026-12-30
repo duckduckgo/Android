@@ -200,11 +200,17 @@ abstract class TabsDao {
                 tab
             }
             deleteBlankTabs()
-            insertTab(newTab)
-            insertTabSelection(TabSelectionEntity(tabId = newTab.tabId))
+            insertAndSelectTab(newTab)
         } catch (e: Exception) {
             logcat { "Error adding and selecting tab: $e" }
         }
+    }
+
+    /** Keeps the other blank tabs, which [addAndSelectTab] deletes. They can be inactive, or closed and waiting for undo. */
+    @Transaction
+    open fun insertAndSelectTab(tab: TabEntity) {
+        insertTab(tab)
+        insertTabSelection(TabSelectionEntity(tabId = tab.tabId))
     }
 
     @Transaction
@@ -231,7 +237,7 @@ abstract class TabsDao {
             insertTabSelection(TabSelectionEntity(tabId = nextTab.tabId))
         } else {
             val position = lastTab()?.let { it.position + 1 } ?: 0
-            addAndSelectTab(TabEntity(tabId = UUID.randomUUID().toString(), position = position))
+            insertAndSelectTab(TabEntity(tabId = UUID.randomUUID().toString(), position = position))
         }
     }
 
