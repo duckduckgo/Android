@@ -1567,6 +1567,85 @@ class TabDataRepositoryTest {
         assertEquals("parent", selectedAfterRemovingUnselectedChild(parentLastAccess = CUTOFF))
     }
 
+    @Test
+    fun whenLastVisibleTabIsClosedAndDefaultTabIsRequestedThenBlankTabOpensAndClosedTabCanBeRestored() = runTest {
+        withTabToRemove(onlyInactiveTabs) { dao ->
+            val testee = inactiveTabsRepository(dao)
+            val inactiveTabs = dao.tabs().filterNot { it.tabId == "removed" }
+            testee.markDeletable(listOf("removed"))
+
+            testee.addDefaultTab()
+
+            val newTab = dao.selectedTab()!!
+            assertNull(newTab.url)
+            assertEquals(inactiveTabs + newTab, dao.tabs())
+
+            testee.undoDeletable(listOf("removed"), moveActiveTabToEnd = true)
+
+            assertEquals(inactiveTabs.map { it.tabId } + "removed" + newTab.tabId, dao.tabs().map { it.tabId })
+            assertEquals(newTab.tabId, dao.selectedTab()?.tabId)
+        }
+    }
+
+    @Test
+    fun whenClosedTabIsPurgedAfterDefaultTabOpenedThenDefaultTabStaysSelectedAndNoOtherIsAdded() = runTest {
+        withTabToRemove(onlyInactiveTabs) { dao ->
+            val testee = inactiveTabsRepository(dao)
+            testee.markDeletable(listOf("removed"))
+            val newTabId = testee.addDefaultTab()
+
+            testee.purgeDeletableTabs()
+
+            assertEquals(newTabId, dao.selectedTab()?.tabId)
+            assertEquals(onlyInactiveTabs.map { it.tabId } + newTabId, dao.tabs().map { it.tabId })
+            assertNull(dao.tab("removed"))
+        }
+    }
+
+    @Test
+    fun whenDefaultTabIsRequestedTwiceThenOnlyOneIsAdded() = runTest {
+        withTabToRemove(onlyInactiveTabs) { dao ->
+            val testee = inactiveTabsRepository(dao)
+            testee.markDeletable(listOf("removed"))
+
+            val newTabId = testee.addDefaultTab()
+            testee.addDefaultTab()
+
+            assertEquals(onlyInactiveTabs.map { it.tabId } + newTabId, dao.tabs().map { it.tabId })
+            assertEquals(newTabId, dao.selectedTab()?.tabId)
+        }
+    }
+
+    @Test
+    fun whenNoTabCanBeInactiveAndOnlyOldTabsAreLeftThenDefaultTabIsNotAdded() = runTest {
+        assertDefaultTabNotAddedWithOnlyOldTabs(FakeInactiveTabsPolicy(cutoff = null))
+    }
+
+    @Test
+    fun whenInFireModeAndOnlyOldTabsAreLeftThenDefaultTabIsNotAddedAndPolicyIsNotAsked() = runTest {
+        val policy: InactiveTabsPolicy = mock()
+
+        assertDefaultTabNotAddedWithOnlyOldTabs(policy, BrowserMode.FIRE)
+
+        verifyNoInteractions(policy)
+    }
+
+    private suspend fun assertDefaultTabNotAddedWithOnlyOldTabs(
+        policy: InactiveTabsPolicy,
+        browserMode: BrowserMode = BrowserMode.REGULAR,
+    ) = withTabToRemove(onlyInactiveTabs) { dao ->
+        val testee = inactiveTabsRepository(dao, policy, browserMode)
+        testee.markDeletable(listOf("removed"))
+        val tabsBefore = dao.tabs()
+
+        testee.addDefaultTab()
+
+        assertEquals(tabsBefore, dao.tabs())
+        assertEquals("removed", dao.selectedTab()?.tabId)
+    }
+
+    private val onlyInactiveTabs = listOf(tab("first", OLD), tab("parent", OLD), tab("last", OLD))
+
     private val tabsWithInactiveUsualNextTabs = listOf(
         tab("first", OLD),
         tab("neverViewed", NOW, viewed = false),

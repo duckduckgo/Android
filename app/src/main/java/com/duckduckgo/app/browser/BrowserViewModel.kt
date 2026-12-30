@@ -216,10 +216,7 @@ class BrowserViewModel @Inject constructor(
 
     val selectedTabFlow: Flow<String> = if (isSelectedTabDebounceRemoved) distinctSelectedTabFlow else lastAccessedTabFlow
 
-    // While the undo message shows after closing every active tab, only inactive tabs are left, and the pager needs a page.
-    val tabsFlow: Flow<List<TabModel>> = combine(tabRepository.flowTabs, inactiveTabs.state) { tabs, state ->
-        tabs.withoutInactive(state).ifEmpty { tabs }
-    }
+    val tabsFlow: Flow<List<TabModel>> = tabRepository.flowTabs.withoutInactive(inactiveTabs)
         .map { tabs -> tabs.map { tab -> TabModel(tab.tabId, tab.url, tab.skipHome, tab.sourceTabId) } }
         .distinctUntilChanged()
 

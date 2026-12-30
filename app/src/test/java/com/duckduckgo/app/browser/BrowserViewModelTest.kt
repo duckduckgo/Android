@@ -1088,7 +1088,7 @@ class BrowserViewModelTest {
     }
 
     @Test
-    fun whenOnlyInactiveTabsAreLeftThenPagerShowsThem() = runTest {
+    fun whenOnlyInactiveTabsAreLeftThenPagerIsEmpty() = runTest {
         inactiveTabs.givenInactive("t1", "t2")
         val emitted = mutableListOf<List<String>>()
         backgroundScope.launch { testee.tabsFlow.map { tabs -> tabs.map { it.tabId } }.toList(emitted) }
@@ -1096,6 +1096,6 @@ class BrowserViewModelTest {
         tabsFlow.emit(listOf(TabEntity(tabId = "t1", position = 0), TabEntity(tabId = "t2", position = 1)))
         runCurrent()
 
-        assertEquals(listOf(listOf("t1", "t2")), emitted)
+        assertEquals(listOf(emptyList<String>()), emitted)
     }
 }

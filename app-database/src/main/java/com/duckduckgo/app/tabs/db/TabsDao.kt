@@ -240,6 +240,12 @@ abstract class TabsDao {
         .filterNot { it.isInactive(inactiveCutoff) }
         .maxWithOrNull(compareBy { tab -> tab.lastAccessTime.takeIf { tab.viewed } })
 
+    @Transaction
+    open fun hasActiveTabs(inactiveCutoff: LocalDateTime?): Boolean {
+        val selectedTabId = selectedTab()?.tabId
+        return tabs().any { it.tabId == selectedTabId || !it.isInactive(inactiveCutoff) }
+    }
+
     private fun TabEntity.isInactive(cutoff: LocalDateTime?): Boolean = cutoff != null && lastAccessTime?.isBefore(cutoff) == true
 
     @Transaction
