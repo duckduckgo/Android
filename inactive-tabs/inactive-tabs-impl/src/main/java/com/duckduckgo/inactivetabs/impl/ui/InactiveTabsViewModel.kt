@@ -100,6 +100,9 @@ class InactiveTabsViewModel @Inject constructor(
     var undoableTabId: String? = null
         private set
 
+    /** Tabs whose close is on its way to the database. */
+    private val closingTabIds = mutableSetOf<String>()
+
     private var leavingResult: Result? = null
 
     /** Once true, the caller owns the closed tabs and their Undo. */
@@ -165,6 +168,8 @@ class InactiveTabsViewModel @Inject constructor(
     /** Returns what to hand back to the caller, or null when there is nothing. */
     fun onLeave(): Result? {
         hasLeft = true
+        // Nobody would offer Undo for these. Undone right away, so that it runs before the caller can delete the closed tabs.
+        if (closingTabIds.isNotEmpty()) viewModelScope.launch { tabRepository.undoDeletable(closingTabIds.toList()) }
         return leavingResult ?: undoableTabId?.let { Result.ClosedTabs(listOf(it)) }
     }
 
@@ -205,11 +210,11 @@ class InactiveTabsViewModel @Inject constructor(
     /** The view can be behind the database, so a tab the user just went back to is left alone. Returns the tabs that were closed. */
     private suspend fun closeInactive(tabIds: List<String>): List<String> {
         val cutoff = inactiveTabsPolicy.inactiveCutoff() ?: return emptyList()
+        if (hasLeft) return emptyList()
+        closingTabIds += tabIds
         val closed = tabRepository.markDeletableIfLastUsedBefore(tabIds, cutoff)
-        if (!hasLeft || closed.isEmpty()) return closed
-        // Nobody would offer Undo for tabs closed after the user left.
-        tabRepository.undoDeletable(closed)
-        return emptyList()
+        closingTabIds -= tabIds.toSet()
+        return if (hasLeft) emptyList() else closed
     }
 
     private fun shownTabIds(): List<String> = _viewState.value?.cards.orEmpty().map { it.card.tabId }

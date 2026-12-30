@@ -44,6 +44,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -67,6 +69,7 @@ class InactiveTabsViewModelTest {
     private val repository = StatefulTabRepository()
     private val inactiveTabs = FakeInactiveTabs()
     private var inactiveCutoff: LocalDateTime? = NOW.minusDays(21)
+    private var beforeCutoff: suspend () -> Unit = {}
     private val duckChat: DuckChat = mock {
         on { isDuckChatUrl(any()) } doAnswer { it.getArgument<Uri>(0).host == "duck.ai" }
     }
@@ -457,15 +460,31 @@ class InactiveTabsViewModelTest {
     }
 
     @Test
-    fun whenTheUserLeavesBeforeCloseTabsIsDoneThenNothingIsClosed() = runTest {
+    fun whenTheUserLeavesBothScreensBeforeCloseTabsIsDoneThenTheTabsStay() = runTest {
         givenTabs(tab("a", 30), tab("b", 40))
         val testee = testee()
-        val read = CompletableDeferred<Unit>()
-        repository.beforeMark = { read.await() }
+        repository.isBusy = true
 
         testee.onCloseTabsClicked()
         assertNull(testee.onLeave())
-        read.complete(Unit)
+        launch { repository.purgeDeletableTabs() }
+        runCurrent()
+        repository.catchUp()
+
+        assertEquals(listOf("a", "b"), repository.allTabIds)
+        assertEquals(emptySet<String>(), repository.deletableTabIds)
+    }
+
+    @Test
+    fun whenTheUserLeavesBeforeTheCutoffIsKnownThenNothingIsClosed() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+        val testee = testee()
+        val cutoffRead = CompletableDeferred<Unit>()
+        beforeCutoff = { cutoffRead.await() }
+
+        testee.onCloseTabsClicked()
+        assertNull(testee.onLeave())
+        cutoffRead.complete(Unit)
 
         assertEquals(emptySet<String>(), repository.deletableTabIds)
     }
@@ -518,16 +537,18 @@ class InactiveTabsViewModelTest {
     }
 
     @Test
-    fun whenTheUserLeavesBeforeACardIsClosedThenTheTabStays() = runTest {
+    fun whenTheUserLeavesBothScreensBeforeACardIsClosedThenTheTabStays() = runTest {
         givenTabs(tab("a", 30), tab("b", 40))
         val testee = testee()
-        val read = CompletableDeferred<Unit>()
-        repository.beforeMark = { read.await() }
+        repository.isBusy = true
 
         testee.onTabCloseClicked("a")
         assertNull(testee.onLeave())
-        read.complete(Unit)
+        launch { repository.purgeDeletableTabs() }
+        runCurrent()
+        repository.catchUp()
 
+        assertEquals(listOf("a", "b"), repository.allTabIds)
         assertEquals(emptySet<String>(), repository.deletableTabIds)
     }
 
@@ -579,7 +600,10 @@ class InactiveTabsViewModelTest {
             tabRepository = repository,
             inactiveTabs = inactiveTabs,
             inactiveTabsPolicy = object : InactiveTabsPolicy {
-                override suspend fun inactiveCutoff() = inactiveCutoff
+                override suspend fun inactiveCutoff(): LocalDateTime? {
+                    beforeCutoff()
+                    return inactiveCutoff
+                }
             },
             tabTitleResolver = RealTabTitleResolver(InstrumentationRegistry.getInstrumentation().targetContext),
             duckChat = duckChat,
@@ -625,18 +649,33 @@ class InactiveTabsViewModelTest {
             if (emitsChanges) flowTabs.value = tabs.filterNot { it.deletable }
         }
 
-        var beforeMark: suspend () -> Unit = {}
+        /** True holds back writes until [catchUp], which runs them in the order they were asked for. */
+        var isBusy = false
+        private val pendingWrites = ArrayDeque<() -> Unit>()
+
+        fun catchUp() {
+            while (pendingWrites.isNotEmpty()) pendingWrites.removeFirst()()
+        }
+
+        private suspend fun <T> write(block: () -> T): T {
+            if (!isBusy) return block()
+            val result = CompletableDeferred<T>()
+            pendingWrites.addLast { result.complete(block()) }
+            return result.await()
+        }
 
         override suspend fun markDeletableIfLastUsedBefore(
             tabIds: List<String>,
             cutoff: LocalDateTime,
         ): List<String> {
-            beforeMark()
             val selectedTabId = selections.lastOrNull()?.tabId
-            return tabs
-                .filter { it.tabId in tabIds && it.tabId != selectedTabId && !it.deletable && it.lastAccessTime?.isBefore(cutoff) == true }
-                .map { it.tabId }
-                .also { markDeletable(it) }
+            return write {
+                val closed = tabs
+                    .filter { it.tabId in tabIds && it.tabId != selectedTabId && !it.deletable && it.lastAccessTime?.isBefore(cutoff) == true }
+                    .map { it.tabId }
+                update(closed) { it.copy(deletable = true) }
+                closed
+            }
         }
 
         override suspend fun getSelectedTab() = selections.lastOrNull()
@@ -664,11 +703,15 @@ class InactiveTabsViewModelTest {
         override suspend fun undoDeletable(
             tabIds: List<String>,
             moveActiveTabToEnd: Boolean,
-        ) = update(tabIds) { it.copy(deletable = false) }
+        ) {
+            write { update(tabIds) { it.copy(deletable = false) } }
+        }
 
         override suspend fun deleteTabs(tabIds: List<String>) = setTabs(tabs.filterNot { it.tabId in tabIds })
 
-        override suspend fun purgeDeletableTabs() = setTabs(tabs.filterNot { it.deletable })
+        override suspend fun purgeDeletableTabs() {
+            write { setTabs(tabs.filterNot { it.deletable }) }
+        }
 
         private fun update(
             tabIds: List<String>,
