@@ -1306,6 +1306,9 @@ open class BrowserActivity : DuckDuckGoActivity() {
             viewModel.tabs.observe(this) {
                 clearStaleTabs(it)
                 removeOldTabs()
+            }
+
+            viewModel.activeTabs.observe(this) {
                 lifecycleScope.launch { viewModel.onTabsUpdated(it) }
             }
         }
@@ -1315,6 +1318,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
         if (!swipingTabsFeature.isEnabled) {
             viewModel.selectedTab.removeObservers(this)
             viewModel.tabs.removeObservers(this)
+            viewModel.activeTabs.removeObservers(this)
         }
     }
 

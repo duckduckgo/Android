@@ -20,6 +20,7 @@ import android.content.Intent
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.asLiveData
 import androidx.lifecycle.viewModelScope
 import com.duckduckgo.app.browser.BrowserViewModel.Command.DismissSetAsDefaultBrowserDialog
 import com.duckduckgo.app.browser.BrowserViewModel.Command.DoNotAskAgainSetAsDefaultBrowserDialog
@@ -216,7 +217,11 @@ class BrowserViewModel @Inject constructor(
 
     val selectedTabFlow: Flow<String> = if (isSelectedTabDebounceRemoved) distinctSelectedTabFlow else lastAccessedTabFlow
 
-    val tabsFlow: Flow<List<TabModel>> = tabRepository.flowTabs.withoutInactive(inactiveTabs)
+    private val activeTabsFlow: Flow<List<TabEntity>> = tabRepository.flowTabs.withoutInactive(inactiveTabs)
+
+    val activeTabs: LiveData<List<TabEntity>> = activeTabsFlow.asLiveData()
+
+    val tabsFlow: Flow<List<TabModel>> = activeTabsFlow
         .map { tabs -> tabs.map { tab -> TabModel(tab.tabId, tab.url, tab.skipHome, tab.sourceTabId) } }
         .distinctUntilChanged()
 

@@ -1098,4 +1098,20 @@ class BrowserViewModelTest {
 
         assertEquals(listOf(emptyList<String>()), emitted)
     }
+
+    @Test
+    fun whenOnlyInactiveTabsAreLeftWithoutSwipingThenDefaultTabIsAdded() = runTest {
+        // Same wiring as BrowserActivity when swiping is off.
+        testee.activeTabs.observeForever { launch { testee.onTabsUpdated(it) } }
+        tabsFlow.emit(listOf(TabEntity(tabId = "t1", position = 0), TabEntity(tabId = "t2", position = 1)))
+        runCurrent()
+        inactiveTabs.givenInactive("t1")
+        runCurrent()
+        verify(mockTabRepository, never()).addDefaultTab()
+
+        inactiveTabs.givenInactive("t1", "t2")
+        runCurrent()
+
+        verify(mockTabRepository).addDefaultTab()
+    }
 }
