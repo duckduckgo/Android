@@ -13130,7 +13130,7 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenProcessJsCallbackMessageForDuckChatThenEmitOnDuckChatJsResponseFlow() =
+    fun whenProcessJsCallbackMessageForDuckChatThenEmitResponse() =
         runTest {
             whenever(mockEnabledToggle.isEnabled()).thenReturn(true)
             val jsCallbackData = JsCallbackData(JSONObject(), "", "", "")
@@ -13167,9 +13167,7 @@ class BrowserTabViewModelTest {
                 anyOrNull(),
                 eq(true),
             )
-            // Not the single-slot command LiveData: a DuckChat reply can be held open for minutes
-            // (the edit screen) while the fragment is stopped, so it goes on its own buffered channel.
-            testee.duckChatJsResponseFlow.test {
+            testee.contentScopeJsResponseFlow.test {
                 assertEquals(jsCallbackData, awaitItem())
                 cancelAndIgnoreRemainingEvents()
             }
@@ -13241,7 +13239,7 @@ class BrowserTabViewModelTest {
                 anyOrNull(),
                 eq(true),
             )
-            testee.duckChatJsResponseFlow.test {
+            testee.contentScopeJsResponseFlow.test {
                 expectNoEvents()
                 cancelAndIgnoreRemainingEvents()
             }
@@ -13813,27 +13811,27 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenProcessJsCallbackMessageForSubscriptionsThenSendCommand() =
+    fun whenProcessJsCallbackMessageForSubscriptionsThenEmitResponse() =
         runTest {
-            val jsCallbackData = JsCallbackData(JSONObject(), "", "", "")
-            whenever(
-                mockSubscriptionsJSHelper.processJsCallbackMessage(
-                    anyString(),
-                    anyString(),
-                    anyOrNull(),
-                    anyOrNull(),
-                    anyOrNull(),
-                ),
+            val response = JsCallbackData(
+                params = JSONObject().put("platform", "android"),
+                featureName = SUBSCRIPTIONS_FEATURE_NAME,
+                method = "handshake",
+                id = "id",
             )
-                .thenReturn(jsCallbackData)
+            whenever(mockSubscriptionsJSHelper.processJsCallbackMessage(SUBSCRIPTIONS_FEATURE_NAME, "handshake", "id", null, null))
+                .thenReturn(response)
             testee.processJsCallbackMessage(
                 featureName = SUBSCRIPTIONS_FEATURE_NAME,
-                method = "method",
+                method = "handshake",
                 id = "id",
                 data = null,
             ) { "someUrl" }
-            verify(mockSubscriptionsJSHelper).processJsCallbackMessage(SUBSCRIPTIONS_FEATURE_NAME, "method", "id", null, null)
-            assertCommandIssued<Command.SendResponseToJs>()
+            testee.contentScopeJsResponseFlow.test {
+                assertEquals(response, awaitItem())
+                expectNoEvents()
+            }
+            assertCommandNotIssued<Command.SendResponseToJs>()
         }
 
     @Test
@@ -13851,7 +13849,7 @@ class BrowserTabViewModelTest {
         testee.command.observe(viewLifecycleOwner, mockCommandObserver)
 
         try {
-            testee.duckChatJsResponseFlow.test {
+            testee.contentScopeJsResponseFlow.test {
                 testee.processJsCallbackMessage(SUBSCRIPTIONS_FEATURE_NAME, "handshake", "first", null) { "someUrl" }
                 testee.processJsCallbackMessage(SUBSCRIPTIONS_FEATURE_NAME, "handshake", "second", null) { "someUrl" }
                 testScheduler.runCurrent()
@@ -13873,29 +13871,20 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenProcessJsCallbackMessageForSubscriptionsAndResponseIsNullThenDoNotSendCommand() =
+    fun whenProcessJsCallbackMessageForSubscriptionsAndResponseIsNullThenNoResponseEmitted() =
         runTest {
-            whenever(
-                mockDuckChatJSHelper.processJsCallbackMessage(
-                    anyString(),
-                    anyString(),
-                    anyOrNull(),
-                    anyOrNull(),
-                    any(),
-                    any(),
-                    any(),
-                    any(),
-                    anyOrNull(),
-                    eq(true),
-                ),
-            ).thenReturn(null)
+            val method = "openSubscriptionPurchase"
+            whenever(mockSubscriptionsJSHelper.processJsCallbackMessage(SUBSCRIPTIONS_FEATURE_NAME, method, "id", null, null)).thenReturn(null)
             testee.processJsCallbackMessage(
                 featureName = SUBSCRIPTIONS_FEATURE_NAME,
-                method = "method",
+                method = method,
                 id = "id",
                 data = null,
             ) { "someUrl" }
-            verify(mockSubscriptionsJSHelper).processJsCallbackMessage(SUBSCRIPTIONS_FEATURE_NAME, "method", "id", null, null)
+            verify(mockSubscriptionsJSHelper).processJsCallbackMessage(SUBSCRIPTIONS_FEATURE_NAME, method, "id", null, null)
+            testee.contentScopeJsResponseFlow.test {
+                expectNoEvents()
+            }
             assertCommandNotIssued<Command.SendResponseToJs>()
         }
 
