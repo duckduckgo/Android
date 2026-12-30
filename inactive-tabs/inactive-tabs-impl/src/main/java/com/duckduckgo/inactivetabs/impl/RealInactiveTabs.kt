@@ -93,7 +93,7 @@ class RealInactiveTabs @Inject constructor(
             .map { now -> tabRepository.readInactiveTabIds(threshold.cutoff(now)) }
 }
 
-internal suspend fun TabRepository.readInactiveTabIds(cutoff: LocalDateTime?): Set<String> {
+private suspend fun TabRepository.readInactiveTabIds(cutoff: LocalDateTime?): Set<String> {
     if (cutoff == null) return emptySet()
     // The selection can move while the tabs are read, so a tab selected before or after the read doesn't count as inactive.
     val selectedBefore = getSelectedTab()?.tabId

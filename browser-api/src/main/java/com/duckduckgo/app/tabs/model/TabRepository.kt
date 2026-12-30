@@ -22,6 +22,7 @@ import com.duckduckgo.app.global.model.Site
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
+import java.time.LocalDateTime
 
 interface TabRepository {
 
@@ -85,6 +86,14 @@ interface TabRepository {
     suspend fun markDeletable(tab: TabEntity)
 
     suspend fun markDeletable(tabIds: List<String>)
+
+    /**
+     * Marks those of [tabIds] as deletable that were last used before [cutoff], except the selected tab
+     * and tabs with no known last access.
+     *
+     * @return the ids of the tabs it marked
+     */
+    suspend fun markDeletableIfLastUsedBefore(tabIds: List<String>, cutoff: LocalDateTime): List<String>
 
     suspend fun undoDeletable(tab: TabEntity)
 

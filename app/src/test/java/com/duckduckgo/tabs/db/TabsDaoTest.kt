@@ -532,6 +532,21 @@ class TabsDaoTest {
     }
 
     @Test
+    fun whenMarkingTabsLastUsedBeforeCutoffThenOnlyThoseAreMarkedAndReturned() {
+        val cutoff = LocalDateTime.of(2026, 6, 9, 12, 0)
+        val old = cutoff.minusSeconds(1)
+        listOf("OLD" to old, "SELECTED" to old, "USED" to cutoff, "UNKNOWN" to null, "WAITING" to old, "NOT_ASKED" to old)
+            .forEachIndexed { index, (tabId, lastAccess) -> testee.insertTab(TabEntity(tabId, position = index, lastAccessTime = lastAccess)) }
+        testee.insertTabSelection(TabSelectionEntity(tabId = "SELECTED"))
+        testee.markTabsAsDeletable(listOf("WAITING"))
+
+        val marked = testee.markTabsAsDeletableIfLastUsedBefore(listOf("OLD", "SELECTED", "USED", "UNKNOWN", "WAITING", "GONE"), cutoff)
+
+        assertEquals(listOf("OLD"), marked)
+        assertEquals(setOf("OLD", "WAITING"), testee.getDeletableTabIds().toSet())
+    }
+
+    @Test
     fun whenUndoDeletableTabsThenModifyOnlyDeletableColumn() {
         val tab1 = TabEntity(tabId = "TAB_ID1", url = "www.duckduckgo.com", position = 0, deletable = true)
         val tab2 = TabEntity(tabId = "TAB_ID2", url = "www.duckduckgo.com", position = 1, deletable = true)

@@ -36,7 +36,6 @@ import com.duckduckgo.duckchat.api.DuckChatEntryPoint
 import com.duckduckgo.inactivetabs.api.InactiveTabs
 import com.duckduckgo.inactivetabs.api.InactiveTabsPolicy
 import com.duckduckgo.inactivetabs.api.InactiveTabsState
-import com.duckduckgo.inactivetabs.impl.readInactiveTabIds
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -142,12 +141,7 @@ class InactiveTabsViewModel @Inject constructor(
 
     fun onCloseTabsClicked() {
         leaveWith {
-            // InactiveTabs.state can be behind the database, and closing a tab the user just went back to would lose it.
-            val inactiveTabIds = tabRepository.readInactiveTabIds(inactiveTabsPolicy.inactiveCutoff())
-            val tabIds = shownTabIds().filter { it in inactiveTabIds }.ifEmpty { return@leaveWith null }
-            // Nobody would offer Undo for tabs closed after the user left.
-            if (hasLeft) return@leaveWith null
-            tabRepository.markDeletable(tabIds)
+            val tabIds = closeInactive(shownTabIds()).ifEmpty { return@leaveWith null }
             Result.ClosedTabs(tabIds)
         }
     }
@@ -157,13 +151,12 @@ class InactiveTabsViewModel @Inject constructor(
         val isLastTab = closedTabIds.containsAll(shownTabIds())
         if (isLastTab) {
             leaveWith {
-                markDeletable(tabId)
-                Result.ClosedTabs(listOf(tabId))
+                if (closeInactive(tabId)) Result.ClosedTabs(listOf(tabId)) else null
             }
         } else {
-            undoableTabId = tabId
             viewModelScope.launch {
-                markDeletable(tabId)
+                if (!closeInactive(tabId)) return@launch
+                undoableTabId = tabId
                 _commands.send(Command.ShowUndoCloseTab(tabId))
             }
         }
@@ -203,8 +196,21 @@ class InactiveTabsViewModel @Inject constructor(
         }
     }
 
-    // Marking a single TabEntity would delete every other tab that is waiting on Undo. Marking a list doesn't.
-    private suspend fun markDeletable(tabId: String) = tabRepository.markDeletable(listOf(tabId))
+    private suspend fun closeInactive(tabId: String): Boolean {
+        val isClosed = closeInactive(listOf(tabId)).isNotEmpty()
+        if (!isClosed) closedTabIds.remove(tabId)
+        return isClosed
+    }
+
+    /** The view can be behind the database, so a tab the user just went back to is left alone. Returns the tabs that were closed. */
+    private suspend fun closeInactive(tabIds: List<String>): List<String> {
+        val cutoff = inactiveTabsPolicy.inactiveCutoff() ?: return emptyList()
+        val closed = tabRepository.markDeletableIfLastUsedBefore(tabIds, cutoff)
+        if (!hasLeft || closed.isEmpty()) return closed
+        // Nobody would offer Undo for tabs closed after the user left.
+        tabRepository.undoDeletable(closed)
+        return emptyList()
+    }
 
     private fun shownTabIds(): List<String> = _viewState.value?.cards.orEmpty().map { it.card.tabId }
 

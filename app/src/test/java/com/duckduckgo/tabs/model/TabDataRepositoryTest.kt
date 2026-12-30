@@ -1402,6 +1402,22 @@ class TabDataRepositoryTest {
     }
 
     @Test
+    fun whenTabIsOpenedJustBeforeUnusedTabsAreMarkedThenItIsNotMarked() = runTest {
+        withCurrentAndOtherTab(currentLastAccess = NOW) { dao ->
+            dao.insertTab(TabEntity(tabId = "third", url = "https://third.com", position = 2, lastAccessTime = OLD))
+            dao.insertTab(TabEntity(tabId = "fourth", url = "https://fourth.com", position = 3, lastAccessTime = OLD))
+            val testee = inactiveTabsRepository(dao)
+
+            testee.select("other")
+            testee.updateTabLastAccess("third")
+            val marked = testee.markDeletableIfLastUsedBefore(listOf("other", "third", "fourth"), CUTOFF)
+
+            assertEquals(listOf("fourth"), marked)
+            assertEquals(listOf("fourth"), dao.getDeletableTabIds())
+        }
+    }
+
+    @Test
     fun whenNoTabCanBeInactiveThenTabBeingLeftIsNotChanged() = runTest {
         assertEquals(OLD, lastAccessAfterLeaving(OLD, cutoff = null) { select("other") })
         assertEquals(OLD, lastAccessAfterLeaving(OLD, cutoff = null) { add("https://new.com") })

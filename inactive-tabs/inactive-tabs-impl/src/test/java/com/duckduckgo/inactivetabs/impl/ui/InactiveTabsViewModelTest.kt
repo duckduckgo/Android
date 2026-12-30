@@ -457,11 +457,11 @@ class InactiveTabsViewModelTest {
     }
 
     @Test
-    fun whenTheUserLeavesBeforeCloseTabsHasReadTheTabsThenNothingIsClosed() = runTest {
+    fun whenTheUserLeavesBeforeCloseTabsIsDoneThenNothingIsClosed() = runTest {
         givenTabs(tab("a", 30), tab("b", 40))
         val testee = testee()
         val read = CompletableDeferred<Unit>()
-        repository.beforeGetTabs = { read.await() }
+        repository.beforeMark = { read.await() }
 
         testee.onCloseTabsClicked()
         assertNull(testee.onLeave())
@@ -482,6 +482,53 @@ class InactiveTabsViewModelTest {
         read.complete(Unit)
 
         assertEquals(emptyList<TabEntity>(), repository.selections)
+    }
+
+    @Test
+    fun whenTabWasUsedAgainButTheShownTabsAreBehindThenItsCloseButtonDoesNothing() = runTest {
+        givenTabs(tab("a", 30), tab("usedAgain", 40))
+        val testee = testee()
+        repository.emitsChanges = false
+        repository.updateTabLastAccess("usedAgain")
+
+        testee.commands.test {
+            testee.onTabCloseClicked("usedAgain")
+            expectNoEvents()
+        }
+        assertEquals(emptySet<String>(), repository.deletableTabIds)
+        assertNull(testee.onLeave())
+    }
+
+    @Test
+    fun whenTheLastShownTabWasUsedAgainThenItsCloseButtonDoesNothingAndTheViewStillWorks() = runTest {
+        givenTabs(tab("usedAgain", 40))
+        val testee = testee()
+        repository.emitsChanges = false
+        repository.updateTabLastAccess("usedAgain")
+
+        testee.commands.test {
+            testee.onTabCloseClicked("usedAgain")
+            expectNoEvents()
+            assertEquals(emptySet<String>(), repository.deletableTabIds)
+
+            testee.onTabSelected("usedAgain")
+            assertEquals(Command.Close, awaitItem())
+            assertEquals(Result.OpenedTab("usedAgain"), testee.onLeave())
+        }
+    }
+
+    @Test
+    fun whenTheUserLeavesBeforeACardIsClosedThenTheTabStays() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+        val testee = testee()
+        val read = CompletableDeferred<Unit>()
+        repository.beforeMark = { read.await() }
+
+        testee.onTabCloseClicked("a")
+        assertNull(testee.onLeave())
+        read.complete(Unit)
+
+        assertEquals(emptySet<String>(), repository.deletableTabIds)
     }
 
     @Test
@@ -578,11 +625,18 @@ class InactiveTabsViewModelTest {
             if (emitsChanges) flowTabs.value = tabs.filterNot { it.deletable }
         }
 
-        var beforeGetTabs: suspend () -> Unit = {}
+        var beforeMark: suspend () -> Unit = {}
 
-        override suspend fun getTabs(): List<TabEntity> {
-            beforeGetTabs()
-            return tabs.filterNot { it.deletable }
+        override suspend fun markDeletableIfLastUsedBefore(
+            tabIds: List<String>,
+            cutoff: LocalDateTime,
+        ): List<String> {
+            beforeMark()
+            val selectedTabId = selections.lastOrNull()?.tabId
+            return tabs
+                .filter { it.tabId in tabIds && it.tabId != selectedTabId && !it.deletable && it.lastAccessTime?.isBefore(cutoff) == true }
+                .map { it.tabId }
+                .also { markDeletable(it) }
         }
 
         override suspend fun getSelectedTab() = selections.lastOrNull()
