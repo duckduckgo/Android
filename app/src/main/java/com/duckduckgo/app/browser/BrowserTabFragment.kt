@@ -86,6 +86,7 @@ import androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY
 import androidx.core.text.toSpannable
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnAttach
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
@@ -96,9 +97,7 @@ import androidx.fragment.app.commitNow
 import androidx.fragment.app.setFragmentResultListener
 import androidx.fragment.app.transaction
 import androidx.fragment.app.viewModels
-import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.asFlow
@@ -416,6 +415,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.snackbar.BaseTransientBottomBar
 import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -896,6 +896,9 @@ class BrowserTabFragment :
     // Optimization to prevent against excessive work generating WebView previews; an existing job will be cancelled if a new one is launched
     private var bitmapGeneratorJob: Job? = null
     private var tabSwitcherPreviewSaveJob: Job? = null
+    private var tabPreviewFrame: TabPreviewFrame? = null
+
+    private class TabPreviewFrame(var rendered: Boolean = false)
 
     private val browserActivity
         get() = activity as? BrowserActivity
@@ -1367,20 +1370,6 @@ class BrowserTabFragment :
             viewModel.onViewRecreated()
         }
 
-        lifecycle.addObserver(
-            @SuppressLint("NoLifecycleObserver") // we don't observe app lifecycle
-            object : DefaultLifecycleObserver {
-                override fun onStop(owner: LifecycleOwner) {
-                    if (isVisible && !isTabSwitcherOpen) {
-                        if (viewModel.browserViewState.value?.maliciousSiteBlocked != true) {
-                            updateOrDeleteWebViewPreview()
-                        }
-                    }
-                    isTabSwitcherOpen = false
-                }
-            },
-        )
-
         childFragmentManager.findFragmentByTag(ADD_SAVED_SITE_FRAGMENT_TAG)?.let { dialog ->
             (dialog as EditSavedSiteDialogFragment).listener = viewModel
             dialog.deleteBookmarkListener = viewModel
@@ -1467,12 +1456,16 @@ class BrowserTabFragment :
         val url = viewModel.url
         logcat { "Updating or deleting WebView preview for $url" }
         if (url == null) {
+            bitmapGeneratorJob?.cancel()
             tabSwitcherPreviewSaveJob?.cancel()
             viewModel.deleteTabPreview(tabId)
         } else {
             generateWebViewPreviewImage()
         }
     }
+
+    private fun canUpdateTabPreviewOnExit(): Boolean =
+        isVisible && !isTabSwitcherOpen && viewModel.browserViewState.value?.maliciousSiteBlocked != true
 
     @SuppressLint("ClickableViewAccessibility")
     private fun disableSwipingOutsideTheOmnibar() {
@@ -2256,9 +2249,14 @@ class BrowserTabFragment :
         }
 
         resumeWebView()
+        trackTabPreviewFrame()
     }
 
     override fun onPause() {
+        // The window can lose its last rendered frame before onStop.
+        if (bitmapGeneratorJob?.isActive != true && canUpdateTabPreviewOnExit() && viewModel.url != null && !isPdfVisible()) {
+            generateWebViewPreviewImage()
+        }
         // With swiping tabs, a tab is paused when another one shows.
         if (tabSwitcherLaunchJob?.isActive == true) {
             tabSwitcherLaunchJob?.cancel()
@@ -2276,6 +2274,10 @@ class BrowserTabFragment :
     }
 
     override fun onStop() {
+        if (canUpdateTabPreviewOnExit() && (viewModel.url == null || isPdfVisible())) {
+            updateOrDeleteWebViewPreview()
+        }
+        isTabSwitcherOpen = false
         hideNativeInputLeftForTabSwitcher()
         viewModel.onViewStopped()
         webViewClient.onTabBackgrounded()
@@ -2284,6 +2286,7 @@ class BrowserTabFragment :
     }
 
     override fun onDestroyView() {
+        tabPreviewFrame = null
         binding.swipeRefreshContainer.removeCanChildScrollUpCallback()
         binding.autoCompleteSuggestionsList.removeOnScrollListener(autoCompleteKeyboardDismissScrollListener)
         webView?.removeEnableSwipeRefreshCallback()
@@ -2321,6 +2324,18 @@ class BrowserTabFragment :
     }
 
     private fun configureObservers() {
+        browserActivity?.newTabTransitionState?.isRunning?.let { transitionRunning ->
+            viewLifecycleOwner.lifecycleScope.launch {
+                transitionRunning.collect { running ->
+                    if (running) {
+                        tabPreviewFrame = null
+                    } else if (isResumed && !isHidden) {
+                        trackTabPreviewFrame()
+                    }
+                }
+            }
+        }
+
         viewModel.autoCompleteViewState.observe(
             viewLifecycleOwner,
             Observer {
@@ -2526,6 +2541,7 @@ class BrowserTabFragment :
     }
 
     private fun showBrowser() {
+        val wasWebViewShown = webView?.isShown == true
         newBrowserTab.newTabLayout.gone()
         newBrowserTab.newTabRootLayout.gone()
         binding.browserLayout.show()
@@ -2538,6 +2554,7 @@ class BrowserTabFragment :
         hidePdf()
         omnibar.setViewMode(ViewMode.Browser(viewModel.url))
         browserNavigationBarIntegration.configureBrowserViewMode()
+        if (!wasWebViewShown) trackTabPreviewFrame()
     }
 
     private fun showPdfDownloadTooltip() {
@@ -2692,6 +2709,7 @@ class BrowserTabFragment :
         maliciousWarningView.bind(feed) { action ->
             viewModel.onMaliciousSiteUserAction(action, siteUrl, feed, isActiveCustomTab())
         }
+        bitmapGeneratorJob?.cancel()
         tabSwitcherPreviewSaveJob?.cancel()
         viewModel.deleteTabPreview(tabId)
         lifecycleScope.launch(dispatchers.main()) {
@@ -3711,6 +3729,35 @@ class BrowserTabFragment :
         snackbar.show()
     }
 
+    private fun trackTabPreviewFrame() {
+        val root = view ?: return
+        val frame = TabPreviewFrame()
+        tabPreviewFrame = frame
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && root.isHardwareAccelerated) {
+            root.doOnPreDraw { root.viewTreeObserver.registerFrameCommitCallback { frame.rendered = true } }
+        } else {
+            root.doOnAttach {
+                val observer = root.viewTreeObserver
+                observer.addOnDrawListener(
+                    object : ViewTreeObserver.OnDrawListener {
+                        private var posted = false
+
+                        override fun onDraw() {
+                            if (posted) return
+                            posted = true
+                            // Pre-draw can be cancelled. Run after a traversal that did draw.
+                            root.post {
+                                if (observer.isAlive) observer.removeOnDrawListener(this)
+                                frame.rendered = true
+                            }
+                        }
+                    },
+                )
+            }
+        }
+        root.invalidate()
+    }
+
     private fun generateWebViewPreviewImage() {
         val viewToCapture: android.view.View? = if (isPdfVisible()) {
             binding.pdfViewerContainer
@@ -3719,16 +3766,25 @@ class BrowserTabFragment :
         }
 
         viewToCapture?.let { view ->
+            val frame = if (view is WebView) {
+                if (!canSaveWebViewPreview(view)) return
+                tabPreviewFrame
+            } else {
+                null
+            }
             // if there's an existing job for generating a preview, cancel that in favor of the new request
             bitmapGeneratorJob?.cancel()
             tabSwitcherPreviewSaveJob?.cancel()
 
             bitmapGeneratorJob =
-                launch {
+                viewLifecycleOwner.lifecycleScope.launch {
                     logcat { "Generating preview (pdf=${isPdfVisible()})" }
                     try {
-                        val preview = if (view is android.webkit.WebView) {
-                            previewGenerator.generatePreview(view)
+                        val preview = if (view is WebView) {
+                            val window = activity?.window ?: return@launch
+                            previewGenerator.generatePreview(window, view)?.takeIf {
+                                frame === tabPreviewFrame && canSaveWebViewPreview(view)
+                            }
                         } else {
                             pdfPreviewGenerator.generatePreview(view)
                         }
@@ -3739,11 +3795,37 @@ class BrowserTabFragment :
                         val fileName = previewPersister.save(preview, tabId)
                         viewModel.updateTabPreview(tabId, fileName)
                         logcat { "Saved and updated tab preview" }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         logcat { "Failed to generate preview: ${e.asLog()}" }
                     }
                 }
         }
+    }
+
+    private fun canSaveWebViewPreview(view: WebView): Boolean =
+        tabPreviewFrame?.rendered == true &&
+            webView === view &&
+            view.isShown &&
+            (isActiveCustomTab() || viewModel.isTabInForeground()) &&
+            viewModel.url != null &&
+            browserActivity?.newTabTransitionState?.isRunning?.value != true &&
+            !isInputCoveringPage() &&
+            !nativeInputOverlapsPreview(view) &&
+            !binding.webViewFullScreenContainer.isVisible &&
+            !binding.duckAiContextualFragmentContainer.isVisible
+
+    private fun nativeInputOverlapsPreview(view: WebView): Boolean {
+        if (!nativeInputManager.isNativeInputShown()) return false
+        if (omnibar.viewMode != ViewMode.DuckAI) return true
+        // The persistent Duck.ai input can sit outside the WebView's viewport.
+        val input = binding.rootView.findViewById<View>(R.id.inputModeRoot) ?: return true
+        val pageBounds = Rect()
+        val inputBounds = Rect()
+        return !view.getGlobalVisibleRect(pageBounds) ||
+            !input.getGlobalVisibleRect(inputBounds) ||
+            Rect.intersects(pageBounds, inputBounds)
     }
 
     private fun openInNewBackgroundTab() {
@@ -5550,6 +5632,7 @@ class BrowserTabFragment :
 
     private fun onTabHidden() {
         if (!isAdded) return
+        tabPreviewFrame = null
         removeContextualSheetIfWaitingForHide()
         if (view != null) swipeUpNewChatIndicatorIfInflated?.reset()
         nativeInputManager.onTabVisibilityChanged(false)
@@ -5570,6 +5653,7 @@ class BrowserTabFragment :
         omnibar.setExpanded(true)
         launchDownloadMessagesJob()
         viewModel.onViewVisible(reportLandingFocus = false)
+        trackTabPreviewFrame()
     }
 
     private fun launchDownloadMessagesJob() {
@@ -6977,6 +7061,7 @@ class BrowserTabFragment :
             binding.webViewFullScreenContainer.gone()
             (activity as? DuckDuckGoActivity)?.toggleFullScreen()
             binding.focusDummy.requestFocus()
+            trackTabPreviewFrame()
         }
     }
 
@@ -7065,6 +7150,10 @@ class BrowserTabFragment :
         webView?.loadUrl("${webView?.url.orEmpty()}$roomParameters")
     }
 
+    fun onTabSwipeStarted() {
+        if (isVisible && !isPdfVisible()) generateWebViewPreviewImage()
+    }
+
     fun onTabSwipedAway() {
         // Dismiss browser UTI when leaving the tab so the omnibar is restored and we don't leave a
         // half-hidden address field / leftover nav chrome for the next visit. Skip Duck.ai: the
@@ -7073,6 +7162,7 @@ class BrowserTabFragment :
             nativeInputManager.hideNativeInput(animate = false)
         }
         viewModel.onTabSwipedAway()
+        if (isPdfVisible()) generateWebViewPreviewImage()
     }
 
     fun launchTabSwitcherAfterTabsUndeleted() {

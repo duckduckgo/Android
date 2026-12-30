@@ -6529,7 +6529,6 @@ class BrowserTabViewModel @Inject constructor(
 
     fun onTabSwipedAway() {
         onboardingCompletionPromoPending = false
-        command.value = GenerateWebViewPreviewImage
     }
 
     fun onLinkTextCopied(wasNotificationShown: Boolean) {
