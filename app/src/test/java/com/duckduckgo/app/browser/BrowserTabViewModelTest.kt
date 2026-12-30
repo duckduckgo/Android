@@ -38,6 +38,9 @@ import androidx.arch.core.executor.ArchTaskExecutor
 import androidx.arch.core.executor.TaskExecutor
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.Observer
@@ -401,6 +404,7 @@ import com.duckduckgo.subscriptions.api.SubscriptionsJSHelper
 import com.duckduckgo.sync.api.favicons.FaviconsFetchingPrompt
 import com.duckduckgo.sync.api.setup.SyncUrlIdentifier
 import com.duckduckgo.voice.api.VoiceSearchAvailabilityPixelLogger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -13831,6 +13835,42 @@ class BrowserTabViewModelTest {
             verify(mockSubscriptionsJSHelper).processJsCallbackMessage(SUBSCRIPTIONS_FEATURE_NAME, "method", "id", null, null)
             assertCommandIssued<Command.SendResponseToJs>()
         }
+
+    @Test
+    fun whenSubscriptionHandshakeRepliesBecomeReadyWhileViewStoppedThenDeliverBothInOrder() = runTest {
+        val firstReply = CompletableDeferred<JsCallbackData>()
+        val secondReply = CompletableDeferred<JsCallbackData>()
+        whenever(mockSubscriptionsJSHelper.processJsCallbackMessage(SUBSCRIPTIONS_FEATURE_NAME, "handshake", "first", null, null))
+            .doSuspendableAnswer { firstReply.await() }
+        whenever(mockSubscriptionsJSHelper.processJsCallbackMessage(SUBSCRIPTIONS_FEATURE_NAME, "handshake", "second", null, null))
+            .doSuspendableAnswer { secondReply.await() }
+        val viewLifecycleOwner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this).apply { currentState = Lifecycle.State.STARTED }
+        }
+        testee.command.removeObserver(mockCommandObserver)
+        testee.command.observe(viewLifecycleOwner, mockCommandObserver)
+
+        try {
+            testee.duckChatJsResponseFlow.test {
+                testee.processJsCallbackMessage(SUBSCRIPTIONS_FEATURE_NAME, "handshake", "first", null) { "someUrl" }
+                testee.processJsCallbackMessage(SUBSCRIPTIONS_FEATURE_NAME, "handshake", "second", null) { "someUrl" }
+                testScheduler.runCurrent()
+                expectNoEvents()
+                viewLifecycleOwner.lifecycle.currentState = Lifecycle.State.CREATED
+
+                secondReply.complete(JsCallbackData(JSONObject(), SUBSCRIPTIONS_FEATURE_NAME, "handshake", "second"))
+                testScheduler.runCurrent()
+                firstReply.complete(JsCallbackData(JSONObject(), SUBSCRIPTIONS_FEATURE_NAME, "handshake", "first"))
+                testScheduler.runCurrent()
+
+                assertEquals("second", awaitItem().id)
+                assertEquals("first", awaitItem().id)
+                expectNoEvents()
+            }
+        } finally {
+            viewLifecycleOwner.lifecycle.currentState = Lifecycle.State.DESTROYED
+        }
+    }
 
     @Test
     fun whenProcessJsCallbackMessageForSubscriptionsAndResponseIsNullThenDoNotSendCommand() =
