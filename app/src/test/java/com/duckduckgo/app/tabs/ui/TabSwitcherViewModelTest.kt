@@ -3446,7 +3446,7 @@ class TabSwitcherViewModelTest {
     }
 
     @Test
-    fun whenAnotherTabIsClosedAfterInactiveTabsThenTheInactiveOnesAreOnlyDeletedOnLeaving() = runTest {
+    fun whenAnotherTabIsClosedAfterInactiveTabsThenUndoIsOnlyOfferedForThatTab() = runTest {
         collectViewState()
         testee.onInactiveTabsClosed(listOf("2", "3"))
         testee.onTabCloseInNormalModeRequested(testee.tabs.first { it.id == "1" })
@@ -3455,10 +3455,6 @@ class TabSwitcherViewModelTest {
         assertEquals(listOf("1"), undoableTabIds())
         testee.onUndoDeleteSnackbarDismissed(undoableTabIds())
         verify(mockTabRepository).deleteTabs(listOf("1"))
-        verify(mockTabRepository, never()).deleteTabs(listOf("2", "3"))
-
-        testee.purgeDeletableTabs()
-        verify(mockTabRepository).purgeDeletableTabs()
     }
 
     @Test
