@@ -3733,7 +3733,7 @@ class BrowserTabFragment :
         val root = view ?: return
         val frame = TabPreviewFrame()
         tabPreviewFrame = frame
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && root.isHardwareAccelerated) {
+        if (Build.VERSION.SDK_INT >= 29 && root.isHardwareAccelerated) {
             root.doOnPreDraw { root.viewTreeObserver.registerFrameCommitCallback { frame.rendered = true } }
         } else {
             root.doOnAttach {
@@ -5894,7 +5894,7 @@ class BrowserTabFragment :
         launchFilePicker(callback, fileChooserParams)
     }
 
-    private fun minSdk30(): Boolean = appBuildConfig.sdkInt >= Build.VERSION_CODES.R
+    private fun minSdk30(): Boolean = appBuildConfig.sdkInt >= 30
 
     @Suppress("NewApi") // we use appBuildConfig
     private fun hasWriteStoragePermission(): Boolean =
