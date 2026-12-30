@@ -476,6 +476,21 @@ class InactiveTabsViewModelTest {
     }
 
     @Test
+    fun whenTheUserLeavesBeforeCloseTabsIsDoneThenATabClosedEarlierStaysClosed() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+        val testee = testee()
+        repository.emitsChanges = false
+        testee.onTabCloseClicked("a")
+        repository.isBusy = true
+
+        testee.onCloseTabsClicked()
+        assertEquals(Result.ClosedTabs(listOf("a")), testee.onLeave())
+        repository.catchUp()
+
+        assertEquals(setOf("a"), repository.deletableTabIds)
+    }
+
+    @Test
     fun whenTheUserLeavesBeforeTheCutoffIsKnownThenNothingIsClosed() = runTest {
         givenTabs(tab("a", 30), tab("b", 40))
         val testee = testee()

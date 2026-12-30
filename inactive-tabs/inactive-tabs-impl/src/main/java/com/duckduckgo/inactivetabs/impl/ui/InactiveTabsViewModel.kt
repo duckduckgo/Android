@@ -144,7 +144,7 @@ class InactiveTabsViewModel @Inject constructor(
 
     fun onCloseTabsClicked() {
         leaveWith {
-            val tabIds = closeInactive(shownTabIds()).ifEmpty { return@leaveWith null }
+            val tabIds = closeInactive(shownTabIds() - closedTabIds).ifEmpty { return@leaveWith null }
             Result.ClosedTabs(tabIds)
         }
     }
