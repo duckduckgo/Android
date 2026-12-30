@@ -18,8 +18,22 @@ package com.duckduckgo.inactivetabs.api
 
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 
-/** Opens the Inactive Tabs view from the banner in the Tab Switcher. */
+/**
+ * Opens the Inactive Tabs view from the banner in the Tab Switcher.
+ *
+ * Start it for a result. With `RESULT_OK` the result has either [RESULT_CLOSED_TAB_IDS] or [RESULT_OPENED_TAB_ID].
+ * With any other result code there is nothing to do.
+ */
 data object InactiveTabsScreen : GlobalActivityStarter.ActivityParams {
+    /**
+     * String array list with the ids of the tabs the user closed. They are already marked as deletable, but not deleted.
+     * The caller offers Undo for exactly these tabs, and deletes them when Undo is no longer on offer.
+     */
+    const val RESULT_CLOSED_TAB_IDS = "RESULT_CLOSED_TAB_IDS"
+
+    /** String with the id of the tab the user opened. It is already selected, so the caller only has to close to show it. */
+    const val RESULT_OPENED_TAB_ID = "RESULT_OPENED_TAB_ID"
+
     private fun readResolve(): Any = InactiveTabsScreen
 }
 

@@ -1,0 +1,208 @@
+/*
+ * Copyright (c) 2026 DuckDuckGo
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.duckduckgo.inactivetabs.impl.ui
+
+import androidx.core.net.toUri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.duckduckgo.app.tabs.model.TabEntity
+import com.duckduckgo.app.tabs.model.TabRepository
+import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType
+import com.duckduckgo.app.tabs.model.isAboutBlank
+import com.duckduckgo.browser.ui.tabs.TabTitleResolver
+import com.duckduckgo.browser.ui.tabs.card.TabCard
+import com.duckduckgo.browser.ui.tabs.card.TabCardType
+import com.duckduckgo.browser.ui.tabs.inactiveTabIds
+import com.duckduckgo.browser.ui.urldisplay.UrlDisplayRepository
+import com.duckduckgo.browsermode.api.BrowserMode
+import com.duckduckgo.browsermode.api.RegularMode
+import com.duckduckgo.codegen.annotations.ContributesViewModel
+import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.di.scopes.ActivityScope
+import com.duckduckgo.duckchat.api.DuckChat
+import com.duckduckgo.duckchat.api.DuckChatEntryPoint
+import com.duckduckgo.inactivetabs.api.InactiveTabs
+import com.duckduckgo.inactivetabs.api.InactiveTabsState
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class InactiveTabCard(
+    val type: TabCardType,
+    val card: TabCard,
+)
+
+@ContributesViewModel(ActivityScope::class)
+class InactiveTabsViewModel @Inject constructor(
+    @RegularMode private val tabRepository: TabRepository,
+    private val inactiveTabs: InactiveTabs,
+    private val tabTitleResolver: TabTitleResolver,
+    private val duckChat: DuckChat,
+    urlDisplayRepository: UrlDisplayRepository,
+    dispatchers: DispatcherProvider,
+) : ViewModel() {
+
+    data class ViewState(
+        val cards: List<InactiveTabCard>,
+        val layoutType: LayoutType,
+        val days: Int,
+        val isFullUrlEnabled: Boolean,
+    )
+
+    sealed interface Command {
+        data object Close : Command
+        data class CloseWithClosedTabs(val tabIds: List<String>) : Command
+        data class CloseWithOpenedTab(val tabId: String) : Command
+        data class ShowUndoCloseTab(val tabId: String) : Command
+    }
+
+    private val _viewState = MutableStateFlow<ViewState?>(null)
+
+    /** Null until the inactive tabs are loaded. */
+    val viewState: StateFlow<ViewState?> = _viewState.asStateFlow()
+
+    private val _commands = Channel<Command>(Channel.BUFFERED)
+    val commands: Flow<Command> = _commands.receiveAsFlow()
+
+    /** While true, the tabs stay on screen as they are, even though the ones being opened or closed are no longer inactive. */
+    private val isLeaving = MutableStateFlow(false)
+
+    /** A closed tab stays in [viewState] until the database has caught up. */
+    private val closedTabIds = mutableSetOf<String>()
+
+    init {
+        val latestViewState = combine(
+            inactiveTabs.state,
+            tabRepository.flowTabs,
+            tabRepository.tabSwitcherData.map { it.layoutType }.distinctUntilChanged(),
+            urlDisplayRepository.isFullUrlEnabled,
+            ::viewStateOrNull,
+        ).flowOn(dispatchers.io())
+
+        viewModelScope.launch {
+            combine(latestViewState, isLeaving) { latest, _ -> latest }.collect { latest ->
+                when {
+                    isLeaving.value -> Unit
+                    latest == null -> leaveWith { Command.Close }
+                    else -> _viewState.value = latest
+                }
+            }
+        }
+    }
+
+    fun onTabSelected(tabId: String) {
+        if (tabId in closedTabIds) return
+        leaveWith {
+            val tab = tabRepository.getTab(tabId) ?: return@leaveWith null
+            if (tab.isDuckAi()) {
+                duckChat.reportDuckChatEntry(DuckChatEntryPoint.TAB_SWITCHER_EXISTING_CHAT, opensNewTab = false, hasPrompt = false)
+            }
+            tabRepository.updateTabLastAccess(tabId)
+            tabRepository.select(tabId)
+            Command.CloseWithOpenedTab(tabId)
+        }
+    }
+
+    fun onCloseTabsClicked() {
+        leaveWith {
+            val inactiveTabIds = inactiveTabs.state.firstOrNull()?.inactiveTabIds().orEmpty()
+            val tabIds = shownTabIds().filter { it in inactiveTabIds }.ifEmpty { return@leaveWith null }
+            tabRepository.markDeletable(tabIds)
+            Command.CloseWithClosedTabs(tabIds)
+        }
+    }
+
+    fun onTabCloseClicked(tabId: String) {
+        if (isLeaving.value || !closedTabIds.add(tabId)) return
+        val isLastTab = closedTabIds.containsAll(shownTabIds())
+        if (isLastTab) {
+            leaveWith {
+                markDeletable(tabId)
+                Command.CloseWithClosedTabs(listOf(tabId))
+            }
+        } else {
+            viewModelScope.launch {
+                markDeletable(tabId)
+                _commands.send(Command.ShowUndoCloseTab(tabId))
+            }
+        }
+    }
+
+    fun onUndoCloseTab(tabId: String) {
+        closedTabIds.remove(tabId)
+        viewModelScope.launch { tabRepository.undoDeletable(listOf(tabId)) }
+    }
+
+    fun onUndoCloseTabExpired(tabId: String) {
+        viewModelScope.launch { tabRepository.deleteTabs(listOf(tabId)) }
+    }
+
+    /** Does nothing when already leaving. A null command means there was nothing to do after all, so the screen stays while it has tabs. */
+    private fun leaveWith(command: suspend () -> Command?) {
+        if (!isLeaving.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch {
+            command()?.let { _commands.send(it) } ?: run { isLeaving.value = false }
+        }
+    }
+
+    // Marking a single TabEntity would delete every other tab that is waiting on Undo. Marking a list doesn't.
+    private suspend fun markDeletable(tabId: String) = tabRepository.markDeletable(listOf(tabId))
+
+    private fun shownTabIds(): List<String> = _viewState.value?.cards.orEmpty().map { it.card.tabId }
+
+    private fun viewStateOrNull(
+        state: InactiveTabsState,
+        tabs: List<TabEntity>,
+        layoutType: LayoutType,
+        isFullUrlEnabled: Boolean,
+    ): ViewState? {
+        if (state !is InactiveTabsState.MoveAfter) return null
+        val cards = tabs
+            .filter { it.tabId in state.inactiveTabIds }
+            .sortedByDescending { it.lastAccessTime }
+            .map { it.toInactiveTabCard(layoutType) }
+            .ifEmpty { return null }
+        return ViewState(cards, layoutType, state.days, isFullUrlEnabled)
+    }
+
+    private fun TabEntity.toInactiveTabCard(layoutType: LayoutType): InactiveTabCard {
+        val type = when (layoutType) {
+            LayoutType.GRID -> if (isDuckAi()) TabCardType.DUCK_AI_GRID else TabCardType.GRID
+            LayoutType.LIST -> if (isDuckAi()) TabCardType.DUCK_AI_LIST else TabCardType.LIST
+        }
+        val card = TabCard(
+            tabId = tabId,
+            title = if (type == TabCardType.DUCK_AI_LIST) title.orEmpty() else tabTitleResolver.resolveTitle(this, BrowserMode.REGULAR),
+            url = url,
+            previewFile = tabPreviewFile,
+            viewed = viewed,
+            isAboutBlank = isAboutBlank,
+        )
+        return InactiveTabCard(type, card)
+    }
+
+    private fun TabEntity.isDuckAi(): Boolean = url?.toUri()?.let(duckChat::isDuckChatUrl) == true
+}

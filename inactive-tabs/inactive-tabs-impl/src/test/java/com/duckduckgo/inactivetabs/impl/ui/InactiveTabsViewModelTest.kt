@@ -1,0 +1,454 @@
+/*
+ * Copyright (c) 2026 DuckDuckGo
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.duckduckgo.inactivetabs.impl.ui
+
+import android.net.Uri
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.cash.turbine.test
+import com.duckduckgo.app.tabs.model.TabEntity
+import com.duckduckgo.app.tabs.model.TabRepository
+import com.duckduckgo.app.tabs.model.TabSwitcherData
+import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType
+import com.duckduckgo.app.tabs.model.TabSwitcherData.UserState
+import com.duckduckgo.browser.ui.tabs.RealTabTitleResolver
+import com.duckduckgo.browser.ui.tabs.card.TabCardType
+import com.duckduckgo.browser.ui.urldisplay.UrlDisplayRepository
+import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.duckchat.api.DuckChat
+import com.duckduckgo.duckchat.api.DuckChatEntryPoint
+import com.duckduckgo.inactivetabs.api.InactiveTabs
+import com.duckduckgo.inactivetabs.api.InactiveTabsState
+import com.duckduckgo.inactivetabs.api.InactiveTabsState.MoveAfter
+import com.duckduckgo.inactivetabs.api.InactiveTabsState.NeverMove
+import com.duckduckgo.inactivetabs.api.InactiveTabsState.Unavailable
+import com.duckduckgo.inactivetabs.impl.ui.InactiveTabsViewModel.Command
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+import java.time.LocalDateTime
+
+@RunWith(AndroidJUnit4::class)
+class InactiveTabsViewModelTest {
+
+    @get:Rule
+    val coroutineRule = CoroutineTestRule()
+
+    private val repository = StatefulTabRepository()
+    private val inactiveTabs = FakeInactiveTabs()
+    private val duckChat: DuckChat = mock {
+        on { isDuckChatUrl(any()) } doAnswer { it.getArgument<Uri>(0).host == "duck.ai" }
+    }
+    private val urlDisplayRepository: UrlDisplayRepository = mock()
+
+    @Test
+    fun whenOpenedThenOnlyInactiveTabsAreShownMostRecentlyUsedFirst() = runTest {
+        givenTabs(tab("oldest", 80), tab("active", 1), tab("newest", 22), tab("middle", 40), inactive = setOf("oldest", "newest", "middle"))
+
+        assertEquals(listOf("newest", "middle", "oldest"), testee().shownTabIds())
+    }
+
+    @Test
+    fun whenLayoutIsGridThenDuckAiTabsHaveTheirOwnGridCard() = runTest {
+        givenTabs(tab("site", 30), tab("chat", 40, url = CHAT_URL))
+
+        val cards = testee().viewState.value!!.cards
+
+        assertEquals(listOf(TabCardType.GRID, TabCardType.DUCK_AI_GRID), cards.map { it.type })
+    }
+
+    @Test
+    fun whenLayoutIsListThenDuckAiTabsHaveTheirOwnListCardWithTheChatTitle() = runTest {
+        repository.layoutType(LayoutType.LIST)
+        givenTabs(tab("site", 30), tab("chat", 40, url = CHAT_URL, title = "Tokamaks"), tab("untitledChat", 50, url = CHAT_URL))
+
+        val cards = testee().viewState.value!!.cards
+
+        assertEquals(listOf(TabCardType.LIST, TabCardType.DUCK_AI_LIST, TabCardType.DUCK_AI_LIST), cards.map { it.type })
+        assertEquals(listOf("site.com", "Tokamaks", ""), cards.map { it.card.title })
+    }
+
+    @Test
+    fun whenSettingChangesThenExplainerDaysFollow() = runTest {
+        givenTabs(tab("a", 30))
+        val testee = testee()
+        assertEquals(21, testee.viewState.value!!.days)
+
+        inactiveTabs.state.value = MoveAfter(days = 7, inactiveTabIds = setOf("a"))
+
+        assertEquals(7, testee.viewState.value!!.days)
+    }
+
+    @Test
+    fun whenInactiveTabsAreNotLoadedYetThenNothingIsShownAndItStaysOpen() = runTest {
+        givenTabs(tab("a", 30))
+        val notLoaded = object : InactiveTabs by inactiveTabs {
+            override val state: Flow<InactiveTabsState> = MutableSharedFlow()
+        }
+        val testee = testee(notLoaded)
+
+        testee.commands.test {
+            assertNull(testee.viewState.value)
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun whenTheOnlyTabIsOpenedThenItIsSelectedAndHandedBackOnce() = runTest {
+        givenTabs(tab("a", 30))
+        val testee = testee()
+
+        testee.commands.test {
+            testee.onTabSelected("a")
+            testee.onTabSelected("a")
+            testee.onCloseTabsClicked()
+            testee.onTabCloseClicked("a")
+
+            assertEquals(Command.CloseWithOpenedTab("a"), awaitItem())
+            expectNoEvents()
+        }
+        assertEquals(listOf("a"), repository.selections.map { it.tabId })
+        assertEquals(emptySet<String>(), repository.deletableTabIds)
+    }
+
+    @Test
+    fun whenLeavingThenTheOpenedTabStaysOnScreen() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+        val testee = testee()
+
+        testee.onTabSelected("a")
+        inactiveTabs.state.value = MoveAfter(days = 21, inactiveTabIds = setOf("b"))
+
+        assertEquals(listOf("a", "b"), testee.shownTabIds())
+    }
+
+    @Test
+    fun whenTabIsOpenedThenItCountsAsUsedBeforeItIsSelected() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+
+        testee().onTabSelected("a")
+
+        assertEquals(NOW, repository.selections.single().lastAccessTime)
+    }
+
+    @Test
+    fun whenDuckAiTabIsOpenedThenEntryIsReported() = runTest {
+        givenTabs(tab("site", 30), tab("chat", 40, url = CHAT_URL))
+
+        testee().onTabSelected("chat")
+
+        verify(duckChat).reportDuckChatEntry(DuckChatEntryPoint.TAB_SWITCHER_EXISTING_CHAT, opensNewTab = false, hasPrompt = false)
+    }
+
+    @Test
+    fun whenOtherTabIsOpenedThenDuckAiEntryIsNotReported() = runTest {
+        givenTabs(tab("site", 30), tab("chat", 40, url = CHAT_URL))
+
+        testee().onTabSelected("site")
+
+        verify(duckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
+    }
+
+    @Test
+    fun whenSelectedTabIsGoneThenNothingIsSelectedAndTheViewStillWorks() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+        val testee = testee()
+
+        testee.commands.test {
+            testee.onTabSelected("gone")
+            expectNoEvents()
+            assertEquals(emptyList<TabEntity>(), repository.selections)
+
+            testee.onTabSelected("a")
+            assertEquals(Command.CloseWithOpenedTab("a"), awaitItem())
+        }
+    }
+
+    @Test
+    fun whenTabJustClosedIsTappedBeforeItDisappearsThenItIsNotOpened() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+        val testee = testee()
+        repository.emitsChanges = false
+
+        testee.commands.test {
+            testee.onTabCloseClicked("a")
+            assertEquals(Command.ShowUndoCloseTab("a"), awaitItem())
+            testee.onTabSelected("a")
+
+            expectNoEvents()
+        }
+        assertEquals(emptyList<TabEntity>(), repository.selections)
+    }
+
+    @Test
+    fun whenCloseTabsClickedThenAllShownTabsAreClosedAndHandedBackOnce() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40), tab("active", 1), inactive = setOf("a", "b"))
+        val testee = testee()
+
+        testee.commands.test {
+            testee.onCloseTabsClicked()
+            testee.onCloseTabsClicked()
+
+            assertEquals(Command.CloseWithClosedTabs(listOf("a", "b")), awaitItem())
+            expectNoEvents()
+        }
+        assertEquals(setOf("a", "b"), repository.deletableTabIds)
+    }
+
+    @Test
+    fun whenTabBecameActiveWhileTheViewWasOpenThenCloseTabsLeavesItAlone() = runTest {
+        givenTabs(tab("a", 30), tab("usedAgain", 40))
+        val current = MutableStateFlow<InactiveTabsState>(MoveAfter(days = 21, inactiveTabIds = setOf("a")))
+        val testee = testee(inactiveTabsWithShownStateBehind(current))
+        assertEquals(listOf("a", "usedAgain"), testee.shownTabIds())
+
+        testee.commands.test {
+            testee.onCloseTabsClicked()
+
+            assertEquals(Command.CloseWithClosedTabs(listOf("a")), awaitItem())
+        }
+        assertEquals(setOf("a"), repository.deletableTabIds)
+    }
+
+    @Test
+    fun whenNoShownTabIsInactiveAnymoreThenCloseTabsClosesNothingAndTheViewStillWorks() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+        val current = MutableStateFlow<InactiveTabsState>(MoveAfter(days = 21, inactiveTabIds = emptySet()))
+        val testee = testee(inactiveTabsWithShownStateBehind(current))
+
+        testee.commands.test {
+            testee.onCloseTabsClicked()
+            expectNoEvents()
+            assertEquals(emptySet<String>(), repository.deletableTabIds)
+
+            testee.onTabSelected("a")
+            assertEquals(Command.CloseWithOpenedTab("a"), awaitItem())
+        }
+    }
+
+    @Test
+    fun whenOneOfSeveralTabsIsClosedThenItIsHiddenAndUndoIsOfferedOnce() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+        val testee = testee()
+
+        testee.commands.test {
+            testee.onTabCloseClicked("a")
+            testee.onTabCloseClicked("a")
+
+            assertEquals(Command.ShowUndoCloseTab("a"), awaitItem())
+            expectNoEvents()
+        }
+        assertEquals(listOf("b"), testee.shownTabIds())
+        assertEquals(setOf("a"), repository.deletableTabIds)
+    }
+
+    @Test
+    fun whenTheLastTabIsClosedThenItIsHandedBackOnce() = runTest {
+        givenTabs(tab("a", 30))
+        val testee = testee()
+
+        testee.commands.test {
+            testee.onTabCloseClicked("a")
+            testee.onTabCloseClicked("a")
+
+            assertEquals(Command.CloseWithClosedTabs(listOf("a")), awaitItem())
+            expectNoEvents()
+        }
+        assertEquals(setOf("a"), repository.deletableTabIds)
+    }
+
+    @Test
+    fun whenTheLastTwoTabsAreClosedQuicklyThenTheSecondIsHandedBack() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+        val testee = testee()
+        repository.emitsChanges = false
+
+        testee.commands.test {
+            testee.onTabCloseClicked("a")
+            testee.onTabCloseClicked("b")
+
+            assertEquals(Command.ShowUndoCloseTab("a"), awaitItem())
+            assertEquals(Command.CloseWithClosedTabs(listOf("b")), awaitItem())
+        }
+    }
+
+    @Test
+    fun whenUndoIsUsedThenTabIsBackAndCanBeClosedAgain() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+        val testee = testee()
+
+        testee.commands.test {
+            testee.onTabCloseClicked("a")
+            assertEquals(Command.ShowUndoCloseTab("a"), awaitItem())
+
+            testee.onUndoCloseTab("a")
+            assertEquals(listOf("a", "b"), testee.shownTabIds())
+            assertEquals(emptySet<String>(), repository.deletableTabIds)
+
+            testee.onTabCloseClicked("a")
+            assertEquals(Command.ShowUndoCloseTab("a"), awaitItem())
+        }
+    }
+
+    @Test
+    fun whenUndoExpiresThenOnlyThatTabIsDeleted() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40), tab("c", 50))
+        val testee = testee()
+        testee.onTabCloseClicked("a")
+        testee.onTabCloseClicked("b")
+
+        testee.onUndoCloseTabExpired("b")
+
+        assertEquals(setOf("a"), repository.deletableTabIds)
+        assertEquals(listOf("a", "c"), repository.allTabIds)
+    }
+
+    @Test
+    fun whenListBecomesEmptyThenItCloses() = runTest { assertClosesWhenStateBecomes(MoveAfter(days = 21, inactiveTabIds = emptySet())) }
+
+    @Test
+    fun whenFeatureBecomesUnavailableThenItCloses() = runTest { assertClosesWhenStateBecomes(Unavailable) }
+
+    @Test
+    fun whenSettingBecomesNeverThenItCloses() = runTest { assertClosesWhenStateBecomes(NeverMove) }
+
+    private suspend fun assertClosesWhenStateBecomes(state: InactiveTabsState) {
+        givenTabs(tab("a", 30))
+        val testee = testee()
+
+        testee.commands.test {
+            expectNoEvents()
+
+            inactiveTabs.state.value = state
+
+            assertEquals(Command.Close, awaitItem())
+            expectNoEvents()
+        }
+    }
+
+    /** The first subscriber is the screen, which is still behind. Later ones read [current]. */
+    private fun inactiveTabsWithShownStateBehind(current: Flow<InactiveTabsState>) = object : InactiveTabs by inactiveTabs {
+        private var reads = 0
+        override val state: Flow<InactiveTabsState>
+            get() = if (reads++ == 0) inactiveTabs.state else current
+    }
+
+    private fun givenTabs(
+        vararg tabs: TabEntity,
+        inactive: Set<String> = tabs.map { it.tabId }.toSet(),
+    ) {
+        repository.setTabs(tabs.toList())
+        inactiveTabs.state.value = MoveAfter(days = 21, inactiveTabIds = inactive)
+    }
+
+    private fun testee(inactiveTabs: InactiveTabs = this.inactiveTabs): InactiveTabsViewModel {
+        whenever(urlDisplayRepository.isFullUrlEnabled).thenReturn(flowOf(true))
+        return InactiveTabsViewModel(
+            tabRepository = repository,
+            inactiveTabs = inactiveTabs,
+            tabTitleResolver = RealTabTitleResolver(InstrumentationRegistry.getInstrumentation().targetContext),
+            duckChat = duckChat,
+            urlDisplayRepository = urlDisplayRepository,
+            dispatchers = coroutineRule.testDispatcherProvider,
+        )
+    }
+
+    private fun InactiveTabsViewModel.shownTabIds() = viewState.value!!.cards.map { it.card.tabId }
+
+    private fun tab(
+        id: String,
+        daysAgo: Long,
+        url: String = "https://$id.com",
+        title: String? = null,
+    ) = TabEntity(tabId = id, url = url, title = title, lastAccessTime = NOW.minusDays(daysAgo))
+
+    private class FakeInactiveTabs : InactiveTabs {
+        override val state = MutableStateFlow<InactiveTabsState>(Unavailable)
+        override val shouldShowFirstTimeTip: Flow<Boolean> = flowOf(false)
+        override suspend fun onFirstTimeTipShown() = Unit
+    }
+
+    private class StatefulTabRepository : TabRepository by mock() {
+        private var tabs = emptyList<TabEntity>()
+
+        /** False keeps [flowTabs] behind what is stored. */
+        var emitsChanges = true
+
+        val selections = mutableListOf<TabEntity>()
+        val deletableTabIds get() = tabs.filter { it.deletable }.map { it.tabId }.toSet()
+        val allTabIds get() = tabs.map { it.tabId }
+
+        override val flowTabs = MutableStateFlow(emptyList<TabEntity>())
+        override val tabSwitcherData = MutableStateFlow(TabSwitcherData(UserState.EXISTING, LayoutType.GRID))
+
+        fun layoutType(layoutType: LayoutType) {
+            tabSwitcherData.value = tabSwitcherData.value.copy(layoutType = layoutType)
+        }
+
+        fun setTabs(tabs: List<TabEntity>) {
+            this.tabs = tabs
+            if (emitsChanges) flowTabs.value = tabs.filterNot { it.deletable }
+        }
+
+        override suspend fun getTab(tabId: String) = tabs.find { it.tabId == tabId }
+
+        override suspend fun updateTabLastAccess(tabId: String) = update(listOf(tabId)) { it.copy(lastAccessTime = NOW) }
+
+        override suspend fun select(tabId: String) {
+            selections += tabs.first { it.tabId == tabId }
+        }
+
+        override suspend fun markDeletable(tab: TabEntity) {
+            setTabs(tabs.filterNot { it.deletable })
+            markDeletable(listOf(tab.tabId))
+        }
+
+        override suspend fun markDeletable(tabIds: List<String>) = update(tabIds) { it.copy(deletable = true) }
+
+        override suspend fun undoDeletable(
+            tabIds: List<String>,
+            moveActiveTabToEnd: Boolean,
+        ) = update(tabIds) { it.copy(deletable = false) }
+
+        override suspend fun deleteTabs(tabIds: List<String>) = setTabs(tabs.filterNot { it.tabId in tabIds })
+
+        override suspend fun purgeDeletableTabs() = setTabs(tabs.filterNot { it.deletable })
+
+        private fun update(
+            tabIds: List<String>,
+            change: (TabEntity) -> TabEntity,
+        ) = setTabs(tabs.map { if (it.tabId in tabIds) change(it) else it })
+    }
+
+    private companion object {
+        val NOW: LocalDateTime = LocalDateTime.of(2026, 6, 30, 12, 0)
+        const val CHAT_URL = "https://duck.ai/chat"
+    }
+}

@@ -29,16 +29,26 @@ android {
 dependencies {
     implementation project(':browser-api')
     implementation project(':browser-mode-api')
+    implementation project(':browser-ui')
     implementation project(':codegen-annotations')
     implementation project(':common-utils')
+    implementation project(':design-system')
     implementation project(':di')
+    implementation project(':duckchat-api')
     implementation project(':experiments-api')
     implementation project(':feature-toggles-api')
     implementation project(':feature-toggles-internal-api')
     implementation project(':inactive-tabs-api')
+    implementation project(':navigation-api')
     implementation project(':privacy-config-api')
+    implementation AndroidX.appCompat
+    implementation AndroidX.core.ktx
     implementation AndroidX.dataStore.preferences
     implementation AndroidX.lifecycle.commonJava8
+    implementation AndroidX.lifecycle.runtime.ktx
+    implementation AndroidX.lifecycle.viewModelKtx
+    implementation AndroidX.recyclerView
+    implementation Google.android.material
     implementation KotlinX.coroutines.core
 
     testImplementation project(':common-test')
