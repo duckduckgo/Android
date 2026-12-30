@@ -27,8 +27,6 @@ import com.duckduckgo.app.lifecycle.MainProcessLifecycleObserver
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.subscriptions.impl.SubscriptionTier
-import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.ADVANCED_SUBSCRIPTION
-import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.BASIC_SUBSCRIPTION
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.LIST_OF_PRODUCTS
 import com.duckduckgo.subscriptions.impl.SubscriptionsFeature
 import com.duckduckgo.subscriptions.impl.billing.BillingError.ERROR
@@ -529,10 +527,7 @@ class RealPlayBillingManager @Inject constructor(
     }
 
     override fun getLatestPurchaseToken(): String? {
-        val activePurchases = purchases.filter { purchase: Purchase ->
-            (purchase.products.contains(BASIC_SUBSCRIPTION) || purchase.products.contains(ADVANCED_SUBSCRIPTION)) &&
-                purchase.purchaseState == Purchase.PurchaseState.PURCHASED
-        }
+        val activePurchases = purchases.filter { purchase -> isPurchasedSubscription(purchase) }
 
         val latestPurchase = activePurchases.maxByOrNull { it.purchaseTime }
 
@@ -620,10 +615,7 @@ class RealPlayBillingManager @Inject constructor(
         return when (val result = billingClient.queryPurchases()) {
             is QueryPurchasesResult.Success -> {
                 val latest = result.purchases
-                    .filter { purchase ->
-                        (purchase.products.contains(BASIC_SUBSCRIPTION) || purchase.products.contains(ADVANCED_SUBSCRIPTION)) &&
-                            purchase.purchaseState == Purchase.PurchaseState.PURCHASED
-                    }
+                    .filter { purchase -> isPurchasedSubscription(purchase) }
                     .maxByOrNull { it.purchaseTime }
                 if (latest != null) LatestPurchaseResult.Present(latest) else LatestPurchaseResult.Absent
             }

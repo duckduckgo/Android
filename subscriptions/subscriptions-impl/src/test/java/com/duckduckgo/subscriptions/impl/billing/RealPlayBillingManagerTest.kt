@@ -46,6 +46,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -811,6 +812,41 @@ class RealPlayBillingManagerTest {
         }
 
         verify(pixelSender).reportPurchaseFailureStore("BILLING_UNAVAILABLE")
+    }
+
+    @Test
+    fun `getLatestPurchaseToken returns the token of the most recent purchase of any subscription product`() = runTest {
+        val older = purchase(product = BASIC_SUBSCRIPTION)
+        whenever(older.purchaseTime).thenReturn(1000L)
+        whenever(older.purchaseToken).thenReturn("older token")
+        val newer = purchase(product = ADVANCED_SUBSCRIPTION)
+        whenever(newer.purchaseTime).thenReturn(2000L)
+        whenever(newer.purchaseToken).thenReturn("newer token")
+        billingClientAdapter.activePurchases = listOf(newer, older)
+        processLifecycleOwner.currentState = RESUMED
+
+        assertEquals("newer token", subject.getLatestPurchaseToken())
+    }
+
+    @Test
+    fun `getLatestPurchaseToken ignores pending purchases and unrelated products`() = runTest {
+        val pending = purchase(purchaseState = Purchase.PurchaseState.PENDING)
+        whenever(pending.purchaseToken).thenReturn("pending token")
+        val unrelated = purchase(product = "some.other.product")
+        whenever(unrelated.purchaseToken).thenReturn("unrelated token")
+        billingClientAdapter.activePurchases = listOf(pending, unrelated)
+        processLifecycleOwner.currentState = RESUMED
+
+        assertNull(subject.getLatestPurchaseToken())
+    }
+
+    @Test
+    fun `getLatestPurchase returns Present for the advanced subscription`() = runTest {
+        val advancedPurchase = purchase(product = ADVANCED_SUBSCRIPTION)
+        billingClientAdapter.activePurchases = listOf(advancedPurchase)
+        processLifecycleOwner.currentState = RESUMED
+
+        assertEquals(LatestPurchaseResult.Present(advancedPurchase), subject.getLatestPurchase().result)
     }
 
     @Test
