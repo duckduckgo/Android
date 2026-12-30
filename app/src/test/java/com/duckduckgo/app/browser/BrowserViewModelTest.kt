@@ -995,6 +995,22 @@ class BrowserViewModelTest {
         assertEquals("ntp", testee.findEmptyNewTabPageTabId())
     }
 
+    @Test
+    fun whenOlderNewTabPageIsInactiveThenActiveOneIsReused() = runTest {
+        givenTabs(TabEntity(tabId = "inactive-ntp", url = null), webTab, TabEntity(tabId = "ntp", url = null))
+        inactiveTabs.givenInactive("inactive-ntp")
+
+        assertEquals("ntp", testee.findEmptyNewTabPageTabId())
+    }
+
+    @Test
+    fun whenOnlyNewTabPageIsInactiveThenItIsNotReused() = runTest {
+        givenTabs(TabEntity(tabId = "inactive-ntp", url = null), webTab)
+        inactiveTabs.givenInactive("inactive-ntp")
+
+        assertNull(testee.findEmptyNewTabPageTabId())
+    }
+
     private suspend fun givenTabs(vararg tabs: TabEntity, selected: TabEntity? = null) {
         whenever(mockDuckChat.isDuckChatUrl(any())).thenAnswer { (it.getArgument<Uri>(0)).host == "duck.ai" }
         whenever(mockTabRepository.getTabs()).thenReturn(tabs.toList())
