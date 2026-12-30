@@ -158,6 +158,7 @@ import com.duckduckgo.feedback.api.FeedbackScreenNoParams
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.navigation.api.getActivityParams
 import com.duckduckgo.savedsites.impl.bookmarks.BookmarksActivity.Companion.SAVED_SITE_URL_EXTRA
+import com.duckduckgo.subscriptions.api.SubscriptionFailedPaymentMessage
 import com.duckduckgo.sync.api.SyncActivityFromSetupUrl
 import com.duckduckgo.sync.api.setup.SyncUrlIdentifier
 import dev.zacsweers.metro.HasMemberInjections
@@ -272,6 +273,9 @@ open class BrowserActivity : DuckDuckGoActivity() {
 
     @Inject
     lateinit var newTabTransitionState: NewTabTransitionState
+
+    @Inject
+    lateinit var subscriptionFailedPaymentMessage: SubscriptionFailedPaymentMessage
 
     override val applyFireTheme: Boolean
         get() = currentBrowserMode == BrowserMode.FIRE
@@ -497,6 +501,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
         observeDuckChatSharedCommands()
         observeOnboardingHost()
         observeBrowserModeChanges()
+        showFailedPaymentMessageOnResume()
 
         viewModel.awaitClearDataFinishedNotification()
         if (savedInstanceState == null && !intent.launchedFromRecents && dataClearer.dataClearerState.value != ApplicationClearDataState.FINISHED) {
@@ -1618,6 +1623,14 @@ open class BrowserActivity : DuckDuckGoActivity() {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    private fun showFailedPaymentMessageOnResume() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                subscriptionFailedPaymentMessage.showInAppMessages()
             }
         }
     }

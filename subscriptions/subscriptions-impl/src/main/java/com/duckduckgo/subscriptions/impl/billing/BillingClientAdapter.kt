@@ -47,6 +47,11 @@ interface BillingClientAdapter {
         oldPurchaseToken: String,
         replacementMode: SubscriptionReplacementMode,
     ): LaunchBillingFlowResult
+
+    suspend fun showInAppMessages(
+        activity: Activity,
+        onResponse: (InAppMessageResponse) -> Unit,
+    ): ShowInAppMessagesResult
 }
 
 sealed class BillingInitResult {
@@ -74,6 +79,16 @@ sealed class QueryPurchasesResult {
 sealed class LaunchBillingFlowResult {
     data object Success : LaunchBillingFlowResult()
     data class Failure(val error: BillingError) : LaunchBillingFlowResult()
+}
+
+sealed class ShowInAppMessagesResult {
+    data object Requested : ShowInAppMessagesResult()
+    data class Failure(val billingError: BillingError) : ShowInAppMessagesResult()
+}
+
+sealed class InAppMessageResponse {
+    data object NoActionNeeded : InAppMessageResponse()
+    data class SubscriptionStatusUpdated(val purchaseToken: String?) : InAppMessageResponse()
 }
 
 sealed class PurchasesUpdateResult {

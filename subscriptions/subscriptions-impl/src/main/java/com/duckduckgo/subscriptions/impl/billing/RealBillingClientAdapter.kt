@@ -24,6 +24,10 @@ import com.android.billingclient.api.BillingClient.ProductType
 import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingFlowParams
 import com.android.billingclient.api.BillingResult
+import com.android.billingclient.api.InAppMessageParams
+import com.android.billingclient.api.InAppMessageParams.InAppMessageCategoryId
+import com.android.billingclient.api.InAppMessageResult
+import com.android.billingclient.api.InAppMessageResult.InAppMessageResponseCode
 import com.android.billingclient.api.PendingPurchasesParams
 import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
@@ -251,6 +255,31 @@ class RealBillingClientAdapter @Inject constructor(
         }
     }
 
+    override suspend fun showInAppMessages(
+        activity: Activity,
+        onResponse: (InAppMessageResponse) -> Unit,
+    ): ShowInAppMessagesResult {
+        val client = billingClient
+        if (client == null || !client.isReady) return ShowInAppMessagesResult.Failure(billingError = BillingError.SERVICE_DISCONNECTED)
+
+        val inAppMessageParams = InAppMessageParams.newBuilder()
+            .addInAppMessageCategoryToShow(InAppMessageCategoryId.TRANSACTIONAL)
+            .build()
+
+        return withContext(coroutineDispatchers.main()) {
+            try {
+                val result = client.showInAppMessages(activity, inAppMessageParams) { response -> onResponse(response.toInAppMessageResponse()) }
+                when (result.responseCode) {
+                    BillingResponseCode.OK -> ShowInAppMessagesResult.Requested
+                    else -> ShowInAppMessagesResult.Failure(billingError = result.responseCode.toBillingError())
+                }
+            } catch (e: Exception) {
+                logcat(WARN) { "Error showing in-app messages: ${e.asLog()}" }
+                ShowInAppMessagesResult.Failure(billingError = BILLING_CRASH_ERROR)
+            }
+        }
+    }
+
     private fun reset() {
         billingClient?.endConnection()
         billingClient = null
@@ -296,6 +325,11 @@ class RealBillingClientAdapter @Inject constructor(
             else -> PurchasesUpdateResult.Failure(billingResult.responseCode.asString())
         }
     }
+}
+
+private fun InAppMessageResult.toInAppMessageResponse(): InAppMessageResponse = when (responseCode) {
+    InAppMessageResponseCode.SUBSCRIPTION_STATUS_UPDATED -> InAppMessageResponse.SubscriptionStatusUpdated(purchaseToken = purchaseToken)
+    else -> InAppMessageResponse.NoActionNeeded
 }
 
 private fun Int.toBillingError(): BillingError = when (this) {
