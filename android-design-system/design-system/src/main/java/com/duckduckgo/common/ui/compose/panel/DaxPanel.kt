@@ -26,17 +26,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.duckduckgo.common.ui.compose.text.DaxText
+import com.duckduckgo.common.ui.compose.text.wholePixelFontSize
+import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTextStyle
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
+import com.duckduckgo.common.ui.compose.theme.asTextStyle
 import com.duckduckgo.mobile.android.R
+import kotlin.math.roundToInt
 
 /**
  * Base composable for the Dax info panel family. Renders a rounded, full-width panel with a
@@ -81,7 +90,7 @@ internal fun DaxPanel(
             text = body.withDaxPanelLinkStyle(),
             modifier = Modifier
                 .padding(start = dimensionResource(R.dimen.keyline_4)),
-            style = DuckDuckGoTheme.typography.body2,
+            style = DaxPanelDefaults.bodyStyle,
         )
     }
 }
@@ -125,9 +134,41 @@ private fun AnnotatedString.withDaxPanelLinkStyle(): AnnotatedString {
     }
 }
 
+/** Compose rounds a line height up to whole pixels, so half a pixel under the target keeps a float error from adding one. */
+private const val HALF_PIXEL = 0.5f
+
+/**
+ * The XML panel draws its body with a TextView, which has no letter spacing, keeps the font padding, adds the line height as space above
+ * every line but the first, and scales the line height with the font scale on its own instead of with the font size. It rounds both the
+ * font size and the line height to whole pixels. The shared body2 token keeps its own spacing for other consumers.
+ */
+@Suppress("DEPRECATION")
+@Composable
+private fun DuckDuckGoTextStyle.asXmlTextViewStyle(): DuckDuckGoTextStyle {
+    val density = LocalDensity.current
+    val lineHeightPx = with(density) { asTextStyle.lineHeight.toPx().roundToInt() }
+    val fontSizePx = with(density) { asTextStyle.fontSize.toPx().roundToInt() }
+    val lineHeightInFontSizes = (lineHeightPx - HALF_PIXEL) / fontSizePx
+    return DuckDuckGoTextStyle(
+        asTextStyle.copy(
+            fontSize = with(density) { wholePixelFontSize(asTextStyle.fontSize) },
+            letterSpacing = 0.sp,
+            lineHeight = lineHeightInFontSizes.em,
+            platformStyle = PlatformTextStyle(includeFontPadding = true),
+            lineHeightStyle = LineHeightStyle(
+                alignment = LineHeightStyle.Alignment.Bottom,
+                trim = LineHeightStyle.Trim.Both,
+            ),
+        ),
+    )
+}
+
 internal object DaxPanelDefaults {
     val shape
         @Composable get() = DuckDuckGoTheme.shapes.small
+
+    val bodyStyle: DuckDuckGoTextStyle
+        @Composable get() = DuckDuckGoTheme.typography.body2.asXmlTextViewStyle()
 
     val infoColor: Color
         @Composable get() = DuckDuckGoTheme.colors.infoPanel.backgroundBlue
