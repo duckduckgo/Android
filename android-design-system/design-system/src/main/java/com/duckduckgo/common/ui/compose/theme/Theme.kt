@@ -192,7 +192,7 @@ fun DuckDuckGoTheme(
             progressSpinnerIndicator = White54,
         ),
         infoPanel = DuckDuckGoInfoPanelColors(
-            backgroundBlue = Blue50_12,
+            backgroundBlue = Blue50_14,
             backgroundYellow = Yellow50_14,
         ),
         status = DuckDuckGoStatusColors(
