@@ -516,9 +516,11 @@ class TabDataRepositoryTest {
         val addedTabId = testee.add()
         val siteData = testee.retrieveSiteData(addedTabId)
 
-        testee.delete(TabEntity(addedTabId, position = 0))
+        val tab = TabEntity(addedTabId, position = 0)
 
-        verify(mockDao).deleteTabAndUpdateSelection(any())
+        testee.delete(tab)
+
+        verify(mockDao).deleteTabAndUpdateSelection(tab)
         assertNotSame(siteData, testee.retrieveSiteData(addedTabId))
         verifyDeletedTabCleanup(addedTabId)
     }
@@ -1487,6 +1489,147 @@ class TabDataRepositoryTest {
             assertEquals("third", dao.selectedTab()?.tabId)
         }
     }
+
+    @Test
+    fun whenSelectedTabIsRemovedAndUsualNextTabIsInactiveThenMostRecentlyUsedActiveTabIsSelected() = runTest {
+        assertSelectedAfterRemoval(tabsWithInactiveUsualNextTabs) { "latest" }
+    }
+
+    @Test
+    fun whenSelectedTabIsRemovedAndNoActiveTabWasUsedThenFirstActiveTabIsSelected() = runTest {
+        val neverViewed = tab("neverViewed", NOW, viewed = false)
+        val unknown = tab("unknown", lastAccessTime = null)
+
+        assertSelectedAfterRemoval(listOf(tab("first", OLD), neverViewed, unknown, tab("parent", OLD), tab("last", OLD))) { "neverViewed" }
+        assertSelectedAfterRemoval(listOf(tab("first", OLD), unknown, neverViewed, tab("parent", OLD), tab("last", OLD))) { "unknown" }
+    }
+
+    @Test
+    fun whenSelectedTabIsRemovedAndOnlyInactiveTabsAreLeftThenNewBlankTabIsSelected() = runTest {
+        val inactiveTabs = listOf(tab("first", OLD), tab("parent", OLD), tab("last", OLD))
+
+        TabRemoval.entries.forEach { removal ->
+            withTabToRemove(inactiveTabs) { dao ->
+                val tabsBefore = dao.tabs().filterNot { it.tabId == "removed" }
+
+                removal.remove(inactiveTabsRepository(dao))
+
+                val tabsAfter = dao.tabs()
+                assertEquals("$removal", tabsBefore, tabsAfter.dropLast(1))
+                val newTab = tabsAfter.last()
+                assertEquals("$removal", newTab, dao.selectedTab())
+                assertNull("$removal", newTab.url)
+                assertTrue("$removal", newTab.position > tabsBefore.last().position)
+            }
+        }
+    }
+
+    @Test
+    fun whenSelectedTabIsRemovedAndNoTabCanBeInactiveThenUsualNextTabIsSelected() = runTest {
+        assertSelectedAfterRemoval(tabsWithInactiveUsualNextTabs, FakeInactiveTabsPolicy(cutoff = null)) { it.usualNextTabId }
+    }
+
+    @Test
+    fun whenSelectedTabIsRemovedAndUsualNextTabIsActiveThenItIsSelectedEvenIfAnotherWasUsedLater() = runTest {
+        val tabs = listOf(tab("first", CUTOFF), tab("latest", NOW), tab("parent", CUTOFF), tab("last", CUTOFF))
+
+        assertSelectedAfterRemoval(tabs) { it.usualNextTabId }
+    }
+
+    @Test
+    fun whenSelectedTabIsRemovedInFireModeThenUsualNextTabIsSelectedAndPolicyIsNotAsked() = runTest {
+        val policy: InactiveTabsPolicy = mock()
+
+        assertSelectedAfterRemoval(tabsWithInactiveUsualNextTabs, policy, BrowserMode.FIRE) { it.usualNextTabId }
+
+        verifyNoInteractions(policy)
+    }
+
+    @Test
+    fun whenRemovedTabHadAnInactiveParentThenParentIdIsStillEmitted() = runTest {
+        withTabToRemove(tabsWithInactiveUsualNextTabs) { dao ->
+            val testee = inactiveTabsRepository(dao)
+            val closedChildParentIds = mutableListOf<String>()
+            val job = launch(start = CoroutineStart.UNDISPATCHED) { testee.childClosedTabs.collect { closedChildParentIds.add(it) } }
+
+            testee.deleteTabAndSelectSource("removed")
+            testScheduler.advanceUntilIdle()
+            job.cancel()
+
+            assertEquals(listOf("parent"), closedChildParentIds)
+            assertEquals("latest", dao.selectedTab()?.tabId)
+        }
+    }
+
+    @Test
+    fun whenRemovedTabWasNotSelectedThenParentIsSelectedOnlyIfActive() = runTest {
+        assertEquals("current", selectedAfterRemovingUnselectedChild(parentLastAccess = OLD))
+        assertEquals("parent", selectedAfterRemovingUnselectedChild(parentLastAccess = CUTOFF))
+    }
+
+    private val tabsWithInactiveUsualNextTabs = listOf(
+        tab("first", OLD),
+        tab("neverViewed", NOW, viewed = false),
+        tab("unknown", lastAccessTime = null),
+        tab("earlier", NOW.minusDays(2)),
+        tab("latest", NOW.minusHours(1)),
+        tab("parent", OLD),
+        tab("later", NOW.minusDays(1)),
+        tab("last", OLD),
+    )
+
+    private enum class TabRemoval(val usualNextTabId: String, val remove: suspend TabDataRepository.() -> Unit) {
+        DELETE("first", { delete(getTab("removed")!!) }),
+        DELETE_AND_SELECT_SOURCE("parent", { deleteTabAndSelectSource("removed") }),
+        DELETE_TABS("first", { deleteTabs(listOf("removed")) }),
+        PURGE(
+            "last",
+            {
+                markDeletable(listOf("removed"))
+                purgeDeletableTabs()
+            },
+        ),
+    }
+
+    private suspend fun assertSelectedAfterRemoval(
+        tabs: List<TabEntity>,
+        policy: InactiveTabsPolicy = FakeInactiveTabsPolicy(CUTOFF),
+        browserMode: BrowserMode = BrowserMode.REGULAR,
+        expectedTabId: (TabRemoval) -> String,
+    ) {
+        val selected = TabRemoval.entries.associateWith { removal ->
+            withTabToRemove(tabs) { dao ->
+                removal.remove(inactiveTabsRepository(dao, policy, browserMode))
+                assertEquals("$removal", tabs.map { it.tabId }, dao.tabs().map { it.tabId })
+                dao.selectedTab()?.tabId
+            }
+        }
+        assertEquals(TabRemoval.entries.associateWith(expectedTabId), selected)
+    }
+
+    private suspend fun selectedAfterRemovingUnselectedChild(parentLastAccess: LocalDateTime): String? {
+        val tabs = listOf(tab("latest", NOW), tab("current", OLD), tab("parent", parentLastAccess))
+        return withTabToRemove(tabs, selectedTabId = "current") { dao ->
+            inactiveTabsRepository(dao).deleteTabAndSelectSource("removed")
+            dao.selectedTab()?.tabId
+        }
+    }
+
+    private suspend fun <T> withTabToRemove(
+        otherTabs: List<TabEntity>,
+        selectedTabId: String = "removed",
+        block: suspend (TabsDao) -> T,
+    ): T {
+        val db = createDatabase()
+        val dao = db.tabsDao()
+        otherTabs.forEachIndexed { index, tab -> dao.insertTab(tab.copy(position = index)) }
+        dao.insertTab(tab("removed", NOW).copy(position = otherTabs.size, sourceTabId = "parent"))
+        dao.insertTabSelection(TabSelectionEntity(tabId = selectedTabId))
+        return block(dao).also { db.close() }
+    }
+
+    private fun tab(tabId: String, lastAccessTime: LocalDateTime?, viewed: Boolean = true) =
+        TabEntity(tabId = tabId, url = "https://$tabId.com", viewed = viewed, lastAccessTime = lastAccessTime)
 
     private suspend fun lastAccessAfterLeaving(
         lastAccessTime: LocalDateTime?,

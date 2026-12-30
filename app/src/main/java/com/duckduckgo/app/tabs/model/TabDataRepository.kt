@@ -379,14 +379,14 @@ class TabDataRepository(
 
     override suspend fun delete(tab: TabEntity) {
         removeTabs {
-            tabsDao.deleteTabAndUpdateSelection(tab)
+            tabsDao.deleteTabAndUpdateSelection(tab, inactiveCutoff = inactiveCutoff())
             listOf(tab.tabId)
         }
     }
 
     override suspend fun deleteTabs(tabIds: List<String>) {
         removeTabs {
-            tabsDao.deleteTabsAndUpdateSelection(tabIds)
+            tabsDao.deleteTabsAndUpdateSelection(tabIds, inactiveCutoff())
             tabIds
         }
     }
@@ -471,7 +471,7 @@ class TabDataRepository(
     override suspend fun purgeDeletableTabs() {
         removeTabs {
             val tabIds = tabsDao.getDeletableTabIds()
-            tabsDao.purgeDeletableTabsAndUpdateSelection()
+            tabsDao.purgeDeletableTabsAndUpdateSelection(inactiveCutoff())
             tabIds
         }
     }
@@ -483,15 +483,15 @@ class TabDataRepository(
     override suspend fun deleteTabAndSelectSource(tabId: String) {
         removeTabs {
             val tabToDelete = tabsDao.tab(tabId) ?: return@removeTabs emptyList()
-            val tabToSelect = tabToDelete.sourceTabId
+            val parentTab = tabToDelete.sourceTabId
                 .takeUnless { it.isNullOrBlank() }
                 ?.let {
                     tabsDao.tab(it)
                 }
-            tabsDao.deleteTabAndUpdateSelection(tabToDelete, tabToSelect)
-            tabToSelect?.let {
+            tabsDao.deleteTabAndUpdateSelection(tabToDelete, parentTab, inactiveCutoff())
+            parentTab?.let {
                 appCoroutineScope.launch(dispatchers.io()) {
-                    childTabClosedSharedFlow.emit(tabToSelect.tabId)
+                    childTabClosedSharedFlow.emit(parentTab.tabId)
                 }
             }
             listOf(tabId)
@@ -563,14 +563,15 @@ class TabDataRepository(
     /**
      * A tab's last access is only recorded when it gets selected, so one that stayed selected for weeks would become inactive
      * the moment the user leaves it. Runs before the selection moves, so nobody can see that tab both unselected and unused.
-     *
-     * Blocks the database thread for the cutoff, because waiting for it before scheduling would let tab operations overtake each other.
      */
     private fun keepTabBeingLeftActive(nextSelectedTabId: String) {
-        if (browserMode == BrowserMode.FIRE) return
-        val inactiveCutoff = runBlocking { inactiveTabsPolicy.inactiveCutoff() } ?: return
+        val inactiveCutoff = inactiveCutoff() ?: return
         tabsDao.updateLastAccessOfTabBeingLeft(nextSelectedTabId, inactiveCutoff, timeProvider.localDateTimeNow())
     }
+
+    /** Blocks the database thread, because waiting for the cutoff before scheduling would let tab operations overtake each other. */
+    private fun inactiveCutoff(): LocalDateTime? =
+        if (browserMode == BrowserMode.FIRE) null else runBlocking { inactiveTabsPolicy.inactiveCutoff() }
 
     override suspend fun getTab(tabId: String): TabEntity? {
         return withContext(dispatchers.io()) { tabsDao.tab(tabId) }
