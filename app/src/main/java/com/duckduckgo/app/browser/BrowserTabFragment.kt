@@ -733,6 +733,9 @@ class BrowserTabFragment :
     lateinit var androidBrowserConfigFeature: AndroidBrowserConfigFeature
 
     @Inject
+    lateinit var historyNavigationUserAgentFeature: HistoryNavigationUserAgentFeature
+
+    @Inject
     lateinit var passkeyInitializer: WebViewPasskeyInitializer
 
     @Inject
@@ -2721,6 +2724,7 @@ class BrowserTabFragment :
             viewModel.recoverFromWarningPage(true)
             if (webView?.canGoBack() == true && canGoBack) {
                 webViewClient.onUserInitiatedLoad()
+                prepareHistoryNavigation(-1, updateClientHints = false)
                 webView?.goBack()
             } else {
                 refresh()
@@ -2906,6 +2910,7 @@ class BrowserTabFragment :
 
     fun refresh() {
         webViewClient.onUserInitiatedLoad()
+        prepareHistoryNavigation(0, updateClientHints = false)
         webView?.reload()
         viewModel.onWebViewRefreshed()
         viewModel.resetErrors()
@@ -3043,9 +3048,7 @@ class BrowserTabFragment :
 
             is NavigationCommand.NavigateBack -> {
                 dismissAppLinkSnackBar()
-                val navList = webView?.safeCopyBackForwardList()
-                val currentIndex = navList?.currentIndex ?: 0
-                clientBrandHintProvider.setOn(webView?.safeSettings, navList?.getItemAtIndex(currentIndex - 1)?.url.toString())
+                prepareHistoryNavigation(-it.steps)
                 viewModel.refreshBrowserError()
                 webViewClient.onUserInitiatedLoad()
                 webView?.goBackOrForward(-it.steps)
@@ -3053,9 +3056,7 @@ class BrowserTabFragment :
 
             is NavigationCommand.NavigateForward -> {
                 dismissAppLinkSnackBar()
-                val navList = webView?.safeCopyBackForwardList()
-                val currentIndex = navList?.currentIndex ?: 0
-                clientBrandHintProvider.setOn(webView?.safeSettings, navList?.getItemAtIndex(currentIndex + 1)?.url.toString())
+                prepareHistoryNavigation(1)
                 viewModel.refreshBrowserError()
                 webViewClient.onUserInitiatedLoad()
                 webView?.goForward()
@@ -4548,6 +4549,12 @@ class BrowserTabFragment :
                 }
             }
 
+            if (webViewVersionProvider.getMajorVersion() == "124" &&
+                historyNavigationUserAgentFeature.self().isEnabled() &&
+                historyNavigationUserAgentFeature.webView124CacheWorkaround().isEnabled()
+            ) {
+                it.configureWebView124History()
+            }
             pageTranslation.attach(tabId, it)
 
             it.webViewClient = webViewClient
@@ -5474,6 +5481,30 @@ class BrowserTabFragment :
         }
     }
 
+    private fun prepareHistoryNavigation(
+        steps: Int,
+        updateClientHints: Boolean = true,
+    ) {
+        val webView = webView ?: return
+        val updateUserAgent = historyNavigationUserAgentFeature.self().isEnabled()
+        if (!updateUserAgent && !updateClientHints) return
+        val history = webView.safeCopyBackForwardList() ?: return
+        val url = history.getItemAtIndex(history.currentIndex + steps)?.url ?: return
+
+        if (updateUserAgent) {
+            // A plain reload keeps the tab's displayed mode. User refresh handles mode changes by reframing the page.
+            val isDesktop = if (steps == 0) {
+                viewModel.browserViewState.value?.isDesktopBrowsingMode == true
+            } else {
+                viewModel.isDesktopSiteEnabledSync(url)
+            }
+            refreshUserAgent(url, isDesktop)
+        }
+        if (updateClientHints) {
+            clientBrandHintProvider.setOn(webView.safeSettings, url)
+        }
+    }
+
     private fun refreshUserAgent(
         url: String?,
         isDesktop: Boolean,
@@ -5870,10 +5901,7 @@ class BrowserTabFragment :
 
     private fun navigateBackHistoryStack(index: Int) {
         val stepsToMove = (index + 1) * -1
-        val navList = webView?.safeCopyBackForwardList()
-        val currentIndex = navList?.currentIndex ?: 0
-
-        clientBrandHintProvider.setOn(webView?.safeSettings, navList?.getItemAtIndex(currentIndex + stepsToMove)?.url.toString())
+        prepareHistoryNavigation(stepsToMove)
         webViewClient.onUserInitiatedLoad()
         webView?.goBackOrForward(stepsToMove)
     }

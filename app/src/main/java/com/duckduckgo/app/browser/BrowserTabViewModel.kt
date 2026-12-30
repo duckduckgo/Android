@@ -36,6 +36,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient.FileChooserParams
 import android.webkit.WebView
 import androidx.annotation.AnyThread
+import androidx.annotation.MainThread
 import androidx.annotation.VisibleForTesting
 import androidx.core.net.toUri
 import androidx.lifecycle.LiveData
@@ -641,6 +642,7 @@ class BrowserTabViewModel @Inject constructor(
     private val browserMode: BrowserMode,
     private val desktopModeSettings: DesktopModeSettings,
     private val rememberDesktopModeFeature: RememberDesktopModeFeature,
+    private val historyNavigationUserAgentFeature: HistoryNavigationUserAgentFeature,
     private val adBlockingOmnibarAnimationProvider: AdBlockingOmnibarAnimationProvider,
     private val newTabPageModalPresenterRegistry: NewTabPageModalPresenterRegistry,
     private val newTabPageModalTrigger: NewTabPageModalTrigger,
@@ -1987,9 +1989,13 @@ class BrowserTabViewModel @Inject constructor(
             currentBrowserViewState().isDesktopBrowsingMode
         }
 
-    // Synchronous, main-thread variant for pageChanged() (see isDesktopSiteEnabled for the load path).
-    private fun isDesktopModeRememberedForUrl(url: String): Boolean =
-        desktopModeSettings.isDesktopModeRememberedSync(url)
+    @MainThread
+    fun isDesktopSiteEnabledSync(url: String): Boolean =
+        if (rememberDesktopModeFeature.self().isEnabled()) {
+            desktopModeSettings.isDesktopModeRememberedSync(url)
+        } else {
+            currentBrowserViewState().isDesktopBrowsingMode
+        }
 
     override fun isTabInForeground(): Boolean =
         if (swipingTabsFeature.isEnabled) {
@@ -2586,6 +2592,7 @@ class BrowserTabViewModel @Inject constructor(
     private fun pageChanged(
         url: String,
         title: String?,
+        restoreDesktopMode: Boolean = true,
     ) {
         logcat(VERBOSE) { "Page changed: $url" }
         resetAdBlockingAnimationState()
@@ -2599,9 +2606,9 @@ class BrowserTabViewModel @Inject constructor(
 
         hasCtaBeenShownForCurrentPage.set(false)
 
-        if (rememberDesktopModeFeature.self().isEnabled()) {
+        if (restoreDesktopMode && rememberDesktopModeFeature.self().isEnabled()) {
             browserViewState.value = currentBrowserViewState().copy(
-                isDesktopBrowsingMode = isDesktopModeRememberedForUrl(url),
+                isDesktopBrowsingMode = desktopModeSettings.isDesktopModeRememberedSync(url),
             )
         }
 
@@ -2952,10 +2959,13 @@ class BrowserTabViewModel @Inject constructor(
     }
 
     override fun pageRefreshed(refreshedUrl: String) {
-        logcat { "pageRefreshed URL: $url refreshedUrl $refreshedUrl" }
-        if (url == null || refreshedUrl == url) {
+        val currentUrl = url
+        logcat { "pageRefreshed URL: $currentUrl refreshedUrl $refreshedUrl" }
+        if (currentUrl == null || refreshedUrl == currentUrl) {
             logcat(VERBOSE) { "Page refreshed: $refreshedUrl" }
-            pageChanged(refreshedUrl, title)
+            // Keep the mode used to start a same-page reload so progress updates use the same User-Agent.
+            val restoreDesktopMode = currentUrl == null || !historyNavigationUserAgentFeature.self().isEnabled()
+            pageChanged(refreshedUrl, title, restoreDesktopMode = restoreDesktopMode)
         }
     }
 
