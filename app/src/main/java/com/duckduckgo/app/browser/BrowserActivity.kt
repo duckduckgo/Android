@@ -396,6 +396,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
                 super.onPageScrollStateChanged(state)
                 if (state == ViewPager2.SCROLL_STATE_DRAGGING) {
                     wasSwipingStarted = true
+                    currentTab?.onTabSwipeStarted()
                 }
             }
         }

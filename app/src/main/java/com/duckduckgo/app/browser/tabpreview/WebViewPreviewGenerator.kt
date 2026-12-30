@@ -17,39 +17,38 @@
 package com.duckduckgo.app.browser.tabpreview
 
 import android.graphics.Bitmap
-import android.graphics.Canvas
+import android.graphics.Rect
+import android.view.Window
 import android.webkit.WebView
+import androidx.annotation.MainThread
 import androidx.core.graphics.createBitmap
+import com.duckduckgo.app.browser.tabs.transition.copyPixels
 import com.duckduckgo.mobile.android.R
 import kotlin.math.roundToInt
 
+private const val PREVIEW_COPY_TIMEOUT_MS = 250L
+
 interface WebViewPreviewGenerator {
-    fun generatePreview(webView: WebView): Bitmap?
+    @MainThread
+    suspend fun generatePreview(window: Window, webView: WebView): Bitmap?
 }
 
-class FileBasedWebViewPreviewGenerator : WebViewPreviewGenerator {
+class FileBasedWebViewPreviewGenerator(
+    private val capturePixels: suspend (Window, Rect, Bitmap, Long) -> Bitmap? = Window::copyPixels,
+) : WebViewPreviewGenerator {
 
-    override fun generatePreview(webView: WebView): Bitmap? {
-        if (webView.width == 0 || webView.height == 0) return null
-        val scale = webView.resources.getDimension(R.dimen.gridItemPreviewHeight) / webView.height
-        val preview = createBitmap(
-            (webView.width * scale).roundToInt().coerceAtLeast(1),
-            (webView.height * scale).roundToInt().coerceAtLeast(1),
-        )
-        val canvas = Canvas(preview).apply {
-            scale(scale, scale)
-            translate(-webView.scrollX.toFloat(), -webView.scrollY.toFloat())
-        }
-        val verticalScrollBar = webView.isVerticalScrollBarEnabled
-        val horizontalScrollBar = webView.isHorizontalScrollBarEnabled
-        webView.isVerticalScrollBarEnabled = false
-        webView.isHorizontalScrollBarEnabled = false
-        try {
-            webView.draw(canvas)
-        } finally {
-            webView.isVerticalScrollBarEnabled = verticalScrollBar
-            webView.isHorizontalScrollBarEnabled = horizontalScrollBar
-        }
-        return preview
+    override suspend fun generatePreview(window: Window, webView: WebView): Bitmap? {
+        if (!webView.isAttachedToWindow || !webView.isShown || webView.rootView !== window.peekDecorView()) return null
+
+        val source = Rect()
+        // A horizontally clipped WebView can be a tab that is being swiped away.
+        if (!webView.getGlobalVisibleRect(source) || source.isEmpty || source.width() != webView.width) return null
+
+        val height = webView.resources.getDimension(R.dimen.gridItemPreviewHeight).roundToInt().coerceAtLeast(1)
+        val width = (source.width() * height.toFloat() / source.height()).roundToInt().coerceAtLeast(1)
+        val preview = createBitmap(width, height)
+
+        // Start PixelCopy on main so its window surface lookup cannot race teardown on older Android versions.
+        return capturePixels(window, source, preview, PREVIEW_COPY_TIMEOUT_MS)
     }
 }

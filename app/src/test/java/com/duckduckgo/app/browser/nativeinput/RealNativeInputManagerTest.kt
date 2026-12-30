@@ -20,6 +20,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Looper
 import android.view.LayoutInflater
@@ -111,8 +112,9 @@ class RealNativeInputManagerTest {
     private val edgeToEdgeHandler = EdgeToEdgeHandler()
     private val duckAiChatStore: DuckAiChatStore = mock()
     private var autoFocusWidgetRoot: View? = null
+    private var renderedNewChatHints: View? = null
     private val newChatHintsRenderer = object : NewChatHintsRenderer {
-        override suspend fun create(context: Context, tabId: String): View = View(context)
+        override suspend fun create(context: Context, tabId: String): View = View(context).also { renderedNewChatHints = it }
     }
     private val nativeInputStateBugKillSwitch = FakeFeatureToggleFactory.create(NativeInputStateBugKillSwitch::class.java)
     private val nativeInputRecalculateContentPaddingOnTabSwitchFeature = FakeFeatureToggleFactory.create(
@@ -868,6 +870,72 @@ class RealNativeInputManagerTest {
         showNativeInput()
 
         assertNull(rootView.findViewById<View?>(R.id.inputModeRoot))
+    }
+
+    @Test
+    fun whenDuckAiHintsAreVisibleThenTheyCoverThePageIndependentlyOfTheInput() {
+        givenAutoFocusWidget()
+        requireNotNull(autoFocusWidgetRoot).visibility = View.GONE
+        val hints = requireNotNull(renderedNewChatHints)
+        val page: View = mock()
+
+        assertTrue(testee.hasOverlayOnPage(page))
+
+        hints.alpha = 0f
+        assertFalse(testee.hasOverlayOnPage(page))
+    }
+
+    @Test
+    fun whenDuckAiSettingsHideTheAttachedInputThenItDoesNotCoverThePage() {
+        givenAutoFocusWidget(url = MutableStateFlow("https://duck.ai/chat?settings=open"))
+
+        assertEquals(View.GONE, requireNotNull(autoFocusWidgetRoot).visibility)
+        assertTrue(testee.isNativeInputShown())
+        assertFalse(testee.hasOverlayOnPage(mock()))
+    }
+
+    @Test
+    fun whenDuckAiInputOverlapsThePageThenItCoversThePage() {
+        val page = givenPageWithNativeInput(Omnibar.ViewMode.DuckAI, pageHeight = 150)
+
+        assertTrue(testee.hasOverlayOnPage(page))
+    }
+
+    @Test
+    fun whenDuckAiInputSitsBelowThePageThenThePageIsUncovered() {
+        val page = givenPageWithNativeInput(Omnibar.ViewMode.DuckAI, pageHeight = 100)
+
+        assertFalse(testee.hasOverlayOnPage(page))
+    }
+
+    @Test
+    fun whenBrowserInputSitsBelowThePageThenItStillBlocksThePreview() {
+        val page = givenPageWithNativeInput(Omnibar.ViewMode.Browser(null), pageHeight = 100)
+
+        assertTrue(testee.hasOverlayOnPage(page))
+    }
+
+    private fun givenPageWithNativeInput(mode: Omnibar.ViewMode, pageHeight: Int): View {
+        whenever(duckChat.observeNativeChatInputEnabled()).thenReturn(MutableStateFlow(true))
+        whenever(omnibar.viewMode).thenReturn(mode)
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val root = FrameLayout(activity)
+        testee.init(omnibar, root, lifecycleOwner)
+        val page = View(activity)
+        val input = View(activity).apply { id = R.id.inputModeRoot }
+        root.addView(page, FrameLayout.LayoutParams(100, pageHeight))
+        root.addView(input, FrameLayout.LayoutParams(100, 100).apply { topMargin = 100 })
+        activity.setContentView(root)
+
+        val decor = activity.window.decorView
+        val windowSize = View.MeasureSpec.makeMeasureSpec(320, View.MeasureSpec.EXACTLY)
+        decor.measure(windowSize, windowSize)
+        decor.layout(0, 0, 320, 320)
+
+        assertTrue(page.getGlobalVisibleRect(Rect()))
+        assertTrue(input.isShown)
+        assertTrue(input.getGlobalVisibleRect(Rect()))
+        return page
     }
 
     @Test
