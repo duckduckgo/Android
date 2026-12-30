@@ -16,7 +16,12 @@
 package com.duckduckgo.inactivetabs.impl.ui
 
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -70,6 +75,7 @@ class InactiveTabCardsAdapter(
         // Without a listener, lifting the finger after a long press counts as a tap and opens the tab.
         itemView.isHapticFeedbackEnabled = false
         itemView.setOnLongClickListener { true }
+        ViewCompat.setAccessibilityDelegate(itemView, HideLongPress)
     }
 
     override fun onBindViewHolder(
@@ -86,6 +92,18 @@ class InactiveTabCardsAdapter(
     }
 
     override fun onViewRecycled(holder: TabCardViewHolder) = binder.recycle(holder)
+
+    /** Screen readers would otherwise offer a long press that does nothing. */
+    private object HideLongPress : AccessibilityDelegateCompat() {
+        override fun onInitializeAccessibilityNodeInfo(
+            host: View,
+            info: AccessibilityNodeInfoCompat,
+        ) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.isLongClickable = false
+            info.removeAction(AccessibilityActionCompat.ACTION_LONG_CLICK)
+        }
+    }
 
     private object DiffCallback : DiffUtil.ItemCallback<InactiveTabCard>() {
         override fun areItemsTheSame(
