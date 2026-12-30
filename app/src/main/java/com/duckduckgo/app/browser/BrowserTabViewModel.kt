@@ -599,6 +599,7 @@ class BrowserTabViewModel @Inject constructor(
     private val siteErrorHandler: StringSiteErrorHandler,
     private val siteHttpErrorHandler: HttpCodeSiteErrorHandler,
     private val subscriptionsJSHelper: SubscriptionsJSHelper,
+    private val bufferedSubscriptionBridgeRepliesFeature: BufferedSubscriptionBridgeRepliesFeature,
     private val duckChatJSHelper: DuckChatJSHelper,
     private val tabManager: TabManager,
     private val addressDisplayFormatter: AddressDisplayFormatter,
@@ -721,11 +722,10 @@ class BrowserTabViewModel @Inject constructor(
     private val _subscriptionEventDataChannel = Channel<SubscriptionEventData>(capacity = Channel.BUFFERED)
     val subscriptionEventDataFlow: Flow<SubscriptionEventData> = _subscriptionEventDataChannel.receiveAsFlow()
 
-    // DuckChat replies can be held open for a long time (the edit screen suspends this reply until the
-    // user submits or cancels) while the fragment is stopped, so this can't share the single-slot
-    // command LiveData: a command set while stopped would overwrite the pending reply and lose it.
-    private val _duckChatJsResponseChannel = Channel<JsCallbackData>(capacity = Channel.BUFFERED)
-    val duckChatJsResponseFlow: Flow<JsCallbackData> = _duckChatJsResponseChannel.receiveAsFlow()
+    // Buffer replies that become ready while the view's command observer is stopped. The command
+    // LiveData holds only one value, so later commands can overwrite a pending reply.
+    private val _contentScopeJsResponseChannel = Channel<JsCallbackData>(capacity = Channel.BUFFERED)
+    val contentScopeJsResponseFlow: Flow<JsCallbackData> = _contentScopeJsResponseChannel.receiveAsFlow()
 
     data class HiddenBookmarksIds(
         val favorites: List<String> = emptyList(),
@@ -5644,12 +5644,7 @@ class BrowserTabViewModel @Inject constructor(
                         pageUrl = pageUrl,
                     )
                     withContext(dispatchers.main()) {
-                        response?.let {
-                            // Not command.value: this reply can be held open for minutes (the edit
-                            // screen) while the fragment is stopped, and the single-slot LiveData
-                            // would drop it if any other command is set in the meantime.
-                            _duckChatJsResponseChannel.send(it)
-                        }
+                        response?.let { _contentScopeJsResponseChannel.send(it) }
                         if (method == "responseReceived") {
                             unblockDuckAiOnboardingCta()
                         }
@@ -5665,10 +5660,13 @@ class BrowserTabViewModel @Inject constructor(
 
             SUBSCRIPTIONS_FEATURE_NAME -> {
                 viewModelScope.launch(dispatchers.io()) {
-                    val response = subscriptionsJSHelper.processJsCallbackMessage(featureName, method, id, data, context)
+                    val bufferReply = bufferedSubscriptionBridgeRepliesFeature.self().isEnabled()
+                    val response = subscriptionsJSHelper.processJsCallbackMessage(featureName, method, id, data, context) ?: return@launch
                     withContext(dispatchers.main()) {
-                        response?.let {
-                            command.value = SendResponseToJs(it)
+                        if (bufferReply) {
+                            _contentScopeJsResponseChannel.send(response)
+                        } else {
+                            command.value = SendResponseToJs(response)
                         }
                     }
                 }

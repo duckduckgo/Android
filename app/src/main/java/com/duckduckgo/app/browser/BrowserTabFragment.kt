@@ -1248,7 +1248,7 @@ class BrowserTabFragment :
         viewModel.handleExternalLaunch(isLaunchedFromExternalApp)
 
         observeSubscriptionEventDataChannel()
-        observeDuckChatJsResponseChannel()
+        observeContentScopeJsResponses()
     }
 
     private fun observeSubscriptionEventDataChannel() {
@@ -1257,11 +1257,9 @@ class BrowserTabFragment :
         }.launchIn(lifecycleScope)
     }
 
-    // On the Fragment's own lifecycleScope (not viewLifecycleOwner's), so a DuckChat reply held open
-    // while this fragment is stopped (e.g. EditPromptActivity in front) is still delivered rather than
-    // dropped or delayed until the view is recreated.
-    private fun observeDuckChatJsResponseChannel() {
-        viewModel.duckChatJsResponseFlow.onEach { response ->
+    // The WebView can receive replies while the tab is stopped, so collect for the fragment's lifetime.
+    private fun observeContentScopeJsResponses() {
+        viewModel.contentScopeJsResponseFlow.onEach { response ->
             contentScopeScripts.onResponse(response)
         }.launchIn(lifecycleScope)
     }
