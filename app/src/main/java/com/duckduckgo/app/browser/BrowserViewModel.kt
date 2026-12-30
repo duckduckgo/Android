@@ -96,7 +96,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
@@ -132,7 +131,7 @@ class BrowserViewModel @Inject constructor(
     private val duckAiSessionCallback: DuckAiSessionCallback,
     private val duckChat: DuckChat,
     private val youTubeShortcutExperimentMetrics: YouTubeShortcutExperimentMetrics,
-    private val inactiveTabs: InactiveTabs,
+    inactiveTabs: InactiveTabs,
 ) : ViewModel(), CoroutineScope {
 
     // Mode-switch orchestrator: observes the mode it also writes via switchTo().
@@ -362,12 +361,11 @@ class BrowserViewModel @Inject constructor(
     suspend fun hasTab(tabId: String): Boolean = tabRepository.getTab(tabId) != null
 
     /**
-     * An active New Tab Page the user didn't reach from another tab, so reusing it doesn't break a back-to-source path.
+     * An open New Tab Page the user didn't reach from another tab, so reusing it doesn't break a back-to-source path.
      * An about:blank popup also has a blank url but shows no New Tab Page, so it never counts.
      */
     suspend fun findEmptyNewTabPageTabId(): String? =
-        tabRepository.getTabs().withoutInactive(inactiveTabs.state.first())
-            .firstOrNull { it.url.isNullOrBlank() && it.sourceTabId.isNullOrBlank() && !it.isAboutBlank }?.tabId
+        tabRepository.getTabs().firstOrNull { it.url.isNullOrBlank() && it.sourceTabId.isNullOrBlank() && !it.isAboutBlank }?.tabId
 
     fun launchFromThirdParty() {
         pixel.fire(

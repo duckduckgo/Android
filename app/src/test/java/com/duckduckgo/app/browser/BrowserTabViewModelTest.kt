@@ -5798,34 +5798,6 @@ class BrowserTabViewModelTest {
         }
 
     @Test
-    fun whenNewTabRequestedAndOlderEmptyTabIsInactiveThenActiveEmptyTabIsSelected() =
-        runTest {
-            swipingTabsFeature.self().setRawStoredState(State(enable = true))
-            swipingTabsFeature.enabledForUsers().setRawStoredState(State(enable = true))
-            whenever(mockTabRepository.getTabs()).thenReturn(listOf(TabEntity("INACTIVE", position = 0), TabEntity("ACTIVE", position = 1)))
-            inactiveTabs.givenInactive("INACTIVE")
-
-            testee.onNavigationBarNewTabButtonClicked()
-
-            verify(mockTabRepository).select("ACTIVE")
-            assertCommandNotIssued<LaunchNewTab>()
-        }
-
-    @Test
-    fun whenNewTabRequestedAndOnlyEmptyTabIsInactiveThenNewTabIsLaunched() =
-        runTest {
-            swipingTabsFeature.self().setRawStoredState(State(enable = true))
-            swipingTabsFeature.enabledForUsers().setRawStoredState(State(enable = true))
-            whenever(mockTabRepository.getTabs()).thenReturn(listOf(TabEntity("INACTIVE", position = 0)))
-            inactiveTabs.givenInactive("INACTIVE")
-
-            testee.onNavigationBarNewTabButtonClicked()
-
-            assertCommandIssued<LaunchNewTab>()
-            verify(mockTabRepository, never()).select(any())
-        }
-
-    @Test
     fun whenNavigationBarNewTabButtonClickedAndSwipingTabsEnabledAndEmptyTabWithSourceTabIdExistsThenLaunchNewTab() =
         runTest {
             swipingTabsFeature.self().setRawStoredState(State(enable = true))

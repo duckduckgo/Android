@@ -490,7 +490,6 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -662,7 +661,7 @@ class BrowserTabViewModel @Inject constructor(
     private val duckAiAskActions: DuckAiAskActions,
     private val warningPageCallbackGuardFeature: WarningPageCallbackGuardFeature,
     private val pageLoadFeature: PageLoadFeature,
-    private val inactiveTabs: InactiveTabs,
+    inactiveTabs: InactiveTabs,
 ) : ViewModel(),
     WebViewClientListener,
     EditSavedSiteListener,
@@ -2023,7 +2022,7 @@ class BrowserTabViewModel @Inject constructor(
 
         if (swipingTabsFeature.isEnabled) {
             viewModelScope.launch {
-                val emptyTab = tabRepository.getTabs().withoutInactive(inactiveTabs.state.first()).firstOrNull {
+                val emptyTab = tabRepository.getTabs().firstOrNull {
                     it.url.isNullOrBlank() && it.sourceTabId.isNullOrBlank()
                 }?.tabId
                 if (emptyTab != null) {

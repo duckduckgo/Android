@@ -100,6 +100,8 @@ private suspend fun TabRepository.readInactiveTabIds(cutoff: LocalDateTime?): Se
     val tabs = getTabs()
     val selectedAfter = getSelectedTab()?.tabId
     return tabs
+        // A blank tab has nothing to come back to, and New Tab reuses it.
+        .filterNot { it.url.isNullOrBlank() }
         .filter { it.tabId != selectedBefore && it.tabId != selectedAfter && it.lastAccessTime?.isBefore(cutoff) == true }
         .mapTo(mutableSetOf()) { it.tabId }
 }

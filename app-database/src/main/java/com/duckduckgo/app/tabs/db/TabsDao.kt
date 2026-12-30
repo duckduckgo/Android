@@ -200,17 +200,11 @@ abstract class TabsDao {
                 tab
             }
             deleteBlankTabs()
-            insertAndSelectTab(newTab)
+            insertTab(newTab)
+            insertTabSelection(TabSelectionEntity(tabId = newTab.tabId))
         } catch (e: Exception) {
             logcat { "Error adding and selecting tab: $e" }
         }
-    }
-
-    /** Keeps the other blank tabs, which [addAndSelectTab] deletes. They can be inactive, or closed and waiting for undo. */
-    @Transaction
-    open fun insertAndSelectTab(tab: TabEntity) {
-        insertTab(tab)
-        insertTabSelection(TabSelectionEntity(tabId = tab.tabId))
     }
 
     @Transaction
@@ -237,7 +231,7 @@ abstract class TabsDao {
             insertTabSelection(TabSelectionEntity(tabId = nextTab.tabId))
         } else {
             val position = lastTab()?.let { it.position + 1 } ?: 0
-            insertAndSelectTab(TabEntity(tabId = UUID.randomUUID().toString(), position = position))
+            addAndSelectTab(TabEntity(tabId = UUID.randomUUID().toString(), position = position))
         }
     }
 
@@ -252,7 +246,8 @@ abstract class TabsDao {
         return tabs().any { it.tabId == selectedTabId || !it.isInactive(inactiveCutoff) }
     }
 
-    private fun TabEntity.isInactive(cutoff: LocalDateTime?): Boolean = cutoff != null && lastAccessTime?.isBefore(cutoff) == true
+    private fun TabEntity.isInactive(cutoff: LocalDateTime?): Boolean =
+        cutoff != null && !url.isNullOrBlank() && lastAccessTime?.isBefore(cutoff) == true
 
     @Transaction
     open fun deleteSelectedBlankTabAndSelectTarget(
