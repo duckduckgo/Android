@@ -141,10 +141,13 @@ private const val HALF_PIXEL = 0.5f
  * The XML panel draws its body with a TextView, which has no letter spacing, keeps the font padding, adds the line height as space above
  * every line but the first, and scales the line height with the font scale on its own instead of with the font size. It rounds both the
  * font size and the line height to whole pixels. The shared body2 token keeps its own spacing for other consumers.
+ *
+ * A theme can provide the token with an em line height, as the onboarding theme does. That has no pixel size, so the style is kept as it is.
  */
 @Suppress("DEPRECATION")
 @Composable
 private fun DuckDuckGoTextStyle.asXmlTextViewStyle(): DuckDuckGoTextStyle {
+    if (!asTextStyle.lineHeight.isSp) return this
     val density = LocalDensity.current
     val lineHeightPx = with(density) { asTextStyle.lineHeight.toPx().roundToInt() }
     val fontSizePx = with(density) { asTextStyle.fontSize.toPx().roundToInt() }
