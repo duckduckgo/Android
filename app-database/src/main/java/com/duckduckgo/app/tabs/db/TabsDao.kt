@@ -113,8 +113,10 @@ abstract class TabsDao {
         }
     }
 
+    // Deleting the selected tab leaves a null in tab_selection, and "not in" matches nothing when the list has a null.
     @Query(
-        "select tabId from tabs where deletable is 0 and lastAccessTime < :cutoff and tabId not in (select tabId from tab_selection)",
+        "select tabId from tabs where deletable is 0 and lastAccessTime < :cutoff" +
+            " and tabId not in (select tabId from tab_selection where tabId is not null)",
     )
     abstract fun getTabIdsLastUsedBefore(cutoff: LocalDateTime): List<String>
 

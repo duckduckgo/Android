@@ -547,6 +547,20 @@ class TabsDaoTest {
     }
 
     @Test
+    fun whenSelectedTabWasDeletedThenTabsLastUsedBeforeCutoffAreStillMarked() {
+        val cutoff = LocalDateTime.of(2026, 6, 9, 12, 0)
+        val selected = TabEntity("SELECTED", position = 0)
+        val other = TabEntity("OTHER", position = 1)
+        listOf(selected, other, TabEntity("OLD", position = 2, lastAccessTime = cutoff.minusSeconds(1))).forEach(testee::insertTab)
+        testee.insertTabSelection(TabSelectionEntity(tabId = "SELECTED"))
+        testee.markTabAsDeletable(selected)
+        testee.markTabAsDeletable(other)
+        assertNull(testee.selectedTab())
+
+        assertEquals(listOf("OLD"), testee.markTabsAsDeletableIfLastUsedBefore(listOf("OLD"), cutoff))
+    }
+
+    @Test
     fun whenUndoDeletableTabsThenModifyOnlyDeletableColumn() {
         val tab1 = TabEntity(tabId = "TAB_ID1", url = "www.duckduckgo.com", position = 0, deletable = true)
         val tab2 = TabEntity(tabId = "TAB_ID2", url = "www.duckduckgo.com", position = 1, deletable = true)
