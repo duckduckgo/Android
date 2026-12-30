@@ -41,7 +41,11 @@ class DaxPanelFractionalDensityParityTest(isDark: Boolean) : ComposeXmlParityTes
     )
 
     @Test
-    fun info() = infoChecker.check(case = "density420", text = SHORT_TEXT)
+    fun info() = infoChecker.check(
+        case = "density420",
+        text = SHORT_TEXT,
+        maxDifferingPixelsRatio = ICON_EDGE_MAX_DIFFERING_PIXELS_RATIO,
+    )
 
     @Test
     fun infoLongText() = infoChecker.check(case = "density420_edge_long_text", text = LONG_TEXT)
@@ -51,6 +55,7 @@ class DaxPanelFractionalDensityParityTest(isDark: Boolean) : ComposeXmlParityTes
         case = "density420_link",
         text = LINK_TEXT,
         link = LINK,
+        maxDifferingPixelsRatio = ICON_EDGE_MAX_DIFFERING_PIXELS_RATIO,
     )
 
     @Test
@@ -62,7 +67,11 @@ class DaxPanelFractionalDensityParityTest(isDark: Boolean) : ComposeXmlParityTes
 
     @Test
     @Config(qualifiers = "+440dpi")
-    fun alertDensity440() = alertChecker.check(case = "density440", text = SHORT_TEXT)
+    fun alertDensity440() = alertChecker.check(
+        case = "density440",
+        text = SHORT_TEXT,
+        maxDifferingPixelsRatio = ICON_EDGE_MAX_DIFFERING_PIXELS_RATIO,
+    )
 
     @Test
     @Config(qualifiers = "+440dpi")

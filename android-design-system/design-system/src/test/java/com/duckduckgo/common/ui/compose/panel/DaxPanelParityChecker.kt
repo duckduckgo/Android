@@ -31,6 +31,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.duckduckgo.common.ui.isRebrandAreaEnabled
+import com.duckduckgo.common.ui.parity.MAX_DIFFERING_PIXELS_RATIO
+import com.duckduckgo.common.ui.parity.MAX_DISTANCE
 import com.duckduckgo.common.ui.view.InfoPanel
 import com.duckduckgo.mobile.android.R
 import org.robolectric.Robolectric
@@ -41,6 +43,10 @@ internal const val LONG_TEXT = "This panel has a much longer text. It can be use
     "keeps going until it fills at least three lines on a narrow screen."
 internal const val LINK_TEXT = "This panel has a link. Visit the settings to learn more about it."
 internal const val LINK = "the settings"
+
+// The View and Compose vector rasterisers draw the edge of the 16dp icon circle differently: 123 to 175 pixels by up to 0.19, in every
+// case. A panel of one or two lines is small enough for them to be up to 0.111% of its pixels on macOS. The text matches pixel for pixel.
+internal const val ICON_EDGE_MAX_DIFFERING_PIXELS_RATIO = 0.0015f
 
 /**
  * Builds the XML [InfoPanel] and one Compose panel with the same body, and passes both to the test's `assertMatchesXml`. A test class
@@ -58,6 +64,8 @@ internal class DaxPanelParityChecker(
         fontScale: Float?,
         xml: (Context) -> View,
         compose: @Composable () -> Unit,
+        maxDistance: Float,
+        maxDifferingPixelsRatio: Float,
     ) -> Unit,
     private val xmlBackground: String,
     private val xmlIcon: String,
@@ -69,6 +77,7 @@ internal class DaxPanelParityChecker(
         text: String,
         link: String? = null,
         fontScale: Float? = null,
+        maxDifferingPixelsRatio: Float = MAX_DIFFERING_PIXELS_RATIO,
     ) = assertMatchesXml(
         "${variantName}_$case",
         SCREEN_WIDTH,
@@ -82,6 +91,8 @@ internal class DaxPanelParityChecker(
             )
         },
         { composePanel(composeBody(text = text, link = link)) },
+        MAX_DISTANCE,
+        maxDifferingPixelsRatio,
     )
 
     // Without an explicit panelBackground the panel resolves another background from the theme, so both attributes are always set.

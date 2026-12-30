@@ -30,10 +30,18 @@ class DaxInfoPanelParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
     )
 
     @Test
-    fun default() = checker.check(case = "default", text = SHORT_TEXT)
+    fun default() = checker.check(
+        case = "default",
+        text = SHORT_TEXT,
+        maxDifferingPixelsRatio = ICON_EDGE_MAX_DIFFERING_PIXELS_RATIO,
+    )
 
     @Test
-    fun wrappedText() = checker.check(case = "edge_wrapped_text", text = WRAPPED_TEXT)
+    fun wrappedText() = checker.check(
+        case = "edge_wrapped_text",
+        text = WRAPPED_TEXT,
+        maxDifferingPixelsRatio = ICON_EDGE_MAX_DIFFERING_PIXELS_RATIO,
+    )
 
     @Test
     fun longText() = checker.check(case = "edge_long_text", text = LONG_TEXT)
@@ -43,6 +51,7 @@ class DaxInfoPanelParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
         case = "link",
         text = LINK_TEXT,
         link = LINK,
+        maxDifferingPixelsRatio = ICON_EDGE_MAX_DIFFERING_PIXELS_RATIO,
     )
 
     @Test
@@ -50,6 +59,7 @@ class DaxInfoPanelParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
         case = "edge_font13",
         text = WRAPPED_TEXT,
         fontScale = 1.3f,
+        maxDifferingPixelsRatio = ICON_EDGE_MAX_DIFFERING_PIXELS_RATIO,
     )
 
     @Test
@@ -57,6 +67,7 @@ class DaxInfoPanelParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
         case = "edge_font20",
         text = SHORT_TEXT,
         fontScale = 2.0f,
+        maxDifferingPixelsRatio = ICON_EDGE_MAX_DIFFERING_PIXELS_RATIO,
     )
 
     @Test
