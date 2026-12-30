@@ -360,6 +360,19 @@ class InactiveTabsViewModelTest {
     }
 
     @Test
+    fun whenUndoIsUsedAndItsMessageStillTimesOutThenTheTabStays() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+        val testee = testee()
+        testee.onTabCloseClicked("a")
+
+        testee.onUndoCloseTab("a")
+        testee.onUndoCloseTabExpired("a")
+
+        assertEquals(listOf("a", "b"), testee.shownTabIds())
+        assertEquals(listOf("a", "b"), repository.allTabIds)
+    }
+
+    @Test
     fun whenUndoExpiresThenOnlyThatTabIsDeleted() = runTest {
         givenTabs(tab("a", 30), tab("b", 40), tab("c", 50))
         val testee = testee()
@@ -458,6 +471,31 @@ class InactiveTabsViewModelTest {
     }
 
     @Test
+    fun whenTheUserLeavesBeforeTheTappedTabIsFoundThenItIsNotSelected() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+        val testee = testee()
+        val read = CompletableDeferred<Unit>()
+        repository.beforeGetTab = { read.await() }
+
+        testee.onTabSelected("a")
+        assertNull(testee.onLeave())
+        read.complete(Unit)
+
+        assertEquals(emptyList<TabEntity>(), repository.selections)
+    }
+
+    @Test
+    fun whenCardIsClosedAfterLeavingThenTheTabStays() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+        val testee = testee()
+
+        testee.onLeave()
+        testee.onTabCloseClicked("a")
+
+        assertEquals(emptySet<String>(), repository.deletableTabIds)
+    }
+
+    @Test
     fun whenListBecomesEmptyThenItCloses() = runTest { assertClosesWhenStateBecomes(MoveAfter(days = 21, inactiveTabIds = emptySet())) }
 
     @Test
@@ -549,7 +587,12 @@ class InactiveTabsViewModelTest {
 
         override suspend fun getSelectedTab() = selections.lastOrNull()
 
-        override suspend fun getTab(tabId: String) = tabs.find { it.tabId == tabId }
+        var beforeGetTab: suspend () -> Unit = {}
+
+        override suspend fun getTab(tabId: String): TabEntity? {
+            beforeGetTab()
+            return tabs.find { it.tabId == tabId }
+        }
 
         override suspend fun updateTabLastAccess(tabId: String) = update(listOf(tabId)) { it.copy(lastAccessTime = NOW) }
 

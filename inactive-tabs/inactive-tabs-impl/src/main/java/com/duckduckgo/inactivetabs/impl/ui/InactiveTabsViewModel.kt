@@ -130,6 +130,7 @@ class InactiveTabsViewModel @Inject constructor(
         if (tabId in closedTabIds) return
         leaveWith {
             val tab = tabRepository.getTab(tabId) ?: return@leaveWith null
+            if (hasLeft) return@leaveWith null
             if (tab.isDuckAi()) {
                 duckChat.reportDuckChatEntry(DuckChatEntryPoint.TAB_SWITCHER_EXISTING_CHAT, opensNewTab = false, hasPrompt = false)
             }
@@ -152,7 +153,7 @@ class InactiveTabsViewModel @Inject constructor(
     }
 
     fun onTabCloseClicked(tabId: String) {
-        if (isLeaving.value || !closedTabIds.add(tabId)) return
+        if (hasLeft || isLeaving.value || !closedTabIds.add(tabId)) return
         val isLastTab = closedTabIds.containsAll(shownTabIds())
         if (isLastTab) {
             leaveWith {
@@ -182,7 +183,8 @@ class InactiveTabsViewModel @Inject constructor(
     }
 
     fun onUndoCloseTabExpired(tabId: String) {
-        if (hasLeft) return
+        // Undo can be tapped while the message is already on its way out, which still ends with a timeout.
+        if (hasLeft || tabId !in closedTabIds) return
         clearUndoableTab(tabId)
         viewModelScope.launch { tabRepository.deleteTabs(listOf(tabId)) }
     }
