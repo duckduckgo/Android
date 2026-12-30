@@ -37,6 +37,7 @@ import com.duckduckgo.subscriptions.impl.billing.BillingInitResult.Failure
 import com.duckduckgo.subscriptions.impl.billing.BillingInitResult.Success
 import com.duckduckgo.subscriptions.impl.billing.PurchaseState.Canceled
 import com.duckduckgo.subscriptions.impl.billing.PurchaseState.InProgress
+import com.duckduckgo.subscriptions.impl.billing.PurchaseState.PaymentRecovered
 import com.duckduckgo.subscriptions.impl.billing.PurchaseState.Purchased
 import com.duckduckgo.subscriptions.impl.billing.PurchasesUpdateResult.PurchaseAbsent
 import com.duckduckgo.subscriptions.impl.billing.PurchasesUpdateResult.PurchasePresent
@@ -156,6 +157,9 @@ class RealPlayBillingManager @Inject constructor(
     private var connectionJob: Job? = null
     private var billingFlowInProgress = false
     private var currentFlowType = BillingFlowType.PURCHASE
+
+    @Volatile
+    private var suspendedPurchaseToken: String? = null
 
     // PurchaseState
     private val _purchaseState = MutableSharedFlow<PurchaseState>()
@@ -443,15 +447,20 @@ class RealPlayBillingManager @Inject constructor(
     private fun onPurchasesUpdated(result: PurchasesUpdateResult) {
         val flowType = currentFlowType
         currentFlowType = BillingFlowType.PURCHASE
+        val isPaymentRecovery = isPaymentRecovery(result)
         coroutineScope.launch {
             when (result) {
                 is PurchasePresent -> {
-                    _purchaseState.emit(
-                        Purchased(
-                            purchaseToken = result.purchaseToken,
-                            packageName = result.packageName,
-                        ),
-                    )
+                    if (isPaymentRecovery) {
+                        _purchaseState.emit(PaymentRecovered(purchaseToken = result.purchaseToken))
+                    } else {
+                        _purchaseState.emit(
+                            Purchased(
+                                purchaseToken = result.purchaseToken,
+                                packageName = result.packageName,
+                            ),
+                        )
+                    }
                 }
 
                 PurchaseAbsent -> {}
@@ -470,6 +479,11 @@ class RealPlayBillingManager @Inject constructor(
         }
 
         billingFlowInProgress = false
+    }
+
+    private fun isPaymentRecovery(result: PurchasesUpdateResult): Boolean {
+        if (billingFlowInProgress || result !is PurchasePresent) return false
+        return result.purchaseToken == suspendedPurchaseToken
     }
 
     private fun onBillingClientDisconnected() {
@@ -575,16 +589,20 @@ class RealPlayBillingManager @Inject constructor(
     private suspend fun queryPlaySubscriptions(): PlaySubscriptionsResult {
         return when (val result = billingClient.queryPurchases(includeSuspended = true)) {
             is QueryPurchasesResult.Success -> {
-                val subscriptions = result.purchases
-                    .filter { purchase -> isPurchasedSubscription(purchase) }
-                    .map { purchase -> PlaySubscription(isSuspended = purchase.isSuspended) }
-                PlaySubscriptionsResult.Success(subscriptions)
+                val subscriptions = result.purchases.filter { purchase -> isPurchasedSubscription(purchase) }
+                rememberSuspendedPurchase(subscriptions)
+                PlaySubscriptionsResult.Success(subscriptions.map { purchase -> PlaySubscription(isSuspended = purchase.isSuspended) })
             }
             is QueryPurchasesResult.Failure -> {
                 logcat { "Billing: getPlaySubscriptions query failed: ${result.billingError} - ${result.debugMessage}" }
                 PlaySubscriptionsResult.Unavailable
             }
         }
+    }
+
+    private fun rememberSuspendedPurchase(subscriptions: List<Purchase>) {
+        val suspendedPurchase = subscriptions.firstOrNull { purchase -> purchase.isSuspended } ?: return
+        suspendedPurchaseToken = suspendedPurchase.purchaseToken
     }
 
     private fun isPurchasedSubscription(purchase: Purchase): Boolean {
@@ -676,6 +694,8 @@ sealed class PurchaseState {
         val purchaseToken: String,
         val packageName: String,
     ) : PurchaseState()
+
+    data class PaymentRecovered(val purchaseToken: String) : PurchaseState()
 
     data object Canceled : PurchaseState()
     data class Failure(val errorType: String) : PurchaseState()

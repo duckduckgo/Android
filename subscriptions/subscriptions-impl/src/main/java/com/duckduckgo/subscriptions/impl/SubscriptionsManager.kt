@@ -412,6 +412,7 @@ class RealSubscriptionsManager @Inject constructor(
                         reportBillingFlowPurchased(pendingBillingFlow)
                         checkPurchase(it.packageName, it.purchaseToken)
                     }
+                    is PurchaseState.PaymentRecovered -> syncPurchase(purchaseToken = it.purchaseToken)
                     is PurchaseState.Canceled -> {
                         reportBillingFlowCancelled(consumePendingBillingFlow())
                         _currentPurchaseState.emit(CurrentPurchase.Canceled)

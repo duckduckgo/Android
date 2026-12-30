@@ -3987,6 +3987,45 @@ class RealSubscriptionsManagerTest {
     }
 
     @Test
+    fun whenPaymentRecoveredThenSyncedWithoutPurchaseStatePixelsOrWideEvents() = runTest {
+        givenFixedPayment()
+        givenConfirmPurchaseSucceeds()
+        givenV2AccessTokenRefreshSucceeds(newAccessToken = "new access token")
+        val purchaseStateFlow = MutableSharedFlow<PurchaseState>()
+        whenever(playBillingManager.purchaseState).thenReturn(purchaseStateFlow)
+
+        subscriptionsManager.currentPurchaseState.test {
+            purchaseStateFlow.emit(PurchaseState.PaymentRecovered(purchaseToken = "owned_purchase_token"))
+            advanceUntilIdle()
+
+            expectNoEvents()
+        }
+
+        verify(subscriptionsService).confirm(ConfirmationBody(packageName = "packageName", purchaseToken = "owned_purchase_token"))
+        assertSubscriptionSynced()
+        verifyNoInteractions(pixelSender, subscriptionPurchaseWideEvent)
+    }
+
+    @Test
+    fun whenPaymentRecoveredAndConfirmAlwaysFailsThenStatusIsNotWaiting() = runTest {
+        givenFixedPayment()
+        givenConfirmPurchaseFails()
+        val purchaseStateFlow = MutableSharedFlow<PurchaseState>()
+        whenever(playBillingManager.purchaseState).thenReturn(purchaseStateFlow)
+
+        subscriptionsManager.currentPurchaseState.test {
+            purchaseStateFlow.emit(PurchaseState.PaymentRecovered(purchaseToken = "owned_purchase_token"))
+            advanceUntilIdle()
+
+            expectNoEvents()
+        }
+
+        verify(subscriptionsService, times(3)).confirm(any())
+        assertEquals(INACTIVE, authRepository.getStatus())
+        verifyNoInteractions(pixelSender, subscriptionPurchaseWideEvent)
+    }
+
+    @Test
     fun whenPurchaseLookupAlwaysThrowsThenSyncReturnsAndNextSyncStillRuns() = runTest {
         givenFixedPayment()
         givenConfirmPurchaseSucceeds()
