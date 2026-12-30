@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /**
  * Content-agnostic row/column arrangement shared by [DaxListItem] and the design system's
@@ -40,8 +41,10 @@ import androidx.compose.ui.unit.Dp
  * @param modifier Modifier applied to the outer row.
  * @param contentSpacing Vertical gap between children inside [content].
  * @param leadingContent Optional leading slot, followed by [DaxListItemDefaults.LeadingGap] when present.
- * @param trailingContent Optional trailing slot, preceded by [DaxListItemDefaults.TrailingGap] when present.
+ * @param trailingContent Optional trailing slot, preceded by [trailingGap] when present.
+ * @param trailingGap Gap between [content] and [trailingContent].
  * @param trailingSpacerWidth Width of the spacer reserved at the row's end when [trailingContent] is `null`.
+ * @param verticalPadding Padding above and below the row's content, inside [minHeight].
  * @param content The middle, weighted column slot.
  */
 @Composable
@@ -51,14 +54,20 @@ internal fun DaxListItemLayout(
     contentSpacing: Dp = DaxListItemDefaults.TextSpacing,
     leadingContent: (@Composable () -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null,
+    trailingGap: Dp = DaxListItemDefaults.TrailingGap,
     trailingSpacerWidth: Dp = DaxListItemDefaults.HorizontalPadding,
+    verticalPadding: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = minHeight)
-            .padding(start = DaxListItemDefaults.HorizontalPadding),
+            .padding(
+                start = DaxListItemDefaults.HorizontalPadding,
+                top = verticalPadding,
+                bottom = verticalPadding,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leadingContent != null) {
@@ -73,7 +82,7 @@ internal fun DaxListItemLayout(
         )
 
         if (trailingContent != null) {
-            Spacer(Modifier.width(DaxListItemDefaults.TrailingGap))
+            Spacer(Modifier.width(trailingGap))
             trailingContent()
         } else {
             Spacer(Modifier.width(trailingSpacerWidth))
