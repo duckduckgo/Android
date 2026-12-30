@@ -66,7 +66,11 @@ class InactiveTabCardsAdapter(
     override fun onCreateViewHolder(
         parent: ViewGroup,
         viewType: Int,
-    ): TabCardViewHolder = TabCardViewHolder.create(parent, TabCardType.entries[viewType])
+    ): TabCardViewHolder = TabCardViewHolder.create(parent, TabCardType.entries[viewType]).apply {
+        // Without a listener, lifting the finger after a long press counts as a tap and opens the tab.
+        itemView.isHapticFeedbackEnabled = false
+        itemView.setOnLongClickListener { true }
+    }
 
     override fun onBindViewHolder(
         holder: TabCardViewHolder,
