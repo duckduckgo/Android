@@ -64,6 +64,10 @@ enum class SubscriptionPixel(
         type = Count,
         withSuffix = false,
     ),
+    PAYMENT_FIXED_SUCCESS(
+        baseName = "m_privacy-pro_app_subscription-payment-fixed_success",
+        types = setOf(Count, Daily()),
+    ),
     SUBSCRIPTION_SWITCH(
         baseName = "subscription_switch",
         type = Count,

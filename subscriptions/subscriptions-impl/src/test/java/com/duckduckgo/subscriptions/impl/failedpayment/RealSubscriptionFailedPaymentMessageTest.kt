@@ -62,6 +62,8 @@ class RealSubscriptionFailedPaymentMessageTest {
         responseHandler = InAppMessageResponseHandler(
             appCoroutineScope = coroutineRule.testScope,
             subscriptionsManager = subscriptionsManager,
+            store = mock(),
+            pixelSender = mock(),
         ),
         dispatcherProvider = coroutineRule.testDispatcherProvider,
     )

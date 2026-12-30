@@ -52,6 +52,7 @@ import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.ONBOARDING_DUC
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.ONBOARDING_IDTR_CLICK
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.ONBOARDING_PIR_CLICK
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.ONBOARDING_VPN_CLICK
+import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PAYMENT_FIXED_SUCCESS
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PAYWALL_NOT_SEEN_D0
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PAYWALL_NOT_SEEN_D14
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PAYWALL_NOT_SEEN_D3
@@ -117,6 +118,7 @@ interface SubscriptionPixelSender {
     fun reportPurchaseFailureAccountCreation()
     fun reportPurchaseSuccess(isFreeTrial: Boolean)
     fun reportPurchaseSuccessOrigin(origin: String?, isFreeTrial: Boolean)
+    fun reportPaymentFixedSuccess()
     fun reportSubscriptionSwitch()
     fun reportOfferRestorePurchaseClick()
     fun reportActivateSubscriptionEnterEmailClick()
@@ -258,6 +260,9 @@ class SubscriptionPixelSenderImpl @Inject constructor(
         }
         fire(PURCHASE_SUCCESS_ORIGIN, map)
     }
+
+    override fun reportPaymentFixedSuccess() =
+        fire(PAYMENT_FIXED_SUCCESS)
 
     override fun reportSubscriptionSwitch() =
         fire(SUBSCRIPTION_SWITCH)
