@@ -587,6 +587,59 @@ class InactiveTabsViewModelTest {
     @Test
     fun whenSettingBecomesNeverThenItCloses() = runTest { assertClosesWhenStateBecomes(NeverMove) }
 
+    @Test
+    fun whenTabsComeBackWhileTheScreenIsCoveredThenItStaysOpenAndStillWorks() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+        val testee = testee()
+        testee.commands.test { expectNoEvents() }
+
+        inactiveTabs.state.value = NeverMove
+        inactiveTabs.state.value = MoveAfter(days = 7, inactiveTabIds = setOf("a", "b"))
+
+        testee.commands.test {
+            expectNoEvents()
+            assertEquals(7, testee.viewState.value!!.days)
+
+            testee.onTabSelected("a")
+            assertEquals(Command.Close, awaitItem())
+            assertEquals(Result.OpenedTab("a"), testee.onLeave())
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun whenStillEmptyWhenTheScreenIsVisibleAgainThenItClosesOnce() = runTest {
+        givenTabs(tab("a", 30))
+        val testee = testee()
+        testee.commands.test { expectNoEvents() }
+
+        inactiveTabs.state.value = NeverMove
+
+        testee.commands.test {
+            assertEquals(Command.Close, awaitItem())
+            assertNull(testee.onLeave())
+        }
+        testee.commands.test { expectNoEvents() }
+    }
+
+    @Test
+    fun whenListBecomesEmptyWhileATapFindsNothingToOpenThenItCloses() = runTest {
+        givenTabs(tab("a", 30))
+        val testee = testee()
+        val read = CompletableDeferred<Unit>()
+        repository.beforeGetTab = { read.await() }
+
+        testee.commands.test {
+            testee.onTabSelected("gone")
+            inactiveTabs.state.value = NeverMove
+            expectNoEvents()
+
+            read.complete(Unit)
+            assertEquals(Command.Close, awaitItem())
+            expectNoEvents()
+        }
+    }
+
     private suspend fun assertClosesWhenStateBecomes(state: InactiveTabsState) {
         givenTabs(tab("a", 30))
         val testee = testee()

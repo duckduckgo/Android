@@ -43,8 +43,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -87,11 +89,20 @@ class InactiveTabsViewModel @Inject constructor(
     /** Null until the inactive tabs are loaded. */
     val viewState: StateFlow<ViewState?> = _viewState.asStateFlow()
 
-    private val _commands = Channel<Command>(Channel.BUFFERED)
-    val commands: Flow<Command> = _commands.receiveAsFlow()
-
     /** While true, the tabs stay on screen as they are, even though the ones being opened or closed are no longer inactive. */
     private val isLeaving = MutableStateFlow(false)
+
+    private val isEmpty = MutableStateFlow(false)
+
+    // Decided while the screen collects, so tabs that come back while it is covered, by the settings for example, keep it open.
+    private val closeWhenEmpty: Flow<Command> = combine(isEmpty, isLeaving) { empty, leaving -> empty && !leaving }
+        .filter { it && isLeaving.compareAndSet(expect = false, update = true) }
+        .map { Command.Close }
+
+    private val _commands = Channel<Command>(Channel.BUFFERED)
+
+    /** Collect only while the screen is visible. */
+    val commands: Flow<Command> = merge(_commands.receiveAsFlow(), closeWhenEmpty)
 
     /** A closed tab stays in [viewState] until the database has caught up. */
     private val closedTabIds = mutableSetOf<String>()
@@ -119,11 +130,8 @@ class InactiveTabsViewModel @Inject constructor(
 
         viewModelScope.launch {
             combine(latestViewState, isLeaving) { latest, _ -> latest }.collect { latest ->
-                when {
-                    isLeaving.value -> Unit
-                    latest == null -> if (isLeaving.compareAndSet(expect = false, update = true)) _commands.send(Command.Close)
-                    else -> _viewState.value = latest
-                }
+                isEmpty.value = latest == null
+                if (latest != null && !isLeaving.value) _viewState.value = latest
             }
         }
     }
