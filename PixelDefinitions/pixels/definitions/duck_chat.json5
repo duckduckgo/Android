@@ -290,23 +290,29 @@
         "parameters": ["appVersion"]
     },
     "m_aichat_contextual_page_context_error_shown": {
-        "description": "The Duck.ai contextual sheet's input footer started showing a page context attach error after the user asked to attach the page. Fires once per shown error, not on re-renders or when a replaced error comes back.",
+        "description": "The Duck.ai contextual sheet's input footer started showing a page context attach error after the user asked to attach the page. Fires once per shown error, not on re-renders or when a replaced error comes back. Names and values match the desktop address bar page context error pixel.",
         "owners": ["malmstein"],
         "triggers": ["user_interaction"],
-        "suffixes": ["form_factor"],
+        "suffixes": ["first_daily_count", "form_factor"],
         "parameters": [
             "appVersion",
             {
                 "key": "error",
                 "type": "string",
                 "description": "Which page context error was shown.",
-                "enum": ["cantReadPage", "pdfTooLarge"]
+                "enum": ["cant_read_page", "file_too_large"]
             },
             {
-                "key": "outcome",
+                "key": "reason",
                 "type": "string",
-                "description": "Why the page couldn't be read: no page arrived within 5 seconds (timeout) or the page or PDF couldn't be attached (error). Only sent with error=cantReadPage.",
-                "enum": ["timeout", "error"]
+                "description": "Why the page couldn't be attached: no page arrived within 5 seconds (timeout), the page that arrived had no text (empty_content) or couldn't be parsed (deserialize_failed), the tab's PDF couldn't be read or was no longer the tab's document (document_unavailable), or the PDF is over the size limit (document_too_large, only with error=file_too_large).",
+                "enum": ["timeout", "empty_content", "deserialize_failed", "document_unavailable", "document_too_large"]
+            },
+            {
+                "key": "tab_count",
+                "type": "string",
+                "description": "How many tabs were attached to the prompt, counting the failed one. Always one on Android today: the sheet attaches only the current tab.",
+                "enum": ["one", "some", "many"]
             }
         ]
     },

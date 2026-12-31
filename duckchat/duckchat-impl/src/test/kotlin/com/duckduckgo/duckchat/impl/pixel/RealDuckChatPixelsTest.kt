@@ -51,7 +51,8 @@ import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_AUTO_ATTACHED_COUNT
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_AUTO_ATTACHED_DAILY
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_COLLECTION_EMPTY
-import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN
+import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN_COUNT
+import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN_DAILY
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_MANUALLY_ATTACHED_FRONTEND_COUNT
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_MANUALLY_ATTACHED_FRONTEND_DAILY
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_MANUALLY_ATTACHED_NATIVE_COUNT
@@ -517,15 +518,35 @@ class RealDuckChatPixelsTest {
     }
 
     @Test
-    fun `when reportContextualPageContextErrorShown for a timeout then fires error and outcome`() = runTest {
+    fun `when reportContextualPageContextErrorShown for a timeout then fires count and daily with desktop params`() = runTest {
         testee.reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_TIMEOUT)
-        verify(mockPixel).fire(DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN, mapOf("error" to "cantReadPage", "outcome" to "timeout"))
+        val params = mapOf("error" to "cant_read_page", "reason" to "timeout", "tab_count" to "one")
+        verify(mockPixel).fire(DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN_COUNT, params)
+        verify(mockPixel).fire(DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN_DAILY, params, type = Pixel.PixelType.Daily())
     }
 
     @Test
-    fun `when reportContextualPageContextErrorShown for a too large pdf then fires error without outcome`() = runTest {
-        testee.reportContextualPageContextErrorShown(PageContextErrorShown.PDF_TOO_LARGE)
-        verify(mockPixel).fire(DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN, mapOf("error" to "pdfTooLarge"))
+    fun `when reportContextualPageContextErrorShown for an empty page then reason is empty_content`() = runTest {
+        testee.reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_EMPTY_CONTENT)
+        val params = mapOf("error" to "cant_read_page", "reason" to "empty_content", "tab_count" to "one")
+        verify(mockPixel).fire(DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN_COUNT, params)
+        verify(mockPixel).fire(DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN_DAILY, params, type = Pixel.PixelType.Daily())
+    }
+
+    @Test
+    fun `when reportContextualPageContextErrorShown for an unreadable pdf then reason is document_unavailable`() = runTest {
+        testee.reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_DOCUMENT_UNAVAILABLE)
+        val params = mapOf("error" to "cant_read_page", "reason" to "document_unavailable", "tab_count" to "one")
+        verify(mockPixel).fire(DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN_COUNT, params)
+        verify(mockPixel).fire(DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN_DAILY, params, type = Pixel.PixelType.Daily())
+    }
+
+    @Test
+    fun `when reportContextualPageContextErrorShown for a too large pdf then error is file_too_large`() = runTest {
+        testee.reportContextualPageContextErrorShown(PageContextErrorShown.FILE_TOO_LARGE)
+        val params = mapOf("error" to "file_too_large", "reason" to "document_too_large", "tab_count" to "one")
+        verify(mockPixel).fire(DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN_COUNT, params)
+        verify(mockPixel).fire(DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN_DAILY, params, type = Pixel.PixelType.Daily())
     }
 
     @Test

@@ -101,6 +101,7 @@ class DuckChatContextualEntryViewModel @Inject constructor(
     private var userRemovedContext: Boolean = false
 
     private var requestedAttach: Job? = null
+    private var unreadablePage: String? = null
 
     // When the user asks about an image, the page isn't attached automatically, the same as for a text selection.
     private var hasAttachedImage: Boolean = false
@@ -121,6 +122,8 @@ class DuckChatContextualEntryViewModel @Inject constructor(
                     stopAwaitingRequestedPage()
                     showPdfError()
                 }
+            } else if (requestedAttach != null) {
+                unreadablePage = serializedPageContext
             }
             return
         }
@@ -155,10 +158,11 @@ class DuckChatContextualEntryViewModel @Inject constructor(
 
     private fun awaitRequestedPage() {
         requestedAttach?.cancel()
+        unreadablePage = null
         requestedAttach = viewModelScope.launch {
             delay(PageContextAttachErrors.REQUEST_TIMEOUT)
             requestedAttach = null
-            attachErrors.showTimedOut(tabId)
+            attachErrors.showTimedOut(tabId, unreadablePage)
         }
     }
 
