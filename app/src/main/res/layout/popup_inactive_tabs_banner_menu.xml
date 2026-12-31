@@ -27,7 +27,6 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         app:leadingIcon="@drawable/ic_settings_16"
-        app:leadingIconSize="small"
         app:primaryText="@string/inactiveTabsSettingsMenuItem" />
 
 </LinearLayout>
