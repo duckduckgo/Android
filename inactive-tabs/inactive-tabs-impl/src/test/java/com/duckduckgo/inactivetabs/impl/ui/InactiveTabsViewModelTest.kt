@@ -37,6 +37,8 @@ import com.duckduckgo.inactivetabs.api.InactiveTabsState
 import com.duckduckgo.inactivetabs.api.InactiveTabsState.MoveAfter
 import com.duckduckgo.inactivetabs.api.InactiveTabsState.NeverMove
 import com.duckduckgo.inactivetabs.api.InactiveTabsState.Unavailable
+import com.duckduckgo.inactivetabs.impl.FakeInactiveTabsSettingsStore
+import com.duckduckgo.inactivetabs.impl.InactiveTabsThreshold
 import com.duckduckgo.inactivetabs.impl.ui.InactiveTabsViewModel.Command
 import com.duckduckgo.inactivetabs.impl.ui.InactiveTabsViewModel.Result
 import kotlinx.coroutines.CompletableDeferred
@@ -68,6 +70,7 @@ class InactiveTabsViewModelTest {
 
     private val repository = StatefulTabRepository()
     private val inactiveTabs = FakeInactiveTabs()
+    private val settingsStore = FakeInactiveTabsSettingsStore()
     private var inactiveCutoff: LocalDateTime? = NOW.minusDays(21)
     private var beforeCutoff: suspend () -> Unit = {}
     private val duckChat: DuckChat = mock {
@@ -585,7 +588,40 @@ class InactiveTabsViewModelTest {
     fun whenFeatureBecomesUnavailableThenItCloses() = runTest { assertClosesWhenStateBecomes(Unavailable) }
 
     @Test
-    fun whenSettingBecomesNeverThenItCloses() = runTest { assertClosesWhenStateBecomes(NeverMove) }
+    fun whenSettingBecomesNeverThenItCloses() = runTest {
+        settingsStore.threshold.value = InactiveTabsThreshold.NEVER
+        assertClosesWhenStateBecomes(NeverMove)
+    }
+
+    @Test
+    fun whenTheScreenIsBackBeforeTabsForTheNewSettingAreFoundThenItStaysOpen() = runTest {
+        givenTabs(tab("a", 30))
+        val testee = testee()
+        settingBecomes(InactiveTabsThreshold.NEVER, NeverMove)
+        settingsStore.threshold.value = InactiveTabsThreshold.TWENTY_ONE_DAYS
+
+        testee.commands.test {
+            expectNoEvents()
+
+            inactiveTabs.state.value = MoveAfter(days = 21, inactiveTabIds = setOf("a"))
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun whenNoTabsAreFoundForTheNewSettingThenItCloses() = runTest {
+        givenTabs(tab("a", 30))
+        val testee = testee()
+        settingBecomes(InactiveTabsThreshold.NEVER, NeverMove)
+        settingsStore.threshold.value = InactiveTabsThreshold.TWENTY_ONE_DAYS
+
+        testee.commands.test {
+            expectNoEvents()
+
+            inactiveTabs.state.value = MoveAfter(days = 21, inactiveTabIds = emptySet())
+            assertEquals(Command.Close, awaitItem())
+        }
+    }
 
     @Test
     fun whenTabsComeBackWhileTheScreenIsCoveredThenItStaysOpenAndStillWorks() = runTest {
@@ -593,8 +629,8 @@ class InactiveTabsViewModelTest {
         val testee = testee()
         testee.commands.test { expectNoEvents() }
 
-        inactiveTabs.state.value = NeverMove
-        inactiveTabs.state.value = MoveAfter(days = 7, inactiveTabIds = setOf("a", "b"))
+        settingBecomes(InactiveTabsThreshold.NEVER, NeverMove)
+        settingBecomes(InactiveTabsThreshold.SEVEN_DAYS, MoveAfter(days = 7, inactiveTabIds = setOf("a", "b")))
 
         testee.commands.test {
             expectNoEvents()
@@ -613,7 +649,7 @@ class InactiveTabsViewModelTest {
         val testee = testee()
         testee.commands.test { expectNoEvents() }
 
-        inactiveTabs.state.value = NeverMove
+        settingBecomes(InactiveTabsThreshold.NEVER, NeverMove)
 
         testee.commands.test {
             assertEquals(Command.Close, awaitItem())
@@ -631,13 +667,21 @@ class InactiveTabsViewModelTest {
 
         testee.commands.test {
             testee.onTabSelected("gone")
-            inactiveTabs.state.value = NeverMove
+            settingBecomes(InactiveTabsThreshold.NEVER, NeverMove)
             expectNoEvents()
 
             read.complete(Unit)
             assertEquals(Command.Close, awaitItem())
             expectNoEvents()
         }
+    }
+
+    private fun settingBecomes(
+        threshold: InactiveTabsThreshold,
+        state: InactiveTabsState,
+    ) {
+        settingsStore.threshold.value = threshold
+        inactiveTabs.state.value = state
     }
 
     private suspend fun assertClosesWhenStateBecomes(state: InactiveTabsState) {
@@ -673,6 +717,7 @@ class InactiveTabsViewModelTest {
                     return inactiveCutoff
                 }
             },
+            settingsStore = settingsStore,
             tabTitleResolver = RealTabTitleResolver(InstrumentationRegistry.getInstrumentation().targetContext),
             duckChat = duckChat,
             urlDisplayRepository = urlDisplayRepository,

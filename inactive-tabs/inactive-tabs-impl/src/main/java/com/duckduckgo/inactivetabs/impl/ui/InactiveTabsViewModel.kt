@@ -36,6 +36,8 @@ import com.duckduckgo.duckchat.api.DuckChatEntryPoint
 import com.duckduckgo.inactivetabs.api.InactiveTabs
 import com.duckduckgo.inactivetabs.api.InactiveTabsPolicy
 import com.duckduckgo.inactivetabs.api.InactiveTabsState
+import com.duckduckgo.inactivetabs.impl.InactiveTabsThreshold
+import com.duckduckgo.inactivetabs.impl.store.InactiveTabsSettingsStore
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +63,7 @@ class InactiveTabsViewModel @Inject constructor(
     @RegularMode private val tabRepository: TabRepository,
     inactiveTabs: InactiveTabs,
     private val inactiveTabsPolicy: InactiveTabsPolicy,
+    settingsStore: InactiveTabsSettingsStore,
     private val tabTitleResolver: TabTitleResolver,
     private val duckChat: DuckChat,
     urlDisplayRepository: UrlDisplayRepository,
@@ -92,10 +95,14 @@ class InactiveTabsViewModel @Inject constructor(
     /** While true, the tabs stay on screen as they are, even though the ones being opened or closed are no longer inactive. */
     private val isLeaving = MutableStateFlow(false)
 
-    private val isEmpty = MutableStateFlow(false)
+    /** The state that left nothing to show, or null while there are tabs. */
+    private val emptyState = MutableStateFlow<InactiveTabsState?>(null)
 
     // Decided while the screen collects, so tabs that come back while it is covered, by the settings for example, keep it open.
-    private val closeWhenEmpty: Flow<Command> = combine(isEmpty, isLeaving) { empty, leaving -> empty && !leaving }
+    // Finding the inactive tabs for a new threshold takes a moment, so an empty state from the previous one doesn't count.
+    private val closeWhenEmpty: Flow<Command> = combine(emptyState, isLeaving, settingsStore.threshold) { state, leaving, threshold ->
+        state != null && !leaving && state.isFor(threshold)
+    }
         .filter { it && isLeaving.compareAndSet(expect = false, update = true) }
         .map { Command.Close }
 
@@ -125,12 +132,13 @@ class InactiveTabsViewModel @Inject constructor(
             tabRepository.flowTabs,
             tabRepository.tabSwitcherData.map { it.layoutType }.distinctUntilChanged(),
             urlDisplayRepository.isFullUrlEnabled,
-            ::viewStateOrNull,
-        ).flowOn(dispatchers.io())
+        ) { state, tabs, layoutType, isFullUrlEnabled ->
+            state to viewStateOrNull(state, tabs, layoutType, isFullUrlEnabled)
+        }.flowOn(dispatchers.io())
 
         viewModelScope.launch {
-            combine(latestViewState, isLeaving) { latest, _ -> latest }.collect { latest ->
-                isEmpty.value = latest == null
+            combine(latestViewState, isLeaving) { latest, _ -> latest }.collect { (state, latest) ->
+                emptyState.value = state.takeIf { latest == null }
                 if (latest != null && !isLeaving.value) _viewState.value = latest
             }
         }
@@ -223,6 +231,12 @@ class InactiveTabsViewModel @Inject constructor(
         val closed = tabRepository.markDeletableIfLastUsedBefore(tabIds, cutoff)
         closingTabIds -= tabIds.toSet()
         return if (hasLeft) emptyList() else closed
+    }
+
+    private fun InactiveTabsState.isFor(threshold: InactiveTabsThreshold): Boolean = when (this) {
+        InactiveTabsState.Unavailable -> true
+        InactiveTabsState.NeverMove -> threshold == InactiveTabsThreshold.NEVER
+        is InactiveTabsState.MoveAfter -> days == threshold.days
     }
 
     private fun shownTabIds(): List<String> = _viewState.value?.cards.orEmpty().map { it.card.tabId }
