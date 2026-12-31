@@ -110,16 +110,68 @@ class InactiveTabsSettingsViewModelTest {
     }
 
     @Test
-    fun whenNeverIsStoredWhileTheDialogIsOpenThenTheDialogCloses() = runTest {
-        val write = CompletableDeferred<Unit>()
-        settingsStore.beforeWrite = { write.await() }
-        testee.onThresholdSelected(InactiveTabsThreshold.NEVER)
+    fun whenNeverIsStoredWhileTheDialogIsOpenThenTheDialogClosesAndStaysClosed() = runTest {
         testee.onCloseSettingClicked()
         assertNotNull(testee.viewState.value!!.closeDialogSelection)
+
+        settingsStore.setThreshold(InactiveTabsThreshold.NEVER)
+        assertNull(testee.viewState.value!!.closeDialogSelection)
+
+        settingsStore.setThreshold(InactiveTabsThreshold.SEVEN_DAYS)
+        assertNull(testee.viewState.value!!.closeDialogSelection)
+    }
+
+    @Test
+    fun whenCloseSettingIsClickedWhileNeverAndThenDaysAreBeingStoredThenTheDialogWaitsAndOpensWithNever() = runTest {
+        settingsStore.setCloseThreshold(InactiveTabsCloseThreshold.NINETY_DAYS)
+        val write = givenWritesWait()
+        testee.onThresholdSelected(InactiveTabsThreshold.NEVER)
+        testee.onThresholdSelected(InactiveTabsThreshold.SEVEN_DAYS)
+
+        testee.onCloseSettingClicked()
+        assertNull(testee.viewState.value!!.closeDialogSelection)
+
+        write.complete(Unit)
+        assertEquals(
+            ViewState(InactiveTabsThreshold.SEVEN_DAYS, InactiveTabsCloseThreshold.NEVER, closeDialogSelection = InactiveTabsCloseThreshold.NEVER),
+            testee.viewState.value,
+        )
+    }
+
+    @Test
+    fun whenCloseSettingIsClickedWhileNeverIsBeingStoredThenTheDialogDoesNotOpen() = runTest {
+        val write = givenWritesWait()
+        testee.onThresholdSelected(InactiveTabsThreshold.NEVER)
+        testee.onCloseSettingClicked()
+
+        write.complete(Unit)
+        assertNull(testee.viewState.value!!.closeDialogSelection)
+
+        testee.onThresholdSelected(InactiveTabsThreshold.SEVEN_DAYS)
+        assertNull(testee.viewState.value!!.closeDialogSelection)
+    }
+
+    @Test
+    fun whenAnotherThresholdIsSelectedBeforeTheDialogOpensThenItDoesNotOpen() = runTest {
+        val write = givenWritesWait()
+        testee.onThresholdSelected(InactiveTabsThreshold.SEVEN_DAYS)
+        testee.onCloseSettingClicked()
+        testee.onThresholdSelected(InactiveTabsThreshold.FOURTEEN_DAYS)
 
         write.complete(Unit)
 
         assertNull(testee.viewState.value!!.closeDialogSelection)
+    }
+
+    @Test
+    fun whenCloseSettingIsClickedWhileACloseChoiceIsBeingStoredThenTheDialogOpensWithThatChoice() = runTest {
+        val write = givenWritesWait()
+        testee.onCloseThresholdSaved(InactiveTabsCloseThreshold.NINETY_DAYS)
+        testee.onCloseSettingClicked()
+
+        write.complete(Unit)
+
+        assertEquals(InactiveTabsCloseThreshold.NINETY_DAYS, testee.viewState.value!!.closeDialogSelection)
     }
 
     @Test
@@ -190,6 +242,8 @@ class InactiveTabsSettingsViewModelTest {
         assertEquals(InactiveTabsThreshold.TWENTY_ONE_DAYS, settingsStore.threshold.value)
         assertEquals(InactiveTabsCloseThreshold.NEVER, settingsStore.closeThreshold.value)
     }
+
+    private fun givenWritesWait() = CompletableDeferred<Unit>().also { settingsStore.beforeWrite = { it.await() } }
 
     private fun setFeatureEnabled(isEnabled: Boolean) = feature.self().setRawStoredState(State(enable = isEnabled))
 }

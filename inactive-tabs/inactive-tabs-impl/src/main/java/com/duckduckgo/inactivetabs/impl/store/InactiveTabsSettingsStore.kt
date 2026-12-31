@@ -48,6 +48,9 @@ interface InactiveTabsSettingsStore {
 
     val isFirstTimeTipShown: Flow<Boolean>
 
+    /** True from the moment a value is set until it is stored or has failed. After that, a new collection of the flows above has the result. */
+    val hasPendingWrites: Flow<Boolean>
+
     /** [InactiveTabsThreshold.NEVER] also resets [closeThreshold], because there are no inactive tabs left to close. */
     suspend fun setThreshold(threshold: InactiveTabsThreshold)
 
@@ -64,6 +67,7 @@ class RealInactiveTabsSettingsStore @Inject constructor(
     @InactiveTabsPreferences private val store: DataStore<Preferences>,
 ) : InactiveTabsSettingsStore {
 
+    private val pendingWrites = MutableStateFlow(0)
     private val finishedWrites = MutableStateFlow(0)
 
     // Selecting and adding tabs waits for the threshold, so an unreadable file must not fail them.
@@ -89,6 +93,8 @@ class RealInactiveTabsSettingsStore @Inject constructor(
         .map { it[KEY_FIRST_TIME_TIP_SHOWN] ?: false }
         .distinctUntilChanged()
 
+    override val hasPendingWrites: Flow<Boolean> = pendingWrites.map { it > 0 }.distinctUntilChanged()
+
     override suspend fun setThreshold(threshold: InactiveTabsThreshold) {
         write {
             it[KEY_THRESHOLD] = threshold.name
@@ -107,8 +113,13 @@ class RealInactiveTabsSettingsStore @Inject constructor(
     }
 
     private suspend fun write(change: (MutablePreferences) -> Unit) {
-        store.edit { change(it) }
-        finishedWrites.update { it + 1 }
+        pendingWrites.update { it + 1 }
+        try {
+            store.edit { change(it) }
+            finishedWrites.update { it + 1 }
+        } finally {
+            pendingWrites.update { it - 1 }
+        }
     }
 
     private companion object {

@@ -38,6 +38,7 @@ import com.duckduckgo.inactivetabs.api.InactiveTabsPolicy
 import com.duckduckgo.inactivetabs.api.InactiveTabsState
 import com.duckduckgo.inactivetabs.impl.InactiveTabsThreshold
 import com.duckduckgo.inactivetabs.impl.store.InactiveTabsSettingsStore
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,8 +47,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
@@ -58,12 +61,13 @@ data class InactiveTabCard(
     val card: TabCard,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @ContributesViewModel(ActivityScope::class)
 class InactiveTabsViewModel @Inject constructor(
     @RegularMode private val tabRepository: TabRepository,
     inactiveTabs: InactiveTabs,
     private val inactiveTabsPolicy: InactiveTabsPolicy,
-    settingsStore: InactiveTabsSettingsStore,
+    private val settingsStore: InactiveTabsSettingsStore,
     private val tabTitleResolver: TabTitleResolver,
     private val duckChat: DuckChat,
     urlDisplayRepository: UrlDisplayRepository,
@@ -99,10 +103,11 @@ class InactiveTabsViewModel @Inject constructor(
     private val emptyState = MutableStateFlow<InactiveTabsState?>(null)
 
     // Decided while the screen collects, so tabs that come back while it is covered, by the settings for example, keep it open.
-    // Finding the inactive tabs for a new threshold takes a moment, so an empty state from the previous one doesn't count.
-    private val closeWhenEmpty: Flow<Command> = combine(emptyState, isLeaving, settingsStore.threshold) { state, leaving, threshold ->
-        state != null && !leaving && state.isFor(threshold)
+    // Storing a new threshold and finding its inactive tabs takes a moment, so an empty state from the previous one doesn't count.
+    private val closeWhenEmpty: Flow<Command> = combine(emptyState, isLeaving, settingsStore.hasPendingWrites) { state, leaving, isStoring ->
+        state.takeIf { !leaving && !isStoring }
     }
+        .mapLatest { state -> state != null && settingsStore.threshold.firstOrNull()?.let { state.isFor(it) } == true }
         .filter { it && isLeaving.compareAndSet(expect = false, update = true) }
         .map { Command.Close }
 

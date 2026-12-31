@@ -27,15 +27,20 @@ import com.duckduckgo.inactivetabs.impl.InactiveTabsThreshold
 import com.duckduckgo.inactivetabs.impl.store.InactiveTabsSettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNot
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -70,9 +75,8 @@ class InactiveTabsSettingsViewModel @Inject constructor(
         settingsStore.threshold,
         settingsStore.closeThreshold,
         closeDialogSelection,
-    ) { threshold, closeThreshold, selection ->
-        ViewState(threshold, closeThreshold, selection.takeIf { threshold != InactiveTabsThreshold.NEVER })
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, initialValue = null)
+        ::ViewState,
+    ).stateIn(viewModelScope, SharingStarted.Eagerly, initialValue = null)
 
     private val _commands = Channel<Command>(Channel.BUFFERED)
     val commands: Flow<Command> = merge(
@@ -80,13 +84,30 @@ class InactiveTabsSettingsViewModel @Inject constructor(
         feature.self().enabled().filterNot { it }.map { Command.Close },
     )
 
+    private var openCloseDialog: Job? = null
+
+    init {
+        // Never also resets the close setting, so a selection made before it no longer counts.
+        settingsStore.threshold
+            .filter { it == InactiveTabsThreshold.NEVER }
+            .onEach { closeDialogSelection.value = null }
+            .launchIn(viewModelScope)
+    }
+
     fun onThresholdSelected(threshold: InactiveTabsThreshold) {
+        openCloseDialog?.cancel()
         closeDialogSelection.value = null
         save { settingsStore.setThreshold(threshold) }
     }
 
     fun onCloseSettingClicked() {
-        closeDialogSelection.value = viewState.value?.closeThreshold
+        openCloseDialog?.cancel()
+        openCloseDialog = viewModelScope.launch {
+            // A choice that is still being stored can change what the dialog starts with, or hide the setting.
+            settingsStore.hasPendingWrites.firstOrNull { !it }
+            if (settingsStore.threshold.firstOrNull() == InactiveTabsThreshold.NEVER) return@launch
+            closeDialogSelection.value = settingsStore.closeThreshold.firstOrNull()
+        }
     }
 
     fun onCloseDialogOptionSelected(closeThreshold: InactiveTabsCloseThreshold) {

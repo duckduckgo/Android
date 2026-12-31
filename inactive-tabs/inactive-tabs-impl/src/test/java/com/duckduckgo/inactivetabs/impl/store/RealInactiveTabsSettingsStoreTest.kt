@@ -25,11 +25,14 @@ import app.cash.turbine.test
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.inactivetabs.impl.InactiveTabsCloseThreshold
 import com.duckduckgo.inactivetabs.impl.InactiveTabsThreshold
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -181,5 +184,36 @@ class RealInactiveTabsSettingsStoreTest {
             assertEquals(InactiveTabsThreshold.TWENTY_ONE_DAYS, awaitItem())
             assertEquals(InactiveTabsThreshold.SEVEN_DAYS, awaitItem())
         }
+    }
+
+    @Test
+    fun whenAWriteIsWaitingThenItIsPendingUntilItIsStored() = runTest {
+        val turn = CompletableDeferred<Unit>()
+        val busy = object : DataStore<Preferences> by dataStore {
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+                turn.await()
+                return dataStore.updateData(transform)
+            }
+        }
+        val testee = RealInactiveTabsSettingsStore(busy)
+        assertFalse(testee.hasPendingWrites.first())
+
+        val write = launch(start = CoroutineStart.UNDISPATCHED) { testee.setThreshold(InactiveTabsThreshold.SEVEN_DAYS) }
+        assertTrue(testee.hasPendingWrites.first())
+
+        turn.complete(Unit)
+        write.join()
+        assertFalse(testee.hasPendingWrites.first())
+        assertEquals(InactiveTabsThreshold.SEVEN_DAYS, testee.threshold.first())
+    }
+
+    @Test
+    fun whenAWriteFailsThenItIsNoLongerPending() = runTest {
+        file.mkdir()
+
+        val result = runCatching { testee.setThreshold(InactiveTabsThreshold.SEVEN_DAYS) }
+
+        assertTrue(result.exceptionOrNull() is IOException)
+        assertFalse(testee.hasPendingWrites.first())
     }
 }

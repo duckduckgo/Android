@@ -27,6 +27,8 @@ import com.duckduckgo.inactivetabs.impl.store.InactiveTabsSettingsStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import org.mockito.kotlin.mock
 import java.time.LocalDateTime
 import kotlin.coroutines.CoroutineContext
@@ -59,21 +61,32 @@ internal class FakeInactiveTabsSettingsStore : InactiveTabsSettingsStore {
     override val closeThreshold = MutableStateFlow(InactiveTabsCloseThreshold.DEFAULT)
     override val isFirstTimeTipShown = MutableStateFlow(false)
 
+    private val pendingWrites = MutableStateFlow(0)
+    override val hasPendingWrites = pendingWrites.map { it > 0 }
+
     var beforeWrite: suspend () -> Unit = {}
 
-    override suspend fun setThreshold(threshold: InactiveTabsThreshold) {
-        beforeWrite()
+    override suspend fun setThreshold(threshold: InactiveTabsThreshold) = write {
         this.threshold.value = threshold
         if (threshold == InactiveTabsThreshold.NEVER) closeThreshold.value = InactiveTabsCloseThreshold.NEVER
     }
 
-    override suspend fun setCloseThreshold(closeThreshold: InactiveTabsCloseThreshold) {
-        beforeWrite()
+    override suspend fun setCloseThreshold(closeThreshold: InactiveTabsCloseThreshold) = write {
         if (threshold.value != InactiveTabsThreshold.NEVER) this.closeThreshold.value = closeThreshold
     }
 
     override suspend fun setFirstTimeTipShown() {
         isFirstTimeTipShown.value = true
+    }
+
+    private suspend fun write(change: () -> Unit) {
+        pendingWrites.update { it + 1 }
+        try {
+            beforeWrite()
+            change()
+        } finally {
+            pendingWrites.update { it - 1 }
+        }
     }
 }
 

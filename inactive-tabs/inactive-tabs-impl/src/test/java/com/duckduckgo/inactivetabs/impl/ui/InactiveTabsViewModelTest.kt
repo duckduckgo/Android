@@ -42,6 +42,7 @@ import com.duckduckgo.inactivetabs.impl.InactiveTabsThreshold
 import com.duckduckgo.inactivetabs.impl.ui.InactiveTabsViewModel.Command
 import com.duckduckgo.inactivetabs.impl.ui.InactiveTabsViewModel.Result
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,6 +61,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.io.IOException
 import java.time.LocalDateTime
 
 @RunWith(AndroidJUnit4::class)
@@ -605,6 +607,45 @@ class InactiveTabsViewModelTest {
 
             inactiveTabs.state.value = MoveAfter(days = 21, inactiveTabIds = setOf("a"))
             expectNoEvents()
+        }
+    }
+
+    @Test
+    fun whenTheScreenIsBackBeforeTheNewSettingIsStoredThenItWaitsAndStaysOpen() = runTest {
+        givenTabs(tab("a", 30))
+        val testee = testee()
+        settingBecomes(InactiveTabsThreshold.NEVER, NeverMove)
+        val write = CompletableDeferred<Unit>()
+        settingsStore.beforeWrite = { write.await() }
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { settingsStore.setThreshold(InactiveTabsThreshold.TWENTY_ONE_DAYS) }
+
+        testee.commands.test {
+            expectNoEvents()
+
+            write.complete(Unit)
+            expectNoEvents()
+
+            inactiveTabs.state.value = MoveAfter(days = 21, inactiveTabIds = setOf("a"))
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun whenTheNewSettingCannotBeStoredThenItCloses() = runTest {
+        givenTabs(tab("a", 30))
+        val testee = testee()
+        settingBecomes(InactiveTabsThreshold.NEVER, NeverMove)
+        val write = CompletableDeferred<Unit>()
+        settingsStore.beforeWrite = { write.await() }
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            runCatching { settingsStore.setThreshold(InactiveTabsThreshold.TWENTY_ONE_DAYS) }
+        }
+
+        testee.commands.test {
+            expectNoEvents()
+
+            write.completeExceptionally(IOException())
+            assertEquals(Command.Close, awaitItem())
         }
     }
 
