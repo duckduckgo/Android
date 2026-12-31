@@ -337,6 +337,8 @@ dependencies {
     implementation project(':design-system')
     implementation project(':desktop-app-promotion-api')
     implementation project(':desktop-app-promotion-impl')
+    implementation project(':device-auth-api')
+    implementation project(':device-auth-impl')
     implementation project(':device-migration-api')
     implementation project(':device-migration-impl')
     implementation project(':di')
