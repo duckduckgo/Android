@@ -16,6 +16,9 @@
 
 package com.duckduckgo.app.tabs.ui
 
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
+import android.animation.ValueAnimator
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -254,6 +257,7 @@ class TabSwitcherActivity :
                 // Record the top item so a later grid<->list toggle can restore it
                 if (newState == RecyclerView.SCROLL_STATE_IDLE) {
                     captureScrollAnchorPosition()?.let { savedScrollAnchorPosition = it }
+                    if (pendingInactiveTabsReveal) revealInactiveTabsBanner()
                 } else if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
                     // User is scrolling, reset the toggle anchor
                     pendingToggleScrollAnchor = null
@@ -266,6 +270,7 @@ class TabSwitcherActivity :
     private var currentLayoutType: LayoutType? = null
     private var savedScrollAnchorPosition = RecyclerView.NO_POSITION
     private var pendingToggleScrollAnchor: Int? = null
+    private var pendingInactiveTabsReveal = false
     private var anchorRepinDeadlineMs = 0L
 
     private val anchorRepinPreDrawListener =
@@ -314,6 +319,7 @@ class TabSwitcherActivity :
     }
 
     private var lastSnackbar: DefaultSnackbar? = null
+    private var inactiveTabsUndoSnackbar: DefaultSnackbar? = null
 
     private val inactiveTabsLauncher = registerForActivityResult(StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) {
@@ -384,6 +390,7 @@ class TabSwitcherActivity :
         configureViewReferences()
         setupToolbar(toolbar)
         configureRecycler()
+        binding.inactiveTabsTip.inactiveTabsShowMe.setOnClickListener { showInactiveTabsBanner() }
         configureNavigationBar()
         configureFireTabsEmptyState()
 
@@ -391,6 +398,7 @@ class TabSwitcherActivity :
         coverWithSwitcherOpenCapture()
 
         configureObservers()
+        if (savedInstanceState != null) viewModel.onTabSwitcherRecreated()
         observeBrowserModeChanges()
         configureOnBackPressedListener()
 
@@ -555,6 +563,7 @@ class TabSwitcherActivity :
                 numberGridColumns = numberColumns,
                 touchSlop = ViewConfiguration.get(this).scaledTouchSlop,
                 onTabSwiped = { position -> this.onTabDeleted(position, true) },
+                onInactiveTabsSwiped = viewModel::onCloseInactiveTabs,
                 onTabMoved = this::onTabMoved,
                 onTabDraggingStarted = this::onTabDraggingStarted,
                 onTabLongPressed = this::showTabContextMenu,
@@ -805,8 +814,82 @@ class TabSwitcherActivity :
             }
         }
 
+        lifecycleScope.launch {
+            viewModel.inactiveTabsTipCount.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED).collect { count ->
+                val tip = binding.inactiveTabsTip
+                if (count == null) {
+                    resetInactiveTabsReveal()
+                    tip.root.gone()
+                    viewModel.onInactiveTabsTipDismissed()
+                } else {
+                    tip.inactiveTabsTipTitle.text = resources.getQuantityString(R.plurals.inactiveTabsTipTitle, count, count)
+                    tip.root.show()
+                    tip.root.doOnPreDraw { recordInactiveTabsTipIfVisible() }
+                }
+            }
+        }
+
         viewModel.command.observe(this) {
             processCommand(it)
+        }
+    }
+
+    private fun recordInactiveTabsTipIfVisible() {
+        if (switcherOpen == null && binding.inactiveTabsTip.root.isShown && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            viewModel.onInactiveTabsTipShown()
+        }
+    }
+
+    private fun showInactiveTabsBanner() {
+        pendingToggleScrollAnchor = null
+        tabsRecycler.stopScroll()
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            scrollPositionToTop(0)
+            viewModel.onInactiveTabsTipDismissed()
+            return
+        }
+
+        binding.inactiveTabsTip.inactiveTabsShowMe.isEnabled = false
+        pendingInactiveTabsReveal = true
+        if (tabsRecycler.canScrollVertically(-1)) {
+            tabsRecycler.smoothScrollToPosition(0)
+        } else {
+            revealInactiveTabsBanner()
+        }
+    }
+
+    private fun revealInactiveTabsBanner() {
+        pendingInactiveTabsReveal = false
+        val position = tabsAdapter.inactiveTabsBannerPosition
+        val banner = tabsRecycler.findViewHolderForAdapterPosition(position)?.itemView
+        if (banner == null) {
+            resetInactiveTabsReveal()
+            return
+        }
+
+        binding.inactiveTabsTip.root.animate()
+            .translationY(banner.bottom.toFloat())
+            .alpha(0f)
+            .setDuration(INACTIVE_TABS_REVEAL_MS)
+            .withEndAction { viewModel.onInactiveTabsTipDismissed() }
+            .start()
+        ObjectAnimator.ofPropertyValuesHolder(
+            banner,
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.04f, 0.995f, 1f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.04f, 0.995f, 1f),
+        ).apply {
+            duration = INACTIVE_TABS_REVEAL_MS
+            start()
+        }
+    }
+
+    private fun resetInactiveTabsReveal() {
+        pendingInactiveTabsReveal = false
+        with(binding.inactiveTabsTip) {
+            root.animate().cancel()
+            root.translationY = 0f
+            root.alpha = 1f
+            inactiveTabsShowMe.isEnabled = true
         }
     }
 
@@ -823,6 +906,7 @@ class TabSwitcherActivity :
         }
         val anchorPosition = savedScrollAnchorPosition.takeIf { it != RecyclerView.NO_POSITION }
 
+        resetInactiveTabsReveal()
         tabsRecycler.hide()
         detachOnScrolledListener()
 
@@ -1000,7 +1084,7 @@ class TabSwitcherActivity :
             is BookmarkTabsRequest -> showBookmarkTabsConfirmation(command.tabIds)
             is ShowUndoBookmarkMessage -> showBookmarkSnackbarWithUndo(command.numBookmarks)
             is CloseTabsRequest -> showCloseSelectedTabsConfirmation(command.tabIds, command.isClosingOtherTabs)
-            is ShowUndoDeleteTabsMessage -> showTabsDeletedSnackbar(command.tabIds)
+            is ShowUndoDeleteTabsMessage -> showTabsDeletedSnackbar(command)
             ShowAnimatedTileDismissalDialog -> showAnimatedTileDismissalDialog()
             DismissAnimatedTileDismissalDialog -> tabSwitcherAnimationTileRemovalDialog!!.dismiss()
             Command.ShowFireBottomSheet -> onFireButtonClicked()
@@ -1012,6 +1096,10 @@ class TabSwitcherActivity :
                 finishAfterTransition()
             }
             Command.ShowDuckAiChatsMenu -> showDuckAiChatsMenu()
+            Command.ResetInactiveTabsSwipe -> {
+                val position = tabsAdapter.inactiveTabsBannerPosition
+                if (position != RecyclerView.NO_POSITION) tabsAdapter.notifyItemChanged(position)
+            }
             Command.OpenInactiveTabs -> globalActivityStarter.startForResult(this, InactiveTabsScreen, inactiveTabsLauncher)
             Command.OpenInactiveTabsSettings ->
                 globalActivityStarter.start(this, InactiveTabsSettingsScreen(InactiveTabsSettingsScreen.Source.BANNER_MENU))
@@ -1203,15 +1291,21 @@ class TabSwitcherActivity :
 
     override fun onInactiveTabsBannerClicked() = viewModel.onInactiveTabsBannerClicked()
 
-    override fun onInactiveTabsBannerLongClicked(banner: View) {
+    override fun onInactiveTabsBannerLongClicked(anchor: View, banner: InactiveTabsBanner) {
         tabContextMenu = PopupMenu(
             layoutInflater,
             R.layout.popup_inactive_tabs_banner_menu,
             width = resources.getDimensionPixelSize(R.dimen.inactiveTabsBannerMenuWidth),
         ).apply {
             val menu = PopupInactiveTabsBannerMenuBinding.bind(contentView)
+            menu.restoreInactiveTabsMenuItem.setPrimaryText(
+                resources.getQuantityString(R.plurals.restoreInactiveTabsMenuItem, banner.count, banner.count),
+            )
+            menu.closeInactiveTabsMenuItem.setPrimaryText(resources.getQuantityString(R.plurals.closeTabsMenuItem, banner.count, banner.count))
+            onMenuItemClicked(menu.restoreInactiveTabsMenuItem) { viewModel.onRestoreInactiveTabs(banner) }
+            onMenuItemClicked(menu.closeInactiveTabsMenuItem) { viewModel.onCloseInactiveTabs(banner) }
             onMenuItemClicked(menu.inactiveTabsSettingsMenuItem) { viewModel.onInactiveTabsSettingsClicked() }
-            showNextToTab(binding.root, banner, cornerRadius = resources.getDimension(R.dimen.inactiveTabsBannerCornerRadius))
+            showNextToTab(binding.root, anchor, cornerRadius = resources.getDimension(R.dimen.inactiveTabsBannerCornerRadius))
         }
     }
 
@@ -1248,17 +1342,31 @@ class TabSwitcherActivity :
         viewModel.onTabDragged()
     }
 
-    private fun showTabsDeletedSnackbar(tabIds: List<String>) {
-        lastSnackbar = DefaultSnackbar(
+    private fun showTabsDeletedSnackbar(offer: ShowUndoDeleteTabsMessage) {
+        val tabIds = offer.tabIds
+        val retainForRotation = viewModel.isInactiveTabsUndo(offer)
+        val snackbar = DefaultSnackbar(
             parentView = binding.root,
             message = resources.getQuantityString(R.plurals.tabSwitcherCloseTabsSnackbar, tabIds.size, tabIds.size),
             anchor = snackbarAnchorView,
             action = getString(R.string.tabClosedUndo),
             showAction = true,
-            onAction = { launch { viewModel.onUndoDeleteTabs(tabIds) } },
-            onDismiss = { launch { viewModel.onUndoDeleteSnackbarDismissed(tabIds) } },
+            onAction = {
+                launch {
+                    if (!retainForRotation || viewModel.isInactiveTabsUndo(offer)) viewModel.onUndoDeleteTabs(tabIds)
+                }
+            },
+            onDismiss = {
+                launch {
+                    if (!retainForRotation || (!isChangingConfigurations && !isDestroyed && viewModel.isInactiveTabsUndo(offer))) {
+                        viewModel.onUndoDeleteSnackbarDismissed(tabIds)
+                    }
+                }
+            },
         )
-        lastSnackbar?.show()
+        inactiveTabsUndoSnackbar = snackbar.takeIf { retainForRotation }
+        lastSnackbar = snackbar
+        snackbar.show()
     }
 
     private fun launchShareLinkChooser(
@@ -1389,6 +1497,7 @@ class TabSwitcherActivity :
         tabsAdapter.setPreviewHidden(open.capture.tabId, hidden = false)
         tabsAdapter.releasePreviewSource()
         open.overlays.forEach { (it.parent as? FrameLayout)?.removeView(it) }
+        recordInactiveTabsTipIfVisible()
     }
 
     private fun whenRecyclerLaidOut(action: () -> Unit) {
@@ -1441,6 +1550,11 @@ class TabSwitcherActivity :
         super.onDestroy()
         removeObservers()
         tabContextMenu?.dismiss()
+        if (::tabsRecycler.isInitialized) {
+            pendingInactiveTabsReveal = false
+            binding.inactiveTabsTip.root.animate().cancel()
+        }
+        if (isChangingConfigurations) inactiveTabsUndoSnackbar?.dismiss()
 
         // we don't want to purge during device rotation
         if (isFinishing) {
@@ -1580,6 +1694,7 @@ class TabSwitcherActivity :
         private const val TAB_GRID_MAX_COLUMN_COUNT = 4
         private const val MODE_SWITCH_FADE_OUT_MS = 180L
         private const val MODE_SWITCH_FADE_IN_MS = 220L
+        private const val INACTIVE_TABS_REVEAL_MS = 350L
         private const val SWITCHER_OPEN_CARD_TIMEOUT_MS = 500L
 
         private const val ANCHOR_REPIN_WINDOW_MS = 1000L

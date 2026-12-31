@@ -23,6 +23,20 @@
     android:orientation="vertical">
 
     <com.duckduckgo.common.ui.view.PopupMenuItemView
+        android:id="@+id/restoreInactiveTabsMenuItem"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:leadingIcon="@drawable/ic_history_16" />
+
+    <com.duckduckgo.common.ui.view.PopupMenuItemView
+        android:id="@+id/closeInactiveTabsMenuItem"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:leadingIcon="@drawable/ic_close_16"
+        app:leadingIconTint="?attr/daxColorDestructive"
+        app:primaryTextType="destructive" />
+
+    <com.duckduckgo.common.ui.view.PopupMenuItemView
         android:id="@+id/inactiveTabsSettingsMenuItem"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

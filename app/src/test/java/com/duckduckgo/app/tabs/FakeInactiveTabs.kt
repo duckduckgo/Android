@@ -18,14 +18,18 @@ package com.duckduckgo.app.tabs
 
 import com.duckduckgo.inactivetabs.api.InactiveTabs
 import com.duckduckgo.inactivetabs.api.InactiveTabsState
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 
 class FakeInactiveTabs : InactiveTabs {
     override val state = MutableStateFlow<InactiveTabsState>(InactiveTabsState.Unavailable)
-    override val shouldShowFirstTimeTip: Flow<Boolean> = flowOf(false)
-    override suspend fun onFirstTimeTipShown() = Unit
+    override val shouldShowFirstTimeTip = MutableStateFlow(false)
+    var tipShownCount = 0
+        private set
+
+    override suspend fun onFirstTimeTipShown() {
+        tipShownCount++
+        shouldShowFirstTimeTip.value = false
+    }
 
     fun givenInactive(vararg tabIds: String) {
         state.value = InactiveTabsState.MoveAfter(days = 21, inactiveTabIds = tabIds.toSet())

@@ -1404,6 +1404,40 @@ class TabDataRepositoryTest {
     }
 
     @Test
+    fun whenInactiveTabsAreRestoredThenTheSelectedTabRemainsTheLastAccessedTab() = runTest {
+        val db = createDatabase()
+        val dao = db.tabsDao()
+        val current = tab("current", CUTOFF).copy(title = "Current")
+        val inactive = tab("inactive", OLD).copy(title = "Inactive", position = 1)
+        dao.insertTab(current)
+        dao.insertTab(inactive)
+        dao.insertTabSelection(TabSelectionEntity(tabId = current.tabId))
+        val testee = inactiveTabsRepository(dao)
+
+        testee.moveToActiveTabs(listOf(inactive.tabId))
+
+        assertEquals(inactive.copy(lastAccessTime = NOW.minusSeconds(1)), dao.tab(inactive.tabId))
+        assertEquals(current.copy(lastAccessTime = NOW), testee.getSelectedTab())
+        assertEquals(current.tabId, testee.getLastAccessedTab()?.tabId)
+        db.close()
+    }
+
+    @Test
+    fun whenNoneOfTheRequestedTabsAreStillInactiveThenRestoreDoesNotRefreshTheSelectedTab() = runTest {
+        withCurrentAndOtherTab(currentLastAccess = OLD) { dao ->
+            dao.insertTab(tab("pending", OLD).copy(deletable = true, position = 2))
+            dao.insertTab(tab("used", CUTOFF).copy(position = 3))
+
+            inactiveTabsRepository(dao).moveToActiveTabs(listOf("current", "pending", "used", "gone"))
+
+            assertEquals(OLD, dao.tab("current")?.lastAccessTime)
+            assertEquals(OLD, dao.tab("pending")?.lastAccessTime)
+            assertEquals(CUTOFF, dao.tab("used")?.lastAccessTime)
+            assertEquals(OLD, dao.tab("other")?.lastAccessTime)
+        }
+    }
+
+    @Test
     fun whenTabIsOpenedJustBeforeUnusedTabsAreMarkedThenItIsNotMarked() = runTest {
         withCurrentAndOtherTab(currentLastAccess = NOW) { dao ->
             dao.insertTab(TabEntity(tabId = "third", url = "https://third.com", position = 2, lastAccessTime = OLD))
@@ -1412,10 +1446,32 @@ class TabDataRepositoryTest {
 
             testee.select("other")
             testee.updateTabLastAccess("third")
-            val marked = testee.markDeletableIfLastUsedBefore(listOf("other", "third", "fourth"), CUTOFF)
+            val marked = testee.markInactiveTabsDeletable(listOf("other", "third", "fourth"))
 
             assertEquals(listOf("fourth"), marked)
             assertEquals(listOf("fourth"), dao.getDeletableTabIds())
+        }
+    }
+
+    @Test
+    fun whenThereIsNoCutoffByTheTimeTheQueuedCloseRunsThenTheTabIsKept() = runTest {
+        val scheduler = TestScheduler()
+        val previousScheduler = RxJavaPlugins.getSingleSchedulerHandler()
+        val policy: InactiveTabsPolicy = mock()
+        whenever(policy.inactiveCutoff()).thenReturn(CUTOFF)
+        withCurrentAndOtherTab(currentLastAccess = NOW) { dao ->
+            val testee = inactiveTabsRepository(dao, policy)
+            RxJavaPlugins.setSingleSchedulerHandler { scheduler }
+            try {
+                val closed = async(start = CoroutineStart.UNDISPATCHED) { testee.markInactiveTabsDeletable(listOf("other")) }
+                whenever(policy.inactiveCutoff()).thenReturn(null)
+                scheduler.triggerActions()
+
+                assertEquals(emptyList<String>(), closed.await())
+                assertEquals(emptyList<String>(), dao.getDeletableTabIds())
+            } finally {
+                RxJavaPlugins.setSingleSchedulerHandler(previousScheduler)
+            }
         }
     }
 

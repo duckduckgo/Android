@@ -21,6 +21,7 @@ import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.inactivetabs.impl.store.RealInactiveTabsSettingsStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
@@ -109,6 +110,36 @@ class RealInactiveTabsPolicyTest {
         val cutoff = async(start = CoroutineStart.UNDISPATCHED) { testee.inactiveCutoff() }
 
         assertTrue(cutoff.isCompleted.also { dispatchers.runIo() })
+    }
+
+    @Test
+    fun whenNewThresholdHasNotReachedTheCachedPolicyThenCutoffUsesTheNewThreshold() = runTest {
+        val dispatchers = BusyIoDispatcherProvider()
+        val testee = testee(dispatchers)
+        val initialCutoff = async(start = CoroutineStart.UNDISPATCHED) { testee.inactiveCutoff() }
+        dispatchers.runIo()
+        assertEquals(LocalDateTime.of(2026, 6, 9, 12, 0), initialCutoff.await())
+
+        settingsStore.setThreshold(InactiveTabsThreshold.NEVER)
+        val cutoff = async(start = CoroutineStart.UNDISPATCHED) { testee.inactiveCutoff() }
+        dispatchers.runIo()
+
+        assertNull(cutoff.await())
+    }
+
+    @Test
+    fun whenFeatureTurnsOffWhileCutoffWaitsForSettingsThenThereIsNoCutoff() = runTest {
+        testee.inactiveCutoff()
+        val allowWrite = CompletableDeferred<Unit>()
+        settingsStore.beforeWrite = { allowWrite.await() }
+        val write = async(start = CoroutineStart.UNDISPATCHED) { settingsStore.setThreshold(InactiveTabsThreshold.SEVEN_DAYS) }
+        val cutoff = async(start = CoroutineStart.UNDISPATCHED) { testee.inactiveCutoff() }
+
+        feature.self().setRawStoredState(State(enable = false))
+        allowWrite.complete(Unit)
+        write.await()
+
+        assertNull(cutoff.await())
     }
 
     @Test

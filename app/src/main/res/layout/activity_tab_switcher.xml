@@ -72,6 +72,15 @@
             android:layout_gravity="bottom" />
 
         <include
+            android:id="@+id/inactiveTabsTip"
+            layout="@layout/item_tab_switcher_inactive_tabs_tip"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/keyline_4"
+            android:layout_marginTop="@dimen/keyline_2"
+            android:visibility="gone" />
+
+        <include
             android:id="@+id/fireTabsEmptyState"
             layout="@layout/view_fire_tabs_empty_state"
             android:layout_width="match_parent"

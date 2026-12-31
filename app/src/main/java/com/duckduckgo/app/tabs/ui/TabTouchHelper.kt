@@ -27,9 +27,13 @@ import androidx.core.animation.doOnEnd
 import androidx.core.math.MathUtils
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.ItemTouchHelper.ACTION_STATE_DRAG
+import androidx.recyclerview.widget.ItemTouchHelper.ACTION_STATE_SWIPE
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.RecyclerView.ViewHolder
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType
+import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.InactiveTabsBannerViewHolder
+import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.TrackerAnimationInfoPanelViewHolder
+import com.duckduckgo.app.tabs.ui.TabSwitcherItem.InactiveTabsBanner
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.ViewState.Mode
 import kotlin.math.abs
 
@@ -37,6 +41,7 @@ class TabTouchHelper(
     private val numberGridColumns: Int,
     touchSlop: Int,
     private val onTabSwiped: (Int) -> Unit,
+    private val onInactiveTabsSwiped: (InactiveTabsBanner) -> Unit,
     private val onTabMoved: (Int, Int) -> Unit,
     private val onTabDraggingStarted: () -> Unit,
     private val onTabLongPressed: (ViewHolder) -> Boolean,
@@ -56,7 +61,12 @@ class TabTouchHelper(
     private var isShrinkDeferred = false
 
     override fun onSwiped(viewHolder: ViewHolder, direction: Int) {
-        onTabSwiped(viewHolder.bindingAdapterPosition)
+        if (viewHolder is InactiveTabsBannerViewHolder) {
+            viewHolder.swipeStartBanner?.let(onInactiveTabsSwiped)
+            viewHolder.swipeStartBanner = null
+        } else {
+            onTabSwiped(viewHolder.bindingAdapterPosition)
+        }
     }
 
     override fun onChildDraw(
@@ -68,8 +78,9 @@ class TabTouchHelper(
         actionState: Int,
         isCurrentlyActive: Boolean,
     ) {
-        if (actionState == ItemTouchHelper.ACTION_STATE_SWIPE) {
-            val alpha = 1 - (abs(dX) / (recyclerView.width / numberGridColumns))
+        if (actionState == ACTION_STATE_SWIPE) {
+            val swipeWidth = if (viewHolder is InactiveTabsBannerViewHolder) recyclerView.width else recyclerView.width / numberGridColumns
+            val alpha = 1 - (abs(dX) / swipeWidth)
             viewHolder.itemView.alpha = MathUtils.clamp(alpha, 0f, 1f)
         }
         if (actionState == ACTION_STATE_DRAG && isCurrentlyActive && dragDetector.onMove(dX, dY)) {
@@ -91,6 +102,9 @@ class TabTouchHelper(
      */
     override fun onSelectedChanged(viewHolder: ViewHolder?, actionState: Int) {
         super.onSelectedChanged(viewHolder, actionState)
+        if (actionState == ACTION_STATE_SWIPE && viewHolder is InactiveTabsBannerViewHolder) {
+            viewHolder.swipeStartBanner = viewHolder.banner
+        }
         if (actionState == ACTION_STATE_DRAG) {
             onTabDraggingStarted()
             dragDetector.onLongPress()
@@ -120,6 +134,11 @@ class TabTouchHelper(
      */
     override fun clearView(recyclerView: RecyclerView, viewHolder: ViewHolder) {
         super.clearView(recyclerView, viewHolder)
+        if (viewHolder is InactiveTabsBannerViewHolder) {
+            viewHolder.swipeStartBanner = null
+            viewHolder.itemView.alpha = 1f
+            return
+        }
 
         // Clear alpha, scale and elevation after drag/swipe
         (viewHolder.itemView as? CardView)?.also {
@@ -144,10 +163,11 @@ class TabTouchHelper(
         recyclerView: RecyclerView,
         viewHolder: ViewHolder,
     ): Int {
-        if (viewHolder.isHeaderViewHolder() || mode is Mode.Selection) {
-            return 0
+        return when {
+            mode is Mode.Selection || viewHolder is TrackerAnimationInfoPanelViewHolder -> 0
+            viewHolder is InactiveTabsBannerViewHolder -> makeMovementFlags(0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT)
+            else -> super.getMovementFlags(recyclerView, viewHolder)
         }
-        return super.getMovementFlags(recyclerView, viewHolder)
     }
 
     fun onLayoutTypeChanged(layoutType: LayoutType) {
@@ -168,10 +188,6 @@ class TabTouchHelper(
     private fun getScaleYAnimator(view: View, scaleTo: Float): Animator {
         return ObjectAnimator.ofFloat(view, View.SCALE_Y, view.scaleY, scaleTo)
     }
-
-    private fun ViewHolder.isHeaderViewHolder(): Boolean =
-        this is TabSwitcherAdapter.TabSwitcherViewHolder.TrackerAnimationInfoPanelViewHolder ||
-            this is TabSwitcherAdapter.TabSwitcherViewHolder.InactiveTabsBannerViewHolder
 
     companion object {
         private const val ANIM_DURATION = 100L

@@ -260,6 +260,7 @@ class TabSwitcherNewTabTransitionFlowTest {
             tabManagerFeatureFlags = FakeFeatureToggleFactory.create(TabManagerFeatureFlags::class.java),
             newTabTransitionConfigProvider = configProvider,
             inactiveTabs = FakeInactiveTabs(),
+            regularTabRepository = mock(),
         )
         TabSwitcherActivity::class.java.getDeclaredField("newTabTransition\$delegate").apply { isAccessible = true }
             .set(activity, lazyOf(newTabTransition))

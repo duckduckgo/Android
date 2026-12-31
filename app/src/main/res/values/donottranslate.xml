@@ -113,7 +113,19 @@
         <item quantity="other" instruction="%1$d is the number of tabs not used for a while">%1$d Inactive Tabs</item>
     </plurals>
     <string name="inactiveTabsBannerSubtitle" instruction="%1$d is a number of days: 7, 14 or 21">Last used %1$d+ days ago</string>
+    <plurals name="restoreInactiveTabsMenuItem">
+        <item quantity="one" instruction="Menu item that moves %1$d inactive tab back to the active tab list">Restore %1$d Tab</item>
+        <item quantity="other" instruction="Menu item that moves %1$d inactive tabs back to the active tab list">Restore %1$d Tabs</item>
+    </plurals>
     <string name="inactiveTabsSettingsMenuItem" instruction="Menu item that opens the settings for Inactive Tabs">Inactive Tabs Settings</string>
+
+    <string name="inactiveTabsTipNew" instruction="Label announcing the new Inactive Tabs feature">New</string>
+    <plurals name="inactiveTabsTipTitle">
+        <item quantity="one" instruction="%1$d is the number of tabs moved to Inactive Tabs">%1$d tab moved to Inactive Tabs</item>
+        <item quantity="other" instruction="%1$d is the number of tabs moved to Inactive Tabs">%1$d tabs moved to Inactive Tabs</item>
+    </plurals>
+    <string name="inactiveTabsTipDescription" instruction="Explains what the user can do with inactive tabs">Reopen or close them at any time.</string>
+    <string name="inactiveTabsTipShowMe" instruction="Button that scrolls to the Inactive Tabs banner">Show Me</string>
 
     <!-- Inactive tabs setting (General settings) -->
     <string name="generalSettingsTabsTitle" instruction="Title above the settings for browser tabs">Tabs</string>

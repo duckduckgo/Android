@@ -44,6 +44,10 @@ import kotlin.time.Duration.Companion.seconds
 interface InactiveTabsSettingsStore {
     val threshold: Flow<InactiveTabsThreshold>
 
+    val thresholdSnapshots: Flow<InactiveTabsThresholdSnapshot>
+
+    val writeRevision: Int
+
     val closeThreshold: Flow<InactiveTabsCloseThreshold>
 
     val isFirstTimeTipShown: Flow<Boolean>
@@ -60,6 +64,11 @@ interface InactiveTabsSettingsStore {
     suspend fun setFirstTimeTipShown()
 }
 
+data class InactiveTabsThresholdSnapshot(
+    val threshold: InactiveTabsThreshold,
+    val writeRevision: Int,
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
@@ -72,17 +81,29 @@ class RealInactiveTabsSettingsStore @Inject constructor(
 
     // Selecting and adding tabs waits for the threshold, so an unreadable file must not fail them.
     // A failed read ends DataStore's flow, and the app collects it only once, so it is read again later and right after each write.
-    private val preferences: Flow<Preferences> = finishedWrites.flatMapLatest {
+    private val preferenceSnapshots = finishedWrites.flatMapLatest { revision ->
         store.data.retryWhen { error, attempt ->
             if (error !is IOException) return@retryWhen false
             emit(emptyPreferences())
             delay(minOf(attempt + 1, MAX_RETRY_DELAY_SECONDS).seconds)
             true
-        }
+        }.map { preferences -> revision to preferences }
     }
 
-    override val threshold: Flow<InactiveTabsThreshold> = preferences
-        .map { prefs -> InactiveTabsThreshold.entries.find { it.name == prefs[KEY_THRESHOLD] } ?: InactiveTabsThreshold.DEFAULT }
+    private val preferences: Flow<Preferences> = preferenceSnapshots.map { (_, preferences) -> preferences }
+
+    override val writeRevision: Int
+        get() = finishedWrites.value
+
+    override val thresholdSnapshots: Flow<InactiveTabsThresholdSnapshot> = preferenceSnapshots
+        .map { (revision, preferences) ->
+            val threshold = InactiveTabsThreshold.entries.find { it.name == preferences[KEY_THRESHOLD] } ?: InactiveTabsThreshold.DEFAULT
+            InactiveTabsThresholdSnapshot(threshold, revision)
+        }
+        .distinctUntilChanged()
+
+    override val threshold: Flow<InactiveTabsThreshold> = thresholdSnapshots
+        .map { it.threshold }
         .distinctUntilChanged()
 
     override val closeThreshold: Flow<InactiveTabsCloseThreshold> = preferences

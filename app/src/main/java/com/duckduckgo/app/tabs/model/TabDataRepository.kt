@@ -453,6 +453,18 @@ class TabDataRepository(
         tabsDao.markTabsAsDeletableIfLastUsedBefore(tabIds, cutoff)
     }
 
+    internal suspend fun markInactiveTabsDeletable(tabIds: List<String>): List<String> = awaitTabDatabaseOperation {
+        val cutoff = inactiveCutoff() ?: return@awaitTabDatabaseOperation emptyList()
+        tabsDao.markTabsAsDeletableIfLastUsedBefore(tabIds, cutoff)
+    }
+
+    internal suspend fun moveToActiveTabs(tabIds: List<String>) {
+        awaitTabDatabaseOperation {
+            val cutoff = inactiveCutoff() ?: return@awaitTabDatabaseOperation
+            tabsDao.moveToActiveTabs(tabIds, cutoff, timeProvider.localDateTimeNow())
+        }
+    }
+
     override suspend fun undoDeletable(tab: TabEntity) {
         awaitTabDatabaseOperation {
             tabsDao.undoDeletableTab(tab)

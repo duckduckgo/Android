@@ -129,6 +129,17 @@ abstract class TabsDao {
     }
 
     @Transaction
+    open fun moveToActiveTabs(tabIds: List<String>, cutoff: LocalDateTime, now: LocalDateTime) {
+        val restoredTabIds = tabIds.intersect(getTabIdsLastUsedBefore(cutoff).toSet())
+        if (restoredTabIds.isEmpty()) return
+
+        // Access times have second precision, so a smaller gap could tie the selected tab for most recent.
+        val restoredAt = now.minusSeconds(1)
+        restoredTabIds.forEach { updateTabLastAccess(it, restoredAt) }
+        selectedTab()?.takeUnless { it.deletable }?.let { updateTabLastAccess(it.tabId, now) }
+    }
+
+    @Transaction
     open fun undoDeletableTab(tab: TabEntity) {
         // ensure the tab is in the DB
         val dbTab = tab(tab.tabId)

@@ -39,6 +39,7 @@ import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.app.statistics.store.StatisticsDataStore
 import com.duckduckgo.app.tabs.FakeInactiveTabs
 import com.duckduckgo.app.tabs.TabManagerFeatureFlags
+import com.duckduckgo.app.tabs.model.TabDataRepository
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.app.tabs.model.TabSwitcherData
@@ -246,6 +247,7 @@ class TabSwitcherViewModelTest {
     }
 
     private val inactiveTabs = FakeInactiveTabs()
+    private val regularTabRepository: TabDataRepository = mock()
 
     private fun initializeMockTabEntitesData() {
         runBlocking { whenever(mockTabRepository.getTabs()).thenReturn(tabList) }
@@ -288,6 +290,7 @@ class TabSwitcherViewModelTest {
             tabManagerFeatureFlags,
             newTabTransitionConfigProvider,
             inactiveTabs,
+            regularTabRepository,
         )
     }
 
@@ -2847,6 +2850,7 @@ class TabSwitcherViewModelTest {
             tabManagerFeatureFlags,
             newTabTransitionConfigProvider,
             inactiveTabs,
+            regularTabRepository,
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             isolatedViewModel.viewState.collect()
@@ -2896,6 +2900,7 @@ class TabSwitcherViewModelTest {
             tabManagerFeatureFlags,
             newTabTransitionConfigProvider,
             inactiveTabs,
+            regularTabRepository,
         )
 
         assertFalse(isolatedViewModel.viewState.value.isBrowserModeToggleVisible)
@@ -2974,6 +2979,7 @@ class TabSwitcherViewModelTest {
             tabManagerFeatureFlags,
             newTabTransitionConfigProvider,
             inactiveTabs,
+            regularTabRepository,
         )
 
         isolatedViewModel.onBrowserModeToggled(BrowserMode.FIRE, BrowserModeSwitchSource.TAB_SWITCHER_TOGGLE)
@@ -3347,7 +3353,7 @@ class TabSwitcherViewModelTest {
 
         val items = testee.tabSwitcherItems
         assertTrue(items[0] is TrackersAnimationInfoPanel)
-        assertEquals(InactiveTabsBanner(count = 1, days = 21), items[1])
+        assertEquals(InactiveTabsBanner(tabIds = setOf("2"), days = 21), items[1])
         assertEquals(listOf("1", "3"), items.drop(2).map { it.id })
     }
 
@@ -3358,7 +3364,7 @@ class TabSwitcherViewModelTest {
         initializeViewModel()
         collectViewState()
 
-        assertEquals(InactiveTabsBanner(count = 1, days = 21), testee.tabSwitcherItems.first())
+        assertEquals(InactiveTabsBanner(tabIds = setOf("2"), days = 21), testee.tabSwitcherItems.first())
     }
 
     @Test
@@ -3408,6 +3414,66 @@ class TabSwitcherViewModelTest {
         advanceUntilIdle()
 
         assertEquals(2, testee.tabSwitcherItems.filterIsInstance<InactiveTabsBanner>().single().count)
+    }
+
+    @Test
+    fun whenInactiveTabsChangeAfterOpeningMenuThenCloseUsesOriginalIdsAndOffersUndoOnlyForTabsClosed() = runTest {
+        inactiveTabs.givenInactive("2", "3")
+        collectViewState()
+        val banner = testee.tabSwitcherItems.filterIsInstance<InactiveTabsBanner>().single()
+        inactiveTabs.givenInactive("3", "4")
+        whenever(regularTabRepository.markInactiveTabsDeletable(listOf("2", "3"))).thenReturn(listOf("3"))
+        advanceUntilIdle()
+
+        testee.onCloseInactiveTabs(banner)
+        advanceUntilIdle()
+
+        assertEquals(listOf("3"), undoableTabIds())
+        testee.onTabSwitcherRecreated()
+        verify(mockCommandObserver, times(2)).onChanged(Command.ShowUndoDeleteTabsMessage(listOf("3")))
+        testee.onUndoDeleteTabs(undoableTabIds())
+        testee.onTabSwitcherRecreated()
+        verify(mockTabRepository).undoDeletable(listOf("3"))
+        verify(mockCommandObserver, times(2)).onChanged(Command.ShowUndoDeleteTabsMessage(listOf("3")))
+    }
+
+    @Test
+    fun whenNoBannerTabsAreStillInactiveThenNoUndoIsOffered() = runTest {
+        whenever(regularTabRepository.markInactiveTabsDeletable(listOf("2"))).thenReturn(emptyList())
+
+        testee.onCloseInactiveTabs(InactiveTabsBanner(setOf("2"), days = 21))
+        advanceUntilIdle()
+
+        verify(mockCommandObserver, never()).onChanged(any<Command.ShowUndoDeleteTabsMessage>())
+    }
+
+    @Test
+    fun whenTipIsShownThenItStaysVisibleForThisVisitAndIsRecordedOnce() = runTest {
+        inactiveTabs.shouldShowFirstTimeTip.value = true
+        collectViewState()
+        testee.inactiveTabsTipCount.test {
+            assertNull(awaitItem())
+            assertEquals(0, inactiveTabs.tipShownCount)
+            inactiveTabs.givenInactive("2", "3")
+            assertEquals(2, awaitItem())
+            assertEquals(0, inactiveTabs.tipShownCount)
+            testee.onInactiveTabsTipShown()
+            advanceUntilIdle()
+            expectNoEvents()
+        }
+
+        testee.inactiveTabsTipCount.test {
+            assertEquals(2, awaitItem())
+            testee.onInactiveTabsTipShown()
+            advanceUntilIdle()
+            assertEquals(1, inactiveTabs.tipShownCount)
+            testee.onInactiveTabsTipDismissed()
+            assertNull(awaitItem())
+        }
+
+        initializeViewModel()
+        collectViewState()
+        testee.inactiveTabsTipCount.test { assertNull(awaitItem()) }
     }
 
     @Test
