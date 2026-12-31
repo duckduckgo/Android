@@ -29,13 +29,14 @@ import com.duckduckgo.browser.ui.urldisplay.UrlDisplayRepository
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.RegularMode
 import com.duckduckgo.codegen.annotations.ContributesViewModel
+import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.DuckChatEntryPoint
 import com.duckduckgo.inactivetabs.api.InactiveTabs
-import com.duckduckgo.inactivetabs.api.InactiveTabsPolicy
 import com.duckduckgo.inactivetabs.api.InactiveTabsState
+import com.duckduckgo.inactivetabs.impl.InactiveTabsFeature
 import com.duckduckgo.inactivetabs.impl.InactiveTabsThreshold
 import com.duckduckgo.inactivetabs.impl.store.InactiveTabsSettingsStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -54,6 +55,7 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import java.time.LocalDateTime
 import javax.inject.Inject
 
 data class InactiveTabCard(
@@ -66,8 +68,9 @@ data class InactiveTabCard(
 class InactiveTabsViewModel @Inject constructor(
     @RegularMode private val tabRepository: TabRepository,
     inactiveTabs: InactiveTabs,
-    private val inactiveTabsPolicy: InactiveTabsPolicy,
+    private val feature: InactiveTabsFeature,
     private val settingsStore: InactiveTabsSettingsStore,
+    private val timeProvider: CurrentTimeProvider,
     private val tabTitleResolver: TabTitleResolver,
     private val duckChat: DuckChat,
     urlDisplayRepository: UrlDisplayRepository,
@@ -230,12 +233,19 @@ class InactiveTabsViewModel @Inject constructor(
 
     /** The view can be behind the database, so a tab the user just went back to is left alone. Returns the tabs that were closed. */
     private suspend fun closeInactive(tabIds: List<String>): List<String> {
-        val cutoff = inactiveTabsPolicy.inactiveCutoff() ?: return emptyList()
+        val cutoff = storedCutoff() ?: return emptyList()
         if (hasLeft) return emptyList()
         closingTabIds += tabIds
         val closed = tabRepository.markDeletableIfLastUsedBefore(tabIds, cutoff)
         closingTabIds -= tabIds.toSet()
         return if (hasLeft) emptyList() else closed
+    }
+
+    // InactiveTabsPolicy and the shown tabs can still follow the previous threshold, which could close tabs that are active again.
+    private suspend fun storedCutoff(): LocalDateTime? {
+        if (!feature.self().isEnabled()) return null
+        settingsStore.hasPendingWrites.firstOrNull { !it }
+        return settingsStore.threshold.firstOrNull()?.cutoff(timeProvider.localDateTimeNow())
     }
 
     private fun InactiveTabsState.isFor(threshold: InactiveTabsThreshold): Boolean = when (this) {
