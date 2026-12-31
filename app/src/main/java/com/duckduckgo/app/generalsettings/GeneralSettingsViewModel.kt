@@ -41,6 +41,8 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.history.api.NavigationHistory
+import com.duckduckgo.inactivetabs.api.InactiveTabs
+import com.duckduckgo.inactivetabs.api.InactiveTabsState
 import com.duckduckgo.malicioussiteprotection.api.MaliciousSiteProtection
 import com.duckduckgo.voice.api.VoiceSearchAvailability
 import com.duckduckgo.voice.impl.VoiceSearchPixelNames.VOICE_SEARCH_GENERAL_SETTINGS_OFF
@@ -76,6 +78,7 @@ class GeneralSettingsViewModel @Inject constructor(
     private val maliciousSiteProtection: MaliciousSiteProtection,
     private val duckChat: DuckChat,
     private val incognitoKeyboard: RealIncognitoKeyboard,
+    private val inactiveTabs: InactiveTabs,
 ) : ViewModel() {
 
     data class ViewState(
@@ -93,11 +96,13 @@ class GeneralSettingsViewModel @Inject constructor(
         val showNTPAfterIdleReturn: Boolean = false,
         val showIncognitoKeyboardSetting: Boolean,
         val incognitoKeyboardEnabled: Boolean,
+        val inactiveTabsState: InactiveTabsState,
     )
 
     sealed class Command {
         data object LaunchShowOnAppLaunchScreen : Command()
         data object OpenMaliciousLearnMore : Command()
+        data object LaunchInactiveTabsSettings : Command()
     }
 
     private val _viewState = MutableStateFlow<ViewState?>(null)
@@ -132,7 +137,10 @@ class GeneralSettingsViewModel @Inject constructor(
                 showNTPAfterIdleReturn = androidBrowserConfigFeature.showNTPAfterIdleReturn().isEnabled(),
                 showIncognitoKeyboardSetting = incognitoKeyboard.isSettingAvailable,
                 incognitoKeyboardEnabled = incognitoKeyboard.isUserEnabled,
+                inactiveTabsState = inactiveTabs.state.firstOrNull() ?: InactiveTabsState.Unavailable,
             )
+            // Only once there is a view state to update, or a change made while it loads would be lost.
+            observeInactiveTabs()
         }
 
         observeShowOnAppLaunchOption()
@@ -187,6 +195,10 @@ class GeneralSettingsViewModel @Inject constructor(
         pixel.fire(AppPixelName.SETTINGS_GENERAL_APP_LAUNCH_PRESSED)
     }
 
+    fun onMoveToInactiveTabsClicked() {
+        sendCommand(Command.LaunchInactiveTabsSettings)
+    }
+
     fun onMaliciousSiteProtectionSettingChanged(enabled: Boolean) {
         logcat(INFO) { "User changed malicious site setting, is now enabled: $enabled" }
         viewModelScope.launch(dispatcherProvider.io()) {
@@ -233,6 +245,12 @@ class GeneralSettingsViewModel @Inject constructor(
             .onEach { showOnAppLaunchOption ->
                 _viewState.value?.let { state -> _viewState.update { state.copy(showOnAppLaunchSelectedOption = showOnAppLaunchOption) } }
             }.launchIn(viewModelScope)
+    }
+
+    private fun observeInactiveTabs() {
+        inactiveTabs.state
+            .onEach { inactiveTabsState -> _viewState.update { it?.copy(inactiveTabsState = inactiveTabsState) } }
+            .launchIn(viewModelScope)
     }
 
     private fun sendCommand(newCommand: Command) {

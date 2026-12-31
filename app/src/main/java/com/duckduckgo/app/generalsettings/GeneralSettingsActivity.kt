@@ -28,6 +28,7 @@ import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.browser.databinding.ActivityGeneralSettingsBinding
 import com.duckduckgo.app.browser.webview.SCAM_PROTECTION_LEARN_MORE_URL
 import com.duckduckgo.app.generalsettings.GeneralSettingsViewModel.Command
+import com.duckduckgo.app.generalsettings.GeneralSettingsViewModel.Command.LaunchInactiveTabsSettings
 import com.duckduckgo.app.generalsettings.GeneralSettingsViewModel.Command.LaunchShowOnAppLaunchScreen
 import com.duckduckgo.app.generalsettings.GeneralSettingsViewModel.Command.OpenMaliciousLearnMore
 import com.duckduckgo.app.generalsettings.showonapplaunch.ShowOnAppLaunchScreenNoParams
@@ -46,6 +47,8 @@ import com.duckduckgo.common.ui.view.setEnabledOpacity
 import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.di.scopes.ActivityScope
+import com.duckduckgo.inactivetabs.api.InactiveTabsSettingsScreen
+import com.duckduckgo.inactivetabs.api.InactiveTabsState
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -119,6 +122,7 @@ class GeneralSettingsActivity : DuckDuckGoActivity() {
 
     private fun configureUiEventHandlers() {
         binding.showOnAppLaunchButton.setOnClickListener(showOnAppLaunchClickListener)
+        binding.moveToInactiveTabsButton.setOnClickListener { viewModel.onMoveToInactiveTabsClicked() }
     }
 
     private fun configureEdgeToEdgeInsets() {
@@ -186,6 +190,8 @@ class GeneralSettingsActivity : DuckDuckGoActivity() {
                         changeListener = incognitoKeyboardToggleListener,
                     )
 
+                    setInactiveTabsState(it.inactiveTabsState)
+
                     binding.showOnAppLaunchButton.isVisible = it.isShowOnAppLaunchOptionVisible
                     setShowOnAppLaunchOptionSecondaryText(viewState.showOnAppLaunchSelectedOption)
                     if (it.showNTPAfterIdleReturn) {
@@ -211,10 +217,27 @@ class GeneralSettingsActivity : DuckDuckGoActivity() {
         binding.showOnAppLaunchButton.setSecondaryText(optionString)
     }
 
+    private fun setInactiveTabsState(state: InactiveTabsState) {
+        val moveAfter = when (state) {
+            InactiveTabsState.Unavailable -> null
+            InactiveTabsState.NeverMove -> getString(R.string.moveToInactiveTabsNever)
+            is InactiveTabsState.MoveAfter -> resources.getQuantityString(R.plurals.moveToInactiveTabsAfterDays, state.days, state.days)
+        }
+        binding.inactiveTabsSection.isVisible = moveAfter != null
+        moveAfter?.let(binding.moveToInactiveTabsButton::setSecondaryText)
+    }
+
     private fun processCommand(command: Command) {
         when (command) {
             LaunchShowOnAppLaunchScreen -> {
                 globalActivityStarter.start(this, ShowOnAppLaunchScreenNoParams, fadeTransitionConfig())
+            }
+            LaunchInactiveTabsSettings -> {
+                globalActivityStarter.start(
+                    this,
+                    InactiveTabsSettingsScreen(InactiveTabsSettingsScreen.Source.GENERAL_SETTINGS),
+                    fadeTransitionConfig(),
+                )
             }
             OpenMaliciousLearnMore -> {
                 globalActivityStarter.start(
