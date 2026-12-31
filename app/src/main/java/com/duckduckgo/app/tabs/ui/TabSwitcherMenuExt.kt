@@ -162,6 +162,7 @@ fun PopupMenu.bindTabContextMenu(
 fun PopupMenu.showNextToTab(
     rootView: View,
     card: View,
+    cornerRadius: Float = (card as? CardView)?.radius ?: 0f,
 ) {
     val screen = rootView.rootView
     val margin = card.resources.getDimensionPixelSize(commonR.dimen.keyline_4)
@@ -188,12 +189,13 @@ fun PopupMenu.showNextToTab(
         .coerceIn(margin, maxOf(margin, screen.width - margin - width))
 
     showAtLocation(rootView, Gravity.NO_GRAVITY, menuLeft, menuTop)
-    dimAroundTab(screen, card)
+    dimAroundTab(screen, card, cornerRadius)
 }
 
 private fun PopupMenu.dimAroundTab(
     screen: View,
     card: View,
+    cornerRadius: Float,
 ) {
     val cardLocation = IntArray(2).also(card::getLocationInWindow)
     val hole = RectF(
@@ -202,7 +204,7 @@ private fun PopupMenu.dimAroundTab(
         (cardLocation[0] + card.width).toFloat(),
         (cardLocation[1] + card.height).toFloat(),
     )
-    val dim = DimAroundDrawable(hole, (card as? CardView)?.radius ?: 0f, dimColor(screen)).apply {
+    val dim = DimAroundDrawable(hole, cornerRadius, dimColor(screen)).apply {
         setBounds(0, 0, screen.width, screen.height)
         alpha = 0
     }

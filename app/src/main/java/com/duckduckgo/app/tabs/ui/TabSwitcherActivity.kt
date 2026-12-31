@@ -61,6 +61,7 @@ import androidx.transition.TransitionManager
 import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.browser.api.OmnibarRepository
 import com.duckduckgo.app.browser.databinding.ActivityTabSwitcherBinding
+import com.duckduckgo.app.browser.databinding.PopupInactiveTabsBannerMenuBinding
 import com.duckduckgo.app.browser.databinding.PopupTabsMenuBinding
 import com.duckduckgo.app.browser.favicon.FaviconManager
 import com.duckduckgo.app.browser.navigation.bar.view.BrowserNavigationBarObserver
@@ -134,6 +135,7 @@ import com.duckduckgo.duckchat.api.DuckAiChatsMenu
 import com.duckduckgo.duckchat.api.DuckChatHistorySource
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemRenderer
 import com.duckduckgo.inactivetabs.api.InactiveTabsScreen
+import com.duckduckgo.inactivetabs.api.InactiveTabsSettingsScreen
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.navigation.api.getActivityParams
 import kotlinx.coroutines.CoroutineScope
@@ -1011,6 +1013,8 @@ class TabSwitcherActivity :
             }
             Command.ShowDuckAiChatsMenu -> showDuckAiChatsMenu()
             Command.OpenInactiveTabs -> globalActivityStarter.startForResult(this, InactiveTabsScreen, inactiveTabsLauncher)
+            Command.OpenInactiveTabsSettings ->
+                globalActivityStarter.start(this, InactiveTabsSettingsScreen(InactiveTabsSettingsScreen.Source.BANNER_MENU))
             is Command.CloseToNewTab -> newTabTransition.closeToNewTab(command.requestId, command.tabId, command.motion) { animated ->
                 if (animated) finishWithoutAnimation() else finishAfterTransition()
             }
@@ -1198,6 +1202,18 @@ class TabSwitcherActivity :
     }
 
     override fun onInactiveTabsBannerClicked() = viewModel.onInactiveTabsBannerClicked()
+
+    override fun onInactiveTabsBannerLongClicked(banner: View) {
+        tabContextMenu = PopupMenu(
+            layoutInflater,
+            R.layout.popup_inactive_tabs_banner_menu,
+            width = resources.getDimensionPixelSize(R.dimen.inactiveTabsBannerMenuWidth),
+        ).apply {
+            val menu = PopupInactiveTabsBannerMenuBinding.bind(contentView)
+            onMenuItemClicked(menu.inactiveTabsSettingsMenuItem) { viewModel.onInactiveTabsSettingsClicked() }
+            showNextToTab(binding.root, banner, cornerRadius = resources.getDimension(R.dimen.inactiveTabsBannerCornerRadius))
+        }
+    }
 
     private fun onTabDraggingStarted() {
         viewModel.onTabDraggingStarted()

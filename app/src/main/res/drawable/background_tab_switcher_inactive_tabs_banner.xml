@@ -19,13 +19,13 @@
     <item>
         <shape>
             <solid android:color="?attr/daxColorContainer" />
-            <corners android:radius="28dp" />
+            <corners android:radius="@dimen/inactiveTabsBannerCornerRadius" />
         </shape>
     </item>
     <item android:id="@android:id/mask">
         <shape>
             <solid android:color="@android:color/white" />
-            <corners android:radius="28dp" />
+            <corners android:radius="@dimen/inactiveTabsBannerCornerRadius" />
         </shape>
     </item>
 </ripple>

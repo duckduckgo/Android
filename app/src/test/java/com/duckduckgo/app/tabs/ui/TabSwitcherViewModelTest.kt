@@ -3418,6 +3418,13 @@ class TabSwitcherViewModelTest {
     }
 
     @Test
+    fun whenInactiveTabsSettingsClickedThenInactiveTabsSettingsOpen() = runTest {
+        testee.onInactiveTabsSettingsClicked()
+
+        verify(mockCommandObserver).onChanged(Command.OpenInactiveTabsSettings)
+    }
+
+    @Test
     fun whenTabsWereClosedInInactiveTabsThenUndoIsOfferedForExactlyThose() = runTest {
         testee.onInactiveTabsClosed(listOf("2", "3"))
 

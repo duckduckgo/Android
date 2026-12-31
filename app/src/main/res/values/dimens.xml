@@ -39,4 +39,6 @@
     <dimen name="brandDesignTabTileStrokeWidth">1px</dimen>
     <dimen name="brandDesignTabTileStrokeWidthSelected">1dp</dimen>
     <dimen name="newTabPageSectionMaxWidth">544dp</dimen>
+    <dimen name="inactiveTabsBannerCornerRadius">28dp</dimen>
+    <dimen name="inactiveTabsBannerMenuWidth">240dp</dimen>
 </resources>

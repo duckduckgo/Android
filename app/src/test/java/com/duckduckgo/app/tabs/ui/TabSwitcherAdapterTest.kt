@@ -17,16 +17,20 @@
 package com.duckduckgo.app.tabs.ui
 
 import android.content.Context
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.os.Bundle
+import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.duckduckgo.app.browser.databinding.ItemTabSwitcherInactiveTabsBannerBinding
 import com.duckduckgo.app.browser.favicon.FaviconManager
 import com.duckduckgo.app.browser.tabpreview.WebViewPreviewPersister
 import com.duckduckgo.app.tabs.model.TabEntity
@@ -51,6 +55,7 @@ import com.duckduckgo.browser.ui.tabs.card.TabCardType
 import com.duckduckgo.browser.ui.tabs.card.TabCardViewHolder
 import com.duckduckgo.browser.ui.urldisplay.AddressDisplayFormatter
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.common.ui.view.text.DaxTextView
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemKey
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemRenderer
@@ -59,11 +64,14 @@ import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -369,6 +377,49 @@ class TabSwitcherAdapterTest {
 
         assertEquals(0, touchHelper.getMovementFlags(mock(), mock<InactiveTabsBannerViewHolder>()))
         assertNotEquals(0, touchHelper.getMovementFlags(mock(), mock<TabCardViewHolder>()))
+    }
+
+    @Test
+    fun whenInactiveTabsBannerLongPressedThenOnlyTheLongPressIsReportedWithTheBanner() {
+        val banner = boundInactiveTabsBanner()
+        val onLongClick = argumentCaptor<View.OnLongClickListener>()
+        verify(banner).setOnLongClickListener(onLongClick.capture())
+
+        val isHandled = onLongClick.firstValue.onLongClick(banner)
+
+        assertTrue("Otherwise lifting the finger also counts as a tap", isHandled)
+        verify(itemClickListener).onInactiveTabsBannerLongClicked(banner)
+        verify(itemClickListener, never()).onInactiveTabsBannerClicked()
+    }
+
+    @Test
+    fun whenInactiveTabsBannerTappedThenOnlyTheTapIsReported() {
+        val banner = boundInactiveTabsBanner()
+        val onClick = argumentCaptor<View.OnClickListener>()
+        verify(banner).setOnClickListener(onClick.capture())
+
+        onClick.firstValue.onClick(banner)
+
+        verify(itemClickListener).onInactiveTabsBannerClicked()
+        verify(itemClickListener, never()).onInactiveTabsBannerLongClicked(any())
+    }
+
+    // The layout can't be inflated, because these tests run without the app's resources.
+    private fun boundInactiveTabsBanner(): LinearLayout {
+        val label: DaxTextView = mock()
+        val content: View = mock { on { findViewById<View>(any()) } doReturn label }
+        val resources: Resources = mock {
+            on { getQuantityString(any(), any(), any()) } doReturn "2 Inactive Tabs"
+            on { getString(any(), any()) } doReturn "Last used 21+ days ago"
+        }
+        val banner: LinearLayout = mock {
+            on { childCount } doReturn 1
+            on { getChildAt(0) } doReturn content
+            on { this.resources } doReturn resources
+        }
+        adapter.updateData(listOf(InactiveTabsBanner(count = 2, days = 21)))
+        adapter.onBindViewHolder(InactiveTabsBannerViewHolder(ItemTabSwitcherInactiveTabsBannerBinding.bind(banner)), 0)
+        return banner
     }
 
     private fun boundGridCard(before: () -> Unit): TabCardViewHolder {
