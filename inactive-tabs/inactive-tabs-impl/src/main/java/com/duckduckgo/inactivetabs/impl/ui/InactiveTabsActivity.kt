@@ -25,6 +25,7 @@ import androidx.core.view.marginBottom
 import androidx.core.view.marginTop
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ConcatAdapter
@@ -152,8 +153,9 @@ class InactiveTabsActivity : DuckDuckGoActivity() {
             .onEach(::render)
             .launchIn(lifecycleScope)
 
+        // Resumed, because the screen is still started while the settings open over it, and it would close behind them.
         viewModel.commands
-            .flowWithLifecycle(lifecycle)
+            .flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
             .onEach(::processCommand)
             .launchIn(lifecycleScope)
     }
