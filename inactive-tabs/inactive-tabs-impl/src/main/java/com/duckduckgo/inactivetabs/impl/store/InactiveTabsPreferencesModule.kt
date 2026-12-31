@@ -18,7 +18,9 @@ package com.duckduckgo.inactivetabs.impl.store
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.BindingContainer
@@ -30,7 +32,10 @@ import javax.inject.Qualifier
 @BindingContainer
 object InactiveTabsPreferencesModule {
 
-    private val Context.inactiveTabsDataStore: DataStore<Preferences> by preferencesDataStore(name = "inactive_tabs")
+    private val Context.inactiveTabsDataStore: DataStore<Preferences> by preferencesDataStore(
+        name = "inactive_tabs",
+        corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+    )
 
     @Provides
     @InactiveTabsPreferences
