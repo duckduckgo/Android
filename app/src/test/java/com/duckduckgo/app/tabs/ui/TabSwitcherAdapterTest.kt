@@ -28,6 +28,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.duckduckgo.app.browser.databinding.ItemTabSwitcherInactiveTabsBannerBinding
@@ -354,7 +355,7 @@ class TabSwitcherAdapterTest {
 
     @Test
     fun whenInactiveTabsBannerThenItHasItsOwnViewTypeInBothLayouts() {
-        adapter.updateData(listOf(InactiveTabsBanner(count = 2, days = 21)))
+        adapter.updateData(listOf(InactiveTabsBanner(setOf("1", "2"), days = 21)))
 
         adapter.onLayoutTypeChanged(GRID)
         assertEquals(INACTIVE_TABS_BANNER, adapter.getItemViewType(0))
@@ -363,11 +364,12 @@ class TabSwitcherAdapterTest {
     }
 
     @Test
-    fun whenInactiveTabsBannerTouchedThenItCanNotBeDraggedOrSwiped() {
+    fun whenInactiveTabsBannerTouchedThenItCanBeSwipedButNotDragged() {
         val touchHelper = TabTouchHelper(
             numberGridColumns = 2,
             touchSlop = 0,
             onTabSwiped = {},
+            onInactiveTabsSwiped = {},
             onTabMoved = { _, _ -> },
             onTabDraggingStarted = {},
             onTabLongPressed = { false },
@@ -375,8 +377,14 @@ class TabSwitcherAdapterTest {
             onTabDraggingFinished = {},
         )
 
-        assertEquals(0, touchHelper.getMovementFlags(mock(), mock<InactiveTabsBannerViewHolder>()))
+        val banner = mock<InactiveTabsBannerViewHolder>()
+        assertEquals(
+            ItemTouchHelper.Callback.makeMovementFlags(0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT),
+            touchHelper.getMovementFlags(mock(), banner),
+        )
         assertNotEquals(0, touchHelper.getMovementFlags(mock(), mock<TabCardViewHolder>()))
+        touchHelper.mode = TabSwitcherViewModel.ViewState.Mode.Selection()
+        assertEquals(0, touchHelper.getMovementFlags(mock(), banner))
     }
 
     @Test
@@ -388,7 +396,7 @@ class TabSwitcherAdapterTest {
         val isHandled = onLongClick.firstValue.onLongClick(banner)
 
         assertTrue("Otherwise lifting the finger also counts as a tap", isHandled)
-        verify(itemClickListener).onInactiveTabsBannerLongClicked(banner)
+        verify(itemClickListener).onInactiveTabsBannerLongClicked(banner, InactiveTabsBanner(setOf("1", "2"), days = 21))
         verify(itemClickListener, never()).onInactiveTabsBannerClicked()
     }
 
@@ -401,7 +409,7 @@ class TabSwitcherAdapterTest {
         onClick.firstValue.onClick(banner)
 
         verify(itemClickListener).onInactiveTabsBannerClicked()
-        verify(itemClickListener, never()).onInactiveTabsBannerLongClicked(any())
+        verify(itemClickListener, never()).onInactiveTabsBannerLongClicked(any(), any())
     }
 
     // The layout can't be inflated, because these tests run without the app's resources.
@@ -417,7 +425,7 @@ class TabSwitcherAdapterTest {
             on { getChildAt(0) } doReturn content
             on { this.resources } doReturn resources
         }
-        adapter.updateData(listOf(InactiveTabsBanner(count = 2, days = 21)))
+        adapter.updateData(listOf(InactiveTabsBanner(setOf("1", "2"), days = 21)))
         adapter.onBindViewHolder(InactiveTabsBannerViewHolder(ItemTabSwitcherInactiveTabsBannerBinding.bind(banner)), 0)
         return banner
     }

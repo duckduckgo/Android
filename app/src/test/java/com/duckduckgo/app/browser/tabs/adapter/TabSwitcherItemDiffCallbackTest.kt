@@ -89,13 +89,14 @@ class TabSwitcherItemDiffCallbackTest {
 
     @Test
     fun `when inactive tabs banner is unchanged then contents are the same`() {
-        assertTrue(callback.areContentsTheSame(InactiveTabsBanner(count = 2, days = 21), InactiveTabsBanner(count = 2, days = 21)))
+        val banner = InactiveTabsBanner(setOf("1", "2"), days = 21)
+        assertTrue(callback.areContentsTheSame(banner, banner.copy()))
     }
 
     @Test
-    fun `when inactive tabs banner count changes then the same item is fully rebound`() {
-        val old = InactiveTabsBanner(count = 2, days = 21)
-        val new = InactiveTabsBanner(count = 3, days = 21)
+    fun `when different tabs become inactive without changing count then the banner is fully rebound`() {
+        val old = InactiveTabsBanner(setOf("1", "2"), days = 21)
+        val new = InactiveTabsBanner(setOf("2", "3"), days = 21)
 
         assertTrue(callback.areItemsTheSame(old, new))
         assertFalse(callback.areContentsTheSame(old, new))

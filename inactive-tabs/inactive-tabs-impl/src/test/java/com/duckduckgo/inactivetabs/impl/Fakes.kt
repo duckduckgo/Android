@@ -24,6 +24,7 @@ import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.FakeToggleStore
 import com.duckduckgo.feature.toggles.api.internal.CachedToggleStore
 import com.duckduckgo.inactivetabs.impl.store.InactiveTabsSettingsStore
+import com.duckduckgo.inactivetabs.impl.store.InactiveTabsThresholdSnapshot
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +62,11 @@ internal class FakeInactiveTabsSettingsStore : InactiveTabsSettingsStore {
     override val closeThreshold = MutableStateFlow(InactiveTabsCloseThreshold.DEFAULT)
     override val isFirstTimeTipShown = MutableStateFlow(false)
 
+    private val writes = MutableStateFlow(0)
+    override val writeRevision: Int
+        get() = writes.value
+    override val thresholdSnapshots = writes.map { revision -> InactiveTabsThresholdSnapshot(threshold.value, revision) }
+
     private val pendingWrites = MutableStateFlow(0)
     override val hasPendingWrites = pendingWrites.map { it > 0 }
 
@@ -84,6 +90,7 @@ internal class FakeInactiveTabsSettingsStore : InactiveTabsSettingsStore {
         try {
             beforeWrite()
             change()
+            writes.update { it + 1 }
         } finally {
             pendingWrites.update { it - 1 }
         }

@@ -688,6 +688,23 @@ class TabsDaoTest {
         assertEquals("background", testee.flowLastAccessedTab().first()?.tabId)
     }
 
+    @Test
+    fun whenTabIsRestoredThenOnlyTheSelectedAndRestoredTabsChangeActivityTime() {
+        val previous = accessedTab("previous", hour = 10)
+        val inactive = accessedTab("inactive", hour = 8)
+        val newTabPage = TabEntity(tabId = "new-tab-page", lastAccessTime = LocalDateTime.of(2026, 3, 4, 11, 0))
+        listOf(previous, inactive, newTabPage).forEach(testee::insertTab)
+        testee.insertTabSelection(TabSelectionEntity(tabId = newTabPage.tabId))
+        val cutoff = LocalDateTime.of(2026, 3, 4, 9, 0)
+        val now = LocalDateTime.of(2026, 3, 4, 12, 0)
+
+        testee.moveToActiveTabs(listOf(inactive.tabId), cutoff, now)
+
+        assertEquals(previous, testee.tab(previous.tabId))
+        assertEquals(inactive.copy(lastAccessTime = now.minusSeconds(1)), testee.tab(inactive.tabId))
+        assertEquals(newTabPage.copy(lastAccessTime = now), testee.selectedTab())
+    }
+
     private fun accessedTab(tabId: String, hour: Int, viewed: Boolean = true) = TabEntity(
         tabId = tabId,
         url = "https://example.com/$tabId",

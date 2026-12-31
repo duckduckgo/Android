@@ -202,10 +202,11 @@ class TabSwitcherAdapter(
                 }
             }
             is TabSwitcherViewHolder.InactiveTabsBannerViewHolder -> {
-                holder.bind(differ.currentList[position] as TabSwitcherItem.InactiveTabsBanner)
+                val banner = differ.currentList[position] as TabSwitcherItem.InactiveTabsBanner
+                holder.bind(banner)
                 holder.itemView.setOnClickListener { itemClickListener.onInactiveTabsBannerClicked() }
                 holder.itemView.setOnLongClickListener {
-                    itemClickListener.onInactiveTabsBannerLongClicked(it)
+                    itemClickListener.onInactiveTabsBannerLongClicked(it, banner)
                     true
                 }
             }
@@ -387,6 +388,9 @@ class TabSwitcherAdapter(
 
     fun getTabSwitcherItem(position: Int): TabSwitcherItem? = differ.currentList.getOrNull(position)
 
+    val inactiveTabsBannerPosition: Int
+        get() = differ.currentList.indexOfFirst { it is TabSwitcherItem.InactiveTabsBanner }
+
     fun getAdapterPositionForTab(tabId: String?): Int = differ.currentList.indexOfFirst {
         it is Tab && it.tabEntity.tabId == tabId
     }
@@ -437,7 +441,14 @@ class TabSwitcherAdapter(
         class InactiveTabsBannerViewHolder(
             private val binding: ItemTabSwitcherInactiveTabsBannerBinding,
         ) : TabSwitcherViewHolder(binding.root) {
+            var banner: TabSwitcherItem.InactiveTabsBanner? = null
+                private set
+            var swipeStartBanner: TabSwitcherItem.InactiveTabsBanner? = null
+
             fun bind(banner: TabSwitcherItem.InactiveTabsBanner) {
+                this.banner = banner
+                itemView.translationX = 0f
+                itemView.alpha = 1f
                 val resources = binding.root.resources
                 binding.inactiveTabsTitle.text = resources.getQuantityString(R.plurals.inactiveTabsBannerTitle, banner.count, banner.count)
                 binding.inactiveTabsSubtitle.text = resources.getString(R.string.inactiveTabsBannerSubtitle, banner.days)

@@ -33,6 +33,8 @@ import com.duckduckgo.app.tabs.TabManagerFeatureFlags
 import com.duckduckgo.app.tabs.db.TabsDao
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType
 import com.duckduckgo.app.tabs.model.TabSwitcherData.UserState
+import com.duckduckgo.app.tabs.store.RestoredTabVisit
+import com.duckduckgo.app.tabs.store.RestoredTabVisitStore
 import com.duckduckgo.app.tabs.store.TabSwitcherDataStore
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.utils.CurrentTimeProvider
@@ -52,12 +54,14 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import logcat.LogPriority.INFO
 import logcat.LogPriority.WARN
 import logcat.logcat
+import java.io.IOException
 import java.time.LocalDateTime
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -83,6 +87,7 @@ class TabDataRepository(
     private val pageContextJSHelper: DuckAiPageContextLifecycle,
     private val browserMode: BrowserMode,
     private val inactiveTabsPolicy: InactiveTabsPolicy,
+    private val restoredTabVisitStore: RestoredTabVisitStore,
 ) : TabRepository, TabAtomicOperations {
 
     override val liveTabs: LiveData<List<TabEntity>> = tabsDao.liveTabs().distinctUntilChanged()
@@ -362,7 +367,12 @@ class TabDataRepository(
 
     override suspend fun updateTabLastAccess(tabId: String) {
         databaseExecutor().scheduleDirect {
-            tabsDao.updateTabLastAccess(tabId, timeProvider.localDateTimeNow())
+            val now = timeProvider.localDateTimeNow().withNano(0)
+            val savedVisit = if (browserMode == BrowserMode.REGULAR) readRestoredTabVisits()?.get(tabId) else null
+            tabsDao.updateTabLastAccess(tabId, now)
+            // A real visit after the restore can invalidate its saved rank without a preference write.
+            // Clear it explicitly for visits that share the restore's stored second.
+            if (savedVisit != null) saveRestoredTabVisits { it - tabId }
         }
     }
 
@@ -423,6 +433,9 @@ class TabDataRepository(
                     siteData.remove(tabId)
                     lastUpdatedTabState.remove(tabId)
                 }
+                if (browserMode == BrowserMode.REGULAR && removedTabIds.isNotEmpty()) {
+                    saveRestoredTabVisits { it - removedTabIds.toSet() }
+                }
             }
         }
         if (tabIds.isNotEmpty()) {
@@ -451,6 +464,41 @@ class TabDataRepository(
         cutoff: LocalDateTime,
     ): List<String> = awaitTabDatabaseOperation {
         tabsDao.markTabsAsDeletableIfLastUsedBefore(tabIds, cutoff)
+    }
+
+    internal suspend fun markInactiveTabsDeletable(tabIds: List<String>): List<String> = awaitTabDatabaseOperation {
+        val cutoff = inactiveCutoff() ?: return@awaitTabDatabaseOperation emptyList()
+        tabsDao.markTabsAsDeletableIfLastUsedBefore(tabIds, cutoff)
+    }
+
+    internal suspend fun moveToActiveTabs(tabIds: List<String>) {
+        awaitTabDatabaseOperation {
+            val cutoff = inactiveCutoff() ?: return@awaitTabDatabaseOperation
+            val restoredIds = tabIds.intersect(tabsDao.getTabIdsLastUsedBefore(cutoff).toSet())
+            if (restoredIds.isEmpty()) return@awaitTabDatabaseOperation
+
+            val selectedId = tabsDao.selectedTab()?.tabId
+            val tabs = tabsDao.tabs()
+            val refreshedPages = tabs.filter { !it.url.isNullOrBlank() && (it.tabId in restoredIds || it.tabId == selectedId) }
+            val storedTabIds = tabs.mapTo(mutableSetOf()) { it.tabId }.apply { addAll(tabsDao.getDeletableTabIds()) }
+            val now = timeProvider.localDateTimeNow().withNano(0)
+            val saved = saveRestoredTabVisits { visits ->
+                val updatedVisits = refreshedPages.associate { tab ->
+                    val activityTime = tab.lastAccessTime
+                    val earlierRestore = visits[tab.tabId]?.takeIf { it.matches(activityTime) }
+                    tab.tabId to RestoredTabVisit(
+                        lastVisitedAt = if (earlierRestore == null) activityTime else earlierRestore.lastVisitedAt,
+                        restoredAt = if (tab.tabId == selectedId) now else now.minusSeconds(1),
+                        // Keep the old synthetic time valid in case the new SQLite write does not finish.
+                        priorRestoreAt = activityTime.takeIf { earlierRestore != null },
+                    )
+                }
+                visits.filterKeys(storedTabIds::contains) + updatedVisits
+            }
+            if (saved) {
+                tabsDao.moveToActiveTabs(restoredIds.toList(), cutoff, now)
+            }
+        }
     }
 
     override suspend fun undoDeletable(tab: TabEntity) {
@@ -531,7 +579,10 @@ class TabDataRepository(
     private suspend fun deleteAllTabsAndSharedData() {
         logcat(INFO) { "Deleting tabs right now" }
         pageContextJSHelper.clearAll()
-        tabsDao.deleteAllTabs()
+        awaitTabDatabaseOperation {
+            tabsDao.deleteAllTabs()
+            saveRestoredTabVisits { emptyMap() }
+        }
         webViewPreviewPersister.deleteAll()
         faviconManager.deleteAllTemp()
         adClickManager.clearAll()
@@ -546,11 +597,42 @@ class TabDataRepository(
     override suspend fun getSelectedTab(): TabEntity? =
         withContext(dispatchers.io()) { tabsDao.selectedTab() }
 
-    override suspend fun getLastAccessedTab(): TabEntity? =
-        withContext(dispatchers.io()) { tabsDao.lastAccessedTab() }
+    override suspend fun getLastAccessedTab(): TabEntity? {
+        if (browserMode == BrowserMode.FIRE) return withContext(dispatchers.io()) { tabsDao.lastAccessedTab() }
+        return awaitTabDatabaseOperation {
+            val visits = readRestoredTabVisits().orEmpty()
+            if (visits.isEmpty()) return@awaitTabDatabaseOperation tabsDao.lastAccessedTab()
+
+            tabsDao.lastAccessedCandidates().asSequence()
+                .mapNotNull { tab ->
+                    val activityTime = tab.lastAccessTime
+                    val restored = visits[tab.tabId]
+                    val lastVisit = if (restored != null && restored.matches(activityTime)) restored.lastVisitedAt else activityTime
+                    lastVisit?.let { tab to it }
+                }
+                .maxByOrNull { it.second }
+                ?.let { (tab, lastVisit) -> tab.copy(lastAccessTime = lastVisit) }
+        }
+    }
 
     override val flowLastAccessedTab: Flow<TabEntity?> = tabsDao.flowLastAccessedTab()
+        .map { if (browserMode == BrowserMode.REGULAR) getLastAccessedTab() else it }
         .distinctUntilChanged()
+
+    private fun readRestoredTabVisits(): Map<String, RestoredTabVisit>? = try {
+        runBlocking { restoredTabVisitStore.visits() }
+    } catch (_: IOException) {
+        logcat(WARN) { "Could not read restored tab visits" }
+        null
+    }
+
+    private fun saveRestoredTabVisits(transform: (Map<String, RestoredTabVisit>) -> Map<String, RestoredTabVisit>): Boolean = try {
+        runBlocking { restoredTabVisitStore.update(transform) }
+        true
+    } catch (_: IOException) {
+        logcat(WARN) { "Could not save restored tab visits" }
+        false
+    }
 
     override suspend fun select(tabId: String) {
         databaseExecutor().scheduleDirect {

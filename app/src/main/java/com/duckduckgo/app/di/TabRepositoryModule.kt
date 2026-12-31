@@ -33,6 +33,7 @@ import com.duckduckgo.app.tabs.model.TabAtomicOperations
 import com.duckduckgo.app.tabs.model.TabDataRepository
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.app.tabs.model.awaitTabDatabaseOperation
+import com.duckduckgo.app.tabs.store.RestoredTabVisitStore
 import com.duckduckgo.app.tabs.store.TabSwitcherDataStore
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.FireMode
@@ -110,6 +111,7 @@ abstract class TabRepositoryModule {
             pageTitleFetcher: PageTitleFetcher,
             pageContextJSHelper: DuckAiPageContextLifecycle,
             inactiveTabsPolicy: InactiveTabsPolicy,
+            restoredTabVisitStore: RestoredTabVisitStore,
         ): TabDataRepository = TabDataRepository(
             tabsDao = tabsDao,
             siteFactory = siteFactory,
@@ -130,6 +132,7 @@ abstract class TabRepositoryModule {
             browserMode = BrowserMode.REGULAR,
             pageContextJSHelper = pageContextJSHelper,
             inactiveTabsPolicy = inactiveTabsPolicy,
+            restoredTabVisitStore = restoredTabVisitStore,
         )
 
         @Provides
@@ -154,6 +157,7 @@ abstract class TabRepositoryModule {
             pageTitleFetcher: PageTitleFetcher,
             pageContextJSHelper: DuckAiPageContextLifecycle,
             inactiveTabsPolicy: InactiveTabsPolicy,
+            restoredTabVisitStore: RestoredTabVisitStore,
         ): TabDataRepository = TabDataRepository(
             tabsDao = tabsDao,
             siteFactory = siteFactory,
@@ -174,6 +178,7 @@ abstract class TabRepositoryModule {
             browserMode = BrowserMode.FIRE,
             pageContextJSHelper = pageContextJSHelper,
             inactiveTabsPolicy = inactiveTabsPolicy,
+            restoredTabVisitStore = restoredTabVisitStore,
         )
     }
 }

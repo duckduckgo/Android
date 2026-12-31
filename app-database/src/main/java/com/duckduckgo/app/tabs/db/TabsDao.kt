@@ -30,6 +30,9 @@ import java.time.LocalDateTime
 import java.util.UUID
 import kotlin.math.max
 
+private const val LAST_ACCESSED_TAB_FILTER =
+    "deletable is 0 and viewed is 1 and lastAccessTime is not null and url is not null and title is not null"
+
 @Dao
 @SingleIn(AppScope::class)
 abstract class TabsDao {
@@ -126,6 +129,16 @@ abstract class TabsDao {
     open fun markTabsAsDeletableIfLastUsedBefore(tabIds: List<String>, cutoff: LocalDateTime): List<String> {
         val unusedTabIds = getTabIdsLastUsedBefore(cutoff).toSet()
         return tabIds.filter { it in unusedTabIds }.onEach(::setDeletable)
+    }
+
+    @Transaction
+    open fun moveToActiveTabs(tabIds: List<String>, cutoff: LocalDateTime, now: LocalDateTime) {
+        val restoredTabIds = tabIds.intersect(getTabIdsLastUsedBefore(cutoff).toSet())
+        if (restoredTabIds.isEmpty()) return
+
+        selectedTab()?.takeUnless { it.deletable }?.let { updateTabLastAccess(it.tabId, now) }
+        val restoredAt = now.minusSeconds(1)
+        restoredTabIds.forEach { updateTabLastAccess(it, restoredAt) }
     }
 
     @Transaction
@@ -279,17 +292,14 @@ abstract class TabsDao {
         return tabs().lastOrNull()
     }
 
-    @Query(
-        "select * from tabs where deletable is 0 and viewed is 1 and lastAccessTime is not null" +
-            " and url is not null and title is not null order by lastAccessTime desc limit 1",
-    )
+    @Query("select * from tabs where $LAST_ACCESSED_TAB_FILTER order by lastAccessTime desc, rowid limit 1")
     abstract fun lastAccessedTab(): TabEntity?
 
-    @Query(
-        "select * from tabs where deletable is 0 and viewed is 1 and lastAccessTime is not null" +
-            " and url is not null and title is not null order by lastAccessTime desc limit 1",
-    )
+    @Query("select * from tabs where $LAST_ACCESSED_TAB_FILTER order by lastAccessTime desc, rowid limit 1")
     abstract fun flowLastAccessedTab(): Flow<TabEntity?>
+
+    @Query("select * from tabs where $LAST_ACCESSED_TAB_FILTER order by rowid")
+    abstract fun lastAccessedCandidates(): List<TabEntity>
 
     @Query("update tabs set lastAccessTime=:lastAccessTime where tabId=:tabId")
     abstract fun updateTabLastAccess(

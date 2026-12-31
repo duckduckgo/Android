@@ -60,7 +60,9 @@ sealed class TabSwitcherItem(val id: String) {
     }
 
     data class InactiveTabsBanner(
-        val count: Int,
+        val tabIds: Set<String>,
         val days: Int,
-    ) : TabSwitcherItem("InactiveTabsBanner")
+    ) : TabSwitcherItem("InactiveTabsBanner") {
+        val count: Int get() = tabIds.size
+    }
 }

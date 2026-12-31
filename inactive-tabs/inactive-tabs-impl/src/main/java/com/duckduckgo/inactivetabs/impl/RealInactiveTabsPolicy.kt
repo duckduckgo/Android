@@ -22,6 +22,7 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.inactivetabs.api.InactiveTabsPolicy
 import com.duckduckgo.inactivetabs.impl.store.InactiveTabsSettingsStore
+import com.duckduckgo.inactivetabs.impl.store.InactiveTabsThresholdSnapshot
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.plus
 import java.time.LocalDateTime
 import javax.inject.Inject
@@ -46,12 +48,20 @@ class RealInactiveTabsPolicy @Inject constructor(
 ) : InactiveTabsPolicy {
 
     // Adding and selecting tabs waits for the cutoff on the database thread, so only the first read goes to disk.
-    private val threshold: StateFlow<InactiveTabsThreshold?> by lazy {
-        settingsStore.threshold.stateIn(appCoroutineScope + dispatchers.io(), SharingStarted.Eagerly, initialValue = null)
+    private val threshold: StateFlow<InactiveTabsThresholdSnapshot?> by lazy {
+        settingsStore.thresholdSnapshots.stateIn(appCoroutineScope + dispatchers.io(), SharingStarted.Eagerly, initialValue = null)
     }
 
     override suspend fun inactiveCutoff(): LocalDateTime? {
         if (!feature.self().isEnabled()) return null
-        return threshold.filterNotNull().firstOrNull()?.cutoff(timeProvider.localDateTimeNow())
+        val snapshot = threshold.filterNotNull().transform { candidate ->
+            // A finished write can precede the cache's observation of that write.
+            when {
+                settingsStore.hasPendingWrites.firstOrNull { !it } == null -> emit(null)
+                candidate.writeRevision == settingsStore.writeRevision -> emit(candidate)
+            }
+        }.firstOrNull() ?: return null
+        if (!feature.self().isEnabled()) return null
+        return snapshot.threshold.cutoff(timeProvider.localDateTimeNow())
     }
 }

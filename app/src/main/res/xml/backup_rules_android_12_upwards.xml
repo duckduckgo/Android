@@ -57,6 +57,7 @@
         <include domain="file" path="datastore/duck_player.preferences_pb"/>
         <include domain="file" path="datastore/show_on_app_launch.preferences_pb"/>
         <include domain="file" path="datastore/tab_switcher.preferences_pb"/>
+        <include domain="file" path="datastore/restored_tab_visits.preferences_pb"/>
         <include domain="file" path="datastore/new_address_bar_picker.preferences_pb"/>
         <include domain="file" path="datastore/new_address_bar_option.preferences_pb"/>
         <include domain="file" path="datastore/duck_ai_toggle_migration.preferences_pb"/>
