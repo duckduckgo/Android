@@ -72,6 +72,12 @@ class BackupRulesTest {
     }
 
     @Test
+    fun restoredTabVisitHistoryTransfersWithTheTabDatabase() {
+        assertTrue("database" to "app.db" in deviceTransferIncludes)
+        assertTrue("file" to "datastore/restored_tab_visits.preferences_pb" in deviceTransferIncludes)
+    }
+
+    @Test
     fun transferredMarkerIsIncluded() {
         assertTrue("sharedpref" to "com.duckduckgo.devicemigration.transferred.xml" in deviceTransferIncludes)
     }

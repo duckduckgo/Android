@@ -1456,6 +1456,23 @@ class TabDataRepositoryTest {
     }
 
     @Test
+    fun whenInactiveTabsAreOffAndVisitHistoryCannotBeReadThenTheRegularPageIsStillOffered() = runTest {
+        val db = createDatabase()
+        try {
+            val dao = db.tabsDao()
+            val regular = tab("regular", NOW).copy(title = "Regular page")
+            dao.insertTab(regular)
+            val savedVisits = InMemoryRestoredTabVisitStore().apply { failReads = true }
+            val repository = inactiveTabsRepository(dao, FakeInactiveTabsPolicy(cutoff = null), restoredTabVisitStore = savedVisits)
+
+            assertEquals(regular, repository.getLastAccessedTab())
+            assertEquals(regular, repository.flowLastAccessedTab.first())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun whenTabsAreRestoredFromNewTabPageThenPreviousRegularPageRemainsTheReturnTarget() = runTest {
         val db = createDatabase()
         val dao = db.tabsDao()
@@ -1472,6 +1489,28 @@ class TabDataRepositoryTest {
         assertEquals(previous, repository.flowLastAccessedTab.first())
         assertEquals(inactive.copy(lastAccessTime = NOW.minusSeconds(1)), dao.tab(inactive.tabId))
         db.close()
+    }
+
+    @Test
+    fun whenAllPagesAreInactiveThenRestoreRetainsTheirOriginalVisitOrder() = runTest {
+        val db = createDatabase()
+        try {
+            val dao = db.tabsDao()
+            val older = tab("older", OLD).copy(title = "Older page")
+            val newer = tab("newer", OLD.plusHours(1)).copy(title = "Newer page", position = 1)
+            val newTab = TabEntity(tabId = "new-tab", position = 2, lastAccessTime = NOW)
+            listOf(older, newer, newTab).forEach(dao::insertTab)
+            dao.insertTabSelection(TabSelectionEntity(tabId = newTab.tabId))
+            val repository = inactiveTabsRepository(dao)
+
+            repository.moveToActiveTabs(listOf(older.tabId, newer.tabId))
+
+            assertEquals(NOW.minusSeconds(1), dao.tab(older.tabId)?.lastAccessTime)
+            assertEquals(NOW.minusSeconds(1), dao.tab(newer.tabId)?.lastAccessTime)
+            assertEquals(newer, repository.getLastAccessedTab())
+        } finally {
+            db.close()
+        }
     }
 
     @Test
@@ -1887,9 +1926,13 @@ class TabDataRepositoryTest {
 
     private class InMemoryRestoredTabVisitStore : RestoredTabVisitStore {
         private var visits = emptyMap<String, RestoredTabVisit>()
+        var failReads = false
         var failUpdates = false
 
-        override suspend fun visits(): Map<String, RestoredTabVisit> = visits
+        override suspend fun visits(): Map<String, RestoredTabVisit> {
+            if (failReads) throw IOException("Visit store is unavailable")
+            return visits
+        }
 
         override suspend fun update(transform: (Map<String, RestoredTabVisit>) -> Map<String, RestoredTabVisit>) {
             if (failUpdates) throw IOException("Visit store is unavailable")

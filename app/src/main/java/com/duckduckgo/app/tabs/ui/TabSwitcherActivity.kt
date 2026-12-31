@@ -393,7 +393,10 @@ class TabSwitcherActivity :
         configureViewReferences()
         setupToolbar(toolbar)
         configureRecycler()
-        binding.inactiveTabsTip.inactiveTabsShowMe.setOnClickListener { showInactiveTabsBanner() }
+        with(binding.inactiveTabsTip) {
+            inactiveTabsShowMe.setOnClickListener { showInactiveTabsBanner() }
+            inactiveTabsTipDismiss.setOnClickListener { viewModel.onInactiveTabsTipDismissed() }
+        }
         configureNavigationBar()
         configureFireTabsEmptyState()
 
@@ -854,7 +857,10 @@ class TabSwitcherActivity :
 
         pendingToggleScrollAnchor = null
         tabsRecycler.stopScroll()
-        binding.inactiveTabsTip.inactiveTabsShowMe.isEnabled = false
+        with(binding.inactiveTabsTip) {
+            inactiveTabsShowMe.isEnabled = false
+            inactiveTabsTipDismiss.isEnabled = false
+        }
         if (ValueAnimator.areAnimatorsEnabled()) {
             inactiveTabsReveal = InactiveTabsReveal.SMOOTH_SCROLL
             tabsRecycler.smoothScrollToPosition(position)
@@ -918,6 +924,7 @@ class TabSwitcherActivity :
             root.translationY = 0f
             root.alpha = 1f
             inactiveTabsShowMe.isEnabled = true
+            inactiveTabsTipDismiss.isEnabled = true
         }
     }
 

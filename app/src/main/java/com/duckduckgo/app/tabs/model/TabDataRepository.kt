@@ -600,7 +600,7 @@ class TabDataRepository(
     override suspend fun getLastAccessedTab(): TabEntity? {
         if (browserMode == BrowserMode.FIRE) return withContext(dispatchers.io()) { tabsDao.lastAccessedTab() }
         return awaitTabDatabaseOperation {
-            val visits = readRestoredTabVisits() ?: return@awaitTabDatabaseOperation null
+            val visits = readRestoredTabVisits().orEmpty()
             if (visits.isEmpty()) return@awaitTabDatabaseOperation tabsDao.lastAccessedTab()
 
             tabsDao.lastAccessedCandidates().asSequence()

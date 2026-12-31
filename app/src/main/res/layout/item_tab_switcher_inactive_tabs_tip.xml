@@ -69,12 +69,32 @@
                 app:textType="secondary"
                 app:typography="body2" />
 
-            <com.duckduckgo.common.ui.view.button.DaxButtonGhost
-                android:id="@+id/inactiveTabsShowMe"
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="end"
-                android:text="@string/inactiveTabsTipShowMe" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <androidx.appcompat.widget.AppCompatImageButton
+                    android:id="@+id/inactiveTabsTipDismiss"
+                    style="@style/Widget.DuckDuckGo.IconButton"
+                    android:layout_width="@dimen/keyline_7"
+                    android:layout_height="@dimen/keyline_7"
+                    android:layout_marginEnd="@dimen/keyline_1"
+                    android:contentDescription="@string/closeButtonContentDescription"
+                    android:focusable="true"
+                    android:padding="@dimen/keyline_3"
+                    app:srcCompat="@drawable/ic_close_24"
+                    app:tint="?attr/daxColorSecondaryIcon" />
+
+                <com.duckduckgo.common.ui.view.button.DaxButtonGhost
+                    android:id="@+id/inactiveTabsShowMe"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/inactiveTabsTipShowMe" />
+
+            </LinearLayout>
 
         </LinearLayout>
 
