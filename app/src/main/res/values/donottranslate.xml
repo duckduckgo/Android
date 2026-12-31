@@ -113,6 +113,16 @@
         <item quantity="other" instruction="%1$d is the number of tabs not used for a while">%1$d Inactive Tabs</item>
     </plurals>
     <string name="inactiveTabsBannerSubtitle" instruction="%1$d is a number of days: 7, 14 or 21">Last used %1$d+ days ago</string>
+    <string name="inactiveTabsSettingsMenuItem" instruction="Menu item that opens the settings for Inactive Tabs">Inactive Tabs Settings</string>
+
+    <!-- Inactive tabs setting (General settings) -->
+    <string name="generalSettingsTabsTitle" instruction="Title above the settings for browser tabs">Tabs</string>
+    <string name="moveToInactiveTabsTitle" instruction="Setting for when unused tabs move to Inactive Tabs. Its current value is shown below it: Never, or After 21 days">Move to Inactive Tabs</string>
+    <string name="moveToInactiveTabsNever" instruction="Value of the setting Move to Inactive Tabs">Never</string>
+    <plurals name="moveToInactiveTabsAfterDays">
+        <item quantity="one" instruction="Value of the setting Move to Inactive Tabs. %1$d is a number of days: 7, 14 or 21">After %1$d day</item>
+        <item quantity="other" instruction="Value of the setting Move to Inactive Tabs. %1$d is a number of days: 7, 14 or 21">After %1$d days</item>
+    </plurals>
 
     <!-- Placeholder copy for the Search Box widget, pending product sign-off and translation -->
     <string name="searchBoxWidgetLabel">Search Bar</string>

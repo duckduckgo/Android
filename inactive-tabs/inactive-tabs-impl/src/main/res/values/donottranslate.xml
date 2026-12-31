@@ -17,10 +17,21 @@
 
 <resources>
     <string name="inactiveTabsTitle">Inactive Tabs</string>
-    <string name="inactiveTabsExplainer" instruction="%1$d is a number of days: 7, 14 or 21">Tabs you haven’t used in %1$d days or more. Open one to bring it back to your active tabs.</string>
+    <string name="inactiveTabsExplainer" instruction="Placeholder is a number of days: 7, 14 or 21. Change in settings is a link that opens the Inactive Tabs settings">Tabs you haven’t used in %1$s days or more. Open one to bring it back to your active tabs. <annotation type="settings_link">Change in settings</annotation></string>
     <plurals name="inactiveTabsCloseTabs">
         <item quantity="one" instruction="Button. %1$d is the number of tabs it closes">Close %1$d tab</item>
         <item quantity="other" instruction="Button. %1$d is the number of tabs it closes">Close %1$d tabs</item>
     </plurals>
     <string name="inactiveTabsTabClosed">Tab closed</string>
+
+    <string name="inactiveTabsSettingsMoveTitle" instruction="Title above a choice of when unused tabs move to Inactive Tabs: Never, After 7 days, After 14 days or After 21 days">Move to Inactive Tabs</string>
+    <string name="inactiveTabsSettingsMoveDescription">Unused tabs move out of your tabs into Inactive Tabs, where you can open them again, close them, or delete them.</string>
+    <string name="inactiveTabsSettingsCloseTitle" instruction="Setting for when inactive tabs are closed: Never, After 50 days or After 90 days">Close Inactive Tabs</string>
+    <string name="inactiveTabsSettingsCloseDescription">Automatically close inactive tabs if they remain unused after a period of time.</string>
+    <string name="inactiveTabsSettingsSaveFailed" instruction="Message shown when a choice in the Inactive Tabs settings could not be stored">Couldn’t save your choice. Please try again.</string>
+    <string name="inactiveTabsSettingsNever" instruction="Option to never move or never close unused tabs">Never</string>
+    <plurals name="inactiveTabsSettingsAfterDays">
+        <item quantity="one" instruction="Option to move or close tabs that were not used for this long. %1$d is a number of days: 7, 14, 21, 50 or 90">After %1$d day</item>
+        <item quantity="other" instruction="Option to move or close tabs that were not used for this long. %1$d is a number of days: 7, 14, 21, 50 or 90">After %1$d days</item>
+    </plurals>
 </resources>

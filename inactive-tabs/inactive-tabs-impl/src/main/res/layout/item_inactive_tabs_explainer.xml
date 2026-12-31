@@ -24,4 +24,4 @@
     android:layout_marginVertical="@dimen/keyline_2"
     app:textType="secondary"
     app:typography="body2"
-    tools:text="Tabs you haven’t used in 21 days or more. Open one to bring it back to your active tabs." />
+    tools:text="Tabs you haven’t used in 21 days or more. Open one to bring it back to your active tabs. Change in settings" />

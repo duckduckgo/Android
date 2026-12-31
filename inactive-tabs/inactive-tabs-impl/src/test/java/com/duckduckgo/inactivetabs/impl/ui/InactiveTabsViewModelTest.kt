@@ -31,15 +31,20 @@ import com.duckduckgo.browser.ui.urldisplay.UrlDisplayRepository
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.DuckChatEntryPoint
+import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.inactivetabs.api.InactiveTabs
-import com.duckduckgo.inactivetabs.api.InactiveTabsPolicy
 import com.duckduckgo.inactivetabs.api.InactiveTabsState
 import com.duckduckgo.inactivetabs.api.InactiveTabsState.MoveAfter
 import com.duckduckgo.inactivetabs.api.InactiveTabsState.NeverMove
 import com.duckduckgo.inactivetabs.api.InactiveTabsState.Unavailable
+import com.duckduckgo.inactivetabs.impl.FakeInactiveTabsSettingsStore
+import com.duckduckgo.inactivetabs.impl.FakeTimeProvider
+import com.duckduckgo.inactivetabs.impl.InactiveTabsThreshold
+import com.duckduckgo.inactivetabs.impl.inactiveTabsFeature
 import com.duckduckgo.inactivetabs.impl.ui.InactiveTabsViewModel.Command
 import com.duckduckgo.inactivetabs.impl.ui.InactiveTabsViewModel.Result
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,6 +63,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.io.IOException
 import java.time.LocalDateTime
 
 @RunWith(AndroidJUnit4::class)
@@ -68,8 +74,8 @@ class InactiveTabsViewModelTest {
 
     private val repository = StatefulTabRepository()
     private val inactiveTabs = FakeInactiveTabs()
-    private var inactiveCutoff: LocalDateTime? = NOW.minusDays(21)
-    private var beforeCutoff: suspend () -> Unit = {}
+    private val settingsStore = FakeInactiveTabsSettingsStore()
+    private val feature = inactiveTabsFeature(coroutineRule.testDispatcher).apply { self().setRawStoredState(State(enable = true)) }
     private val duckChat: DuckChat = mock {
         on { isDuckChatUrl(any()) } doAnswer { it.getArgument<Uri>(0).host == "duck.ai" }
     }
@@ -268,7 +274,7 @@ class InactiveTabsViewModelTest {
     fun whenNoShownTabIsInactiveAnymoreThenCloseTabsClosesNothingAndTheViewStillWorks() = runTest {
         givenTabs(tab("a", 30), tab("b", 40))
         val testee = testee()
-        inactiveCutoff = null
+        settingsStore.threshold.value = InactiveTabsThreshold.NEVER
 
         testee.commands.test {
             testee.onCloseTabsClicked()
@@ -279,6 +285,103 @@ class InactiveTabsViewModelTest {
             assertEquals(Command.Close, awaitItem())
             assertEquals(Result.OpenedTab("a"), testee.onLeave())
         }
+    }
+
+    @Test
+    fun whenTheShownTabsStillFollowAShorterThresholdThenCloseTabsClosesOnlyTabsThatAreStillInactive() = runTest {
+        givenTabs(tab("used10d", 10), tab("used30d", 30))
+        inactiveTabs.state.value = MoveAfter(days = 7, inactiveTabIds = setOf("used10d", "used30d"))
+        val testee = testee()
+
+        testee.commands.test {
+            testee.onCloseTabsClicked()
+
+            assertEquals(Command.Close, awaitItem())
+            assertEquals(Result.ClosedTabs(listOf("used30d")), testee.onLeave())
+        }
+        assertEquals(setOf("used30d"), repository.deletableTabIds)
+    }
+
+    @Test
+    fun whenALongerThresholdIsBeingStoredThenCloseTabsWaitsForIt() = runTest {
+        givenTabs(tab("used10d", 10))
+        val testee = testee()
+        settingsStore.threshold.value = InactiveTabsThreshold.SEVEN_DAYS
+        val write = CompletableDeferred<Unit>()
+        settingsStore.beforeWrite = { write.await() }
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { settingsStore.setThreshold(InactiveTabsThreshold.TWENTY_ONE_DAYS) }
+
+        testee.commands.test {
+            testee.onCloseTabsClicked()
+            assertEquals(emptySet<String>(), repository.deletableTabIds)
+
+            write.complete(Unit)
+            runCurrent()
+            expectNoEvents()
+        }
+        assertEquals(emptySet<String>(), repository.deletableTabIds)
+    }
+
+    @Test
+    fun whenTheNewSettingCannotBeStoredThenCloseTabsUsesThePreviousOne() = runTest {
+        givenTabs(tab("used10d", 10))
+        val testee = testee()
+        settingsStore.threshold.value = InactiveTabsThreshold.SEVEN_DAYS
+        val write = CompletableDeferred<Unit>()
+        settingsStore.beforeWrite = { write.await() }
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            runCatching { settingsStore.setThreshold(InactiveTabsThreshold.TWENTY_ONE_DAYS) }
+        }
+
+        testee.onCloseTabsClicked()
+        write.completeExceptionally(IOException())
+        runCurrent()
+
+        assertEquals(setOf("used10d"), repository.deletableTabIds)
+    }
+
+    @Test
+    fun whenFeatureIsTurnedOffThenCloseTabsClosesNothing() = runTest {
+        givenTabs(tab("a", 30))
+        val testee = testee()
+        feature.self().setRawStoredState(State(enable = false))
+
+        testee.onCloseTabsClicked()
+
+        assertEquals(emptySet<String>(), repository.deletableTabIds)
+    }
+
+    @Test
+    fun whenFeatureIsTurnedOffWhileCloseTabsWaitsForTheNewSettingThenNothingIsClosed() = runTest {
+        givenTabs(tab("a", 30))
+        val testee = testee()
+        val write = CompletableDeferred<Unit>()
+        settingsStore.beforeWrite = { write.await() }
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { settingsStore.setThreshold(InactiveTabsThreshold.SEVEN_DAYS) }
+
+        testee.onCloseTabsClicked()
+        feature.self().setRawStoredState(State(enable = false))
+        write.complete(Unit)
+        runCurrent()
+
+        assertEquals(emptySet<String>(), repository.deletableTabIds)
+    }
+
+    @Test
+    fun whenALongerThresholdIsBeingStoredThenTheCloseButtonOfACardWaitsForIt() = runTest {
+        givenTabs(tab("used10d", 10), tab("used30d", 30))
+        val testee = testee()
+        settingsStore.threshold.value = InactiveTabsThreshold.SEVEN_DAYS
+        val write = CompletableDeferred<Unit>()
+        settingsStore.beforeWrite = { write.await() }
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { settingsStore.setThreshold(InactiveTabsThreshold.TWENTY_ONE_DAYS) }
+
+        testee.onTabCloseClicked("used10d")
+        write.complete(Unit)
+        runCurrent()
+
+        assertEquals(emptySet<String>(), repository.deletableTabIds)
+        assertNull(testee.undoableTabId)
     }
 
     @Test
@@ -491,15 +594,17 @@ class InactiveTabsViewModelTest {
     }
 
     @Test
-    fun whenTheUserLeavesBeforeTheCutoffIsKnownThenNothingIsClosed() = runTest {
+    fun whenTheUserLeavesBeforeTheNewSettingIsStoredThenNothingIsClosed() = runTest {
         givenTabs(tab("a", 30), tab("b", 40))
         val testee = testee()
-        val cutoffRead = CompletableDeferred<Unit>()
-        beforeCutoff = { cutoffRead.await() }
+        val write = CompletableDeferred<Unit>()
+        settingsStore.beforeWrite = { write.await() }
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { settingsStore.setThreshold(InactiveTabsThreshold.SEVEN_DAYS) }
 
         testee.onCloseTabsClicked()
         assertNull(testee.onLeave())
-        cutoffRead.complete(Unit)
+        write.complete(Unit)
+        runCurrent()
 
         assertEquals(emptySet<String>(), repository.deletableTabIds)
     }
@@ -585,7 +690,142 @@ class InactiveTabsViewModelTest {
     fun whenFeatureBecomesUnavailableThenItCloses() = runTest { assertClosesWhenStateBecomes(Unavailable) }
 
     @Test
-    fun whenSettingBecomesNeverThenItCloses() = runTest { assertClosesWhenStateBecomes(NeverMove) }
+    fun whenSettingBecomesNeverThenItCloses() = runTest {
+        settingsStore.threshold.value = InactiveTabsThreshold.NEVER
+        assertClosesWhenStateBecomes(NeverMove)
+    }
+
+    @Test
+    fun whenTheScreenIsBackBeforeTabsForTheNewSettingAreFoundThenItStaysOpen() = runTest {
+        givenTabs(tab("a", 30))
+        val testee = testee()
+        settingBecomes(InactiveTabsThreshold.NEVER, NeverMove)
+        settingsStore.threshold.value = InactiveTabsThreshold.TWENTY_ONE_DAYS
+
+        testee.commands.test {
+            expectNoEvents()
+
+            inactiveTabs.state.value = MoveAfter(days = 21, inactiveTabIds = setOf("a"))
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun whenTheScreenIsBackBeforeTheNewSettingIsStoredThenItWaitsAndStaysOpen() = runTest {
+        givenTabs(tab("a", 30))
+        val testee = testee()
+        settingBecomes(InactiveTabsThreshold.NEVER, NeverMove)
+        val write = CompletableDeferred<Unit>()
+        settingsStore.beforeWrite = { write.await() }
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { settingsStore.setThreshold(InactiveTabsThreshold.TWENTY_ONE_DAYS) }
+
+        testee.commands.test {
+            expectNoEvents()
+
+            write.complete(Unit)
+            runCurrent()
+            expectNoEvents()
+
+            inactiveTabs.state.value = MoveAfter(days = 21, inactiveTabIds = setOf("a"))
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun whenTheNewSettingCannotBeStoredThenItCloses() = runTest {
+        givenTabs(tab("a", 30))
+        val testee = testee()
+        settingBecomes(InactiveTabsThreshold.NEVER, NeverMove)
+        val write = CompletableDeferred<Unit>()
+        settingsStore.beforeWrite = { write.await() }
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            runCatching { settingsStore.setThreshold(InactiveTabsThreshold.TWENTY_ONE_DAYS) }
+        }
+
+        testee.commands.test {
+            expectNoEvents()
+
+            write.completeExceptionally(IOException())
+            runCurrent()
+            assertEquals(Command.Close, awaitItem())
+        }
+    }
+
+    @Test
+    fun whenNoTabsAreFoundForTheNewSettingThenItCloses() = runTest {
+        givenTabs(tab("a", 30))
+        val testee = testee()
+        settingBecomes(InactiveTabsThreshold.NEVER, NeverMove)
+        settingsStore.threshold.value = InactiveTabsThreshold.TWENTY_ONE_DAYS
+
+        testee.commands.test {
+            expectNoEvents()
+
+            inactiveTabs.state.value = MoveAfter(days = 21, inactiveTabIds = emptySet())
+            assertEquals(Command.Close, awaitItem())
+        }
+    }
+
+    @Test
+    fun whenTabsComeBackWhileTheScreenIsCoveredThenItStaysOpenAndStillWorks() = runTest {
+        givenTabs(tab("a", 30), tab("b", 40))
+        val testee = testee()
+        testee.commands.test { expectNoEvents() }
+
+        settingBecomes(InactiveTabsThreshold.NEVER, NeverMove)
+        settingBecomes(InactiveTabsThreshold.SEVEN_DAYS, MoveAfter(days = 7, inactiveTabIds = setOf("a", "b")))
+
+        testee.commands.test {
+            expectNoEvents()
+            assertEquals(7, testee.viewState.value!!.days)
+
+            testee.onTabSelected("a")
+            assertEquals(Command.Close, awaitItem())
+            assertEquals(Result.OpenedTab("a"), testee.onLeave())
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun whenStillEmptyWhenTheScreenIsVisibleAgainThenItClosesOnce() = runTest {
+        givenTabs(tab("a", 30))
+        val testee = testee()
+        testee.commands.test { expectNoEvents() }
+
+        settingBecomes(InactiveTabsThreshold.NEVER, NeverMove)
+
+        testee.commands.test {
+            assertEquals(Command.Close, awaitItem())
+            assertNull(testee.onLeave())
+        }
+        testee.commands.test { expectNoEvents() }
+    }
+
+    @Test
+    fun whenListBecomesEmptyWhileATapFindsNothingToOpenThenItCloses() = runTest {
+        givenTabs(tab("a", 30))
+        val testee = testee()
+        val read = CompletableDeferred<Unit>()
+        repository.beforeGetTab = { read.await() }
+
+        testee.commands.test {
+            testee.onTabSelected("gone")
+            settingBecomes(InactiveTabsThreshold.NEVER, NeverMove)
+            expectNoEvents()
+
+            read.complete(Unit)
+            assertEquals(Command.Close, awaitItem())
+            expectNoEvents()
+        }
+    }
+
+    private fun settingBecomes(
+        threshold: InactiveTabsThreshold,
+        state: InactiveTabsState,
+    ) {
+        settingsStore.threshold.value = threshold
+        inactiveTabs.state.value = state
+    }
 
     private suspend fun assertClosesWhenStateBecomes(state: InactiveTabsState) {
         givenTabs(tab("a", 30))
@@ -614,12 +854,9 @@ class InactiveTabsViewModelTest {
         return InactiveTabsViewModel(
             tabRepository = repository,
             inactiveTabs = inactiveTabs,
-            inactiveTabsPolicy = object : InactiveTabsPolicy {
-                override suspend fun inactiveCutoff(): LocalDateTime? {
-                    beforeCutoff()
-                    return inactiveCutoff
-                }
-            },
+            feature = feature,
+            settingsStore = settingsStore,
+            timeProvider = FakeTimeProvider(NOW),
             tabTitleResolver = RealTabTitleResolver(InstrumentationRegistry.getInstrumentation().targetContext),
             duckChat = duckChat,
             urlDisplayRepository = urlDisplayRepository,

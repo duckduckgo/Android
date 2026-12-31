@@ -16,9 +16,11 @@
 
 package com.duckduckgo.inactivetabs.impl
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.feature.toggles.api.Toggle.State
+import com.duckduckgo.inactivetabs.impl.store.RealInactiveTabsSettingsStore
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
@@ -28,9 +30,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.time.LocalDateTime
 
 class RealInactiveTabsPolicyTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
 
     @get:Rule
     val coroutineRule = CoroutineTestRule()
@@ -102,6 +109,21 @@ class RealInactiveTabsPolicyTest {
         val cutoff = async(start = CoroutineStart.UNDISPATCHED) { testee.inactiveCutoff() }
 
         assertTrue(cutoff.isCompleted.also { dispatchers.runIo() })
+    }
+
+    @Test
+    fun whenAThresholdIsStoredAfterAFailedReadThenCutoffFollowsIt() = runTest {
+        val file = File(folder.root, "inactive_tabs.preferences_pb").apply { mkdir() }
+        val settingsStore = RealInactiveTabsSettingsStore(
+            PreferenceDataStoreFactory.create(scope = coroutineRule.testScope, produceFile = { file }),
+        )
+        val testee = RealInactiveTabsPolicy(feature, settingsStore, timeProvider, coroutineRule.testDispatcherProvider, coroutineRule.testScope)
+        assertEquals(LocalDateTime.of(2026, 6, 9, 12, 0), testee.inactiveCutoff())
+
+        file.delete()
+        settingsStore.setThreshold(InactiveTabsThreshold.SEVEN_DAYS)
+
+        assertEquals(LocalDateTime.of(2026, 6, 23, 12, 0), testee.inactiveCutoff())
     }
 
     private fun testee(dispatchers: DispatcherProvider) = RealInactiveTabsPolicy(

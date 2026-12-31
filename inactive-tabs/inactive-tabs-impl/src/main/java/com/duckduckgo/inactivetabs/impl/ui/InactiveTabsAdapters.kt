@@ -28,11 +28,16 @@ import androidx.recyclerview.widget.RecyclerView
 import com.duckduckgo.browser.ui.tabs.card.TabCardBinder
 import com.duckduckgo.browser.ui.tabs.card.TabCardType
 import com.duckduckgo.browser.ui.tabs.card.TabCardViewHolder
+import com.duckduckgo.common.ui.spans.DuckDuckGoClickableSpan
+import com.duckduckgo.common.ui.view.addClickableSpan
+import com.duckduckgo.common.utils.extensions.formatWithSpans
 import com.duckduckgo.inactivetabs.impl.R
 import com.duckduckgo.inactivetabs.impl.databinding.ItemInactiveTabsExplainerBinding
 
 /** Shows nothing until [days] is set. */
-class InactiveTabsExplainerAdapter : RecyclerView.Adapter<InactiveTabsExplainerAdapter.ExplainerViewHolder>() {
+class InactiveTabsExplainerAdapter(
+    private val onChangeInSettingsClicked: () -> Unit,
+) : RecyclerView.Adapter<InactiveTabsExplainerAdapter.ExplainerViewHolder>() {
 
     var days: Int? = null
         set(value) {
@@ -54,7 +59,13 @@ class InactiveTabsExplainerAdapter : RecyclerView.Adapter<InactiveTabsExplainerA
         position: Int,
     ) {
         val explainer = holder.binding.root
-        explainer.text = explainer.context.getString(R.string.inactiveTabsExplainer, days)
+        val link = object : DuckDuckGoClickableSpan() {
+            override fun onClick(widget: View) = onChangeInSettingsClicked()
+        }
+        explainer.addClickableSpan(
+            textSequence = explainer.context.getText(R.string.inactiveTabsExplainer).formatWithSpans(days.toString()),
+            spans = listOf("settings_link" to link),
+        )
     }
 
     class ExplainerViewHolder(val binding: ItemInactiveTabsExplainerBinding) : RecyclerView.ViewHolder(binding.root)

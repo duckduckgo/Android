@@ -16,10 +16,13 @@
 
 package com.duckduckgo.app.tabs.ui
 
+import android.view.View
+
 interface TabSwitcherListener {
     fun onNewTabRequested(fromOverflowMenu: Boolean)
     fun onTabSelected(tabId: String)
     fun onTabDeleted(position: Int, deletedBySwipe: Boolean)
     fun onTabMoved(from: Int, to: Int)
     fun onInactiveTabsBannerClicked()
+    fun onInactiveTabsBannerLongClicked(banner: View)
 }

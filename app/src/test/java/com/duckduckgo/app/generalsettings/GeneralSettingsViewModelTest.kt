@@ -19,6 +19,7 @@ package com.duckduckgo.app.generalsettings
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import app.cash.turbine.test
 import com.duckduckgo.app.FakeSettingsDataStore
+import com.duckduckgo.app.generalsettings.GeneralSettingsViewModel.Command.LaunchInactiveTabsSettings
 import com.duckduckgo.app.generalsettings.GeneralSettingsViewModel.Command.LaunchShowOnAppLaunchScreen
 import com.duckduckgo.app.generalsettings.GeneralSettingsViewModel.Command.OpenMaliciousLearnMore
 import com.duckduckgo.app.generalsettings.keyboard.RealIncognitoKeyboard
@@ -31,6 +32,7 @@ import com.duckduckgo.app.pixels.AppPixelName
 import com.duckduckgo.app.pixels.AppPixelName.SETTINGS_GENERAL_APP_LAUNCH_PRESSED
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Count
+import com.duckduckgo.app.tabs.FakeInactiveTabs
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.browsermode.api.BrowserMode
@@ -41,6 +43,7 @@ import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.history.api.NavigationHistory
+import com.duckduckgo.inactivetabs.api.InactiveTabsState
 import com.duckduckgo.malicioussiteprotection.api.MaliciousSiteProtection
 import com.duckduckgo.voice.api.VoiceSearchAvailability
 import com.duckduckgo.voice.impl.VoiceSearchPixelNames
@@ -101,6 +104,8 @@ internal class GeneralSettingsViewModelTest {
     private val mockMaliciousSiteProtection: MaliciousSiteProtection = mock()
 
     private val mockAppBuildConfig: AppBuildConfig = mock()
+
+    private val fakeInactiveTabs = FakeInactiveTabs()
 
     private val incognitoKeyboardPreferences = InMemorySharedPreferences()
 
@@ -602,6 +607,46 @@ internal class GeneralSettingsViewModelTest {
         }
     }
 
+    @Test
+    fun whenLaunchedThenInactiveTabsSettingIsLoaded() = runTest {
+        listOf(
+            InactiveTabsState.Unavailable,
+            InactiveTabsState.NeverMove,
+            InactiveTabsState.MoveAfter(days = 14, inactiveTabIds = emptySet()),
+        ).forEach { state ->
+            fakeInactiveTabs.state.value = state
+
+            initTestee()
+
+            assertEquals(state, testee.viewState.value!!.inactiveTabsState)
+        }
+    }
+
+    @Test
+    fun whenInactiveTabsSettingChangesThenViewStateIsUpdated() = runTest {
+        fakeInactiveTabs.state.value = InactiveTabsState.MoveAfter(days = 21, inactiveTabIds = emptySet())
+        initTestee()
+
+        testee.viewState.test {
+            awaitItem()
+
+            fakeInactiveTabs.state.value = InactiveTabsState.NeverMove
+
+            assertEquals(InactiveTabsState.NeverMove, awaitItem()?.inactiveTabsState)
+        }
+    }
+
+    @Test
+    fun whenMoveToInactiveTabsClickedThenInactiveTabsSettingsOpen() = runTest {
+        initTestee()
+
+        testee.onMoveToInactiveTabsClicked()
+
+        testee.commands.test {
+            assertEquals(LaunchInactiveTabsSettings, awaitItem())
+        }
+    }
+
     private fun defaultViewState() = GeneralSettingsViewModel.ViewState(
         autoCompleteSuggestionsEnabled = true,
         autoCompleteRecentlyVisitedSitesSuggestionsUserEnabled = true,
@@ -614,6 +659,7 @@ internal class GeneralSettingsViewModelTest {
         maliciousSiteProtectionFeatureAvailable = false,
         showIncognitoKeyboardSetting = true,
         incognitoKeyboardEnabled = true,
+        inactiveTabsState = InactiveTabsState.Unavailable,
     )
 
     private fun initTestee() {
@@ -631,6 +677,7 @@ internal class GeneralSettingsViewModelTest {
             mockMaliciousSiteProtection,
             mockDuckChat,
             incognitoKeyboard(),
+            fakeInactiveTabs,
         )
     }
 

@@ -138,6 +138,32 @@
 
             </LinearLayout>
 
+            <LinearLayout
+                android:id="@+id/inactiveTabsSection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <com.duckduckgo.common.ui.view.divider.HorizontalDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <com.duckduckgo.common.ui.view.listitem.SectionHeaderListItem
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/keyline_4"
+                    app:primaryText="@string/generalSettingsTabsTitle" />
+
+                <com.duckduckgo.common.ui.view.listitem.TwoLineListItem
+                    android:id="@+id/moveToInactiveTabsButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:primaryText="@string/moveToInactiveTabsTitle"
+                    tools:secondaryText="After 21 days" />
+
+            </LinearLayout>
+
             <com.duckduckgo.common.ui.view.divider.HorizontalDivider
                 android:id="@+id/maliciousSiteDivider"
                 android:layout_width="match_parent"

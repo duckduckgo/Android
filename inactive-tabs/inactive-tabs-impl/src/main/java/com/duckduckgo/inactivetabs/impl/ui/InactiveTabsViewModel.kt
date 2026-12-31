@@ -29,13 +29,17 @@ import com.duckduckgo.browser.ui.urldisplay.UrlDisplayRepository
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.RegularMode
 import com.duckduckgo.codegen.annotations.ContributesViewModel
+import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.DuckChatEntryPoint
 import com.duckduckgo.inactivetabs.api.InactiveTabs
-import com.duckduckgo.inactivetabs.api.InactiveTabsPolicy
 import com.duckduckgo.inactivetabs.api.InactiveTabsState
+import com.duckduckgo.inactivetabs.impl.InactiveTabsFeature
+import com.duckduckgo.inactivetabs.impl.InactiveTabsThreshold
+import com.duckduckgo.inactivetabs.impl.store.InactiveTabsSettingsStore
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,10 +47,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import java.time.LocalDateTime
 import javax.inject.Inject
 
 data class InactiveTabCard(
@@ -54,11 +63,14 @@ data class InactiveTabCard(
     val card: TabCard,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @ContributesViewModel(ActivityScope::class)
 class InactiveTabsViewModel @Inject constructor(
     @RegularMode private val tabRepository: TabRepository,
     inactiveTabs: InactiveTabs,
-    private val inactiveTabsPolicy: InactiveTabsPolicy,
+    private val feature: InactiveTabsFeature,
+    private val settingsStore: InactiveTabsSettingsStore,
+    private val timeProvider: CurrentTimeProvider,
     private val tabTitleResolver: TabTitleResolver,
     private val duckChat: DuckChat,
     urlDisplayRepository: UrlDisplayRepository,
@@ -87,11 +99,25 @@ class InactiveTabsViewModel @Inject constructor(
     /** Null until the inactive tabs are loaded. */
     val viewState: StateFlow<ViewState?> = _viewState.asStateFlow()
 
-    private val _commands = Channel<Command>(Channel.BUFFERED)
-    val commands: Flow<Command> = _commands.receiveAsFlow()
-
     /** While true, the tabs stay on screen as they are, even though the ones being opened or closed are no longer inactive. */
     private val isLeaving = MutableStateFlow(false)
+
+    /** The state that left nothing to show, or null while there are tabs. */
+    private val emptyState = MutableStateFlow<InactiveTabsState?>(null)
+
+    // Decided while the screen collects, so tabs that come back while it is covered, by the settings for example, keep it open.
+    // Storing a new threshold and finding its inactive tabs takes a moment, so an empty state from the previous one doesn't count.
+    private val closeWhenEmpty: Flow<Command> = combine(emptyState, isLeaving, settingsStore.hasPendingWrites) { state, leaving, isStoring ->
+        state.takeIf { !leaving && !isStoring }
+    }
+        .mapLatest { state -> state != null && settingsStore.threshold.firstOrNull()?.let { state.isFor(it) } == true }
+        .filter { it && isLeaving.compareAndSet(expect = false, update = true) }
+        .map { Command.Close }
+
+    private val _commands = Channel<Command>(Channel.BUFFERED)
+
+    /** Collect only while the screen is visible. */
+    val commands: Flow<Command> = merge(_commands.receiveAsFlow(), closeWhenEmpty)
 
     /** A closed tab stays in [viewState] until the database has caught up. */
     private val closedTabIds = mutableSetOf<String>()
@@ -114,16 +140,14 @@ class InactiveTabsViewModel @Inject constructor(
             tabRepository.flowTabs,
             tabRepository.tabSwitcherData.map { it.layoutType }.distinctUntilChanged(),
             urlDisplayRepository.isFullUrlEnabled,
-            ::viewStateOrNull,
-        ).flowOn(dispatchers.io())
+        ) { state, tabs, layoutType, isFullUrlEnabled ->
+            state to viewStateOrNull(state, tabs, layoutType, isFullUrlEnabled)
+        }.flowOn(dispatchers.io())
 
         viewModelScope.launch {
-            combine(latestViewState, isLeaving) { latest, _ -> latest }.collect { latest ->
-                when {
-                    isLeaving.value -> Unit
-                    latest == null -> if (isLeaving.compareAndSet(expect = false, update = true)) _commands.send(Command.Close)
-                    else -> _viewState.value = latest
-                }
+            combine(latestViewState, isLeaving) { latest, _ -> latest }.collect { (state, latest) ->
+                emptyState.value = state.takeIf { latest == null }
+                if (latest != null && !isLeaving.value) _viewState.value = latest
             }
         }
     }
@@ -209,12 +233,27 @@ class InactiveTabsViewModel @Inject constructor(
 
     /** The view can be behind the database, so a tab the user just went back to is left alone. Returns the tabs that were closed. */
     private suspend fun closeInactive(tabIds: List<String>): List<String> {
-        val cutoff = inactiveTabsPolicy.inactiveCutoff() ?: return emptyList()
+        val cutoff = storedCutoff() ?: return emptyList()
         if (hasLeft) return emptyList()
         closingTabIds += tabIds
         val closed = tabRepository.markDeletableIfLastUsedBefore(tabIds, cutoff)
         closingTabIds -= tabIds.toSet()
         return if (hasLeft) emptyList() else closed
+    }
+
+    // InactiveTabsPolicy and the shown tabs can still follow the previous threshold, which could close tabs that are active again.
+    private suspend fun storedCutoff(): LocalDateTime? {
+        settingsStore.hasPendingWrites.firstOrNull { !it }
+        val threshold = settingsStore.threshold.firstOrNull()
+        // Checked last, because the feature can be turned off during the wait.
+        if (!feature.self().isEnabled()) return null
+        return threshold?.cutoff(timeProvider.localDateTimeNow())
+    }
+
+    private fun InactiveTabsState.isFor(threshold: InactiveTabsThreshold): Boolean = when (this) {
+        InactiveTabsState.Unavailable -> true
+        InactiveTabsState.NeverMove -> threshold == InactiveTabsThreshold.NEVER
+        is InactiveTabsState.MoveAfter -> days == threshold.days
     }
 
     private fun shownTabIds(): List<String> = _viewState.value?.cards.orEmpty().map { it.card.tabId }
