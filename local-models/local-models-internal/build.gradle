@@ -24,6 +24,9 @@ apply from: "$rootProject.projectDir/gradle/android-library.gradle"
 
 android {
     namespace 'com.duckduckgo.localmodels.internal'
+    defaultConfig {
+        consumerProguardFiles 'consumer-rules.pro'
+    }
 }
 
 dependencies {
@@ -33,8 +36,13 @@ dependencies {
     implementation project(':design-system')
     implementation project(':di')
     implementation project(':internal-features-api')
+    implementation project(':library-loader-api')
     implementation project(':local-models-api')
     implementation project(':local-models-impl')
+    // Keeps the app's coroutines version; LiteRT-LM's callback API doesn't need its newer one.
+    implementation("com.google.ai.edge.litertlm:litertlm-android:_") {
+        exclude group: "org.jetbrains.kotlinx"
+    }
     implementation "com.google.mlkit:genai-prompt:_"
     implementation "com.squareup.logcat:logcat:_"
     implementation AndroidX.appCompat
@@ -44,6 +52,7 @@ dependencies {
     implementation KotlinX.coroutines.android
 
     testImplementation project(':common-test')
+    testImplementation project(':data-store-test')
     testImplementation(KotlinX.coroutines.test) {
         exclude group: "org.jetbrains.kotlinx", module: "kotlinx-coroutines-debug"
     }
