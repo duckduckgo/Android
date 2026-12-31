@@ -59,13 +59,17 @@ internal class FakeInactiveTabsSettingsStore : InactiveTabsSettingsStore {
     override val closeThreshold = MutableStateFlow(InactiveTabsCloseThreshold.DEFAULT)
     override val isFirstTimeTipShown = MutableStateFlow(false)
 
+    var beforeWrite: suspend () -> Unit = {}
+
     override suspend fun setThreshold(threshold: InactiveTabsThreshold) {
+        beforeWrite()
         this.threshold.value = threshold
         if (threshold == InactiveTabsThreshold.NEVER) closeThreshold.value = InactiveTabsCloseThreshold.NEVER
     }
 
     override suspend fun setCloseThreshold(closeThreshold: InactiveTabsCloseThreshold) {
-        this.closeThreshold.value = closeThreshold
+        beforeWrite()
+        if (threshold.value != InactiveTabsThreshold.NEVER) this.closeThreshold.value = closeThreshold
     }
 
     override suspend fun setFirstTimeTipShown() {

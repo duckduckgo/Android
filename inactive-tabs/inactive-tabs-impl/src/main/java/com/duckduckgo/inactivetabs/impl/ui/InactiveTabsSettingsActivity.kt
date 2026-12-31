@@ -24,6 +24,7 @@ import androidx.lifecycle.lifecycleScope
 import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
+import com.duckduckgo.common.ui.view.dialog.DaxAlertDialog
 import com.duckduckgo.common.ui.view.dialog.RadioListAlertDialogBuilder
 import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
@@ -35,6 +36,7 @@ import com.duckduckgo.inactivetabs.impl.R
 import com.duckduckgo.inactivetabs.impl.databinding.ActivityInactiveTabsSettingsBinding
 import com.duckduckgo.inactivetabs.impl.ui.InactiveTabsSettingsViewModel.Command
 import com.duckduckgo.inactivetabs.impl.ui.InactiveTabsSettingsViewModel.ViewState
+import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -50,6 +52,8 @@ class InactiveTabsSettingsActivity : DuckDuckGoActivity() {
     private val viewModel: InactiveTabsSettingsViewModel by bindViewModel()
 
     private val binding: ActivityInactiveTabsSettingsBinding by viewBinding()
+
+    private var closeDialog: DaxAlertDialog? = null
 
     private val thresholdItems by lazy {
         mapOf(
@@ -74,6 +78,11 @@ class InactiveTabsSettingsActivity : DuckDuckGoActivity() {
         binding.closeInactiveTabsItem.setClickListener { viewModel.onCloseSettingClicked() }
 
         observeViewModel()
+    }
+
+    override fun onDestroy() {
+        dismissCloseDialog()
+        super.onDestroy()
     }
 
     private fun configureInsets() {
@@ -102,29 +111,48 @@ class InactiveTabsSettingsActivity : DuckDuckGoActivity() {
         binding.closeInactiveTabsItem.isVisible = state.isCloseSettingVisible
         binding.closeInactiveTabsDescription.isVisible = state.isCloseSettingVisible
         binding.closeInactiveTabsItem.setSecondaryText(thresholdLabel(state.closeThreshold.days))
+        when {
+            state.closeDialogSelection == null -> dismissCloseDialog()
+            closeDialog == null -> showCloseDialog(state.closeDialogSelection)
+        }
     }
 
     private fun processCommand(command: Command) {
         when (command) {
-            is Command.ShowCloseThresholdDialog -> showCloseThresholdDialog(command.selected)
+            Command.Close -> finish()
+            Command.ShowSaveFailed -> {
+                // The tapped radio button is already checked, so go back to what is stored.
+                viewModel.viewState.value?.let(::render)
+                Snackbar.make(binding.root, R.string.inactiveTabsSettingsSaveFailed, Snackbar.LENGTH_LONG).show()
+            }
         }
     }
 
     // The options with a number of days are plurals, which the other setOptions overloads can't take.
     @Suppress("DEPRECATION")
-    private fun showCloseThresholdDialog(selected: InactiveTabsCloseThreshold) {
+    private fun showCloseDialog(selected: InactiveTabsCloseThreshold) {
         val options = InactiveTabsCloseThreshold.entries
-        RadioListAlertDialogBuilder(this)
+        closeDialog = RadioListAlertDialogBuilder(this)
             .setTitle(R.string.inactiveTabsSettingsCloseTitle)
             .setOptions(options.map { thresholdLabel(it.days) }, selectedItem = options.indexOf(selected) + 1)
             .setPositiveButton(CommonR.string.dialogSave)
             .setNegativeButton(CommonR.string.cancel)
             .addEventListener(
                 object : RadioListAlertDialogBuilder.EventListener() {
+                    override fun onRadioItemSelected(selectedItem: Int) = viewModel.onCloseDialogOptionSelected(options[selectedItem - 1])
+
                     override fun onPositiveButtonClicked(selectedItem: Int) = viewModel.onCloseThresholdSaved(options[selectedItem - 1])
+
+                    override fun onNegativeButtonClicked() = viewModel.onCloseDialogCancelled()
                 },
             )
-            .show()
+            .build()
+            .also { it.show() }
+    }
+
+    private fun dismissCloseDialog() {
+        closeDialog?.dismiss()
+        closeDialog = null
     }
 
     private fun thresholdLabel(days: Int?): String =

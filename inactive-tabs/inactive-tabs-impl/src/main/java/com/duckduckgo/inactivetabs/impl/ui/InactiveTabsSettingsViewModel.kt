@@ -18,54 +18,99 @@ package com.duckduckgo.inactivetabs.impl.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.inactivetabs.impl.InactiveTabsCloseThreshold
+import com.duckduckgo.inactivetabs.impl.InactiveTabsFeature
 import com.duckduckgo.inactivetabs.impl.InactiveTabsThreshold
 import com.duckduckgo.inactivetabs.impl.store.InactiveTabsSettingsStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNot
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.IOException
 import javax.inject.Inject
 
 @ContributesViewModel(ActivityScope::class)
 class InactiveTabsSettingsViewModel @Inject constructor(
     private val settingsStore: InactiveTabsSettingsStore,
+    private val feature: InactiveTabsFeature,
+    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ViewModel() {
 
     data class ViewState(
         val threshold: InactiveTabsThreshold,
         val closeThreshold: InactiveTabsCloseThreshold,
+        /** The option selected in the close dialog, which is open while this is not null. */
+        val closeDialogSelection: InactiveTabsCloseThreshold? = null,
     ) {
         val isCloseSettingVisible: Boolean = threshold != InactiveTabsThreshold.NEVER
     }
 
     sealed interface Command {
-        data class ShowCloseThresholdDialog(val selected: InactiveTabsCloseThreshold) : Command
+        data object Close : Command
+        data object ShowSaveFailed : Command
     }
 
+    private val closeDialogSelection = MutableStateFlow<InactiveTabsCloseThreshold?>(null)
+
     /** Null until the settings are loaded. */
-    val viewState: StateFlow<ViewState?> = combine(settingsStore.threshold, settingsStore.closeThreshold, ::ViewState)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, initialValue = null)
+    val viewState: StateFlow<ViewState?> = combine(
+        settingsStore.threshold,
+        settingsStore.closeThreshold,
+        closeDialogSelection,
+    ) { threshold, closeThreshold, selection ->
+        ViewState(threshold, closeThreshold, selection.takeIf { threshold != InactiveTabsThreshold.NEVER })
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, initialValue = null)
 
     private val _commands = Channel<Command>(Channel.BUFFERED)
-    val commands: Flow<Command> = _commands.receiveAsFlow()
+    val commands: Flow<Command> = merge(
+        _commands.receiveAsFlow(),
+        feature.self().enabled().filterNot { it }.map { Command.Close },
+    )
 
     fun onThresholdSelected(threshold: InactiveTabsThreshold) {
-        viewModelScope.launch { settingsStore.setThreshold(threshold) }
+        closeDialogSelection.value = null
+        save { settingsStore.setThreshold(threshold) }
     }
 
     fun onCloseSettingClicked() {
-        val selected = viewState.value?.closeThreshold ?: return
-        viewModelScope.launch { _commands.send(Command.ShowCloseThresholdDialog(selected)) }
+        closeDialogSelection.value = viewState.value?.closeThreshold
+    }
+
+    fun onCloseDialogOptionSelected(closeThreshold: InactiveTabsCloseThreshold) {
+        closeDialogSelection.value = closeThreshold
+    }
+
+    fun onCloseDialogCancelled() {
+        closeDialogSelection.value = null
     }
 
     fun onCloseThresholdSaved(closeThreshold: InactiveTabsCloseThreshold) {
-        viewModelScope.launch { settingsStore.setCloseThreshold(closeThreshold) }
+        closeDialogSelection.value = null
+        save { settingsStore.setCloseThreshold(closeThreshold) }
+    }
+
+    /** Leaving the screen must not cancel a write. Undispatched, so that writes are queued in the order the user made them. */
+    private fun save(write: suspend () -> Unit) {
+        if (!feature.self().isEnabled()) return
+        appCoroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                write()
+            } catch (e: IOException) {
+                _commands.trySend(Command.ShowSaveFailed)
+            }
+        }
     }
 }
