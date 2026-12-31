@@ -24,9 +24,11 @@ import com.duckduckgo.localmodels.api.LocalModelRunEvent
 import com.duckduckgo.localmodels.api.LocalModelRunMetrics
 import com.duckduckgo.localmodels.api.LocalModelState
 import com.duckduckgo.localmodels.api.LocalModelTask
+import com.duckduckgo.localmodels.api.LocalModelsConfig
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
@@ -45,6 +47,9 @@ class RealLocalModelsTest {
     private val aiCore = FakeLocalModelEngine("aicore")
     private val liteRt = FakeLocalModelEngine("litert")
     private val engineOverride = FakeLocalModelEngineOverride()
+    private val config = object : LocalModelsConfig {
+        override val settings = MutableStateFlow<String?>("{}")
+    }
 
     @Test
     fun whenNoEnginesThenStateIsUnsupported() = runTest(UnconfinedTestDispatcher()) {
@@ -237,13 +242,132 @@ class RealLocalModelsTest {
         assertEquals(ready, testee.state.value)
     }
 
-    private fun testee(scope: CoroutineScope, vararg engines: LocalModelEngine) = RealLocalModels(
+    @Test
+    fun whenRuntimesExcludeLiteRtThenLiteRtIsSkipped() = runTest(UnconfinedTestDispatcher()) {
+        liteRt.state.value = ready
+        config.settings.value = """{"runtimes":["aicore"]}"""
+        val testee = testee(backgroundScope, aiCore, liteRt)
+
+        testee.setUp()
+
+        assertEquals(LocalModelState.Unsupported, testee.state.value)
+        assertEquals(0, liteRt.setUpCalls)
+    }
+
+    @Test
+    fun whenRuntimesExcludeReadyAiCoreThenLiteRtIsSelected() = runTest(UnconfinedTestDispatcher()) {
+        aiCore.state.value = ready
+        liteRt.state.value = ready
+        config.settings.value = """{"runtimes":["litert"]}"""
+        val testee = testee(backgroundScope, aiCore, liteRt)
+
+        testee.setUp()
+
+        assertEquals(0, aiCore.setUpCalls)
+        assertEquals(1, liteRt.setUpCalls)
+    }
+
+    @Test
+    fun whenRuntimesEmptyThenStateIsUnsupported() = runTest(UnconfinedTestDispatcher()) {
+        aiCore.state.value = ready
+        liteRt.state.value = ready
+        config.settings.value = """{"runtimes":[]}"""
+        val testee = testee(backgroundScope, aiCore, liteRt)
+
+        assertEquals(LocalModelState.Unsupported, testee.state.value)
+        assertEquals(listOf(LocalModelRunEvent.Failed(LocalModelError.MODEL_UNAVAILABLE)), testee.run(request).toList())
+    }
+
+    @Test
+    fun whenRuntimesListUnknownIdsThenTheyAreIgnored() = runTest(UnconfinedTestDispatcher()) {
+        liteRt.state.value = ready
+        config.settings.value = """{"runtimes":["llamacpp","litert"]}"""
+        val testee = testee(backgroundScope, aiCore, liteRt)
+
+        assertEquals(ready, testee.state.value)
+    }
+
+    @Test
+    fun whenForcedEngineNotInRuntimesThenStateIsUnsupported() = runTest(UnconfinedTestDispatcher()) {
+        aiCore.state.value = ready
+        liteRt.state.value = ready
+        engineOverride.forcedId.value = "litert"
+        config.settings.value = """{"runtimes":["aicore"]}"""
+        val testee = testee(backgroundScope, aiCore, liteRt)
+
+        assertEquals(LocalModelState.Unsupported, testee.state.value)
+    }
+
+    @Test
+    fun whenFeatureOffThenStateIsUnsupportedAndRunFails() = runTest(UnconfinedTestDispatcher()) {
+        aiCore.state.value = ready
+        liteRt.state.value = ready
+        config.settings.value = null
+        val testee = testee(backgroundScope, aiCore, liteRt)
+
+        assertEquals(LocalModelState.Unsupported, testee.state.value)
+        assertEquals(listOf(LocalModelRunEvent.Failed(LocalModelError.MODEL_UNAVAILABLE)), testee.run(request).toList())
+    }
+
+    @Test
+    fun whenFeatureOffThenForcedEngineIsNotSelected() = runTest(UnconfinedTestDispatcher()) {
+        liteRt.state.value = ready
+        engineOverride.forcedId.value = "litert"
+        config.settings.value = null
+        val testee = testee(backgroundScope, aiCore, liteRt)
+
+        assertEquals(LocalModelState.Unsupported, testee.state.value)
+    }
+
+    @Test
+    fun whenFeatureTurnedOffThenSelectionStops() = runTest(UnconfinedTestDispatcher()) {
+        liteRt.state.value = ready
+        val testee = testee(backgroundScope, aiCore, liteRt)
+        assertEquals(ready, testee.state.value)
+
+        config.settings.value = null
+
+        assertEquals(LocalModelState.Unsupported, testee.state.value)
+    }
+
+    @Test
+    fun whenConfigNotReadYetThenNoEngineIsSelected() = runTest(UnconfinedTestDispatcher()) {
+        liteRt.state.value = ready
+        val unread = object : LocalModelsConfig {
+            override val settings = MutableSharedFlow<String?>()
+        }
+        val testee = testee(backgroundScope, aiCore, liteRt, config = unread)
+
+        assertEquals(LocalModelState.Unsupported, testee.state.value)
+
+        unread.settings.emit("{}")
+
+        assertEquals(ready, testee.state.value)
+    }
+
+    @Test
+    fun whenRuntimesChangeThenSelectionFollows() = runTest(UnconfinedTestDispatcher()) {
+        liteRt.state.value = ready
+        val testee = testee(backgroundScope, aiCore, liteRt)
+        assertEquals(ready, testee.state.value)
+
+        config.settings.value = """{"runtimes":["aicore"]}"""
+
+        assertEquals(LocalModelState.Unsupported, testee.state.value)
+    }
+
+    private fun testee(
+        scope: CoroutineScope,
+        vararg engines: LocalModelEngine,
+        config: LocalModelsConfig = this.config,
+    ) = RealLocalModels(
         engines = object : PluginPoint<LocalModelEngine> {
             override fun getPlugins(): Collection<LocalModelEngine> = engines.toList()
         },
         engineOverrides = object : PluginPoint<LocalModelEngineOverride> {
             override fun getPlugins(): Collection<LocalModelEngineOverride> = listOf(engineOverride)
         },
+        settingsStore = LocalModelsSettingsStore(config, scope),
         appCoroutineScope = scope,
     )
 

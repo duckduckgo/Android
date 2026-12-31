@@ -34,7 +34,7 @@ import javax.inject.Inject
 @ContributesIntoMap(AppScope::class)
 @PriorityKey(PRIORITY_LITERT)
 class LiteRtEngine @Inject constructor() : LocalModelEngine {
-    override val id: String = "litert"
+    override val id: String = ID
 
     override val state: StateFlow<LocalModelState> = MutableStateFlow(LocalModelState.Unsupported)
 
@@ -46,4 +46,8 @@ class LiteRtEngine @Inject constructor() : LocalModelEngine {
 
     override fun run(request: LocalModelRequest): Flow<LocalModelRunEvent> =
         flowOf(LocalModelRunEvent.Failed(LocalModelError.MODEL_UNAVAILABLE))
+
+    companion object {
+        const val ID = "litert"
+    }
 }

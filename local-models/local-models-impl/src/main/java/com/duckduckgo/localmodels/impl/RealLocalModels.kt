@@ -45,6 +45,7 @@ import javax.inject.Inject
 class RealLocalModels @Inject constructor(
     engines: PluginPoint<LocalModelEngine>,
     engineOverrides: PluginPoint<LocalModelEngineOverride>,
+    settingsStore: LocalModelsSettingsStore,
     @AppCoroutineScope appCoroutineScope: CoroutineScope,
 ) : LocalModels {
 
@@ -61,8 +62,13 @@ class RealLocalModels @Inject constructor(
     private val forcedEngineId: Flow<String?> = engineOverrides.getPlugins().firstOrNull()?.forcedEngineId() ?: flowOf(null)
 
     private val selection: StateFlow<Selection?> =
-        combine(engineStates, forcedEngineId) { states, forcedId -> select(states, forcedId) }
-            .stateIn(appCoroutineScope, SharingStarted.Eagerly, select(orderedEngines.map { it.state.value }, forcedId = null))
+        combine(engineStates, forcedEngineId, settingsStore.settings) { states, forcedId, settings ->
+            select(states, forcedId, settings.runtimes)
+        }.stateIn(
+            appCoroutineScope,
+            SharingStarted.Eagerly,
+            select(orderedEngines.map { it.state.value }, forcedId = null, runtimes = settingsStore.settings.value.runtimes),
+        )
 
     override val state: StateFlow<LocalModelState> =
         selection
@@ -92,11 +98,12 @@ class RealLocalModels @Inject constructor(
         selection.value?.engine?.remove()
     }
 
-    private fun select(states: List<LocalModelState>, forcedId: String?): Selection? {
+    private fun select(states: List<LocalModelState>, forcedId: String?, runtimes: Set<String>?): Selection? {
+        fun isUsable(index: Int) = states[index] != LocalModelState.Unsupported && (runtimes == null || orderedEngines[index].id in runtimes)
         val index = if (forcedId == null) {
-            states.indexOfFirst { it != LocalModelState.Unsupported }
+            states.indices.firstOrNull(::isUsable) ?: -1
         } else {
-            orderedEngines.indexOfFirst { it.id == forcedId }.takeIf { it >= 0 && states[it] != LocalModelState.Unsupported } ?: -1
+            orderedEngines.indexOfFirst { it.id == forcedId }.takeIf { it >= 0 && isUsable(it) } ?: -1
         }
         return if (index < 0) null else Selection(orderedEngines[index], states[index])
     }

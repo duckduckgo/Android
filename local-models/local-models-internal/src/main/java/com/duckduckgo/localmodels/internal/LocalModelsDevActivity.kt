@@ -55,9 +55,18 @@ class LocalModelsDevActivity : DuckDuckGoActivity() {
     private val binding: ActivityLocalModelsDevBinding by viewBinding()
     private val runJob = ConflatedJob()
 
+    private val minRamGbOptions = listOf(
+        MinRamGbOption(minRamGb = null, labelId = R.string.localModelsDevMinRamGbAuto),
+        MinRamGbOption(minRamGb = 4, labelId = R.string.localModelsDevMinRamGb4),
+        MinRamGbOption(minRamGb = 6, labelId = R.string.localModelsDevMinRamGb6),
+        MinRamGbOption(minRamGb = 8, labelId = R.string.localModelsDevMinRamGb8),
+        MinRamGbOption(minRamGb = 12, labelId = R.string.localModelsDevMinRamGb12),
+    )
+
     private val engineOptions = listOf(
         EngineOption(engineId = null, labelId = R.string.localModelsDevEngineAuto),
         EngineOption(engineId = AiCoreEngine.ID, labelId = R.string.localModelsDevEngineAiCore),
+        EngineOption(engineId = LiteRtEngine.ID, labelId = R.string.localModelsDevEngineLiteRt),
         EngineOption(engineId = LocalModelEngineOverride.NONE_ID, labelId = R.string.localModelsDevEngineNone),
     )
 
@@ -72,6 +81,10 @@ class LocalModelsDevActivity : DuckDuckGoActivity() {
         title = getString(R.string.localModelsDevTitle)
 
         binding.engineOverride.setOnClickListener { showEngineOverrideDialog() }
+        binding.minRamGbOverride.setOnClickListener { showMinRamGbOverrideDialog() }
+        binding.forceLiteRtEligible.quietlySetIsChecked(devSettings.forceLiteRtEligible().value) { _, isChecked ->
+            devSettings.setForceLiteRtEligible(isChecked)
+        }
         binding.download.setOnClickListener { localModels.setUp() }
         binding.runTestSummary.setOnClickListener { runTestSummary() }
 
@@ -79,6 +92,10 @@ class LocalModelsDevActivity : DuckDuckGoActivity() {
         combine(devSettings.forcedEngineId(), localModels.state) { forcedId, state -> forcedId to state }
             .flowWithLifecycle(lifecycle, Lifecycle.State.STARTED)
             .onEach { (forcedId, state) -> render(forcedId, state) }
+            .launchIn(lifecycleScope)
+        devSettings.minRamGbOverride()
+            .flowWithLifecycle(lifecycle, Lifecycle.State.STARTED)
+            .onEach { minRamGb -> binding.minRamGbOverride.setSecondaryText(getString(minRamGbOptionFor(minRamGb).labelId)) }
             .launchIn(lifecycleScope)
     }
 
@@ -106,6 +123,26 @@ class LocalModelsDevActivity : DuckDuckGoActivity() {
             .show()
     }
 
+    private fun showMinRamGbOverrideDialog() {
+        val selected = minRamGbOptions.indexOf(minRamGbOptionFor(devSettings.minRamGbOverride().value)) + 1
+        RadioListAlertDialogBuilder(this)
+            .setTitle(R.string.localModelsDevMinRamGb)
+            .setOptions(minRamGbOptions.map { it.labelId }, selected)
+            .setPositiveButton(R.string.localModelsDevSave)
+            .setNegativeButton(R.string.localModelsDevCancel)
+            .addEventListener(
+                object : RadioListAlertDialogBuilder.EventListener() {
+                    override fun onPositiveButtonClicked(selectedItem: Int) {
+                        devSettings.setMinRamGbOverride(minRamGbOptions[selectedItem - 1].minRamGb)
+                    }
+                },
+            )
+            .show()
+    }
+
+    private fun minRamGbOptionFor(minRamGb: Int?): MinRamGbOption =
+        minRamGbOptions.firstOrNull { it.minRamGb == minRamGb } ?: minRamGbOptions.first()
+
     private fun optionFor(engineId: String?): EngineOption = engineOptions.firstOrNull { it.engineId == engineId } ?: engineOptions.first()
 
     private fun runTestSummary() {
@@ -131,6 +168,11 @@ class LocalModelsDevActivity : DuckDuckGoActivity() {
 
     private data class EngineOption(
         val engineId: String?,
+        val labelId: Int,
+    )
+
+    private data class MinRamGbOption(
+        val minRamGb: Int?,
         val labelId: Int,
     )
 
