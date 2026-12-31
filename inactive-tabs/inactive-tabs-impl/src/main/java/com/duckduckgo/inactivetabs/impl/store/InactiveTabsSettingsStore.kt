@@ -17,6 +17,7 @@
 package com.duckduckgo.inactivetabs.impl.store
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -27,12 +28,18 @@ import com.duckduckgo.inactivetabs.impl.InactiveTabsCloseThreshold
 import com.duckduckgo.inactivetabs.impl.InactiveTabsThreshold
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.flow.update
 import java.io.IOException
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
 
 interface InactiveTabsSettingsStore {
     val threshold: Flow<InactiveTabsThreshold>
@@ -50,15 +57,24 @@ interface InactiveTabsSettingsStore {
     suspend fun setFirstTimeTipShown()
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 class RealInactiveTabsSettingsStore @Inject constructor(
     @InactiveTabsPreferences private val store: DataStore<Preferences>,
 ) : InactiveTabsSettingsStore {
 
+    private val finishedWrites = MutableStateFlow(0)
+
     // Selecting and adding tabs waits for the threshold, so an unreadable file must not fail them.
-    private val preferences: Flow<Preferences> = store.data.catch { error ->
-        if (error is IOException) emit(emptyPreferences()) else throw error
+    // A failed read ends DataStore's flow, and the app collects it only once, so it is read again later and right after each write.
+    private val preferences: Flow<Preferences> = finishedWrites.flatMapLatest {
+        store.data.retryWhen { error, attempt ->
+            if (error !is IOException) return@retryWhen false
+            emit(emptyPreferences())
+            delay(minOf(attempt + 1, MAX_RETRY_DELAY_SECONDS).seconds)
+            true
+        }
     }
 
     override val threshold: Flow<InactiveTabsThreshold> = preferences
@@ -74,23 +90,30 @@ class RealInactiveTabsSettingsStore @Inject constructor(
         .distinctUntilChanged()
 
     override suspend fun setThreshold(threshold: InactiveTabsThreshold) {
-        store.edit {
+        write {
             it[KEY_THRESHOLD] = threshold.name
             if (threshold == InactiveTabsThreshold.NEVER) it.remove(KEY_CLOSE_THRESHOLD)
         }
     }
 
     override suspend fun setCloseThreshold(closeThreshold: InactiveTabsCloseThreshold) {
-        store.edit {
+        write {
             if (it[KEY_THRESHOLD] != InactiveTabsThreshold.NEVER.name) it[KEY_CLOSE_THRESHOLD] = closeThreshold.name
         }
     }
 
     override suspend fun setFirstTimeTipShown() {
-        store.edit { it[KEY_FIRST_TIME_TIP_SHOWN] = true }
+        write { it[KEY_FIRST_TIME_TIP_SHOWN] = true }
+    }
+
+    private suspend fun write(change: (MutablePreferences) -> Unit) {
+        store.edit { change(it) }
+        finishedWrites.update { it + 1 }
     }
 
     private companion object {
+        const val MAX_RETRY_DELAY_SECONDS = 60L
+
         val KEY_THRESHOLD = stringPreferencesKey("THRESHOLD")
         val KEY_CLOSE_THRESHOLD = stringPreferencesKey("CLOSE_THRESHOLD")
         val KEY_FIRST_TIME_TIP_SHOWN = booleanPreferencesKey("FIRST_TIME_TIP_SHOWN")
