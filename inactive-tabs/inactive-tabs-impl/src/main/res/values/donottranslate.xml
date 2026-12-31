@@ -17,8 +17,7 @@
 
 <resources>
     <string name="inactiveTabsTitle">Inactive Tabs</string>
-    <string name="inactiveTabsExplainer" instruction="%1$d is a number of days: 7, 14 or 21">Tabs you haven’t used in %1$d days or more. Open one to bring it back to your active tabs.</string>
-    <string name="inactiveTabsChangeInSettings" instruction="Link after the explanation of what inactive tabs are. Opens the Inactive Tabs settings">Change in settings</string>
+    <string name="inactiveTabsExplainer" instruction="Placeholder is a number of days: 7, 14 or 21. Change in settings is a link that opens the Inactive Tabs settings">Tabs you haven’t used in %1$s days or more. Open one to bring it back to your active tabs. <annotation type="settings_link">Change in settings</annotation></string>
     <plurals name="inactiveTabsCloseTabs">
         <item quantity="one" instruction="Button. %1$d is the number of tabs it closes">Close %1$d tab</item>
         <item quantity="other" instruction="Button. %1$d is the number of tabs it closes">Close %1$d tabs</item>

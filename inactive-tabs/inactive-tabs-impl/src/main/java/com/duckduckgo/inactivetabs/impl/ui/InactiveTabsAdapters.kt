@@ -15,13 +15,9 @@
  */
 package com.duckduckgo.inactivetabs.impl.ui
 
-import android.text.method.LinkMovementMethod
-import android.text.style.ForegroundColorSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.text.buildSpannedString
-import androidx.core.text.inSpans
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
@@ -33,10 +29,10 @@ import com.duckduckgo.browser.ui.tabs.card.TabCardBinder
 import com.duckduckgo.browser.ui.tabs.card.TabCardType
 import com.duckduckgo.browser.ui.tabs.card.TabCardViewHolder
 import com.duckduckgo.common.ui.spans.DuckDuckGoClickableSpan
-import com.duckduckgo.common.ui.view.getColorFromAttr
+import com.duckduckgo.common.ui.view.addClickableSpan
+import com.duckduckgo.common.utils.extensions.formatWithSpans
 import com.duckduckgo.inactivetabs.impl.R
 import com.duckduckgo.inactivetabs.impl.databinding.ItemInactiveTabsExplainerBinding
-import com.duckduckgo.mobile.android.R as CommonR
 
 /** Shows nothing until [days] is set. */
 class InactiveTabsExplainerAdapter(
@@ -56,26 +52,20 @@ class InactiveTabsExplainerAdapter(
     override fun onCreateViewHolder(
         parent: ViewGroup,
         viewType: Int,
-    ) = ExplainerViewHolder(ItemInactiveTabsExplainerBinding.inflate(LayoutInflater.from(parent.context), parent, false)).apply {
-        binding.root.movementMethod = LinkMovementMethod.getInstance()
-    }
+    ) = ExplainerViewHolder(ItemInactiveTabsExplainerBinding.inflate(LayoutInflater.from(parent.context), parent, false))
 
     override fun onBindViewHolder(
         holder: ExplainerViewHolder,
         position: Int,
     ) {
         val explainer = holder.binding.root
-        val context = explainer.context
         val link = object : DuckDuckGoClickableSpan() {
             override fun onClick(widget: View) = onChangeInSettingsClicked()
         }
-        explainer.text = buildSpannedString {
-            append(context.getString(R.string.inactiveTabsExplainer, days))
-            append(" ")
-            inSpans(link, ForegroundColorSpan(context.getColorFromAttr(CommonR.attr.daxColorAccentBlue))) {
-                append(context.getString(R.string.inactiveTabsChangeInSettings))
-            }
-        }
+        explainer.addClickableSpan(
+            textSequence = explainer.context.getText(R.string.inactiveTabsExplainer).formatWithSpans(days.toString()),
+            spans = listOf("settings_link" to link),
+        )
     }
 
     class ExplainerViewHolder(val binding: ItemInactiveTabsExplainerBinding) : RecyclerView.ViewHolder(binding.root)
