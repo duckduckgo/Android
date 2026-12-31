@@ -45,11 +45,13 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.inactivetabs.api.InactiveTabsScreen
+import com.duckduckgo.inactivetabs.api.InactiveTabsSettingsScreen
 import com.duckduckgo.inactivetabs.impl.R
 import com.duckduckgo.inactivetabs.impl.databinding.ActivityInactiveTabsBinding
 import com.duckduckgo.inactivetabs.impl.ui.InactiveTabsViewModel.Command
 import com.duckduckgo.inactivetabs.impl.ui.InactiveTabsViewModel.Result
 import com.duckduckgo.inactivetabs.impl.ui.InactiveTabsViewModel.ViewState
+import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.google.android.material.snackbar.BaseTransientBottomBar
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.flow.filterNotNull
@@ -74,11 +76,15 @@ class InactiveTabsActivity : DuckDuckGoActivity() {
 
     @Inject lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
 
+    @Inject lateinit var globalActivityStarter: GlobalActivityStarter
+
     private val viewModel: InactiveTabsViewModel by bindViewModel()
 
     private val binding: ActivityInactiveTabsBinding by viewBinding()
 
-    private val explainerAdapter = InactiveTabsExplainerAdapter()
+    private val explainerAdapter = InactiveTabsExplainerAdapter {
+        globalActivityStarter.start(this, InactiveTabsSettingsScreen(InactiveTabsSettingsScreen.Source.INACTIVE_TABS_SCREEN))
+    }
 
     private val tabCardBinder by lazy {
         TabCardBinder(
