@@ -44,6 +44,7 @@ interface InactiveTabsSettingsStore {
     /** [InactiveTabsThreshold.NEVER] also resets [closeThreshold], because there are no inactive tabs left to close. */
     suspend fun setThreshold(threshold: InactiveTabsThreshold)
 
+    /** Does nothing while [threshold] is [InactiveTabsThreshold.NEVER], so a late choice can't undo its reset. */
     suspend fun setCloseThreshold(closeThreshold: InactiveTabsCloseThreshold)
 
     suspend fun setFirstTimeTipShown()
@@ -80,7 +81,9 @@ class RealInactiveTabsSettingsStore @Inject constructor(
     }
 
     override suspend fun setCloseThreshold(closeThreshold: InactiveTabsCloseThreshold) {
-        store.edit { it[KEY_CLOSE_THRESHOLD] = closeThreshold.name }
+        store.edit {
+            if (it[KEY_THRESHOLD] != InactiveTabsThreshold.NEVER.name) it[KEY_CLOSE_THRESHOLD] = closeThreshold.name
+        }
     }
 
     override suspend fun setFirstTimeTipShown() {

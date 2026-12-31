@@ -110,6 +110,16 @@ class RealInactiveTabsSettingsStoreTest {
     }
 
     @Test
+    fun whenCloseThresholdIsSetWhileTabsNeverMoveThenItIsNotStored() = runTest {
+        testee.setThreshold(InactiveTabsThreshold.NEVER)
+
+        testee.setCloseThreshold(InactiveTabsCloseThreshold.NINETY_DAYS)
+
+        testee.setThreshold(InactiveTabsThreshold.TWENTY_ONE_DAYS)
+        assertEquals(InactiveTabsCloseThreshold.NEVER, testee.closeThreshold.first())
+    }
+
+    @Test
     fun whenTabsMoveAfterAnotherNumberOfDaysThenCloseThresholdIsKept() = runTest {
         testee.setCloseThreshold(InactiveTabsCloseThreshold.NINETY_DAYS)
 
