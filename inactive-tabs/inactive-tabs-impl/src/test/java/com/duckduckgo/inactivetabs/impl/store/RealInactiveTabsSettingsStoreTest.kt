@@ -22,6 +22,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.inactivetabs.impl.InactiveTabsCloseThreshold
 import com.duckduckgo.inactivetabs.impl.InactiveTabsThreshold
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -73,6 +74,50 @@ class RealInactiveTabsSettingsStoreTest {
         dataStore.edit { it[stringPreferencesKey("THRESHOLD")] = "NINETY_DAYS" }
 
         assertEquals(InactiveTabsThreshold.TWENTY_ONE_DAYS, testee.threshold.first())
+    }
+
+    @Test
+    fun whenNothingWasStoredThenInactiveTabsNeverClose() = runTest {
+        assertEquals(InactiveTabsCloseThreshold.NEVER, testee.closeThreshold.first())
+    }
+
+    @Test
+    fun whenCloseThresholdIsSetThenItIsReadBack() = runTest {
+        InactiveTabsCloseThreshold.entries.forEach { closeThreshold ->
+            testee.setCloseThreshold(closeThreshold)
+
+            assertEquals(closeThreshold, testee.closeThreshold.first())
+        }
+    }
+
+    @Test
+    fun whenStoredCloseThresholdIsUnknownThenInactiveTabsNeverClose() = runTest {
+        testee.setCloseThreshold(InactiveTabsCloseThreshold.NINETY_DAYS)
+        dataStore.edit { it[stringPreferencesKey("CLOSE_THRESHOLD")] = "TWENTY_DAYS" }
+
+        assertEquals(InactiveTabsCloseThreshold.NEVER, testee.closeThreshold.first())
+    }
+
+    @Test
+    fun whenTabsNeverMoveThenCloseThresholdIsResetAndStaysResetWhenTabsMoveAgain() = runTest {
+        testee.setCloseThreshold(InactiveTabsCloseThreshold.FIFTY_DAYS)
+
+        testee.setThreshold(InactiveTabsThreshold.NEVER)
+        assertEquals(InactiveTabsCloseThreshold.NEVER, testee.closeThreshold.first())
+
+        testee.setThreshold(InactiveTabsThreshold.TWENTY_ONE_DAYS)
+        assertEquals(InactiveTabsCloseThreshold.NEVER, testee.closeThreshold.first())
+    }
+
+    @Test
+    fun whenTabsMoveAfterAnotherNumberOfDaysThenCloseThresholdIsKept() = runTest {
+        testee.setCloseThreshold(InactiveTabsCloseThreshold.NINETY_DAYS)
+
+        listOf(InactiveTabsThreshold.SEVEN_DAYS, InactiveTabsThreshold.FOURTEEN_DAYS, InactiveTabsThreshold.TWENTY_ONE_DAYS).forEach {
+            testee.setThreshold(it)
+
+            assertEquals(InactiveTabsCloseThreshold.NINETY_DAYS, testee.closeThreshold.first())
+        }
     }
 
     @Test

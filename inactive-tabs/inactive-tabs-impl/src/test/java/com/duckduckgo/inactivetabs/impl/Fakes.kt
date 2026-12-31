@@ -56,10 +56,16 @@ internal class BusyIoDispatcherProvider : DispatcherProvider {
 
 internal class FakeInactiveTabsSettingsStore : InactiveTabsSettingsStore {
     override val threshold = MutableStateFlow(InactiveTabsThreshold.DEFAULT)
+    override val closeThreshold = MutableStateFlow(InactiveTabsCloseThreshold.DEFAULT)
     override val isFirstTimeTipShown = MutableStateFlow(false)
 
     override suspend fun setThreshold(threshold: InactiveTabsThreshold) {
         this.threshold.value = threshold
+        if (threshold == InactiveTabsThreshold.NEVER) closeThreshold.value = InactiveTabsCloseThreshold.NEVER
+    }
+
+    override suspend fun setCloseThreshold(closeThreshold: InactiveTabsCloseThreshold) {
+        this.closeThreshold.value = closeThreshold
     }
 
     override suspend fun setFirstTimeTipShown() {

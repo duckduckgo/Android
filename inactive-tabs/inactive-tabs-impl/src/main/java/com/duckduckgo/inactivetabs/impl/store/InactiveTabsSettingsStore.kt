@@ -23,6 +23,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.inactivetabs.impl.InactiveTabsCloseThreshold
 import com.duckduckgo.inactivetabs.impl.InactiveTabsThreshold
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -36,9 +37,14 @@ import javax.inject.Inject
 interface InactiveTabsSettingsStore {
     val threshold: Flow<InactiveTabsThreshold>
 
+    val closeThreshold: Flow<InactiveTabsCloseThreshold>
+
     val isFirstTimeTipShown: Flow<Boolean>
 
+    /** [InactiveTabsThreshold.NEVER] also resets [closeThreshold], because there are no inactive tabs left to close. */
     suspend fun setThreshold(threshold: InactiveTabsThreshold)
+
+    suspend fun setCloseThreshold(closeThreshold: InactiveTabsCloseThreshold)
 
     suspend fun setFirstTimeTipShown()
 }
@@ -58,12 +64,23 @@ class RealInactiveTabsSettingsStore @Inject constructor(
         .map { prefs -> InactiveTabsThreshold.entries.find { it.name == prefs[KEY_THRESHOLD] } ?: InactiveTabsThreshold.DEFAULT }
         .distinctUntilChanged()
 
+    override val closeThreshold: Flow<InactiveTabsCloseThreshold> = preferences
+        .map { prefs -> InactiveTabsCloseThreshold.entries.find { it.name == prefs[KEY_CLOSE_THRESHOLD] } ?: InactiveTabsCloseThreshold.DEFAULT }
+        .distinctUntilChanged()
+
     override val isFirstTimeTipShown: Flow<Boolean> = preferences
         .map { it[KEY_FIRST_TIME_TIP_SHOWN] ?: false }
         .distinctUntilChanged()
 
     override suspend fun setThreshold(threshold: InactiveTabsThreshold) {
-        store.edit { it[KEY_THRESHOLD] = threshold.name }
+        store.edit {
+            it[KEY_THRESHOLD] = threshold.name
+            if (threshold == InactiveTabsThreshold.NEVER) it.remove(KEY_CLOSE_THRESHOLD)
+        }
+    }
+
+    override suspend fun setCloseThreshold(closeThreshold: InactiveTabsCloseThreshold) {
+        store.edit { it[KEY_CLOSE_THRESHOLD] = closeThreshold.name }
     }
 
     override suspend fun setFirstTimeTipShown() {
@@ -72,6 +89,7 @@ class RealInactiveTabsSettingsStore @Inject constructor(
 
     private companion object {
         val KEY_THRESHOLD = stringPreferencesKey("THRESHOLD")
+        val KEY_CLOSE_THRESHOLD = stringPreferencesKey("CLOSE_THRESHOLD")
         val KEY_FIRST_TIME_TIP_SHOWN = booleanPreferencesKey("FIRST_TIME_TIP_SHOWN")
     }
 }
