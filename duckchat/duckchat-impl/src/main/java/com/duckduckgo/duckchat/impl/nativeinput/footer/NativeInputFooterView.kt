@@ -17,13 +17,18 @@
 package com.duckduckgo.duckchat.impl.nativeinput.footer
 
 import android.content.Context
+import android.graphics.Rect
 import android.util.AttributeSet
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import androidx.core.view.children
+import androidx.core.view.isVisible
 import com.duckduckgo.common.ui.view.getColorFromAttr
 import com.duckduckgo.duckchat.impl.R
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.shape.AbsoluteCornerSize
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -45,15 +50,10 @@ class NativeInputFooterView @JvmOverloads constructor(
     private var exitAnimationRunning = false
     private var blocksComposer = false
     private var onBlocksComposerChanged: ((Boolean) -> Unit)? = null
+    private val iconBounds = Rect()
 
     init {
-        val cornerRadius = resources.getDimension(com.duckduckgo.mobile.android.R.dimen.largeShapeCornerRadius)
-        card.shapeAppearanceModel = card.shapeAppearanceModel.toBuilder()
-            .setTopLeftCornerSize(0f)
-            .setTopRightCornerSize(0f)
-            .setBottomLeftCornerSize(cornerRadius)
-            .setBottomRightCornerSize(cornerRadius)
-            .build()
+        setBottomCornerRadius(resources.getDimension(com.duckduckgo.mobile.android.R.dimen.largeShapeCornerRadius))
         card.cardElevation = resources.getDimension(com.duckduckgo.mobile.android.R.dimen.keyline_0)
         card.setCardBackgroundColor(context.getColorFromAttr(com.duckduckgo.mobile.android.R.attr.daxColorSurfaceSecondary))
         card.strokeColor = context.getColorFromAttr(com.duckduckgo.mobile.android.R.attr.daxColorOmnibarAccent)
@@ -93,6 +93,46 @@ class NativeInputFooterView @JvmOverloads constructor(
         render(NativeInputFooterCoordinator.State())
         onBlocksComposerChanged = null
     }
+
+    internal fun setBottomCornerRadius(radius: Float) {
+        val shape = card.shapeAppearanceModel
+        if (shape.bottomLeftCornerSize == AbsoluteCornerSize(radius) && shape.bottomRightCornerSize == AbsoluteCornerSize(radius)) return
+        card.shapeAppearanceModel = shape.toBuilder()
+            .setTopLeftCornerSize(0f)
+            .setTopRightCornerSize(0f)
+            .setBottomLeftCornerSize(radius)
+            .setBottomRightCornerSize(radius)
+            .build()
+    }
+
+    /**
+     * Shifts each row so its leading icon is centred on [anchorCenter], an x in this view's coordinates.
+     * Returns true when any row moved.
+     */
+    internal fun alignLeadingIcons(anchorCenter: Int): Boolean {
+        var moved = false
+        for (index in 0 until rowsContainer.childCount) {
+            val row = rowsContainer.getChildAt(index)
+            val icon = row.leadingIcon()
+            if (icon === row) continue
+            // The icon's parent carries the row's start padding.
+            val container = icon.parent as View
+            // A row still waiting for layout reports its old icon position.
+            if (icon.width == 0 || container.isLayoutRequested) continue
+            iconBounds.set(0, 0, icon.width, 0)
+            offsetDescendantRectToMyCoords(icon, iconBounds)
+            val offset = anchorCenter - iconBounds.centerX()
+            val start = (container.paddingStart + if (container.layoutDirection == LAYOUT_DIRECTION_RTL) -offset else offset).coerceAtLeast(0)
+            if (container.paddingStart != start) {
+                container.setPaddingRelative(start, container.paddingTop, container.paddingEnd, container.paddingBottom)
+                moved = true
+            }
+        }
+        return moved
+    }
+
+    private fun View.leadingIcon(): View =
+        generateSequence(this) { view -> (view as? ViewGroup)?.children?.firstOrNull { it.isVisible } }.last()
 
     fun setSurfaceVisible(visible: Boolean) {
         surfaceVisible = visible

@@ -17,6 +17,8 @@
 package com.duckduckgo.duckchat.impl.nativeinput.footer
 
 import android.content.Context
+import android.graphics.Rect
+import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.View
 import android.view.ViewGroup
@@ -30,7 +32,8 @@ import com.google.android.material.card.MaterialCardView
 /**
  * Docks a [NativeInputFooterView] under an input card. The footer is positioned against the
  * card's visible surface (compat shadow padding excluded), tucked under its bottom edge by more than the
- * card's corner radius, and drawn first so the card and its shadow sit on top of it.
+ * card's corner radius, and drawn first so the card and its shadow sit on top of it. Its bottom corners follow the card's,
+ * and its leading icons line up with the card's leading tool button.
  */
 class NativeInputFooterDockLayout @JvmOverloads constructor(
     context: Context,
@@ -42,12 +45,14 @@ class NativeInputFooterDockLayout @JvmOverloads constructor(
     private var footerHost: NativeInputFooterView? = null
     private val footerOverlap = resources.getDimensionPixelSize(R.dimen.nativeInputFooterOverlap)
 
-    // The card's elevation keeps changing (hide fade, morph animation); the footer follows it each frame
-    // so their side shadows stay continuous.
-    private val elevationSync = ViewTreeObserver.OnPreDrawListener {
-        syncFooterElevation()
-        true
+    // The card's elevation and shape keep changing (hide fade, morph animation, omnibar reshape); the footer
+    // follows them each frame so their side shadows stay continuous and the corners match.
+    private val cardSync = ViewTreeObserver.OnPreDrawListener {
+        // A moved icon needs a layout pass first, so skip this frame rather than draw it misaligned.
+        !syncFooterToCard()
     }
+    private val cardBounds = RectF()
+    private val toolBounds = Rect()
 
     init {
         isChildrenDrawingOrderEnabled = true
@@ -68,11 +73,11 @@ class NativeInputFooterDockLayout @JvmOverloads constructor(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         inputCard = findInputCard()
-        viewTreeObserver.addOnPreDrawListener(elevationSync)
+        viewTreeObserver.addOnPreDrawListener(cardSync)
     }
 
     override fun onDetachedFromWindow() {
-        viewTreeObserver.removeOnPreDrawListener(elevationSync)
+        viewTreeObserver.removeOnPreDrawListener(cardSync)
         super.onDetachedFromWindow()
     }
 
@@ -94,11 +99,11 @@ class NativeInputFooterDockLayout @JvmOverloads constructor(
         bottom: Int,
     ) {
         super.onLayout(changed, left, top, right, bottom)
-        syncFooterElevation()
+        syncFooterToCard()
     }
 
     internal fun onFooterVisibilityChanged() {
-        syncFooterElevation()
+        syncFooterToCard()
     }
 
     override fun getChildDrawingOrder(
@@ -189,12 +194,24 @@ class NativeInputFooterDockLayout @JvmOverloads constructor(
             }
     }
 
-    private fun syncFooterElevation() {
-        val card = inputCard ?: return
-        footerCard()?.let { footerCard ->
-            if (footerCard.cardElevation != card.cardElevation) footerCard.cardElevation = card.cardElevation
-        }
+    /** Returns true when the footer's icons moved and need another layout pass. */
+    private fun syncFooterToCard(): Boolean {
+        val card = inputCard ?: return false
+        val footerCard = footerCard() ?: return false
+        if (footerCard.cardElevation != card.cardElevation) footerCard.cardElevation = card.cardElevation
+        // Relative sizes (the pill) resolve against the card's own bounds.
+        cardBounds.set(0f, 0f, card.width.toFloat(), card.height.toFloat())
+        val footer = footerHost ?: return false
+        footer.setBottomCornerRadius(card.shapeAppearanceModel.bottomLeftCornerSize.getCornerSize(cardBounds))
+        val leadingTool = LEADING_TOOL_IDS.firstNotNullOfOrNull { id -> card.findViewById<View>(id)?.takeIf { it.isShownWithin(card) } }
+            ?: return false
+        toolBounds.set(0, 0, leadingTool.width, 0)
+        offsetDescendantRectToMyCoords(leadingTool, toolBounds)
+        return footer.alignLeadingIcons(toolBounds.centerX() - footer.left)
     }
+
+    private fun View.isShownWithin(ancestor: View): Boolean =
+        width > 0 && generateSequence(this) { it.parent as? View }.takeWhile { it !== ancestor }.all { it.isVisible }
 
     private fun findInputCard(): MaterialCardView? {
         fun ViewGroup.findCard(): MaterialCardView? {
@@ -217,6 +234,8 @@ class NativeInputFooterDockLayout @JvmOverloads constructor(
             ?.takeIf { it.isVisible }
             ?.getChildAt(0) as? MaterialCardView
 }
+
+private val LEADING_TOOL_IDS = listOf(R.id.attachButtonContainer, R.id.optionsButtonContainer)
 
 internal fun footerFirstChildDrawingOrder(
     childCount: Int,

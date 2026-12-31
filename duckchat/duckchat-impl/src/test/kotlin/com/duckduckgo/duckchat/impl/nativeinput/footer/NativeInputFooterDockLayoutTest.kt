@@ -17,15 +17,20 @@
 package com.duckduckgo.duckchat.impl.nativeinput.footer
 
 import android.content.Context
+import android.graphics.Rect
+import android.graphics.RectF
 import android.view.ContextThemeWrapper
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.impl.R
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.ErrorFooterView
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.NativeInputLayout
 import com.google.android.material.card.MaterialCardView
 import kotlinx.coroutines.flow.Flow
@@ -97,6 +102,53 @@ class NativeInputFooterDockLayoutTest {
         assertEquals(ELEVATION_PX, hierarchy.footerCard.cardElevation, 0.1f)
     }
 
+    @Test
+    fun whenInputCardRadiusChangesThenFooterBottomCornersFollowIt() {
+        val hierarchy = hierarchy(useCompatPadding = false)
+
+        hierarchy.card.radius = RADIUS_PX
+        hierarchy.dock.measureAndLayout()
+        assertFooterCorners(hierarchy.footerCard, top = 0f, bottom = RADIUS_PX)
+
+        hierarchy.card.radius = RADIUS_PX * 2
+        hierarchy.dock.viewTreeObserver.dispatchOnPreDraw()
+        assertFooterCorners(hierarchy.footerCard, top = 0f, bottom = RADIUS_PX * 2)
+    }
+
+    @Test
+    fun whenInputHasLeadingToolThenFooterIconsCentreUnderIt() {
+        val errorFooter = ErrorFooterView(context)
+        val hierarchy = hierarchy(useCompatPadding = true, footerRow = errorFooter)
+        hierarchy.card.findViewById<View>(R.id.inputModeWidgetBottomRow).visibility = View.VISIBLE
+        val tool = hierarchy.card.findViewById<FrameLayout>(R.id.attachButtonContainer).apply {
+            visibility = View.VISIBLE
+            addView(View(context), FrameLayout.LayoutParams(TOOL_SIZE_PX, TOOL_SIZE_PX))
+        }
+        hierarchy.dock.measureAndLayout()
+        // Moving the icons asks for one more layout pass, which a window would schedule.
+        hierarchy.dock.requestLayout()
+        hierarchy.dock.measureAndLayout()
+
+        val icon = errorFooter.findViewById<View>(R.id.errorFooterMessage).let { (it.parent as ViewGroup).getChildAt(0) }
+        assertEquals(hierarchy.dock.centreXOf(tool), hierarchy.dock.centreXOf(icon))
+    }
+
+    private fun ViewGroup.centreXOf(descendant: View): Int =
+        Rect(0, 0, descendant.width, 0).also { offsetDescendantRectToMyCoords(descendant, it) }.centerX()
+
+    private fun assertFooterCorners(
+        footerCard: MaterialCardView,
+        top: Float,
+        bottom: Float,
+    ) {
+        val shape = footerCard.shapeAppearanceModel
+        val bounds = RectF(0f, 0f, footerCard.width.toFloat(), footerCard.height.toFloat())
+        assertEquals(top, shape.topLeftCornerSize.getCornerSize(bounds), 0.1f)
+        assertEquals(top, shape.topRightCornerSize.getCornerSize(bounds), 0.1f)
+        assertEquals(bottom, shape.bottomLeftCornerSize.getCornerSize(bounds), 0.1f)
+        assertEquals(bottom, shape.bottomRightCornerSize.getCornerSize(bounds), 0.1f)
+    }
+
     private fun assertFooterHugsCard(hierarchy: Hierarchy) {
         val card = hierarchy.card
         val footer = hierarchy.footer
@@ -123,11 +175,13 @@ class NativeInputFooterDockLayoutTest {
         val card: MaterialCardView,
         val footer: NativeInputFooterView,
         val footerCard: MaterialCardView,
+        val footerRow: View,
     )
 
     private fun hierarchy(
         useCompatPadding: Boolean,
         siblingVisibility: Int = View.GONE,
+        footerRow: View = View(context).apply { minimumHeight = FOOTER_HEIGHT_PX },
     ): Hierarchy {
         val dock = NativeInputFooterDockLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val row = LinearLayout(context).apply {
@@ -145,14 +199,13 @@ class NativeInputFooterDockLayoutTest {
         dock.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         val footer = NativeInputFooterView(context)
         dock.addView(footer, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        val footerRow = View(context).apply { minimumHeight = FOOTER_HEIGHT_PX }
         footer.bind(
             coroutineRule.testScope,
             flowOf(NativeInputFooterCoordinator.State(footers = listOf(footerOf(footerRow)))),
         )
         shadowOf(dock).callOnAttachedToWindow()
         shadowOf(footer).callOnAttachedToWindow()
-        return Hierarchy(dock, row, sibling, card, footer, footer.getChildAt(0) as MaterialCardView)
+        return Hierarchy(dock, row, sibling, card, footer, footer.getChildAt(0) as MaterialCardView, footerRow)
     }
 
     private fun View.measureAndLayout() {
@@ -170,5 +223,7 @@ class NativeInputFooterDockLayoutTest {
         const val CARD_HEIGHT_PX = 200
         const val FOOTER_HEIGHT_PX = 80
         const val ELEVATION_PX = 12f
+        const val RADIUS_PX = 30f
+        const val TOOL_SIZE_PX = 108
     }
 }
