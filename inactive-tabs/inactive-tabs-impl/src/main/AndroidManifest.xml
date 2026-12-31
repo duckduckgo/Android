@@ -21,5 +21,9 @@
             android:name=".ui.InactiveTabsActivity"
             android:exported="false"
             android:label="@string/inactiveTabsTitle" />
+        <activity
+            android:name=".ui.InactiveTabsSettingsActivity"
+            android:exported="false"
+            android:label="@string/inactiveTabsTitle" />
     </application>
 </manifest>
