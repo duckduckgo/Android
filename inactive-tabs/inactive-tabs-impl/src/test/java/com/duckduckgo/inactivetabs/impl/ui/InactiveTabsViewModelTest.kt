@@ -352,6 +352,22 @@ class InactiveTabsViewModelTest {
     }
 
     @Test
+    fun whenFeatureIsTurnedOffWhileCloseTabsWaitsForTheNewSettingThenNothingIsClosed() = runTest {
+        givenTabs(tab("a", 30))
+        val testee = testee()
+        val write = CompletableDeferred<Unit>()
+        settingsStore.beforeWrite = { write.await() }
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { settingsStore.setThreshold(InactiveTabsThreshold.SEVEN_DAYS) }
+
+        testee.onCloseTabsClicked()
+        feature.self().setRawStoredState(State(enable = false))
+        write.complete(Unit)
+        runCurrent()
+
+        assertEquals(emptySet<String>(), repository.deletableTabIds)
+    }
+
+    @Test
     fun whenALongerThresholdIsBeingStoredThenTheCloseButtonOfACardWaitsForIt() = runTest {
         givenTabs(tab("used10d", 10), tab("used30d", 30))
         val testee = testee()

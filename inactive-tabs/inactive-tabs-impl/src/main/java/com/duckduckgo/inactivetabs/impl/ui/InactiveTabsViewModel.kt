@@ -243,9 +243,11 @@ class InactiveTabsViewModel @Inject constructor(
 
     // InactiveTabsPolicy and the shown tabs can still follow the previous threshold, which could close tabs that are active again.
     private suspend fun storedCutoff(): LocalDateTime? {
-        if (!feature.self().isEnabled()) return null
         settingsStore.hasPendingWrites.firstOrNull { !it }
-        return settingsStore.threshold.firstOrNull()?.cutoff(timeProvider.localDateTimeNow())
+        val threshold = settingsStore.threshold.firstOrNull()
+        // Checked last, because the feature can be turned off during the wait.
+        if (!feature.self().isEnabled()) return null
+        return threshold?.cutoff(timeProvider.localDateTimeNow())
     }
 
     private fun InactiveTabsState.isFor(threshold: InactiveTabsThreshold): Boolean = when (this) {
