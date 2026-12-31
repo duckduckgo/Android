@@ -20,6 +20,10 @@ import android.content.Context
 import android.util.AttributeSet
 import android.view.View
 import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.core.view.isVisible
 import com.duckduckgo.common.ui.view.button.RadioButton
 import com.duckduckgo.common.ui.view.gone
 import com.duckduckgo.common.ui.view.listitem.DaxListItem.ImageBackground
@@ -102,6 +106,26 @@ class RadioListItem @JvmOverloads constructor(
             }
             recycle()
         }
+        exposeAsOneRadioButton()
+    }
+
+    /** The radio button has no label of its own, so screen readers get the whole row as one labelled radio button instead. */
+    private fun exposeAsOneRadioButton() {
+        ViewCompat.setAccessibilityDelegate(
+            binding.itemContainer,
+            object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(
+                    host: View,
+                    info: AccessibilityNodeInfoCompat,
+                ) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = android.widget.RadioButton::class.java.name
+                    info.contentDescription = listOf(primaryText, secondaryText).filter { it.isVisible }.joinToString { it.text }
+                    info.isCheckable = true
+                    info.isChecked = radioButton.isChecked
+                }
+            },
+        )
     }
 
     fun setClickListener(onClick: () -> Unit) {
