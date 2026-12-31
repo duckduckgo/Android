@@ -688,6 +688,54 @@ class TabsDaoTest {
         assertEquals("background", testee.flowLastAccessedTab().first()?.tabId)
     }
 
+    @Test
+    fun whenInactiveTabIsRestoredFromNewTabPageThenPreviousPageRemainsLastAccessed() = runTest {
+        val previous = accessedTab("previous", hour = 10)
+        val inactive = accessedTab("inactive", hour = 8)
+        val newTabPage = TabEntity(tabId = "new-tab-page", lastAccessTime = LocalDateTime.of(2026, 3, 4, 11, 0))
+        listOf(previous, inactive, newTabPage).forEach(testee::insertTab)
+        testee.insertTabSelection(TabSelectionEntity(tabId = newTabPage.tabId))
+        val cutoff = LocalDateTime.of(2026, 3, 4, 9, 0)
+        val now = LocalDateTime.of(2026, 3, 4, 12, 0)
+        assertEquals(previous.tabId, testee.lastAccessedTab()?.tabId)
+
+        testee.moveToActiveTabs(listOf(inactive.tabId), cutoff, now)
+
+        assertEquals(newTabPage.tabId, testee.selectedTab()?.tabId)
+        assertTrue(inactive.tabId !in testee.getTabIdsLastUsedBefore(cutoff))
+        assertEquals(previous.tabId, testee.lastAccessedTab()?.tabId)
+        assertEquals(previous.tabId, testee.flowLastAccessedTab().first()?.tabId)
+    }
+
+    @Test
+    fun whenRestoredTabWouldTiePreviousPageThenPreviousPageRemainsLastAccessed() {
+        val previous = accessedTab("previous", hour = 10)
+        val inactive = accessedTab("inactive", hour = 8)
+        listOf(inactive, previous).forEach(testee::insertTab)
+        val cutoff = LocalDateTime.of(2026, 3, 4, 9, 0)
+        val now = LocalDateTime.of(2026, 3, 4, 10, 0, 1, 500_000_000)
+
+        testee.moveToActiveTabs(listOf(inactive.tabId), cutoff, now)
+
+        val target = testee.lastAccessedTab()
+        val restoredAccess = requireNotNull(testee.tab(inactive.tabId)?.lastAccessTime)
+        assertEquals(previous.tabId, target?.tabId)
+        assertTrue(target?.lastAccessTime?.isAfter(restoredAccess) == true)
+    }
+
+    @Test
+    fun whenNeverViewedTabIsRestoredThenPreviousPageRetainsItsAccessTime() {
+        val previous = accessedTab("previous", hour = 10)
+        val inactive = accessedTab("inactive", hour = 8, viewed = false)
+        listOf(previous, inactive).forEach(testee::insertTab)
+        val cutoff = LocalDateTime.of(2026, 3, 4, 9, 0)
+        val now = LocalDateTime.of(2026, 3, 4, 12, 0)
+
+        testee.moveToActiveTabs(listOf(inactive.tabId), cutoff, now)
+
+        assertEquals(previous, testee.lastAccessedTab())
+    }
+
     private fun accessedTab(tabId: String, hour: Int, viewed: Boolean = true) = TabEntity(
         tabId = tabId,
         url = "https://example.com/$tabId",

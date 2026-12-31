@@ -20,10 +20,12 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.feature.toggles.api.Toggle.State
+import com.duckduckgo.inactivetabs.impl.store.InactiveTabsSettingsStore
 import com.duckduckgo.inactivetabs.impl.store.RealInactiveTabsSettingsStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -125,6 +127,22 @@ class RealInactiveTabsPolicyTest {
         dispatchers.runIo()
 
         assertNull(cutoff.await())
+    }
+
+    @Test
+    fun whenSettingsWriteStateIsUnavailableThenThereIsNoCutoff() = runTest {
+        val unavailableWriteState = object : InactiveTabsSettingsStore by settingsStore {
+            override val hasPendingWrites = emptyFlow<Boolean>()
+        }
+        val testee = RealInactiveTabsPolicy(
+            feature,
+            unavailableWriteState,
+            timeProvider,
+            coroutineRule.testDispatcherProvider,
+            coroutineRule.testScope,
+        )
+
+        assertNull(testee.inactiveCutoff())
     }
 
     @Test
