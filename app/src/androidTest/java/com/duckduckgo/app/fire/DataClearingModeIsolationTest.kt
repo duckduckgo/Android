@@ -189,6 +189,7 @@ class DataClearingModeIsolationTest {
             duckChat = mockDuckChat,
             currentTimeProvider = mockCurrentTimeProvider,
             duckChatFeatureRepository = mockDuckChatFeatureRepository,
+            dispatchers = coroutineTestRule.testDispatcherProvider,
         )
 
         // Orchestrator wired with the two DB-backed plugins — WebView plugins omitted (need real profile).

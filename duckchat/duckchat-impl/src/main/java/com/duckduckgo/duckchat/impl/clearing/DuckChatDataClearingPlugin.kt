@@ -21,6 +21,7 @@ import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.FireMode
 import com.duckduckgo.browsermode.api.FireModeAvailability
 import com.duckduckgo.common.utils.CurrentTimeProvider
+import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.dataclearing.api.plugin.ClearableData
 import com.duckduckgo.dataclearing.api.plugin.DataClearingPlugin
 import com.duckduckgo.di.scopes.AppScope
@@ -31,6 +32,7 @@ import com.duckduckgo.duckchat.impl.sync.DuckChatSyncRepository
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
 import com.duckduckgo.sync.api.engine.SyncEngine
 import dev.zacsweers.metro.ContributesIntoSet
+import kotlinx.coroutines.withContext
 import logcat.logcat
 import javax.inject.Inject
 
@@ -44,6 +46,7 @@ class DuckChatDataClearingPlugin @Inject constructor(
     private val duckChat: DuckChat,
     private val currentTimeProvider: CurrentTimeProvider,
     private val duckChatFeatureRepository: DuckChatFeatureRepository,
+    private val dispatchers: DispatcherProvider,
 ) : DataClearingPlugin {
 
     override suspend fun onClearData(types: Set<ClearableData>) {
@@ -94,7 +97,7 @@ class DuckChatDataClearingPlugin @Inject constructor(
             duckChatSyncRepository.recordDuckAiChatsDeleted(timestamp, BrowserMode.REGULAR)
             duckChatSyncRepository.clearPendingChatDeletions()
             duckChatSyncRepository.clearPendingChatUpdates()
-            syncEngine.triggerSync(SyncEngine.SyncTrigger.DATA_CHANGE)
+            triggerSync()
         }
     }
 
@@ -110,6 +113,11 @@ class DuckChatDataClearingPlugin @Inject constructor(
             }
         }
         // One sync trigger per user-visible delete action, not N.
-        if (anyDeleted) syncEngine.triggerSync(SyncEngine.SyncTrigger.DATA_CHANGE)
+        if (anyDeleted) triggerSync()
+    }
+
+    // triggerSync blocks on Room and the network, and callers can be on the main thread.
+    private suspend fun triggerSync() = withContext(dispatchers.io()) {
+        syncEngine.triggerSync(SyncEngine.SyncTrigger.DATA_CHANGE)
     }
 }
