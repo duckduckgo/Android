@@ -29,8 +29,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.plus
 import java.time.LocalDateTime
 import javax.inject.Inject
@@ -53,11 +54,13 @@ class RealInactiveTabsPolicy @Inject constructor(
 
     override suspend fun inactiveCutoff(): LocalDateTime? {
         if (!feature.self().isEnabled()) return null
-        val snapshot = threshold.filterNotNull().first { candidate ->
-            settingsStore.hasPendingWrites.first { !it }
+        val snapshot = threshold.filterNotNull().transform { candidate ->
             // A finished write can precede the cache's observation of that write.
-            candidate.writeRevision == settingsStore.writeRevision
-        }
+            when {
+                settingsStore.hasPendingWrites.firstOrNull { !it } == null -> emit(null)
+                candidate.writeRevision == settingsStore.writeRevision -> emit(candidate)
+            }
+        }.firstOrNull() ?: return null
         if (!feature.self().isEnabled()) return null
         return snapshot.threshold.cutoff(timeProvider.localDateTimeNow())
     }

@@ -82,6 +82,7 @@ import com.duckduckgo.app.pixels.BrowserModeSwitchSource
 import com.duckduckgo.app.settings.SettingsActivity
 import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType
+import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.InactiveTabsBannerViewHolder
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.InactiveTabsBanner
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.DuckAiTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.NormalTab
@@ -257,10 +258,11 @@ class TabSwitcherActivity :
                 // Record the top item so a later grid<->list toggle can restore it
                 if (newState == RecyclerView.SCROLL_STATE_IDLE) {
                     captureScrollAnchorPosition()?.let { savedScrollAnchorPosition = it }
-                    if (pendingInactiveTabsReveal) revealInactiveTabsBanner()
+                    if (inactiveTabsReveal == InactiveTabsReveal.SMOOTH_SCROLL) recyclerView.postInvalidateOnAnimation()
                 } else if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
                     // User is scrolling, reset the toggle anchor
                     pendingToggleScrollAnchor = null
+                    if (inactiveTabsReveal != null) resetInactiveTabsReveal()
                 }
             }
         }
@@ -270,10 +272,10 @@ class TabSwitcherActivity :
     private var currentLayoutType: LayoutType? = null
     private var savedScrollAnchorPosition = RecyclerView.NO_POSITION
     private var pendingToggleScrollAnchor: Int? = null
-    private var pendingInactiveTabsReveal = false
+    private var inactiveTabsReveal: InactiveTabsReveal? = null
     private var anchorRepinDeadlineMs = 0L
 
-    private val anchorRepinPreDrawListener =
+    private val tabsPreDrawListener =
         ViewTreeObserver.OnPreDrawListener {
             val anchor = pendingToggleScrollAnchor
             if (anchor != null) {
@@ -289,6 +291,7 @@ class TabSwitcherActivity :
                     }
                 }
             }
+            revealInactiveTabsBannerWhenLaidOut()
             true
         }
 
@@ -471,6 +474,11 @@ class TabSwitcherActivity :
         }
     }
 
+    override fun onPause() {
+        if (inactiveTabsReveal != null) resetInactiveTabsReveal()
+        super.onPause()
+    }
+
     private fun configureEdgeToEdgeInsets() {
         edgeToEdgeHandler.applyHorizontalSystemBarInsets(binding.root)
         applyDisplayCutoutMode(resources.configuration.orientation)
@@ -549,7 +557,7 @@ class TabSwitcherActivity :
         // the tabs recycler view is initially hidden until we know what type of layout to show
         tabsRecycler.gone()
         tabsRecycler.adapter = tabsAdapter
-        tabsRecycler.viewTreeObserver.addOnPreDrawListener(anchorRepinPreDrawListener)
+        tabsRecycler.viewTreeObserver.addOnPreDrawListener(tabsPreDrawListener)
 
         if (fadingInAfterRecreate) {
             tabsRecycler.alpha = 0f
@@ -841,37 +849,48 @@ class TabSwitcherActivity :
     }
 
     private fun showInactiveTabsBanner() {
+        val position = tabsAdapter.inactiveTabsBannerPosition
+        if (position == RecyclerView.NO_POSITION || inactiveTabsReveal != null) return
+
         pendingToggleScrollAnchor = null
         tabsRecycler.stopScroll()
-        if (!ValueAnimator.areAnimatorsEnabled()) {
-            scrollPositionToTop(0)
-            viewModel.onInactiveTabsTipDismissed()
-            return
-        }
-
         binding.inactiveTabsTip.inactiveTabsShowMe.isEnabled = false
-        pendingInactiveTabsReveal = true
-        if (tabsRecycler.canScrollVertically(-1)) {
-            tabsRecycler.smoothScrollToPosition(0)
+        if (ValueAnimator.areAnimatorsEnabled()) {
+            inactiveTabsReveal = InactiveTabsReveal.SMOOTH_SCROLL
+            tabsRecycler.smoothScrollToPosition(position)
         } else {
-            revealInactiveTabsBanner()
+            inactiveTabsReveal = InactiveTabsReveal.READY_TO_DISMISS
+            scrollPositionToTop(position)
         }
+        tabsRecycler.postInvalidateOnAnimation()
     }
 
-    private fun revealInactiveTabsBanner() {
-        pendingInactiveTabsReveal = false
-        val position = tabsAdapter.inactiveTabsBannerPosition
-        val banner = tabsRecycler.findViewHolderForAdapterPosition(position)?.itemView
+    private fun revealInactiveTabsBannerWhenLaidOut() {
+        val reveal = inactiveTabsReveal ?: return
+        if (reveal == InactiveTabsReveal.FADING_TIP || tabsRecycler.isLayoutRequested) return
+        if (tabsRecycler.scrollState != RecyclerView.SCROLL_STATE_IDLE || tabsRecycler.layoutManager?.isSmoothScrolling == true) return
+
+        val banner = visibleInactiveTabsBanner()
         if (banner == null) {
             resetInactiveTabsReveal()
             return
         }
+        if (reveal == InactiveTabsReveal.READY_TO_DISMISS) {
+            inactiveTabsReveal = null
+            binding.inactiveTabsTip.root.gone()
+            viewModel.onInactiveTabsTipDismissed()
+            return
+        }
 
+        inactiveTabsReveal = InactiveTabsReveal.FADING_TIP
         binding.inactiveTabsTip.root.animate()
             .translationY(banner.bottom.toFloat())
             .alpha(0f)
             .setDuration(INACTIVE_TABS_REVEAL_MS)
-            .withEndAction { viewModel.onInactiveTabsTipDismissed() }
+            .withEndAction {
+                inactiveTabsReveal = InactiveTabsReveal.READY_TO_DISMISS
+                tabsRecycler.postInvalidateOnAnimation()
+            }
             .start()
         ObjectAnimator.ofPropertyValuesHolder(
             banner,
@@ -883,14 +902,29 @@ class TabSwitcherActivity :
         }
     }
 
+    private fun visibleInactiveTabsBanner(): View? {
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || switcherOpen != null || tabsRecycler.alpha == 0f) return null
+        val position = tabsAdapter.inactiveTabsBannerPosition
+        val holder = tabsRecycler.findViewHolderForAdapterPosition(position) as? InactiveTabsBannerViewHolder ?: return null
+        return holder.itemView.takeIf { it.isShown && it.alpha > 0f && it.getGlobalVisibleRect(Rect()) }
+    }
+
     private fun resetInactiveTabsReveal() {
-        pendingInactiveTabsReveal = false
+        val wasSmoothScrolling = inactiveTabsReveal == InactiveTabsReveal.SMOOTH_SCROLL
+        inactiveTabsReveal = null
+        if (wasSmoothScrolling && tabsRecycler.scrollState != RecyclerView.SCROLL_STATE_DRAGGING) tabsRecycler.stopScroll()
         with(binding.inactiveTabsTip) {
             root.animate().cancel()
             root.translationY = 0f
             root.alpha = 1f
             inactiveTabsShowMe.isEnabled = true
         }
+    }
+
+    private enum class InactiveTabsReveal {
+        SMOOTH_SCROLL,
+        FADING_TIP,
+        READY_TO_DISMISS,
     }
 
     private fun updateLayoutType(layoutType: LayoutType) {
@@ -1551,7 +1585,7 @@ class TabSwitcherActivity :
         removeObservers()
         tabContextMenu?.dismiss()
         if (::tabsRecycler.isInitialized) {
-            pendingInactiveTabsReveal = false
+            inactiveTabsReveal = null
             binding.inactiveTabsTip.root.animate().cancel()
         }
         if (isChangingConfigurations) inactiveTabsUndoSnackbar?.dismiss()
