@@ -530,6 +530,8 @@ sealed class Command {
     data class EnqueueCookiesAnimation(
         val isCosmetic: Boolean,
     ) : Command()
+    data object CancelAddressBarAnimations : Command()
+
     data object PageStarted : Command()
 
     data object PageCommitVisible : Command()

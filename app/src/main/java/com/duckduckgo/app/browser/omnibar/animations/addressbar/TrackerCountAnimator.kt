@@ -18,7 +18,6 @@ package com.duckduckgo.app.browser.omnibar.animations.addressbar
 
 import android.animation.Animator
 import android.animation.ValueAnimator
-import android.content.Context
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.TextView
 import com.duckduckgo.common.ui.view.show
@@ -40,7 +39,7 @@ private val TRACKER_COUNT_UPPER_THRESHOLD_ANIMATION_DURATION = 0.5.seconds
 class TrackerCountAnimator @Inject constructor() {
 
     private var trackerTextView: TextView? = null
-    private lateinit var context: Context
+    private var pendingCompletion: Runnable? = null
 
     private val animator = ValueAnimator().apply {
         interpolator = AccelerateDecelerateInterpolator()
@@ -56,18 +55,15 @@ class TrackerCountAnimator @Inject constructor() {
      * For counts below [TRACKER_COUNT_MINIMUM_ANIMATION_TRIGGER_THRESHOLD], the final count is displayed immediately
      * without animation. For higher counts, the animation starts from a percentage of the final count and animates up.
      *
-     * @param context Android context for resources
      * @param totalTrackerCount The total number of trackers blocked
      * @param trackerTextView The text view that will display the animated count
      * @param onAnimationEnd Callback invoked when the animation completes
      */
     fun animateTrackersBlockedCountView(
-        context: Context,
         totalTrackerCount: Int,
         trackerTextView: DaxTextView,
         onAnimationEnd: () -> Unit = {},
     ) {
-        this.context = context
         this.trackerTextView = trackerTextView
 
         val endCount = getTrackerAnimationEndCount(totalTrackerCount = totalTrackerCount)
@@ -82,9 +78,13 @@ class TrackerCountAnimator @Inject constructor() {
         if (endCount < TRACKER_COUNT_MINIMUM_ANIMATION_TRIGGER_THRESHOLD) {
             trackerTextView.text = endCount.toString()
             trackerTextView.show()
-            trackerTextView.postDelayed({
+            val completion = Runnable {
+                pendingCompletion = null
+                this.trackerTextView = null
                 onAnimationEnd()
-            }, animationDuration.inWholeMilliseconds)
+            }
+            pendingCompletion = completion
+            trackerTextView.postDelayed(completion, animationDuration.inWholeMilliseconds)
             return
         }
 
@@ -98,6 +98,7 @@ class TrackerCountAnimator @Inject constructor() {
             object : Animator.AnimatorListener {
                 override fun onAnimationStart(animation: Animator) {}
                 override fun onAnimationEnd(animation: Animator) {
+                    this@TrackerCountAnimator.trackerTextView = null
                     onAnimationEnd()
                 }
 
@@ -112,8 +113,10 @@ class TrackerCountAnimator @Inject constructor() {
     }
 
     fun cancelAnimation() {
+        animator.removeAllListeners()
         animator.cancel()
-        trackerTextView?.handler?.removeCallbacksAndMessages(null)
+        pendingCompletion?.let { trackerTextView?.removeCallbacks(it) }
+        pendingCompletion = null
         trackerTextView = null
     }
 

@@ -16,28 +16,38 @@
 
 package com.duckduckgo.app.browser.omnibar.animations.addressbar
 
-import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import com.duckduckgo.common.ui.view.text.DaxTextView
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 
 @RunWith(AndroidJUnit4::class)
 class TrackerCountAnimatorTest {
 
     private lateinit var testee: TrackerCountAnimator
-    private lateinit var context: Context
     private lateinit var mockTextView: DaxTextView
 
     @Before
     fun setup() {
         testee = TrackerCountAnimator()
-        context = InstrumentationRegistry.getInstrumentation().targetContext
         mockTextView = mock()
+    }
+
+    @Test
+    fun whenSmallCountAnimationIsCanceledThenOnlyItsPostedCompletionIsRemoved() {
+        val callback = argumentCaptor<Runnable>()
+
+        testee.animateTrackersBlockedCountView(totalTrackerCount = 1, trackerTextView = mockTextView)
+        testee.cancelAnimation()
+
+        verify(mockTextView).postDelayed(callback.capture(), eq(500L))
+        verify(mockTextView).removeCallbacks(callback.firstValue)
     }
 
     @Test
