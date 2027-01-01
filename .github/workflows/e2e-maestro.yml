@@ -6,7 +6,7 @@ name: 'End to End Tests - Generic'
 #   navigationTest, adClickTest, privacyTest, securityTest, securityTestInternal,
 #   releaseTest, permissionsTest, androidDesignSystemTest, omnibarTest,
 #   duckplayer, syncCriticalPathTest, autofillNoAuthTests,
-#   autofillBackfillingUsername, autofillPasswordGeneration
+#   autofillBackfillingUsername, autofillPasswordGeneration, duckAiFreshInstallTest
 
 on:
   workflow_call:
